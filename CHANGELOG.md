@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- Review a text: `betterartifacts document spec.md --out reviews/spec` makes a page of a Markdown or text file where people comment on, strike, replace and add to the words
+  themselves. `apply` writes their edits into the file letter for letter, also when it changed since, and the next round shows what is new and what is gone. See docs/TEXT.md.
 - Page makers can add review checklists, specify print sizes, and show web pages at phone, tablet and desktop widths. Failed checks carry into the next round.
 - Print a session summary and annotated pages together. On phones, the question stays visible when the feedback panel is closed. Long notes expand as you type.
 - Sixteen gallery examples have new artwork and updated credits.

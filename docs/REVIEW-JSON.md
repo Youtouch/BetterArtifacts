@@ -44,6 +44,7 @@ a set's name for `music` `table` `sequence` `dialogue` (+ `script`) `sprite` (+ 
 `controls` `["jump"]` · `swatches` `["accent"]` · `text` `"{expr}"` · `html`. `table` `sequence` `map` `dialogue` read `"data"`.
 `{expr}`: tokens, numbers, `+ - * / ( ) ? : < > == && || !`, `min max round clamp lerp fixed contrast`.
 
+**A text to read and mark:** no `panels`, `tokens` or `options` but `"text": "docs/spec.md"`, or a list of files ([TEXT.md](TEXT.md)).
 **Many pictures:** no `panels` or `options` but `"set": { "folder": "shots", "limit": 15 }` (keep, maybe, no)
 or `{ "before": "old", "after": "new" }`: [PICTURES.md](PICTURES.md).
 

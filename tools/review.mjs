@@ -503,7 +503,13 @@ export function nextSteps({ file, doc, db = 'ReviewKit/db', cwd = process.cwd() 
   const src = guess && existsSync(guess) ? word(rel(guess)) : `<${review || 'review'}/review.json>`;
   const tool = word(rel(fileURLToPath(import.meta.url))), fbWord = word(fbRel), out = [];
   const n = Object.values(doc.options || {}).reduce((t, o) => t + (o.marks || []).length + (o.note ? 1 : 0), 0) + (doc.overall ? 1 : 0);
-  const list = doc.pick ? applyList(doc) : null;
+  const list = doc.pick ? applyList(doc) : null, edits = passages(doc).filter((x) => typeof x.m.passage.to === 'string').length;
+  if (doc.text) {
+    if (edits) out.push(`a text review: node ${tool} apply ${fbWord} writes the ${edits} edit${edits > 1 ? 's' : ''} into the files word for word (--dry shows them first).`);
+    out.push(`next round: node ${tool} next ${src} ${fbWord}`);
+    if (n > edits) out.push(`${n - edits} note${n - edits > 1 ? 's' : ''} for you to act on: next writes a reply skeleton.`);
+    return out;
+  }
   if (list && list.set.length) {
     const engine = list.set.some((x) => /^(Assets\/|Packages\/|\/Game\/|Scene\/)/.test(x.src)), json = list.set.some((x) => /\.(json|tres|tscn)#/i.test(x.src) || CODE.test(x.src.split('#')[0]));
     out.push(`pick: ${id(doc.pick)}. Ask the developer before applying, then:`);

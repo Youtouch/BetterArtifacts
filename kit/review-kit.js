@@ -949,23 +949,29 @@ function mdRange(tree, src, kind, a, b) {
       if (n.to >= a && n.from <= b) n.kids.forEach(walk);
     })(tree);
     if (!cut.length) return null;
-    let s = Math.min(...cut.map((c) => c[0])), e = Math.max(...cut.map((c) => c[1])), keep = '', at = s;
-    for (const [p, q] of cut.sort((x, y) => x[0] - y[0])) { if (p > at) keep += src.slice(at, p); at = Math.max(at, q); }
+    let s = Math.min(...cut.map((c) => c[0])), e = Math.max(...cut.map((c) => c[1])), at = s; const left = [];
+    for (const [p, q] of cut.sort((x, y) => x[0] - y[0])) { if (p > at) left.push(src.slice(at, p)); at = Math.max(at, q); }
+    let keep = left.join('');
     const sp = (c) => c === ' ' || c === '\t', stop = (c) => c === undefined || /[\s.,;:!?)]/.test(c), whole = src[e - 1] === '\n', head = s === 0 || src[s - 1] === '\n';
-    let first = false, last = false, shut = false, open = false; // at the start or end inside an emphasis; one that ends, or starts, inside what goes
+    let first = false, last = false, shut = false, open = false, ends = false, begins = false; // at the start or end inside an emphasis; one that ends, or starts, inside what goes; one right before, or right after
+    if (/^[\s>]*$/.test(keep) && !whole && (e === L || src[e] === '\n')) keep = ''; // the > of lines that are empty now
     (function walk(n) {
       if (n.kids?.length && ['strong', 'em', 's', 'a', 'code'].includes(n.t) && !n.unit && n.del) {
         const p = n.kids[0].from, q = n.kids[n.kids.length - 1].to;
+        ends ||= n.to === s; begins ||= n.from === e;
         if (s >= p && e <= q) { first ||= s === p; last ||= e === q; } else if (s > n.from && s < n.to && e >= n.to) shut = true; else if (e > n.from && e < n.to && s <= n.from) open = true;
       }
       n.kids?.forEach(walk);
     })(tree);
     const eatL = () => { while (s && sp(src[s - 1])) s--; }, eatR = () => { while (sp(src[e])) e++; };
-    if (keep && !keep.includes('\n')) { // marks that stay hug the words they are on
-      if (shut) { eatL(); if (!open && !stop(src[e])) keep += ' '; }
-      if (open) { eatR(); if (!shut && s && !/\s/.test(src[s - 1])) keep = ' ' + keep; }
-    } else if (!keep && !whole) {
-      if (last) eatL(); else if (first || head) eatR(); else if (sp(src[s - 1]) && stop(src[e])) s--; // one space, not two, where a word was
+    if (keep) { // marks that stay hug the words they are on, and two of them don't run into each other
+      const lines = keep.includes('\n');
+      if (shut && open && !/\s/.test(keep)) keep = left.length > 1 ? `${left[0]} ${left.slice(1).join('')}` : `${keep.slice(0, keep.length / 2)} ${keep.slice(keep.length / 2)}`;
+      if (shut) { eatL(); if (!lines && !open && !stop(src[e])) keep += ' '; }
+      if (open) { eatR(); if (!lines && !shut && !first && s && !/\s/.test(src[s - 1])) keep = ' ' + keep; }
+    } else if (!whole && ((ends && !last && !stop(src[e])) || (begins && s && !/\s/.test(src[s - 1]) && !first))) keep = ' ';
+    else if (!whole) {
+      if (last) while (s && /\s/.test(src[s - 1])) s--; else if (first || head) eatR(); else if (sp(src[s - 1]) && stop(src[e]) && !/(?:^|\n)[\s>]*(?:[-+*]|\d+[.)]|#+)?[ \t]*$/.test(src.slice(Math.max(0, s - 20), s))) s--; // one space, not two, where a word was
     }
     return { a: s, b: e, to: keep };
   }

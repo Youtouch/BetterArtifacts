@@ -48,6 +48,8 @@ short question that names the mark ("Mark 3, closer to health: beside it, or abo
 - `play:` the keys pressed just before the mark: repeat them before you change anything. `SETUP … ran at 41 fps`: a feel note may be the frame rate; say so first.
 - `on <div.btn "Place order"> 753×42, 14px #fff on #3b5bdb`: the element they pointed at. `WHERE` paths come first; without one, search the code for its class, test id, component or words.
 - `change words [part] "old" → "new"`: exact words they typed over the text. Find the old ones in the source and write the new ones as given; `(take it out)` removes them.
+- A text (`TEXT docs/dash.md: 3 edits to write in, 1 note`): `L7 "25 stamina" → "20 stamina"`, `L11 take out …`, `L13 after … add …` are exact edits. `apply` writes them all into the file, also when it
+  changed since; don't retype them. Then do the ones it says it left, and act on the notes. `like on …`: leave those words as they are.
 - `[measured 23 px …; today 16 px]`, `[contrast 2.9:1 (#… on #…), …]`: numbers they read on the page. The label says what they want; check the new number before you answer.
 - `voice:` or `image:` is in the file (`voice.audio`, `images[].data`). Look at the picture; if you can't listen, ask what they said.
 - `CHECKLIST`: a `FAILED check#logo` is a fix, like a `change`; answer it as `check#logo`. `NOT ANSWERED` is not a yes: say which ones.

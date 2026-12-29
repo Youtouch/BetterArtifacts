@@ -54,6 +54,11 @@ function mediaDuration() {
 // "loop": "auto" takes the longest sequence, map walk or music loop among the options
 const autoLen = {};
 let autoMoments = [];
+/* Pictures caught at a game's own rate ("fps": 60): one step is one of its frames, landing in the middle of it so rounding
+   the time to a hundredth never shows the neighbour, and the clock and the notes say which frame it is. */
+const frameRate = () => (+cfg?.fps > 0 ? Math.min(240, +cfg.fps) : 0);
+const frameAt = (t) => Math.floor(t * frameRate() + 1e-4);
+const frameStep = (t, by) => (frameRate() ? (Math.max(0, frameAt(t) + by) + 0.5) / frameRate() : t + by / 30);
 const loopLen = () => (cfg && +cfg.loop) || mediaDuration() || (Object.keys(autoLen).length ? r2(Math.max(...Object.values(autoLen)) + 0.5) : 0);
 // An option can list its own moments (its dash ends sooner); they show while it is the option in focus.
 const moments = (id = S.cur) => (S.opts && opt(id)?.moments) || (Array.isArray(cfg.moments) ? cfg.moments : autoMoments);
@@ -4554,6 +4559,8 @@ function showScreen(sc) {
   for (const el of $$('[data-screen]', sc)) el.classList.toggle('rk-off', el.dataset.screen !== S.screen);
   for (const el of $$('[data-go]', sc)) el.classList.toggle('rk-here', el.dataset.go === S.screen);
 }
+// "screens": "views": each screen is another point of view on the same moment, so changing it keeps the time
+const sameMoment = () => cfg.screens === 'views';
 function goScreen(name) {
   if (cfg.set) return goItem(name);
   if (name === 'back') name = S.screenHist.pop() || S.screens[0];
@@ -4561,7 +4568,7 @@ function goScreen(name) {
   if (!S.screens.includes(name)) return;
   S.screen = name;
   $$('.rk-screen', els.stages).forEach(showScreen);
-  if (cfg.loop) { seek(0); if (!S.playing) setPlaying(true); }
+  if (cfg.loop && !sameMoment()) { seek(0); if (!S.playing) setPlaying(true); }
   renderScreens();
   $$('.rk-stage', els.stages).forEach((st) => drawMarks(st));
 }
@@ -4575,7 +4582,7 @@ function renderScreens() {
   if (!els.screens) return;
   if (cfg.set) return renderSetBar();
   els.screens.hidden = S.screens.length < 2;
-  keepPlace(els.screens, () => { els.screens.innerHTML = `<span>Screen</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" title="Show the ${esc(humanize(n).toLowerCase())} screen" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join(''); });
+  keepPlace(els.screens, () => { els.screens.innerHTML = `<span>${sameMoment() ? 'View from' : 'Screen'}</span>` + S.screens.map((n) => `<button data-screenpick="${esc(n)}" title="Show the ${esc(humanize(n).toLowerCase())} ${sameMoment() ? 'view' : 'screen'}" aria-pressed="${n === S.screen}">${esc(humanize(n))}</button>`).join(''); });
 }
 
 /* ---------- a set: many pictures in one review ----------
@@ -5258,9 +5265,9 @@ function mediaAct(act, to) {
     for (const l of live) try { l.inst.replay?.(); } catch (e) { console.error(e); }
   } else if (act === 'step-' || act === 'step+') {
     if (S.playing) setPlaying(false);
-    const r = rtNow(), by = (act === 'step+' ? 1 : -1) / 30;
-    if (r) { const p = clamp(playPos() + by, 0, r.len - 0.0005); seekPlay(p, r.game(p)); } // frame by frame through a hold and over a cut
-    else seek(loopTime() + by);
+    const r = rtNow(), by = act === 'step+' ? 1 : -1;
+    if (r) { const p = clamp(playPos() + by / (frameRate() || 30), 0, r.len - 0.0005); seekPlay(p, r.game(p)); } // frame by frame through a hold and over a cut
+    else seek(frameStep(loopTime(), by));
   } else if (act === 'speed') {
     const at = playPos();
     S.speed = SPEEDS.includes(to) ? to : SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length];
@@ -5364,7 +5371,7 @@ function tick(force) {
   els.scrub.disabled = !L;
   const m = momentOf(t);
   const [a, b] = (els.time._p ||= (() => { els.time.innerHTML = '<b></b><i></i>'; return [...els.time.children]; })());
-  a.textContent = `${t.toFixed(2)} s`; b.textContent = m ? ` · ${m}` : ''; // a narrow bar shows the time alone
+  a.textContent = `${t.toFixed(2)} s`; b.textContent = `${frameRate() ? ` · frame ${frameAt(t)}` : ''}${m ? ` · ${m}` : ''}`; // a narrow bar shows the time alone
   els.time.title = els.time.textContent;
   if (!S.playing) els.scrub.setAttribute('aria-valuetext', els.time.textContent);
   syncMedia(t);
@@ -8434,7 +8441,7 @@ function timingAct(act, v) {
     from = at;
   } else if (act === 'less' || act === 'more') {
     const x = e[+v]; if (!x) return;
-    const s = r2(x.seconds + (act === 'more' ? 1 : -1) / 30);
+    const s = r2(x.seconds + (act === 'more' ? 1 : -1) / (frameRate() || 30));
     if (s <= 0.01) e.splice(+v, 1); else e[+v] = { ...x, seconds: Math.min(10, s) };
     from = x.at;
   } else if (act === 'drop') e.splice(+v, 1);
@@ -11947,7 +11954,7 @@ function digest(doc) {
       const what = { pin: 'pin', pen: 'stroke', loop: 'loop around', circle: 'circle', cross: 'cross out', arrow: 'arrow', span: 'note on', box: 'box around', text: 'text written on', words: 'words', measure: 'measurement on' }[m.kind] || m.kind;
       const on = m.kind === 'span' ? 'the stretch' : m.on.length ? `[${m.on.join(', ')}]` : m.print ? `${m.region},` : m.px && cfg.set ? `${m.region}, at ${m.px.join(',')} px` : `${m.region} (${m.at})`;
       const to = m.to ? ` → ${m.to.part ? `[${m.to.part}]` : `${m.to.region} (${m.to.at})`}` : '';
-      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${markPrint(m)}${to}${m.words ? ` ${wordsLine(m.words)}` : ''}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0], id) ? ` (${momentOf(m.span[0], id)} to ${momentOf(m.span[1], id)})` : ''}` : m.t != null ? ` @${m.t}s${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} screen]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}${m.web ? ` [${[m.web.selector, m.web.text && `"${oneLine(m.web.text)}"`, `${m.web.y} px down the page`].filter(Boolean).join(', ')}]` : ''}`);
+      L.push(`  ${m.n}. ${m.meaning} ${what} ${on}${markPrint(m)}${to}${m.words ? ` ${wordsLine(m.words)}` : ''}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.span ? ` @${m.span[0]}-${m.span[1]}s${momentOf(m.span[0], id) ? ` (${momentOf(m.span[0], id)} to ${momentOf(m.span[1], id)})` : ''}` : m.t != null ? ` @${m.t}s${frameRate() ? `, frame ${frameAt(m.t)}` : ''}${m.moment ? ` (${m.moment})` : ''}` : ''}${m.seenAs ? ` [seen in ${m.seenAs} check]` : ''}${m.screen ? (cfg.set ? ` [on ${setItem(m.screen).file}]` : ` [on the ${m.screen} ${sameMoment() ? 'view' : 'screen'}]`) : ''}${m.model ? ` [${m.model.point ? `on ${modelWords(m.model)} of the model ${m.model.mesh}, ` : `beside the model ${m.model.mesh}, `}${viewWords(m.model.view)}]` : ''}${m.web ? ` [${[m.web.selector, m.web.text && `"${oneLine(m.web.text)}"`, `${m.web.y} px down the page`].filter(Boolean).join(', ')}]` : ''}`);
       if (m.width) L[L.length - 1] += ` [at ${widthLabel(m.width)}${m.px && !m.web ? `, ${m.px[1]} px down` : ''}]`;
       if (m.measure) L[L.length - 1] += ` [${measWords(m.measure)}]`;
       if (m.also) L[L.length - 1] += ` [the same note ${alsoWords(m.also, (x) => `${x} "${lab(x)}"`)}]`;

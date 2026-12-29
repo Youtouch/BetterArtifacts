@@ -26,7 +26,7 @@ the code in `demos/`. The games, the app, the festival, its acts and all names o
 `hit-shake`, `menu-flow` and `cutscene-timing` come from the same scenes; the chest, the stone wall, the camp and the lamp in `prompt-text`, `torch-vfx`,
 `unreal-campfire` and `web-checkout` are this project's own, too, and so is the art of
 `jump-feel`, `jump-feel-round2`, `camera-follow`, `level-layout`, `slime-hop`, `chest-model`, `item-icons`, `impact-fx`, `unity-inventory`,
-`coin-spin`, `npc-dialogue`, `weapon-balance`, `gamepad-controls`, `music-loop` and the picture in `pickup-sound`. They are built with:
+`coin-spin`, `npc-dialogue`, `bullet-trail` (rendered in Blender by its own `capture/` scripts), `weapon-balance`, `gamepad-controls`, `music-loop` and the picture in `pickup-sound`. They are built with:
 
 | What | Used in | By | License |
 | --- | --- | --- | --- |

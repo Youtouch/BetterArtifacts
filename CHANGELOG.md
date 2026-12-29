@@ -8,6 +8,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- Step through a capture one game frame at a time: `"fps": 60` in a review makes each step one of its frames, and the clock and the notes name the
+  frame. A step was always 1/30 s, which skipped every second frame of a 60 fps capture.
+- Look at one moment from several places: `"screens": "views"` keeps the time when you switch cameras, and each note stays with its view.
 - Page makers can add review checklists, specify print sizes, and show web pages at phone, tablet and desktop widths. Failed checks carry into the next round.
 - Print a session summary and annotated pages together. On phones, the question stays visible when the feedback panel is closed. Long notes expand as you type.
 - Sixteen gallery examples have new artwork and updated credits.

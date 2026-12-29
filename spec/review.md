@@ -25,6 +25,8 @@ the only logic in it is the expressions described below, a closed little languag
 | `view` | `single` `side` `wipe` `overlay` `grid` | | How options are compared at first. |
 | `columns` | integer | | Panel grid columns. |
 | `loop` | number > 0, or `"auto"` | | Seconds in one loop of the shared clock; turns on the timeline. |
+| `fps` | number up to 240 | | Since 1.3: the frames a second the pictures were made at, like `60` for a capture from a game. Pages **SHOULD** step by one of these frames and name the frame beside the time. Without it a step is 1/30 s. |
+| `screens` | `"views"` | | Since 1.3: the screens are points of view on the same moment: pages keep the time when the person switches between them. |
 | `moments` | `[{ t, label }]` | | Key beats on the timeline; marks name the nearest one. |
 | `print` | `{ width, height, unit, bleed, safe, fold, dpi }` | | Since 1.3: the piece is printed. See Print. |
 | `checklist` | array, or `{ required, items }` | | Since 1.3: checks to go through before the decision. See Checklist. |

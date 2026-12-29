@@ -326,7 +326,7 @@ async function trailReview() {
     await wait(800);
     for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
     await page.keyboard.press('2');
-    await page.keyboard.press('Shift+,'); await wait(200); // to the shot
+    await page.keyboard.press('<'); await wait(200); // to the shot
     for (let n = 0; n < 40 && !/frame 7\b/.test(await clock()); n++) await page.keyboard.press(+/frame (\d+)/.exec(await clock())[1] > 7 ? ',' : '.');
     want(/frame 7\b/.test(await clock()), `the clock says ${await clock()}`);
     await wait(400); await shot(page, `${d}-desktop-all`);

@@ -1,0 +1,39 @@
+p-jump-feel 2992 ms no errors
+d-jump-feel-round2 3047 ms no errors
+d-jump-feel 3224 ms no errors
+p-jump-feel-round2 1139 ms no errors
+p-camera-follow 1476 ms no errors
+d-camera-follow 2313 ms no errors
+d-level-layout 1373 ms no errors
+d-slime-hop 1499 ms no errors
+p-level-layout 1099 ms no errors
+p-slime-hop 1068 ms no errors
+p-chest-model 1817 ms warning [.WebGL-0x1b6401944400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+d-item-icons 1355 ms no errors
+d-chest-model 2901 ms warning [.WebGL-0x1b640193fe00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+   warning [.WebGL-0x1b6401940a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+p-impact-fx 1305 ms no errors
+d-impact-fx 1810 ms no errors
+p-item-icons 970 ms no errors
+p-unity-inventory 1174 ms no errors
+d-coin-spin 1702 ms no errors
+d-unity-inventory 1248 ms no errors
+p-cutscene-timing 1060 ms no errors
+d-cutscene-timing 1555 ms no errors
+p-coin-spin 1114 ms no errors
+d-weapon-balance 1187 ms no errors
+p-npc-dialogue 1248 ms no errors
+d-npc-dialogue 1261 ms no errors
+p-gamepad-controls 1021 ms no errors
+d-gamepad-controls 1013 ms no errors
+p-weapon-balance 946 ms no errors
+d-pickup-sound 1258 ms no errors
+p-music-loop 1163 ms no errors
+d-music-loop 1215 ms no errors
+p-pickup-sound 1001 ms no errors
+s-emberwing 5977 ms no errors
+s-sunward 8260 ms no errors
+s-tap-to-pay 7049 ms no errors
+s-lowlight 3466 ms no errors
+front 3236 ms no errors
+exit 0

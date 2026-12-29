@@ -25,6 +25,7 @@ import { CODE, isTokens, codeTokens, codeBlocks, setCode, decField } from './cod
 import { langsOf, readWords } from './words.mjs';
 import { inside, jsonReplace } from './config-edit.mjs';
 import { word, ran } from './say.mjs';
+import { applyText, passages, repliesFor, sayApplied, sayRead, withText } from './text-review.mjs';
 import { askedIn, rel } from './asked.mjs';
 import { gathered, readDocs, readFeedback } from './read.mjs';
 
@@ -94,7 +95,7 @@ export function filesOf(spec, base, { requireMedia = false } = {}) {
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k, v);
   };
   // Names in feedback or replies must never pull local files into the review.
-  const { history, lastRound, others, changes, ...content } = spec;
+  const { history, lastRound, others, changes, text, ...content } = spec;
   walk(content);
   for (const f of pagesOf(spec)) { if (f.startsWith('/') || f.includes('..')) throw new Error(`${f}: keep the page beside the review.json`); if (!existsSync(join(base, f))) throw new Error(`no page ${f}`); out.add(f); }
   for (const f of setFiles(spec)) if (existsSync(join(base, f)) && statSync(join(base, f)).isFile()) out.add(f); // any name a camera or a person gave it
@@ -107,6 +108,13 @@ export function slashed(v, base) {
 }
 /** What the person does on the page and how the answer comes back, so nobody has to read the kit to say it. */
 export function tellOf(spec, { alone = true } = {}) {
+  if (spec.text) {
+    const n = spec.text.files?.length || 1, from = spec.from && String(spec.from);
+    return `For your message:
+  there they read ${n === 1 ? 'the text' : `${n} texts`} and select words to comment on, strike, replace, add after or keep. A tap or a click on a paragraph's line number takes all of it.${+spec.round > 1 ? ' What changed since the last round is marked.' : ''}
+  Send saves <name>.feedback.json and copies the same as text. ${from ? `They send that file to ${from}, who gives it to you` : 'You need the file (the copied text shortens long passages)'}: review.mjs read <file>, then review.mjs apply <file> writes their edits in.
+  ${alone ? 'The file' : 'The folder'} opens from disk in a computer's browser, offline too. iPhones and iPads don't run a saved page: they need a link (docs/SHARE.md).`;
+  }
   const set = spec.set, text = JSON.stringify([spec.options, spec.panels, spec.parts, spec.templates]), clips = /\.(mp4|m4v|webm|mov)\b/i.test(text), sounds = !clips && /\.(mp3|wav|m4a|aac|ogg|opus|flac)\b/i.test(text);
   const n = (set?.items || []).length, knobs = Object.values(spec.tokens || {}).some((t) => !/^(image|text)\b/.test(typeof t === 'string' ? t : t?.type || '')), from = spec.from && String(spec.from);
   const doing = set ? (set.ask === 'changes' ? `go through ${n} picture${n === 1 ? '' : 's'}, before and after with what changed outlined, and press Accept (Y) or Reject (N) on each`
@@ -129,7 +137,7 @@ export function lostFiles(spec, base) {
     if (!existsSync(join(base, f))) { const d = dirname(f), n = basename(f).toLowerCase(), near = have(d).filter((x) => x.toLowerCase() === n || x.replace(/\.\w+$/, '').toLowerCase() === n.replace(/\.\w+$/, '')); missing.set(f, near.length ? join(d, near[0]).split('\\').join('/') : ''); }
     else if (!/^[\w./-]+$/.test(f)) missing.set(f, `a name with only letters, digits, - and _, like ${f.replace(/[^\w./-]+/g, '-')}`);
   };
-  const { css, search, question, title, others, history, lastRound, maker, changes, set, ...rest } = spec;
+  const { css, search, question, title, others, history, lastRound, maker, changes, set, text, ...rest } = spec;
   walk({ ...rest, options: (rest.options || []).map(({ tokens, media, was }) => ({ tokens, media, was })) });
   return { outside: [...outside], missing: [...missing] };
 }
@@ -275,7 +283,7 @@ function captureRevision(src, raw, submissions) {
   let spec = expandSweep(slashed(raw, base));
   const previous = histFile(src, +spec.round - 1);
   if (+spec.round > 1 && existsSync(previous)) spec = withHistory(spec, expandSweep(readJson(previous)));
-  spec = withRounds(withOthers(withModels(spec, src), src), src);
+  spec = withRounds(withOthers(withModels(spec, src, { kept: true }), src), src);
   const { history, ...current } = spec;
   const { outside } = lostFiles(current, base);
   if (outside.length) throw new Error('Cannot save external media: ' + outside.slice(0, 5).join(', '));
@@ -394,8 +402,8 @@ function withLuts(spec, src) {
 }
 /* "data": { "models": { "chest": "models/chest.obj", "hero": "models/hero.glb" } }: each .obj, .glb or .gltf file is read
  * into the page at build (tools/gltf.mjs packs the glTF ones), so the page holds its models and needs no server. */
-export function withModels(spec0, src) {
-  const spec = withFrames(withLuts(withSounds(withSet(spec0, src), src), src), src), models = spec?.data?.models;
+export function withModels(spec0, src, text) {
+  const spec = withFrames(withLuts(withSounds(withSet(withText(spec0, src, text), src), src), src), src), models = spec?.data?.models;
   if (!models || typeof models !== 'object') return spec;
   const base = dirname(resolve(src)), out = {};
   for (const [k, v] of Object.entries(models)) {
@@ -638,10 +646,12 @@ Other commands, each with --help: new, read, apply, next, merge, issues, wait, s
   --applied   the pick is in the project already, so it becomes the new Today`,
   apply: `usage: node tools/review.mjs apply <feedback.json | folder | several files> [--dry] [--skip name,name] [--review review.json] [--root folder]
   Writes the pick's values into the project's files (JSON, CSS, SCSS, Less, theme scripts, design tokens, Godot). Several people's files count as one, merged.
+  On a text review: writes their strikes, replacements and additions into the Markdown or text files, and lists the notes left to you.
   --dry      say what it would do
-  --skip     leave out a value, by its name in the review
+  --skip     leave out a value, by its name in the review, or an edit to a text, by its number: --skip text#3
   --review   the review.json they answered, when it isn't found by itself: only values it has are written
-  --root     the project's folder, when you are not in it`,
+  --root     the project's folder, when you are not in it
+  --outside  also write a text that is outside the project's folder (its "path" in review.json)`,
 };
 if (ran(import.meta.url) && process.argv.includes('--help')) {
   const c = process.argv[2];
@@ -649,7 +659,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
 } else if (ran(import.meta.url) && process.argv[2] === 'read') {
   const args = process.argv.slice(3), i = args.indexOf('--review'), review = i >= 0 ? args.splice(i, 2)[1] : '', bad = args.find((a) => a.startsWith('--'));
   if (!args.length || bad) { console.error(`${bad ? `no option ${bad}\n` : ''}${USAGE.read}`); process.exit(2); }
-  try { console.log(readFeedback(args, { review, applyList, applyToFiles })); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
+  try { console.log(readFeedback(args, { review, applyList, applyToFiles, sayRead })); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
 } else if (ran(import.meta.url) && process.argv[2] === 'ask') {
   // node tools/review.mjs ask <ping | command.json | '{"cmd":...}'> [--timeout s] : send one command to the editor, print the answer
   const { askEditor, detectEngine, noAnswer } = await import('./doctor.mjs');
@@ -677,13 +687,22 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
 } else if (ran(import.meta.url) && process.argv[2] === 'apply') {
   // node tools/review.mjs apply <feedback.json | several people's files or folder> [--dry] [--skip name] [--review review.json] [--root folder]
   //   (project files; run it after the developer said yes)
-  const args = process.argv.slice(3), dry = args.includes('--dry'), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] || '' : null; };
+  const args = process.argv.slice(3), dry = args.includes('--dry'), outside = args.includes('--outside'), take = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] || '' : null; };
   const skip = [], root = take('--root') || process.cwd(), review = take('--review') || '';
   for (let x = take('--skip'); x !== null; x = take('--skip')) skip.push(...x.split(',').map((y) => y.trim()).filter(Boolean));
-  const files = args.filter((a) => a !== '--dry'), odd = files.find((a) => a.startsWith('--'));
+  const files = args.filter((a) => a !== '--dry' && a !== '--outside'), odd = files.find((a) => a.startsWith('--'));
   if (!files.length || odd) { console.error(`${odd ? `no option ${odd}\n` : ''}${USAGE.apply}`); process.exit(2); }
   let got;
   try { got = gathered(readDocs(files), { review, cwd: root }); } catch (e) { console.error(`error: ${e.message}`); process.exit(2); }
+  if (got.doc.text || passages(got.doc).length) { // a text review: no pick, the edits go into the files themselves
+    const have = new Set(passages(got.doc).map((x) => x.ref)), out = skip.map((x) => (/^\d+$/.test(x) ? [...have].find((r) => r.endsWith(`#${x}`)) || x : x)), wrong = out.filter((x) => !have.has(x));
+    if (wrong.length) { console.error(`error: --skip ${wrong.join(',')}: no such mark here. There is ${[...have].join(', ')}`); process.exit(2); }
+    const r = applyText(got.doc, { root, dry, skip: out, outside, spec: got.spec?.spec, src: got.spec?.file });
+    console.log(sayApplied(r, { dry }));
+    if (got.doc.overall) console.log(`Overall: ${JSON.stringify(String(got.doc.overall).replace(/\s+/g, ' ').trim())}`);
+    if (!got.spec) console.log(`note: found no review.json for "${got.doc.review}" here. Name it with --review.`);
+    process.exit(r.files.length && r.files.every((f) => !f.at) ? 1 : 0);
+  }
   const names = new Set([...(got.doc.apply?.set || []).flatMap((x) => [x.token, x.src]), ...(applyList(got.doc)?.set || []).flatMap((x) => [x.src, x.src.split(/[#.]/).pop()])]), wrong = skip.filter((x) => !names.has(x));
   if (wrong.length) { console.error(`error: --skip ${wrong.join(',')}: no such value here. There is ${(got.doc.apply?.set || []).map((x) => x.token).join(', ') || [...names].join(', ')}`); process.exit(2); }
   const r = applyToFiles(got.doc, { dry, root, skip, spec: got.spec?.spec });
@@ -746,6 +765,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
     writeFileSync(saved, JSON.stringify(record), { flag: 'wx' });
   }
   catch (e) { console.error(`error: could not save round ${spec.round || 1}: ${e.message}. The review has not advanced.`); process.exit(1); }
+  if (fb.text) for (const [k, v] of Object.entries(repliesFor(fb, { spec, src }))) if (reply.replies[k] === '') reply.replies[k] = v; // edits that are in the files already are answered
   copyFileSync(src, keep);
   writeFileSync(src, compactJson(next));
   // keep the feedback beside the round, for the next page's checklist and decision log
@@ -755,8 +775,8 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   writeFileSync(replyFile, JSON.stringify(reply, null, 1));
   console.log(`round ${next.round}: ${src} (round ${spec.round || 1} kept as ${relative(process.cwd(), keep)}); reply skeleton ${relative(process.cwd(), replyFile)}`);
   for (const c of next.changes) console.log('changed: ' + c);
-  for (const t of todo) console.log('to do: ' + t);
-  console.log(`Then: change the options, answer each note in ${relative(process.cwd(), replyFile)} ("done: …", "won't do: …", or a question; add "decision"), and build: the page shows them as a checklist and keeps a decision log.`);
+  for (const t of todo) if (!fb.text || !(reply.replies[t.split(' ')[0]] || / like on "/.test(t))) console.log('to do: ' + t);
+  console.log(`Then: ${fb.text ? 'change the text (review.mjs apply writes their edits in)' : 'change the options'}, answer each note in ${relative(process.cwd(), replyFile)} ("done: …", "won't do: …", or a question; add "decision"), and build: the page shows them as a checklist and keeps a decision log.`);
 } else if (ran(import.meta.url) && process.argv[2] === 'split') {
   // node tools/review.mjs split <session.json> [folder]: each page's feedback file, as if sent from that page
   const [src, dir] = process.argv.slice(3);
@@ -870,7 +890,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   if (!existsSync(src)) { console.error(`error: no file ${src}`); process.exit(1); }
   let spec;
   try { spec = expandSweep(slashed(readJson(src), dirname(resolve(src)))); } catch (e) { console.error('error: ' + src + ' is not valid JSON: ' + e.message); process.exit(1); }
-  if (!spec || typeof spec !== 'object' || (spec.options !== undefined && !Array.isArray(spec.options))) { console.error(`error: ${src} is not a review.json${spec?.options ? ': it looks like the feedback on one' : ''}`); process.exit(1); }
+  if (!spec || typeof spec !== 'object' || (spec.options !== undefined && !Array.isArray(spec.options) && !spec.text)) { console.error(`error: ${src} is not a review.json${spec?.options ? ': it looks like the feedback on one' : ''}`); process.exit(1); }
   if (spec.sweepError) { console.log('error: ' + spec.sweepError); process.exit(1); }
   if (spec.format != null) {
     const f = parseFormat(spec.format);
@@ -878,7 +898,7 @@ if (ran(import.meta.url) && process.argv.includes('--help')) {
   }
   const prevFile = spec.round > 1 && histFile(src, spec.round - 1);
   if (prevFile && existsSync(prevFile)) try { spec = withHistory(spec, expandSweep(readJson(prevFile))); } catch (e) { console.log(`warn: ${prevFile}: ${e.message}`); }
-  try { spec = withModels(spec, src); } catch (e) { console.log('error: ' + e.message); process.exit(1); }
+  try { spec = withModels(spec, src, { save: true }); } catch (e) { console.log('error: ' + e.message); process.exit(1); }
   spec = withRounds(withOthers(spec, src), src);
   const { errors, warns, info } = check(specToHtml(spec, 'review-kit.js')), lost = lostFiles(spec, dirname(resolve(src)));
   if (lost.outside.length) errors.push(`${lost.outside.slice(0, 5).join(', ')}: files have to be in the folder of ${basename(src)} or below it. Copy them there, or put ${basename(src)} in the folder above them`);

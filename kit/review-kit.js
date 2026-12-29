@@ -5091,6 +5091,7 @@ function textDecos(f) {
     for (const m of textMarks(f)) if (markShown(m)) add(m, '', m.private ? '·' : markNo(m));
     if (S.showOthers && !blinded()) for (const r of others) r.marks.forEach((m, i) => { if (m.passage?.file === f.file && markShown(m, r.name)) add(m, r.name, i + 1); });
   }
+  if (TX.spot?.f === f.id) out.push({ a: TX.spot.a, b: TX.spot.b, cls: 'rk-tflash rk-tnow' });
   const now = TX.ed ? TX.ed.at : TX.sel;
   if (now && (TX.ed || TX.sel.unit != null)) out.push({ a: now.a, b: now.b, cls: 'rk-tnow' });
   return out;
@@ -5121,8 +5122,9 @@ function renderText() {
 const plainOf = (n) => (n.kids ? n.kids.map(plainOf).join('') : n.text).trim();
 function textBar(box, f, many, toc) {
   const d = textDiffOf(f), n = d ? [d.adds.length, d.cuts.length] : null, edits = textMarks(f).filter(isEdit).length;
+  $('.rk-tbar', box).classList.toggle('rk-many', many); // on a phone the row of files says the name already
   $('.rk-tbar', box).innerHTML = `${toc ? `<button class="rk-icon" data-ttoc aria-pressed="${!!TX.toc}" title="Contents: the headings of this file" aria-label="Contents">${ico('toc')}</button>` : ''}<b title="${esc(f.file)}">${esc(many ? f.file : f.file.split('/').pop())}</b>
-    ${d ? `<button class="rk-chip rk-tdiff" data-tdiff aria-pressed="${TX.diff}" title="Show what is new and what is gone since round ${prevRound()}">Changed since round ${prevRound()} <ins>+${n[0]}</ins> <del>−${n[1]}</del></button>${TX.diff ? `<button class="rk-icon" data-tgochange="-1" title="The change before (Shift + N)" aria-label="The change before">${ico('up')}</button><button class="rk-icon" data-tgochange="1" title="The next change (N)" aria-label="The next change">${ico('down')}</button>` : ''}` : f.was != null ? `<small>Same as round ${prevRound()}</small>` : ''}
+    ${d ? `<button class="rk-chip rk-tdiff" data-tdiff aria-pressed="${TX.diff}" title="Show what is new and what is gone since round ${prevRound()}">Changed<span class="rk-wide"> since round ${prevRound()}</span> <ins>+${n[0]}</ins> <del>−${n[1]}</del></button>${TX.diff ? `<button class="rk-icon" data-tgochange="-1" title="The change before (Shift + N)" aria-label="The change before">${ico('up')}</button><button class="rk-icon" data-tgochange="1" title="The next change (N)" aria-label="The next change">${ico('down')}</button>` : ''}` : f.was != null ? `<small>Same as round ${prevRound()}</small>` : ''}
     ${edits ? `<div class="rk-seg" role="group" aria-label="View"><button data-tresult="" aria-pressed="${!TX.result}" title="The text with your marks on it">Marks</button><button data-tresult="1" aria-pressed="${TX.result}" title="The text as it reads with your edits written in (V)">With my edits</button></div>` : ''}`;
 }
 function textDraw() { // only the blocks that look different are touched, so a long file stays quick
@@ -5358,6 +5360,15 @@ function textGo(who, m) { // from the list, a link or a colleague's note
   if (narrow() && els.root.dataset.sheet !== 'peek') setSheet('peek');
   TX.flash = k; renderText(); inText($(`.rk-doc [data-tn="${cssEsc(k)}"]`, els.stages) || $(`.rk-doc [data-t="${cssEsc(k)}"]`, els.stages));
   clearTimeout(textGo.t); textGo.t = setTimeout(() => { TX.flash = ''; textDraw(); }, 2500);
+}
+function textLast(x) { // where a note of the round before was, as the text is now
+  const p = cleanPassage(x.passage), f = p && cfg.text.files.find((y) => y.file === p.file);
+  if (!f) return;
+  const at = findPassage(f.body, p, x.kind);
+  TX.result = false; if (f.id !== S.screen) goScreen(f.id);
+  TX.spot = at ? { f: f.id, a: at.from, b: at.to } : null; renderText();
+  if (at && at.to > at.from) inText($('.rk-doc .rk-tflash', els.stages)); else textTo(at ? lineAt(f.body, at.from) : p.line[0]);
+  clearTimeout(textLast.t); textLast.t = setTimeout(() => { TX.spot = null; textDraw(); }, 4000);
 }
 function textChange(d) { // to the next place that changed since the last round
   const l = $$('.rk-doc :is(.rk-tadd,.rk-tcut)', els.stages), s = $('.rk-tscroll', els.stages); if (!l.length) return;
@@ -9160,7 +9171,9 @@ const lastItems = () => (cfg.lastRound && Array.isArray(cfg.lastRound.items) ? c
 const lastStatus = (x) => (STATUS[x.status] ? x.status : x.reply ? 'answered' : 'open');
 // A note from last round in the words this page uses for marks: "Change · Trail, on bar", with what was written on top.
 const LAST_RE = /^(like|dislike|change|idea)?\s*(?:pin|stroke|loop around|circle|cross out|arrow|note on a stretch|box around|text written on|mark|pen|loop|cross|span|box|text|words|measurement)?\b\s*(.*)$/;
+const keptText = (x) => x.kind === 'comment' && / L\d+(?:-\d+)? like on "/.test(x.what || '');
 function lastWords(x) {
+  if (cfg.text && x.passage) { const p = cleanPassage(x.passage), says = p && passageSays({ kind: x.kind, passage: p }); if (p) return { said: x.said ? `“${x.said}”` : '', about: `${upper(lineWords(p.line))}${cfg.text.files.length > 1 ? ` of ${p.file}` : ''}: ${says}`, keep: keptText(x) }; }
   const [, mean, rest] = LAST_RE.exec(String(x.what || '')) || [], kind = MARK_COLORS.find((m) => m.word === mean)?.name || (x.what === 'note' ? 'Note' : ''), where = String(x.what === 'note' ? '' : rest || '').replace(/ ?@([\d.]+(?:-[\d.]+)?)s/g, ', at $1 s').trim().replace(/^, /, '');
   const place = [x.label && x.label !== 'Overall' ? x.label : '', where].filter(Boolean).join(', ');
   return { said: x.said ? `“${x.said}”` : '', about: x.option || x.label !== 'Overall' ? [kind, place].filter(Boolean).join(' · ') : 'Overall', keep: mean === 'like' };
@@ -9169,7 +9182,7 @@ function lastWords(x) {
 const verdictWords = (x) => (lastStatus(x) !== 'done' ? ['Agreed', 'Not yet', 'This answer settles it', 'Not settled: say what is missing'] : lastWords(x).keep
   ? ['Still good', 'Not any more', 'It is still as you liked it', 'It changed for the worse: say what'] : ['Fixed', 'Still wrong', 'Fixed: it looks right in this round', 'Still wrong in this round: say what is left']);
 const whyWords = (x) => (lastWords(x).keep ? 'What is not as good?' : lastStatus(x) === 'done' ? 'What is still wrong?' : 'What is still not right?');
-const lastOpen = () => lastItems().filter((x) => { const v = S.verdicts[x.key]; return v?.ok == null && !v?.text; }); // what you haven't said anything about
+const lastOpen = () => lastItems().filter((x) => { const v = S.verdicts[x.key]; return v?.ok == null && !v?.text && !writtenIn(x); }); // what you haven't said anything about
 function lastRoundSection() {
   const items = lastItems();
   if (!items.length || blinded()) return '';
@@ -9179,12 +9192,16 @@ function lastRoundSection() {
   let h = `<div class="rk-sec rk-last rk-plain"><h4>Your notes from round ${esc(r)}<small>${left ? `${left} to settle` : `${ico('tick')}all answered`}</small></h4>
     <p class="rk-hint">${byPerson() ? esc(upper(toWhom())) + ' answered' : 'Your agent closed'} ${closed} of ${items.length}: ${Object.keys(STATUS).filter((s) => n(s)).map((s) => `${n(s)} ${STATUS[s][0].toLowerCase()}`).join(', ')}.</p>
     <div class="rk-lastdo">${fixes.length ? `<button class="rk-btn${seen < fixes.length ? ' rk-tinted' : ''} rk-retestbtn" data-act="retest" title="Go to each fix where you made the note, in this round's build, and say whether it is fixed (Y) or still wrong (N)">${ico('look')}${seen >= fixes.length ? 'Retest again' : `Retest ${fixes.length === 1 ? 'the fix' : `the ${fixes.length} fixes`}${seen ? `: ${seen} done` : ''}`}</button>` : ''}
-    <label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show on picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label></div><ol class="rk-lastlist">`;
+    ${cfg.text ? '' : `<label class="rk-row rk-showlast" title="Show last round's marks on the picture"><span>Show on picture</span><input type="checkbox" data-showlast ${S.showLast ? 'checked' : ''}></label>`}</div><ol class="rk-lastlist">`;
   const now = S.retest && S.retest.keys[S.retest.i];
   for (const x of [...items].sort((a, b) => (lastStatus(b) === 'question') - (lastStatus(a) === 'question'))) { // what waits for you comes first
     const st = lastStatus(x), [word, c, g] = STATUS[st], v = S.verdicts[x.key] || {}, L = lastWords(x), [yes, no, yesT, noT] = verdictWords(x);
     const ask = (st === 'question' && v.ok !== true) || v.ok === false, answer = st === 'question' && v.ok !== false;
     const chip = (k, on, w, t) => `<button class="rk-chip" data-verdict="${esc(x.key)}" data-v="${k}" aria-pressed="${on}" title="${esc(t)}">${w}</button>`;
+    if (v.ok == null && now !== x.key && writtenIn(x)) {
+      h += `<li data-st="${st}" class="rk-settled"><i class="rk-st" style="--c:${c}" title="${esc(word)}">${g}</i><p title="${esc([L.about, x.reply].filter(Boolean).join('. '))}">${esc(L.keep ? L.about : passageSays({ kind: x.kind, passage: cleanPassage(x.passage) }))}</p><button class="rk-link" data-retestone="${esc(x.key)}" title="Where it is in the text now">Go there</button></li>`;
+      continue;
+    }
     if (v.ok === true && now !== x.key) { // settled: one line, and pressing its answer again opens it
       h += `<li data-st="${st}" class="rk-settled"><i class="rk-st" style="--c:${c}" title="${esc(word)}">${g}</i><p title="${esc([L.about, x.reply && `${word}: ${x.reply}`].filter(Boolean).join('. '))}">${esc(L.said || L.about)}</p>${chip('ok', true, yes, `${yes}${v.seen ? ', and you retested it' : ''}. Press to change your mind`)}</li>`;
       continue;
@@ -9381,8 +9398,11 @@ function acceptEnd(done) {
 const reviewedOf = (o) => (o?.mine && o.reviewed && Array.isArray(o.reviewed.keys) ? o.reviewed : null);
 /* Retest: last round's fixes one at a time, in this round's build. Each one brings its option into focus, goes to the
    moment it was made at (or loops its stretch), rings the spot on the picture, and asks: fixed, or still wrong? */
-const retestItems = () => lastItems().filter((x) => lastStatus(x) === 'done');
+// An edit of theirs that is in the text now, word for word, has nothing left to look at.
+const writtenIn = (x) => { const p = cfg.text && lastStatus(x) === 'done' && cleanPassage(x.passage), f = p && cfg.text.files.find((y) => y.file === p.file), at = f && findPassage(f.body, p, x.kind); return !!at && (isEdit(x) ? !!at.done : keptText(x) && f.body.slice(at.from, at.to) === p.quote); };
+const retestItems = () => lastItems().filter((x) => lastStatus(x) === 'done' && !writtenIn(x));
 function goToNote(x) {
+  if (cfg.text) return textLast(x);
   if (x.option && opt(x.option)) { S.cur = x.option; if (S.view !== 'single') S.view = 'single'; }
   if (x.screen && S.screens.includes?.(x.screen)) S.screen = x.screen;
   if (x.width) setWidth(x.width, { quiet: true });
@@ -9686,7 +9706,7 @@ function revisionPanel(o) {
     if (f?.rating) h += ' <span>' + esc(f.rating) + ' / 5</span>';
     h += line(f?.note || (!d && x.summary));
     for (const [i, m] of marks.entries()) {
-      h += '<button class="rk-link" data-saved-mark="' + esc(m.id) + '">Mark ' + (i + 1) + ' · ' + esc(m.label || m.kind) + '</button>' + media(m);
+      h += '<button class="rk-link" data-saved-mark="' + esc(m.id) + '">Mark ' + (i + 1) + ' · ' + esc(m.passage ? [passageSays(m), m.label].filter(Boolean).join(': ') : m.label || m.kind) + '</button>' + media(m);
     }
     h += '</section>';
   }
@@ -9710,7 +9730,7 @@ function revisionPanel(o) {
 // cfg.history = [{ round, date, pick, pickLabel, stars, overall, reviewers, message, decision, changes }]
 const historyList = () => (Array.isArray(cfg.history) ? cfg.history.filter((x) => x && x.round != null) : []);
 const logDate = (t) => { const d = new Date(String(t)); return Number.isNaN(+d) ? String(t).slice(0, 10) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
-const keyWords = (k) => { const [o, n] = String(k).split('#'); return n == null ? (k === 'overall' ? 'the overall note' : k) : n === 'note' ? `the note on ${upper(o)}` : n === 'timing' ? `the timing of ${upper(o)}` : `mark ${upper(o)}${n}`; }; // a note's reference, the way people say it: "mark A2"
+const keyWords = (k) => { const [o, n] = String(k).split('#'); return n == null ? (k === 'overall' ? 'the overall note' : k) : n === 'note' ? `the note on ${upper(o)}` : n === 'timing' ? `the timing of ${upper(o)}` : cfg.text ? `mark ${n}` : `mark ${upper(o)}${n}`; }; // a note's reference, the way people say it: "mark A2"
 function historyPanel() {
   const list = historyList(), done = [...list].reverse(), chg = (a) => `<ul class="rk-changes">${a.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
   const madeIn = (r) => { const x = list.find((y) => +y.round === r - 1)?.changes; return Array.isArray(x) ? x : []; }; // what a round changed is written down with the round before it
@@ -13383,12 +13403,12 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-doc p,.rk-doc ul,.rk-doc ol,.rk-doc blockquote,.rk-doc pre,.rk-mtable{margin:0 0 14px}.rk-doc p.rk-mtight{margin:0}.rk-doc :is(ul,ol) :is(ul,ol){margin:0}.rk-doc :is(ul,ol){padding-left:26px}.rk-doc li{margin:3px 0}
 .rk-doc .rk-mh{margin:26px 0 10px;line-height:1.25;font-weight:680;letter-spacing:-.01em}.rk-doc>div:first-child .rk-mh{margin-top:0}.rk-doc h1{font-size:28px}.rk-doc h2{font-size:22px}.rk-doc h3{font-size:18px}.rk-doc :is(h4,h5,h6){font-size:16px}
 .rk-doc blockquote{padding:2px 0 2px 16px;border-left:3px solid var(--rk-line);color:color-mix(in srgb,var(--rk-ink) 80%,transparent)}.rk-doc blockquote>:last-child{margin-bottom:0}
-.rk-doc code{font:.88em/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--rk-soft);border-radius:5px;padding:.12em .36em}.rk-mpre{position:static;background:var(--rk-soft);border-radius:9px;padding:12px 14px;overflow:auto;line-height:1.55}.rk-mpre code{background:none;padding:0;font-size:13.5px}.rk-m-html code,.rk-m-front code{color:var(--rk-mute)}.rk-m-plain{background:none;padding:0;white-space:pre-wrap;overflow-wrap:anywhere}.rk-m-plain code{font-size:14px}
+.rk-doc code{font:.88em/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--rk-soft);border-radius:5px;padding:.12em .36em}.rk-mpre{position:static;background:var(--rk-soft);border-radius:9px;padding:12px 14px;overflow:auto;line-height:1.55}.rk-mpre code{background:none;padding:0;font-size:13.5px;line-height:21px}.rk-m-html code,.rk-m-front code{color:var(--rk-mute)}.rk-m-plain{background:none;padding:0;white-space:pre-wrap;overflow-wrap:anywhere}.rk-m-plain code{font-size:14px}
 .rk-doc a{color:var(--rk-acc-t);text-underline-offset:2px;cursor:pointer}.rk-mrel:not([data-anchor],[data-tfile]){cursor:text!important;text-decoration:underline dotted}
 .rk-mtable{overflow:auto}.rk-mtable table{border-collapse:collapse;font-size:15px;line-height:1.45}.rk-mtable :is(th,td){border:1px solid var(--rk-line);padding:6px 11px;text-align:start;vertical-align:top}.rk-mtable th{background:var(--rk-soft);font-weight:600}
 .rk-mhr{display:block;height:2px;background:var(--rk-line);margin:22px 0}.rk-mtodo{list-style:none}.rk-mtodo>.rk-mtask{float:left;margin-left:-24px;color:var(--rk-mute)}.rk-mtag{color:var(--rk-mute);font-size:.88em}.rk-doc img{max-width:100%;border-radius:8px;vertical-align:middle}.rk-mimg{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px dashed var(--rk-line);border-radius:8px;color:var(--rk-mute);font-size:14px}
 /* the number of the line in the file; the positioned box is .rk-doc, so they stand in one row whatever they are in */
-.rk-doc [data-l]::before{content:attr(data-l);position:absolute;left:0;width:44px;text-align:right;font:400 11.5px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:0;color:color-mix(in srgb,var(--rk-mute) 75%,transparent);margin-top:.55em;pointer-events:none;user-select:none}.rk-doc .rk-mcl::before{margin-top:.3em}.rk-doc tr[data-l]::before{margin-top:12px}.rk-doc h1[data-l]::before{margin-top:12px}.rk-doc h2[data-l]::before{margin-top:9px}
+.rk-doc [data-l]::before{content:attr(data-l);position:absolute;left:0;width:44px;text-align:right;font:400 11.5px/26.4px ui-monospace,Menlo,Consolas,monospace;letter-spacing:0;color:color-mix(in srgb,var(--rk-mute) 75%,transparent);pointer-events:none;user-select:none}.rk-doc .rk-mcl::before{line-height:21px}.rk-doc tr[data-l]::before{line-height:21.75px;margin-top:7px}.rk-doc h1[data-l]::before{line-height:35px}.rk-doc h2[data-l]::before{line-height:27.5px}.rk-doc h3[data-l]::before{line-height:22.5px}.rk-doc :is(h4,h5,h6)[data-l]::before{line-height:20px}
 .rk-doc [data-here]{border-radius:6px;box-shadow:0 0 0 3px var(--rk-tint);background:var(--rk-tint)}.rk-doc [data-here]::before{color:var(--rk-acc-t);font-weight:700}
 .rk-doc ::selection{background:color-mix(in srgb,var(--rk-acc) 30%,transparent)}
 .rk-tnote{background:color-mix(in srgb,var(--c) 20%,transparent);box-shadow:inset 0 -2px var(--c);cursor:pointer}.rk-tins{box-shadow:inset 0 -1px color-mix(in srgb,var(--c) 70%,transparent);cursor:pointer}
@@ -13406,7 +13426,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-tmeans{display:flex;gap:4px}.rk-tmeans button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;border:1px solid var(--rk-line);border-radius:8px;background:none;font-size:13px;cursor:pointer}.rk-tmeans i{width:12px;height:12px;border-radius:50%;background:var(--c)}.rk-tmeans [aria-checked=true]{background:color-mix(in srgb,var(--c) 18%,transparent);border-color:var(--c);font-weight:600}
 .rk-pwords{font-size:13px;line-height:1.45}.rk-pwords .rk-pq{display:block;color:var(--rk-mute)}.rk-pwords .rk-wfrom{color:color-mix(in srgb,#e5382e 70%,var(--rk-ink))}.rk-marklist .rk-pwords .rk-wto{color:light-dark(#14692c,#7ee29a)}.rk-result{user-select:text}
 @media (max-width:760px){.rk-text{border-top:0}.rk-tbar{gap:6px;padding:3px 8px;overflow-x:auto;scrollbar-width:none}.rk-tbar>b{flex:none;max-width:38vw}.rk-tbar .rk-seg button{white-space:nowrap}.rk-tbar .rk-icon{width:40px;height:40px}.rk-tdiff{min-height:38px;white-space:nowrap}
-  .rk-doc{padding:14px 14px 40vh 34px}.rk-doc [data-l]::before{width:26px;font-size:10px}.rk-doc h1{font-size:24px}.rk-doc h2{font-size:20px}
+  .rk-doc{padding:14px 14px 40vh 34px}.rk-doc [data-l]::before{width:26px;font-size:10px}.rk-doc h1{font-size:24px}.rk-doc h2{font-size:20px}.rk-doc h1[data-l]::before{line-height:30px}.rk-doc h2[data-l]::before{line-height:25px}.rk-tbar.rk-many>b,.rk-tdiff .rk-wide{display:none}
   .rk-tscroll{display:block}.rk-toc{position:static;width:auto;max-height:none;padding:12px 8px;border-bottom:1px solid var(--rk-line)}.rk-toc button{min-height:40px}
   .rk-tsel.rk-dock{left:8px!important;right:8px;bottom:8px;transform:none}.rk-tsel button{flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;min-height:50px;padding:0 2px;font-size:11.5px}
   .rk-tpop{left:8px!important;right:8px;top:auto!important;bottom:calc(max(var(--rk-kb,0px),var(--rk-bar)) + 8px);width:auto}.rk-tpop .rk-btns small{display:none}.rk-tpop .rk-btns .rk-primary{margin-left:auto}.rk-tpop .rk-btn{min-height:42px}.rk-tmeans button{min-height:42px;flex-direction:column;gap:3px;font-size:12px}}

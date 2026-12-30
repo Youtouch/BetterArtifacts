@@ -31,6 +31,7 @@ test('a text: found in the project, marked, and the edits written back letter fo
   await e.until(() => /From the project/.test(e.bar), 'the text as a review');
   assert.deepEqual(e.pageErrors, []);
   assert.match(e.d.querySelector('.rk-doc').textContent, /The dash goes four metres/);
+  assert.equal(e.d.querySelector('.rk-transport').hidden, true, 'nothing to play in a text');
   assert.equal(e.d.querySelector('[data-ue="settings"]'), null);
   e.click('[data-ue="apply"]');
   await e.until(() => e.said.some((m) => /There is no edit to write yet/.test(m.text)), 'that there is nothing to write');

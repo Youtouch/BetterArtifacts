@@ -12,6 +12,7 @@
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const two = (n) => String(n).padStart(3, '0');
 
+  if (!FLAT && FRAMES === 1) document.documentElement.classList.add('ue-still'); // a level, a screen that doesn't move: nothing to play
   const tell = (kind, more) => { if (LIVE) window.RKLink.tell(kind, more); };
 
   /* ---------- what the page is on ---------- */
@@ -47,7 +48,8 @@
     return im;
   }
 
-  window.ReviewKit.mount('unreal', (host, tokens, ctx) => {
+  // what is no stage of Unreal's is drawn by the page itself, and the kit shows a play bar as soon as something is mounted
+  if (!FLAT) window.ReviewKit.mount('unreal', (host, tokens, ctx) => {
     const cam = host.dataset.cam, cv = el('canvas'), tag = el('span', 'ue-tag'), g = cv.getContext && cv.getContext('2d');
     host.append(cv, tag);
     const v = { opt: ctx.option, tokens, vals: valuesKey(tokens), ctx, host, cam };

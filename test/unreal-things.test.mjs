@@ -167,6 +167,7 @@ test('nothing selected: the level that is open, from its cameras, with the view 
   const e = new Editor('level');
   await open(e, 'Level', 'unreal.CameraActor(unreal.EDITOR, "Vista"); unreal.CameraActor(unreal.EDITOR, "Gate")');
   assert.match(e.d.body.textContent, /Does this level read well/);
+  assert.ok(e.d.documentElement.classList.contains('ue-still'), 'no play bar for what stands still');
   assert.deepEqual(await e.py('s = W.session.setup; out = [s["source"], s["frames"], [c["name"] for c in s["cameras"]], len(unreal.EDITOR.actors)]'), ['level', 1, ['Gate', 'Vista'], 3], 'nothing is put in it but the eye');
   const cams = await e.py('out = [c["id"] for c in W.session.setup["cameras"]]');
   assert.equal((await e.until(() => e.shows(cams[0]), 'its first camera')).world, 'Level');

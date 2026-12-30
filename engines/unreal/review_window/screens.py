@@ -21,8 +21,8 @@ from .things import KINDS, Thing
 
 FAR = (0.0, 0.0, -500000.0)  # five kilometres down, where no level is
 BEHIND = {"dark": (0.012, 0.014, 0.02), "gray": (0.216, 0.216, 0.216), "light": (0.8, 0.8, 0.8)}
-SIZES = (("full-hd", "Full HD", 1920, 1080, True), ("ultrawide", "Ultrawide", 3440, 1440, True), ("handheld", "Handheld", 1280, 800, True),
-         ("tablet", "Tablet", 2048, 1536, False), ("phone", "Phone", 2400, 1080, False), ("old", "Old 4:3", 1024, 768, False))
+SIZES = (("Full-HD", "Full HD", 1920, 1080, True), ("ultrawide", "Ultrawide", 3440, 1440, True), ("handheld", "Handheld", 1280, 800, True),
+         ("tablet", "Tablet", 2048, 1536, False), ("phone", "Phone", 2400, 1080, False), ("Old-4-3", "Old 4:3", 1024, 768, False))
 READY = 3                # turns of the editor between asking for a drawing and having it
 AGAIN = 1.0              # seconds after which it is made anew, in case someone changed it in the designer
 MOST_SHOWN = 24          # values that are ready to change; the others wait under Set up
@@ -154,7 +154,8 @@ class Screen(Thing):
         """{ name: animation } as the designer lists them."""
         found = {}
         for a in unreal.ObjectIterator(unreal.WidgetAnimation):
-            if quiet(a.get_outer) == self.cls:
+            path = a.get_path_name()  # /Game/UI/WBP_HUD.WBP_HUD_C:Intro_INST is the one that plays, WBP_HUD:Intro the one its designer edits
+            if path.startswith(self.path + ".") and path.split(":")[0].endswith("_C"):
                 found[re.sub(r"_INST$", "", a.get_name())] = a
         return found
 
@@ -251,7 +252,7 @@ class Screen(Thing):
             return
         new = self.native(name, kind, value, now)
         if p[1] == "Color" and _is(widget, ("TextBlock",)):
-            new = unreal.SlateColor(new)
+            new = unreal.SlateColor(specified_color=new)
         getattr(widget, p[4])(new)
 
     def draw(self, size, file):
@@ -328,7 +329,7 @@ class Screen(Thing):
         if isinstance(now, unreal.Text) and not quiet(unreal.TextLibrary.text_is_culture_invariant, now):
             return False
         new = self.native(name, kind, value, _color(now))
-        holder.set_editor_property(prop, unreal.SlateColor(new) if _color(now) is not now else new)
+        holder.set_editor_property(prop, unreal.SlateColor(specified_color=new) if _color(now) is not now else new)
         got, want = _color(holder.get_editor_property(prop)), new
         return rk._hex(got) == rk._hex(want) if kind == "color" else abs(got - want) < 1e-4 * max(1.0, abs(want)) if kind == "float" else got == want
 

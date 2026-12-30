@@ -203,6 +203,7 @@
     statusEl = bar.querySelector('.ue-status');
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
+    if (SCREEN || U.source === 'sound') document.documentElement.classList.add('ue-look'); // nothing of it is in the viewport: this page has to show it large
     document.addEventListener('click', (e) => { // the window is small: who opens the values has found the way around, and gets the room
       const tab = e.target.closest && e.target.closest('[data-panel]');
       if (tab) document.documentElement.classList.toggle('ue-values', tab.dataset.panel === 'tweak');
@@ -337,7 +338,7 @@
     };
     (m.cameras || []).forEach(addCam); (m.values || []).forEach(addVal);
     q('.ue-addval').onclick = () => addVal({}).children[1].focus();
-    q('.ue-addcam').onclick = () => { if (sizes) { addCam({ id: 'size-' + (cams.children.length + 1), name: '', from: 'width x height' }); const r = cams.lastChild.children[1]; r.placeholder = '2560 x 1440'; r.focus(); return; } addCam({ id: 'view-' + (cams.children.length + 1), name: 'View ' + (cams.children.length + 1), viewport: true, from: 'where the viewport is now' }); };
+    q('.ue-addcam').onclick = () => { if (sizes) { addCam({ name: '', from: 'width x height' }); const r = cams.lastChild.children[1]; r.placeholder = '2560 x 1440'; r.focus(); return; } addCam({ name: 'View ' + (cams.children.length + 1), viewport: true, from: 'where the viewport is now' }); };
     q('.ue-cancel').onclick = close;
     form.onsubmit = (e) => {
       e.preventDefault();

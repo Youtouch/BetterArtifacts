@@ -110,7 +110,7 @@
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
   const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
-  const openAlone = (source) => { show(source, dress(pageOf(source), about())); };
+  const openAlone = (source) => { if (source === 'sound' || source === 'screen') idle(); show(source, dress(pageOf(source), about())); };
   const gamePage = () => P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame() {
     const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
@@ -201,7 +201,7 @@
     },
     record: (m) => { const wav = RKScreens.sound(m.values); say({ is: 'heard', key: m.key, name: 'values-' + (++takes), data: RKScreens.url(wav) }); if (room) for (const l of room.web.values()) l.sendFile('heard:' + m.key, wav); },
     hello: () => {
-      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal, as its designer shows it' : 'Live in the viewport'}. Nothing in your project has changed` });
+      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : 'Live in the viewport'}. Nothing in your project has changed` });
       if (room?.hosting) { room.up.clear(); post({ k: 'again' }); } else if (room?.host) greet();
       people();
     },

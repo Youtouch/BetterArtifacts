@@ -59,7 +59,7 @@ both.update(name="MI_PaintedMetal and MI_PaintedMetal_B", review="mi-painted-met
 s = setups["screen"] = S.new_setup("screen", "/Game/UI/WBP_CombatHUD", "WBP_CombatHUD")
 s.update(frames=45, fps=60, about="9 parts, 2 animations", animations=["BossIntro", "TakeDamage"], cameras=[
     dict(cam(id_, name, "%d \u00d7 %d%s" % (w, h, more)), screen=[w, h], laid=laid) for id_, name, w, h, more, laid in (
-        ("full-hd", "Full HD", 1920, 1080, "", [1920, 1080]), ("ultrawide", "Ultrawide", 3440, 1440, ", interface at 133%", [2578, 1079]), ("handheld", "Handheld", 1280, 800, ", interface at 74%", [1729, 1081]))])
+        ("Full-HD", "Full HD", 1920, 1080, "", [1920, 1080]), ("ultrawide", "Ultrawide", 3440, 1440, ", interface at 133%", [2578, 1079]), ("handheld", "Handheld", 1280, 800, ", interface at 74%", [1729, 1081]))])
 s["values"] = [S.clean_value(v) for v in (
     {"name": "Screen.Ammo", "kind": "int", "value": 24, "min": 0, "max": 40}, {"name": "Screen.BossName.Text", "kind": "text", "value": "THE WARDEN"},
     {"name": "Screen.Objective.Text", "kind": "text", "value": "Hold the yard until the crane arrives"}, {"name": "Screen.BossHealth.Percent", "kind": "float", "value": 0.82, "min": 0, "max": 1},

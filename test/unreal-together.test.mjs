@@ -142,7 +142,7 @@ test('a screen together: a colleague without it sees the size and the values tha
   await a.py('S["selected_assets"] = [unreal.WidgetBlueprint("/Game/UI/WBP_HUD", [unreal.TextBlock(None, "Title", text=unreal.Text("Wave 3"))], {}, {"Hit": 0.1})]; review_window.open_window()');
   await a.until(() => /WBP_HUD/.test(a.d.getElementById('sel-name')?.textContent), 'the screen on the first page');
   a.click('#sel');
-  await a.until(() => a.d.getElementById('rk-config') && a.shows('full-hd'), 'the screen');
+  await a.until(() => a.d.getElementById('rk-config') && a.shows('Full-HD'), 'the screen');
   await invite(a, 'Alex');
   let there = false; b.open(a.link.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
   await a.until(() => there, 'the door'); b.join('Kim');

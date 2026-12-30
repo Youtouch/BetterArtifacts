@@ -330,10 +330,14 @@ def level_cameras(most=8):
     out = []
     for a in subsystem("EditorActorSubsystem").get_all_level_actors():
         if isinstance(a, unreal.CameraActor) and not str(a.get_actor_label()).startswith("Review: "):
-            out.append({"id": a.get_name(), "name": str(a.get_actor_label())[:24], "actor": a.get_path_name(), "from": "camera in the level"})
-    out.sort(key=lambda c: c["name"].lower())
+            out.append({"id": S.slug(a.get_actor_label(), 24), "name": str(a.get_actor_label())[:24], "actor": a.get_path_name(), "from": "camera in the level"})
+    out.sort(key=lambda c: (c["name"].lower(), c["actor"]))
+    used = set()
     for i, c in enumerate(out):
-        c["on"] = i < most
+        base, n, c["on"] = c["id"], 2, i < most
+        while c["id"] in used or c["id"] == "all":
+            c["id"], n = "%s-%d" % (base, n), n + 1
+        used.add(c["id"])
     return out
 
 

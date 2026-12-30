@@ -94,7 +94,7 @@ try {
   await step('an interface screen on two sizes, with another text, and its animation', async () => {
     await opened('screen', 'WBP_CombatHUD');
     const wide = (d, w, [cam, px]) => { const c = [...d.querySelectorAll(`.ue-cam[data-cam="${cam}"]`)].find((x) => x.offsetParent); return !!c && !c.classList.contains('ue-old') && c.querySelector('canvas').width === px; };
-    await until(wide, 'the screen', ['full-hd', 1920]); await wait(400); await shot('screen');
+    await until(wide, 'the screen', ['Full-HD', 1920]); await wait(400); await shot('screen');
     await click('[data-screenpick="handheld"]'); await until(wide, 'the screen on a handheld', ['handheld', 1729]);
     await click('[data-panel="tweak"]'); await set('objective-text', 'Den Hof halten, bis der Kran eintrifft und alle an Bord sind'); await wait(700); await until(wide, 'the longer text', ['handheld', 1729]); await wait(400); await shot('screen-text');
     await click('[data-screenpick="all"]'); await wait(1200); await shot('screen-all'); await click('[data-screenpick="ultrawide"]');

@@ -24,7 +24,7 @@ const RKScreens = (() => {
     g.font = '500 26px system-ui,"Segoe UI",sans-serif'; const goal = String(t['objective-text'] ?? ''), wide = Math.max(250, g.measureText(goal).width + 56);
     plate(48, 48, wide, 96); text('OBJECTIVE', 76, 84, 18, 700, '#ffb454', 'left', 3); text(goal, 76, 122, 26, 500, '#eef3fb');
     // the boss, on top: drops in, then its bar fills
-    const drop = ease(boss / 0.35), fill = ease((boss - 0.3) / 0.4), bw = 720, by = 60 - (1 - drop) * 170;
+    const drop = ease(boss / 0.35), fill = ease((boss - 0.3) / 0.4), bw = 600, by = 60 - (1 - drop) * 170;
     if (drop > 0) {
       g.globalAlpha = clamp(drop * 1.2); plate(cx - bw / 2 - 28, by, bw + 56, 104, 9);
       text(String(t['boss-name-text'] ?? ''), cx, by + 46, 34, 800, '#fff', 'center', 6 + (1 - drop) * 26); bar(cx - bw / 2, by + 66, bw, 16, (t['boss-health-percent'] ?? 0.82) * fill, t['boss-health-fill-color'] || '#d8432f'); g.globalAlpha = 1;

@@ -453,7 +453,7 @@ class Session:
 
     def on_hello(self, m):
         self.beat = 0.0
-        text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Drawn by Unreal, as its designer shows it" if self.setup["source"] == "screen" and not self.remote else "Pictures from %s's Unreal" % self.host if self.remote else "Live in the viewport"
+        text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Drawn by Unreal" if self.setup["source"] == "screen" and not self.remote else "Pictures from %s's Unreal" % self.host if self.remote else "Live in the viewport"
         self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
         LIVE.page_up(self)
         self.live_people()

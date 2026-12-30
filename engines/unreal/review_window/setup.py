@@ -179,10 +179,10 @@ def clean_setup(s, changes, read):
             v["kind"], v["value"] = got
         values.append(clean_value(v))
     out["values"] = values
-    cams, ids = [], set()
+    cams, ids, was = [], set(), {c["id"] for c in s["cameras"]}
     for c in changes.get("cameras") or []:
         c = dict(c)
-        base = c["id"] = slug(c.get("id") or c.get("name"), 24)
+        base = c["id"] = c["id"] if c.get("id") in was else slug(c.get("id") or c.get("name"), 24)  # its buttons are called by it
         n = 2
         while c["id"] in ids or c["id"] == "all":
             c["id"] = "%s-%d" % (base, n)
@@ -194,6 +194,7 @@ def clean_setup(s, changes, read):
                 raise Problem("%s is not a size of screen. Write it like 2560 x 1440" % (c.get("name") or "An empty line"))
             c["screen"] = [max(240, min(7680, int(n))) for n in size.groups()]
             c["name"] = "%d × %d" % tuple(c["screen"])
+            c["id"] = "%d-x-%d" % tuple(c["screen"])
         c["name"] = str(c.get("name") or c["id"])[:24]
         cams.append(c)
     if s["source"] not in FLAT and not any(c.get("on", True) for c in cams):

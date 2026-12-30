@@ -561,9 +561,9 @@ class Vector2D:
 
 
 class SlateColor(Object):
-    def __init__(self, color=None):
+    def __init__(self, specified_color=None, color_use_rule=None):
         super().__init__()
-        self.props["specified_color"] = color or LinearColor(1, 1, 1, 1)
+        self.props["specified_color"] = specified_color or LinearColor(1, 1, 1, 1)
 
 
 class Font(Object):
@@ -643,6 +643,9 @@ class WidgetAnimation(Object):
         super().__init__(cls, name + "_INST")
         self.seconds = seconds
 
+    def get_path_name(self):
+        return "%s:%s" % (self.outer.get_path_name(), self.name_)
+
     def get_start_time(self):
         return 0.0
 
@@ -654,6 +657,9 @@ class WidgetClass(Object):
     def __init__(self, blueprint):
         super().__init__(None, blueprint.get_name() + "_C")
         self.blueprint = blueprint
+
+    def get_path_name(self):
+        return "%s.%s" % (self.blueprint.path, self.name_)
 
     def __call__(self, outer=None):
         return UserWidget(outer, self)

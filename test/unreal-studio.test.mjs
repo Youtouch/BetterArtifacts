@@ -65,6 +65,8 @@ test('a mistake in the file is said where people see it, and what is right in it
   await e.until(() => /ReviewKit\/settings\.json: line 4: /.test(wrong()), 'the line');
   set(e, { tracker: 'tracker', offf: [], off: ['everything', 'web'], folders: { Game: {}, '/Game/FX': { reviewers: 'Kim', values: ['/Game/Weapons/DA_Trail.speed'], limits: { polygons: 3 }, checklist: [7, { text: 'Fine' }] } } });
   await e.until(() => /"offf" is not a setting, and 5 more/.test(wrong()), 'the first of them');
+  e.click('#rename'); e.d.getElementById('newname').value = 'Kim Lee'; e.d.getElementById('name').dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
+  await e.until(() => /You are Kim Lee here/.test(e.d.getElementById('who').textContent), 'the name that colleagues hand reviews over to');
   await open(e, '');
   assert.deepEqual([...e.w.ReviewKit.config.checklist].map((x) => x.text), ['Fine']);
   assert.ok(Object.values(e.w.ReviewKit.config.tokens).some((t) => t.default === 400), 'a value that always belongs to this folder');

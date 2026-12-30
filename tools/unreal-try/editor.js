@@ -228,6 +228,7 @@
     },
     closed: () => { const x = team.get(at); if (x) { x.state = 'closed'; teamState(); say2('Closed.'); } },
     check: () => say({ is: 'checks', checks: checksOf() }),
+    'home:name': (m) => { name = m.name.trim() || name; homeState(); },
     'home:overview': () => say2('In Unreal this writes one web page with all of them, for producers: what waits, for whom, since when.'),
     came: () => say({ is: 'came', files: [] }),
     'home:catch': () => { waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },

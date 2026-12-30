@@ -60,7 +60,7 @@ progress{width:100%}
 <div id="theirs"><h2>Handed over</h2>
 <div class="find"><span id="which" role="group" aria-label="Which ones"></span><input id="find" type="search" placeholder="Find a name, an asset or a task" aria-label="Find"></div>
 <ul id="handed"></ul><p id="more" class="none" hidden></p></div>
-<p class="who"><span id="who"></span><button id="latest" class="quiet" hidden></button><button id="overview" class="quiet" title="One web page with all of them: what waits, for whom, since when">Save an overview for producers</button></p>
+<p class="who"><span id="who"></span><button id="rename" class="quiet" title="Colleagues hand reviews over to this name">Not you?</button><form id="name" hidden><input id="newname" maxlength="40" aria-label="Your name" required> <button>That's me</button></form><button id="latest" class="quiet" hidden></button><button id="overview" class="quiet" title="One web page with all of them: what waits, for whom, since when">Save an overview for producers</button></p>
 <p id="later" class="none" hidden></p></section>
 <section id="made" hidden><h2>Review pages in this project</h2>
 <ul id="pages"></ul></section>
@@ -138,7 +138,7 @@ progress{width:100%}
   }
   function team(all, sync, me) {
     const mine = all.filter((r) => r.todo), rest = all.filter((r) => !r.todo);
-    $('team').hidden = !all.length && !sync;
+    $('team').hidden = !all.length && !sync; $('rename').hidden = !$('name').hidden;
     $('todo').replaceChildren(...mine.map(row));
     if (!mine.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'Nothing now. What a colleague hands over to you appears here.'; $('todo').replaceChildren(p); }
     $('theirs').hidden = !rest.length; others = rest; list(); $('overview').hidden = !all.length;
@@ -157,6 +157,8 @@ progress{width:100%}
   $('sel').onclick = () => L.tell('selected');
   $('join').onsubmit = (e) => { e.preventDefault(); L.tell('join', { code: $('code').value, name: $('me').value }); };
   $('find').oninput = list;
+  $('rename').onclick = () => { $('name').hidden = false; $('rename').hidden = true; $('newname').value = $('me').value; $('newname').select(); };
+  $('name').onsubmit = (e) => { e.preventDefault(); $('me').value = $('newname').value; $('name').hidden = true; $('rename').hidden = false; L.tell('name', { name: $('newname').value }); };
   $('overview').onclick = () => L.tell('overview');
   $('latest').onclick = () => { say('Asking'); L.tell('latest'); };
   $('check').onclick = () => { say('Checking'); L.tell('check'); };

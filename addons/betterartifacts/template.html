@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BetterArtifacts 0.42.0 (https://github.com/Youtouch/BetterArtifacts)">
+<meta name="generator" content="BetterArtifacts 0.42.1 (https://github.com/Youtouch/BetterArtifacts)">
 <title>RK-TITLE</title>
 <meta name="claude:search" content="A review page made from inside another app.">
 </head>
@@ -35,7 +35,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.42.0';
+const VERSION = '0.42.1';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -9066,7 +9066,7 @@ function feedbackPanel(o) {
   if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns">${sessionAt() ? `<button class="rk-btn ${lastPage() ? 'rk-primary' : 'rk-nextp'}" data-act="send" title="${lastPage() ? 'Send your feedback on every page' : 'What you did here is kept. Go to the next page'}">${lastPage() ? ico('send') + 'Send all pages' : 'Next page →'}</button>` : `<button class="rk-btn rk-primary" data-act="send" title="Send your ${cfg.text ? 'notes and edits' : 'pick, stars, notes and marks'}">${ico('send')}Send feedback</button>`}<button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
-    <p class="rk-hint">${RK.host?.hint ? esc(RK.host.hint) : inSession() ? sessionAt() ? 'What you do here is kept. Send all, at the top, sends every page at once.' : 'This page is part of a review session: Send all sends every page at once. ' : ''}${sessionAt() ? '' : caps.db ? `Send saves it where ${esc(toWhom())} can read it.` : byPerson() ? `Send saves a small file. Give that file to ${esc(toWhom())}.` : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
+    <p class="rk-hint">${RK.host?.hint ? esc(RK.host.hint) : (inSession() ? sessionAt() ? 'What you do here is kept. Send all, at the top, sends every page at once.' : 'This page is part of a review session: Send all sends every page at once. ' : '') + (sessionAt() ? '' : caps.db ? `Send saves it where ${esc(toWhom())} can read it.` : byPerson() ? `Send saves a small file. Give that file to ${esc(toWhom())}.` : 'Send copies a short text to paste in a chat and saves the same feedback as a file.')}</p>
     <details><summary title="See the text that will be sent">See the text that is sent</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(seenSoon);
   queueMicrotask(() => {

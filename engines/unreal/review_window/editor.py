@@ -19,6 +19,12 @@ from .setup import Problem, effect_name, names_in_text
 M = 100.0  # Unreal's units are centimetres
 
 
+def settings_of(name):
+    """One page of the editor's own settings. Unreal's Python has no name for these classes: they are found by their path, and their properties by the name they have in C++."""
+    kind = quiet(unreal.load_class, None, "/Script/UnrealEd." + name)
+    return kind and quiet(unreal.get_default_object, kind)
+
+
 def subsystem(name):
     return unreal.get_editor_subsystem(getattr(unreal, name))
 

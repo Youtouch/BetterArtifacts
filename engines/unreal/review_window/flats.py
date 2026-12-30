@@ -14,7 +14,7 @@ import time
 
 import unreal
 
-from .editor import quiet, set_quietly, subsystem
+from .editor import quiet, set_quietly, settings_of, subsystem
 from .setup import OWN, Problem
 from .things import KINDS, Thing
 
@@ -227,13 +227,14 @@ class Sound(Flat):
         if literal is None:
             return None, None
         what = str(getattr(quiet(access.get_type, literal), "name", "")).upper()
-        if what == "FLOAT":
-            return "float", float(access.get_meta_sound_literal_as_float(literal))
-        if what == "INTEGER":
-            return "int", int(access.get_meta_sound_literal_as_integer(literal))
-        if what == "BOOLEAN":
-            return "bool", bool(access.get_meta_sound_literal_as_bool(literal))
-        return None, None
+        if what not in ("FLOAT", "INTEGER", "BOOLEAN"):
+            return None, None
+        if hasattr(access, "get_meta_sound_literal_as_float"):  # since 5.8
+            value = getattr(access, "get_meta_sound_literal_as_" + {"BOOLEAN": "bool"}.get(what, what.lower()))(literal)
+        else:  # the number and whether it worked. A switch gives only the second, and nothing at all when it is off
+            value = getattr(access, "get_%s_value_from_literal" % {"BOOLEAN": "bool", "INTEGER": "int"}.get(what, "float"))(literal)
+            value = value[0] if isinstance(value, tuple) else value is not None
+        return {"FLOAT": ("float", float(value)), "INTEGER": ("int", int(value)), "BOOLEAN": ("bool", bool(value))}[what]
 
     def can_write(self):
         return True
@@ -289,12 +290,11 @@ class Recorder:
         for name in (VOLUME, PITCH):
             src = "%s.%s" % (self.sound.path, self.sound.prop(name))
             self.put_back.append((src, set_quietly(src, 1.0, True)))
-        misc = getattr(unreal, "LevelEditorMiscSettings", None)
-        if misc:  # the editor is silent outside Play unless this is on
-            settings = unreal.get_default_object(misc)
-            was = quiet(settings.get_editor_property, "enable_real_time_audio")
+        settings = settings_of("LevelEditorMiscSettings")
+        if settings:  # the editor is silent outside Play unless this is on
+            was = quiet(settings.get_editor_property, "bEnableRealTimeAudio")
             if was is False:
-                quiet(settings.set_editor_property, "enable_real_time_audio", True)
+                quiet(settings.set_editor_property, "bEnableRealTimeAudio", True)
                 self.put_back.append((settings, False))
         unreal.AudioMixerLibrary.start_recording_output(self.world, self.longest + 1)
         inputs = {n[len(OWN["sound"]):]: (self.kinds.get(n), v) for n, v in self.values.items() if n.startswith(OWN["sound"]) and not self.sound.prop(n)}
@@ -353,7 +353,7 @@ class Recorder:
             if isinstance(what, str):
                 quiet(set_quietly, what, was, True)
             else:
-                quiet(what.set_editor_property, "enable_real_time_audio", was)
+                quiet(what.set_editor_property, "bEnableRealTimeAudio", was)
 
     def stop(self):
         if self.state == "listen":

@@ -15,7 +15,7 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from . import flats, pages, screens, things, toolset
+from . import flats, names, pages, screens, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .live import Guest, Host, write_code
 
@@ -132,6 +132,7 @@ class Check:
         self.add(True, "Unreal", str(E.quiet(lib.get_engine_version) or "?").split("-")[0])
         chrome = re.search(r"Chrome/(\d+)", self.agent or "")
         self.add(True, "the page talks to Unreal, in Chromium", chrome.group(1) if chrome else "version unknown")
+        self.names()
         yield
         yield from self.effect()
         yield from self.others()
@@ -141,6 +142,18 @@ class Check:
         yield
         yield from self.together()
         yield from self.game()
+
+    def names(self):
+        """Every name of Unreal's Python that the window uses. They are Epic's names, so the ones that are missing can stand in the report."""
+        def has(path):
+            what = unreal
+            for n in path.split("."):
+                what = getattr(what, n, None)
+            return what is not None
+        missing = [n for n in names.TOP + names.EXACT if not has(n)]
+        missing += [n for n, kinds in names.ANY.items() if not any(has("%s.%s" % (k, n)) for k in kinds.split())]
+        count = len(names.TOP) + len(names.EXACT) + len(names.ANY)
+        self.add(not missing, "the names it uses of Unreal's Python", ", ".join(missing[:40]) if missing else "all %d" % count)
 
     def effect(self):
         path, own = None, True

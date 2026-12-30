@@ -11,6 +11,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
   the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Not tried in a real editor yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
+- Every name and argument the review window uses of Unreal is checked against the listing that Unreal writes of its own Python, in the tests and by **Check this Unreal** in the editor.
 - Two or more people look at an effect together, each in their own Unreal: one makes a code, the others join with it, and all are on the same frame, camera and values, with
   each other's notes and pointer. The editors connect directly on the studio's network, encrypted. A colleague with another version of the effect sees pictures from the first Unreal,
   and **Get every frame** lets them play it. Try it in two windows of one browser at /unreal/.

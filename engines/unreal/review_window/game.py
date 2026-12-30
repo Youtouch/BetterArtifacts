@@ -13,7 +13,7 @@ import os
 
 import unreal
 
-from .editor import actor_view, effect_names, effect_value, forward, quiet, rotator, set_effect_value, usual_cameras, vector
+from .editor import actor_view, effect_names, effect_value, forward, quiet, rotator, set_effect_value, settings_of, usual_cameras, vector
 from .setup import Problem, effect_name, slug
 
 MOST_PLAYERS = 4
@@ -42,8 +42,7 @@ APART = "Unreal is set to start each player on its own, and then only one screen
 
 def apart():
     """Whether Unreal is set to start each player as a program of its own, where nothing here can reach them."""
-    kind = quiet(unreal.load_class, None, "/Script/UnrealEd.LevelEditorPlaySettings")
-    settings = kind and quiet(unreal.get_default_object, kind)
+    settings = settings_of("LevelEditorPlaySettings")
     return bool(settings) and quiet(settings.get_editor_property, "RunUnderOneProcess") is False
 
 

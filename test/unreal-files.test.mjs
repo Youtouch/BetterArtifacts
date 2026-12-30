@@ -55,7 +55,10 @@ test('a MetaSound: it is played once to record it, and again with other values',
   await e.until(() => e.d.getElementById('rk-config') && heard(config(e).data.sounds.today)[1] > 0.1, 'the recording is in the page');
   const [long, loud] = heard(config(e).data.sounds.today);
   near(long, 0.4, 0.08); near(loud, 0.4); // not with the asset's own volume in it: the page adds that
-  assert.deepEqual(await e.py('a = unreal.ASSETS["/Game/Audio/MS_Hum"]; out = [a.props["volume"], unreal.MISC.props["enable_real_time_audio"], [v["name"] for v in W.session.setup["values"]]]'), [0.7, false, ['Sound.Volume', 'Sound.Pitch', 'Sound.Level', 'Sound.Steps']]);
+  assert.deepEqual(await e.py('a = unreal.ASSETS["/Game/Audio/MS_Hum"]; out = [a.props["volume"], unreal.MISC.props["bEnableRealTimeAudio"], [v["name"] for v in W.session.setup["values"]]]'), [0.7, false, ['Sound.Volume', 'Sound.Pitch', 'Sound.Level', 'Sound.Steps']]);
+  // Unreal before 5.8 has the same values under other names, and gives them back with whether it worked
+  assert.deepEqual(await e.py('A = unreal.MetasoundFrontendLiteralBlueprintAccess; new = [(n, A.__dict__[n]) for n in list(vars(A)) if n.startswith("get_meta_sound_literal_as_")]; [delattr(A, n) for n, f in new]; sound = W.session.stage.source; unreal.ASSETS["/Game/Audio/MS_Hum"].inputs.update(On=True, Off=False); out = [sound.read("Sound." + n) for n in ("Level", "Steps", "On", "Off", "Fire")]; [setattr(A, n, f) for n, f in new]; [unreal.ASSETS["/Game/Audio/MS_Hum"].inputs.pop(n) for n in ("On", "Off")]'),
+    [['float', 0.8], ['int', 3], ['bool', true], ['bool', false], null]);
   const names = []; e.w.ReviewKit.sound = ((was) => (name, src) => { if (src) names.push([name, src]); was(name, src); })(e.w.ReviewKit.sound);
   slide(e, 'level', 0.2);
   await e.until(() => /Not recorded with these values|Playing MS_Hum/.test(e.bar), 'the page says so');

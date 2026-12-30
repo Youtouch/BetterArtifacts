@@ -78,7 +78,8 @@ conformance/          sample documents and a runner that checks any reader of th
 readers/python/       a second reader of the format in standard-library Python
 engines/              Unity (C# editor script, also a Unity package) and Unreal (editor Python) bridges
 skills/               agent skills
-test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in
+test/                 jsdom tests: npm test (needs jsdom: npm install); test/py: the Unreal bridge against a stand-in.
+                      New calls to Unreal: run tools/unreal-names.py with the listing Unreal writes (the file says how)
 ```
 
 The tests run on every pull request (`.github/workflows/test.yml`). The examples gallery is rebuilt on every push to

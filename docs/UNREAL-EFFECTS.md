@@ -90,7 +90,12 @@ its numbers, switches and colors under **Tweak**, with what their tooltips say. 
 **Apply** writes the pick into the asset, the row or the Blueprint, as one undo step. Closing the review puts everything else back.
 
 A choice from a list, like a weapon's fire mode, is picked from what the project has. Texts wait under **Set up**, turned off, because they are often names that other things go by.
-Not here yet: curves, lists, choices and texts in a data table, texts that are there to be translated, and values of a component that the Blueprint itself added. For a Character the usual ones of its movement are there.
+
+Values inside a list have their place in it, counted from 0 as in the Details panel. Of a component that a Blueprint added you get all the numbers if your project made that kind of
+component, and for Unreal's own (a camera arm, a light, a projectile's movement) the usual ones and whatever somebody set. In a data table a choice can be tuned when its rows are made
+in C++, and offers what some row already has.
+
+Not here yet: curves, texts in a data table, texts that are there to be translated, and components that a parent Blueprint added: review the parent for those.
 
 ## Review the level
 

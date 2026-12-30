@@ -153,7 +153,7 @@ def property_value(src):
     if isinstance(value, unreal.DataTable):
         cell = quiet(rk._cell, value, path)
         return data_kind(cell[2]) if cell else None
-    value = rk._holder(value)
+    value, path = rk._starts(value, path)
     for p in path:
         value = quiet(rk._get, value, p)
         if value is None:
@@ -178,14 +178,16 @@ def kind_of(value):
         return "color", rk._hex(value)
     if rk._is_enum(value):
         return "choice", value.name, rk._enum_members(value)
+    if isinstance(value, rk.Choice):
+        return "choice", str(value), list(value.options)
     if isinstance(value, str):
         return "text", value
     return None
 
 
 def data_kind(value):
-    """The same for a cell of a data table. Its texts are left out: one can be a choice or the address of an asset, and nothing says which."""
-    return None if isinstance(value, str) else kind_of(value)
+    """The same for a cell of a data table. Its texts are left out: one can be the address of an asset, and nothing says so."""
+    return None if isinstance(value, str) and not isinstance(value, rk.Choice) else kind_of(value)
 
 
 def as_text(kind, value):
@@ -219,7 +221,7 @@ def set_quietly(src, value, ready=False):
             row, column, now = rk._cell(asset, path)
             rk.set_cells(asset, {(row, column): value if ready else rk._convert(value, now)})
             return now
-        old, new = put(rk._holder(asset), path)
+        old, new = put(*rk._starts(asset, path))
         if isinstance(asset, unreal.Blueprint):
             from . import data
             data.reach(asset, path, old, new)

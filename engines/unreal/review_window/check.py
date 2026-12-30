@@ -12,6 +12,8 @@ import zlib
 
 import unreal
 
+import review_kit_bridge as rk
+
 from review_kit_core import conform, engine, pages, pictures, setup as S, studio, team, waves
 
 from . import editor as E
@@ -300,6 +302,13 @@ class Check:
             self.add(E.unsaved() == dirty, "nothing counts as changed after that")
         except Exception as error:
             self.add(False, words, hidden(error).replace(path, "it"))
+        words = "the components that a Blueprint added"
+        try:
+            sky = E.load(SKY)
+            parts = rk.added_parts(sky) if sky else {}
+            self.add(bool(parts) if sky else None, words, "%d found, %d of their values" % (len(parts), sum(len(data.of_part(p, n)) for n, p in parts.items())))
+        except Exception as error:
+            self.add(False, words, hidden(error))
 
     def text(self):
         """A text that is read for a review, and written back with an edit in it."""

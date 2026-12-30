@@ -179,7 +179,48 @@ class WorldSettings(Object):
 
 # ---------- assets ----------
 
+class ActorComponent(Object):
+    """
+    **Editor Properties:** (see get_editor_property/set_editor_property)
+
+    - ``auto_activate`` (bool):  [Read-Write] Whether the component is activated by default or must be explicitly activated.
+    """
+
+    def is_active(self):
+        return True
+
+
+class SubobjectDataBlueprintFunctionLibrary:
+    """Here the data of a component is ( name, the component, which Blueprint it is of: "own", "parent" or "native" )"""
+    @staticmethod
+    def get_data(data_handle):
+        return data_handle
+
+    @staticmethod
+    def is_component(data):
+        return data[1] is not None
+
+    @staticmethod
+    def is_native_component(data):
+        return data[2] == "native"
+
+    @staticmethod
+    def is_inherited_component(data):
+        return data[2] != "own"
+
+    @staticmethod
+    def get_variable_name(data):
+        return data[0]
+
+    @staticmethod
+    def get_object_for_blueprint(data, blueprint):
+        return data[1]
+
+
 class SubobjectDataSubsystem:
+    def k2_gather_subobject_data_for_blueprint(self, context):
+        return [(context.get_name(), None, "own")] + list(context.added)
+
     def k2_gather_subobject_data_for_instance(self, context):
         return [context]
 
@@ -232,7 +273,7 @@ class NiagaraSystem(Asset):
 
 
 class Blueprint(Asset):
-    cls = None
+    cls, added = None, ()
 
     def generated_class(self):
         return self.cls
@@ -567,9 +608,9 @@ class DataAsset(Asset):
 class DataTable(Asset):
     """rows: { row: { column: value } }. asked: how often it was filled again, which throws away the rows a game may hold on to."""
 
-    def __init__(self, path, rows):
+    def __init__(self, path, rows, struct=None):
         super().__init__(path)
-        self.rows, self.filled = rows, 0
+        self.rows, self.filled, self.struct = rows, 0, struct and Object(None, struct)
 
 
 def as_text(v):
@@ -583,6 +624,10 @@ def as_text(v):
 
 
 class DataTableFunctionLibrary:
+    @staticmethod
+    def get_data_table_row_struct(table):
+        return table.struct
+
     @staticmethod
     def get_data_table_row_names(table):
         return [Name(r) for r in table.rows]
@@ -618,10 +663,6 @@ class DataTableFunctionLibrary:
         return True
 
 
-class ActorComponent:
-    """Listed so that what every component has can be told from what this one adds."""
-
-
 class Class:
     """What a Blueprint makes: its defaults, and a new actor that starts with a copy of them."""
 
@@ -639,13 +680,25 @@ class Class:
     def in_game(self, world):
         a = Actor(world)
         a.made, a.props = self, dict(self.defaults.props)
+        for name, part, _ in self.blueprint.added:
+            mine = type(part)(a, name)
+            mine.props = dict(part.props)
+            a.parts.append(mine)
         if "character_movement" in a.props:
             a.props["character_movement"] = Movement(a)
             a.props["character_movement"].props.update(self.defaults.props["character_movement"].props)
         return a
 
 
-class Movement(Object):
+class ComponentClass:
+    def __init__(self, path, first):
+        self.path, self.first = path, first
+
+    def get_path_name(self):
+        return self.path
+
+
+class Movement(ActorComponent):
     """
     **Editor Properties:** (see get_editor_property/set_editor_property)
 
@@ -717,6 +770,8 @@ def load_class(outer, name):
 def get_default_object(cls):
     if isinstance(cls, Class):
         return cls.defaults
+    if isinstance(cls, ComponentClass):
+        return cls.first
     if isinstance(cls, WidgetClass):
         return CDOS.setdefault(cls, Defaults(cls))
     return MISC if cls is _MiscSettings else PLAY
@@ -944,7 +999,7 @@ class WidgetComponent(Object):
 
 # ---------- actors ----------
 
-class Component(Object):
+class SceneComponent(ActorComponent):
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
         self.at, self.turn = Vector(), Rotator()
@@ -958,11 +1013,11 @@ class Component(Object):
     def set_world_location_and_rotation(self, new_location, new_rotation, sweep, teleport):
         self.at, self.turn = new_location, new_rotation
 
-    def is_active(self):
-        return True
-
     def get_socket_location(self, socket_name):
         return self.get_world_location()
+
+
+Component = SceneComponent
 
 
 class CameraComponent(Component):
@@ -2098,6 +2153,6 @@ EDITOR = World("Level")
 
 # the classes Unreal has these methods from
 _ObjectBase = Object
-SceneComponent = ActorComponent = Component
 SkinnedMeshComponent, SceneCaptureComponent = SkeletalMeshComponent, SceneCaptureComponent2D
+CharacterMovementComponent = Movement
 MulticastDelegateBase, Controller = Delegate, PlayerController

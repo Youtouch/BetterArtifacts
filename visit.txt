@@ -1,0 +1,80 @@
+ok   webkit-phone: front page no sideways scroll 
+webkit-phone: small targets, front ["Compare fire and frost.  371x1"]
+ok   webkit-phone: front: try it 
+ok   webkit-phone: front leads to a demo 
+webkit-phone: emberwing first words First time here? Swipe to compare, tap Note to point at something, pick one, then Send. All tools×
+ok   webkit-phone: emberwing no sideways scroll 
+webkit-phone: emberwing small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   webkit-phone: emberwing note tool in sight 
+ok   webkit-phone: emberwing a Pick button in sight 
+ok   webkit-phone: emberwing note and pick are in the feedback 
+webkit-phone: emberwing after Send {"sent":["emberwing-r1.feedback.json"],"says":"Copied. Now paste it in your chat\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nCopied as text\n\nPaste it in the chat with your agent.\n\nFor a person, copy it in plain words instead.\n\nCopy again\nSaved as a file\n\nemberwing-r1.feedback.json is in your downloads. It also holds what you drew, so a colleague can open it on this page.\n\nSave again\nYour name\nSee the text\nDone\nPrint or save a PDF"}
+ok   webkit-phone: emberwing kept after a reload 
+ok   webkit-phone: sunward no sideways scroll 
+webkit-phone: sunward small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   webkit-phone: sunward note tool in sight 
+ok   webkit-phone: sunward a Pick button in sight 
+ok   webkit-phone: sunward note and pick are in the feedback 
+ok   webkit-phone: sunward kept after a reload 
+ok   webkit-phone: tap-to-pay no sideways scroll 
+webkit-phone: tap-to-pay small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   webkit-phone: tap-to-pay note tool in sight 
+ok   webkit-phone: tap-to-pay a Pick button in sight 
+ok   webkit-phone: tap-to-pay note and pick are in the feedback 
+ok   webkit-phone: tap-to-pay kept after a reload 
+ok   webkit-phone: lowlight no sideways scroll 
+webkit-phone: lowlight small targets ["Hold to see Last year in 99x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   webkit-phone: lowlight note tool in sight 
+ok   webkit-phone: lowlight a Pick button in sight 
+ok   webkit-phone: lowlight note and pick are in the feedback 
+ok   webkit-phone: lowlight kept after a reload 
+ok   webkit-phone: no errors 
+ok   webkit-desk: front page no sideways scroll 
+ok   webkit-desk: front: try it 
+ok   webkit-desk: front leads to a demo 
+webkit-desk: emberwing first words First time here?
+Got it
+Compare. Press 1 to 4, or click a picture. Hold Space to see Today.
+Point at things. Note pins a comment on the picture, Draw circles it
+ok   webkit-desk: emberwing no sideways scroll 
+ok   webkit-desk: emberwing note tool in sight 
+ok   webkit-desk: emberwing a Pick button in sight 
+ok   webkit-desk: emberwing note and pick are in the feedback 
+webkit-desk: emberwing after Send {"sent":["emberwing-r1.feedback.json"],"says":"Copied. Now paste it in your chat\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nCopied as text\n\nPaste it in the chat with your agent.\n\nFor a person, copy it in plain words instead.\n\nCopy again\nSaved as a file\n\nemberwing-r1.feedback.json is in your downloads. It also holds what you drew, so a colleague can open it on this page.\n\nSave again\nYour name\nSee the text\nDone\nPrint or save a PDF"}
+ok   webkit-desk: emberwing kept after a reload 
+ok   webkit-desk: sunward no sideways scroll 
+ok   webkit-desk: sunward note tool in sight 
+ok   webkit-desk: sunward a Pick button in sight 
+ok   webkit-desk: sunward note and pick are in the feedback 
+ok   webkit-desk: sunward kept after a reload 
+ok   webkit-desk: tap-to-pay no sideways scroll 
+ok   webkit-desk: tap-to-pay note tool in sight 
+ok   webkit-desk: tap-to-pay a Pick button in sight 
+ok   webkit-desk: tap-to-pay note and pick are in the feedback 
+ok   webkit-desk: tap-to-pay kept after a reload 
+ok   webkit-desk: lowlight no sideways scroll 
+ok   webkit-desk: lowlight note tool in sight 
+ok   webkit-desk: lowlight a Pick button in sight 
+ok   webkit-desk: lowlight note and pick are in the feedback 
+ok   webkit-desk: lowlight kept after a reload 
+ok   webkit-desk: no errors 
+ok   webkit-linkedin-iphone: front page no sideways scroll 
+webkit-linkedin-iphone: small targets, front ["Compare fire and frost.  371x1"]
+ok   webkit-linkedin-iphone: front: try it 
+ok   webkit-linkedin-iphone: front leads to a demo 
+webkit-linkedin-iphone: emberwing first words First time here? Swipe to compare, tap Note to point at something, pick one, then Send. All tools×
+ok   webkit-linkedin-iphone: emberwing no sideways scroll 
+webkit-linkedin-iphone: emberwing small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   webkit-linkedin-iphone: emberwing note tool in sight 
+ok   webkit-linkedin-iphone: emberwing a Pick button in sight 
+ok   webkit-linkedin-iphone: emberwing note and pick are in the feedback 
+webkit-linkedin-iphone: emberwing after Send {"sent":[],"says":"Your feedback is ready to hand over\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nAs text\n\nThis browser blocked copying. Press Copy, or select the text below.\n\nFor a person, copy it in plain words instead.\n\nCopy\nTo send a file too\n\nLinkedIn's own browser can't save one. Open this page in Safari when you want to send your drawings as well.\n\nYour name\nSee the text\nREVIEW emberwing r1: Ultimate summon\nQ: Which sum"}
+ok   webkit-linkedin-iphone: emberwing kept after a reload 
+ok   webkit-linkedin-iphone: sunward no sideways scroll 
+webkit-linkedin-iphone: sunward small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   webkit-linkedin-iphone: sunward note tool in sight 
+ok   webkit-linkedin-iphone: sunward a Pick button in sight 
+ok   webkit-linkedin-iphone: sunward note and pick are in the feedback 
+ok   webkit-linkedin-iphone: sunward kept after a reload 
+ok   webkit-linkedin-iphone: no errors 
+exit 0

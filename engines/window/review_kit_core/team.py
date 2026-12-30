@@ -131,7 +131,7 @@ def plugin():
     """The version of this plugin, as the page in it says."""
     global _plugin
     if not _plugin:
-        found = re.search(r"const VERSION = '(\d+\.\d+\.\d+)'", S._read("template.html"))
+        found = re.search(r"const VERSION = '(\d+\.\d+\.\d+)'", S.file("template.html"))
         _plugin = found.group(1) if found else "0.0.0"
     return _plugin
 
@@ -564,7 +564,7 @@ class Handed:
 
     # ---------- somebody who has only the web page ----------
     def came(self):
-        """[(path, feedback)] of files that people without Unreal sent back for this review: from where a browser or a mail puts
+        """[(path, feedback)] of files that people without the engine sent back for this review: from where a browser or a mail puts
         them, and from the project's ReviewKit folder. The newest first."""
         import glob
         out = []
@@ -627,7 +627,7 @@ def rows(me):
 
 
 def save_overview():
-    """One page about all of them, for people without Unreal."""
+    """One page about all of them, for people without the engine."""
     from . import overview
     SHELF.all()
     out = os.path.join(results_folder(), "reviews.html")

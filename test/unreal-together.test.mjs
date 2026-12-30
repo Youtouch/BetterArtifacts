@@ -186,7 +186,7 @@ test('a shot from the game reaches the colleague, and so does the next one; thei
   await join_(b, await invite(a, 'Alex'), 'Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
   await stopAt(a, 3);
-  const cam = a.w.RK_UNREAL.cameras[0].id;
+  const cam = a.w.RK_WINDOW.cameras[0].id;
   await both(a, b, () => frameNow(b) === 3 && a.shows(cam) && JSON.stringify(b.shows(cam)) === JSON.stringify(a.shows(cam)), 'the same picture on the other computer');
   assert.equal(b.d.querySelector('[data-ue="catch"]'), null);
   assert.equal(b.d.querySelector('.ue-tag').textContent.includes('on its way'), false);
@@ -257,7 +257,7 @@ test('someone without Unreal opens the link: the same frame, every frame, and th
   // the first page is made anew (another set up): the browser gets the new one by itself
   a.click('[data-ue="settings"]'); await both(a, b, () => a.d.querySelector('.ue-sheet form')?.elements.frames, 'the form');
   const form = a.d.querySelector('.ue-sheet form'); form.elements.frames.value = 20; submit(a, form);
-  await both(a, b, () => b.w.RK_UNREAL?.frames === 20 && live(a)?.on && live(b)?.on, 'the new set up in the browser');
+  await both(a, b, () => b.w.RK_WINDOW?.frames === 20 && live(a)?.on && live(b)?.on, 'the new set up in the browser');
   await a.py('review_window.close_review()');
   await both(a, b, () => !b.door.document.getElementById('over').hidden && /Alex ended the live review/.test(b.door.document.getElementById('over').textContent), 'the end of it, in words');
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);

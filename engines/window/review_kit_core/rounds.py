@@ -1,6 +1,6 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """What the files of a handed-over review come to: whose turn it is, since when, and what was said. Plain Python, nothing from
-Unreal in it, so a build machine can use it too (overview.py). team.py says what the files are."""
+any engine in it, so a build machine can use it too (overview.py). team.py says what the files are."""
 import datetime
 import json
 import os

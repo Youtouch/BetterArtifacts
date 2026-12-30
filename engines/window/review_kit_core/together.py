@@ -1,5 +1,5 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""A review that two or more people look at together, each in their own Unreal.
+"""A review that two or more people look at together, each in their own editor.
 
 The pages do the reviewing: marks, notes, pointers and who presents go from page to page as they do between two browsers
 (kit/review-kit.js, "live review together"). This carries their words over the editors' own connection (live.py) and adds
@@ -77,7 +77,7 @@ class Together:
         return self.inviting.code
 
     def links(self):
-        """For someone without Unreal: the same code as an address that a web browser opens."""
+        """For someone without the engine: the same code as an address that a web browser opens."""
         return web_links(self.inviting.code) if self.inviting and not studio.off("web") else []
 
     def join(self, name, code):
@@ -147,7 +147,7 @@ class Together:
             html = who.page_for(self.inviting.names[id_], self.inviting.name)
             self.inviting.lines[id_].drop_files(lambda name: name == "html")
             self.inviting.send_file(id_, "html", zlib.compress(html.encode("utf-8"), 6))
-        elif not who.stage:  # a page or a text: it has no part in their Unreal, and what comes from here is never run there
+        elif not who.stage:  # a page or a text: it has no part in their editor, and what comes from here is never run there
             return self.inviting.send(id_, {"k": "say", "text": "%s is looking at a page. Ask them for the link beside the code: it opens in your web browser." % self.inviting.name})
         else:
             self.inviting.send(id_, {"k": "review", "setup": S.for_others(who.setup, who.stage.view_of), "print": who.mark})
@@ -315,8 +315,7 @@ def mark_here(setup):
 
 def join_page():
     """What a browser gets: a page that knows how to connect, and nothing else."""
-    read = lambda name: open(os.path.join(S.HERE, name), encoding="utf-8").read()
-    return read("join.html").replace("/*RK-JOIN*/", read("join.js"), 1).encode("utf-8")
+    return S.file("join.html").replace("/*RK-JOIN*/", S.file("join.js"), 1).encode("utf-8")
 
 
 LIVE = Together()

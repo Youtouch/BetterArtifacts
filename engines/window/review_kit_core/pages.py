@@ -26,7 +26,7 @@ MOST_PAGE = 60 * 1024 * 1024
 MOST_PICTURE, MOST_PICTURES = 3 * 1024 * 1024, 8 * 1024 * 1024
 PICTURES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "avif": "image/avif", "svg": "image/svg+xml"}
 CONFIG = re.compile(r'<script type="application/json" id="rk-config">(.*?)</script>', re.S)
-OPEN = ".in-unreal.html"  # how the open copy of a page is called
+OPEN = ".in-review-window.html"  # how the open copy of a page is called
 PLACES = ("ReviewKit/*.html", "ReviewKit/*/index.html", "ReviewKit/pages/*/index.html", "reviews/*.html", "reviews/*/index.html")  # where agents and the tools put pages
 SKIP = {"saved", "intermediate", "binaries", "deriveddatacache", "node_modules", "content", "reviewkit", "build", "__pycache__", "thirdparty", "source"}
 MOST_LISTED = 400
@@ -70,7 +70,7 @@ def pages():
     there, out = {}, []
     for place in PLACES:
         for path in glob.glob(os.path.join(glob.escape(project()), *place.split("/"))):
-            if path.endswith(OPEN):  # left behind when Unreal ended with a page open
+            if path.endswith(OPEN):  # left behind when the editor ended with a page open
                 quiet(os.remove, path)
             else:
                 there[path] = os.stat(path)
@@ -80,7 +80,7 @@ def pages():
             name = None
             if about.st_size < MOST_PAGE:
                 html = read(path)
-                config = config_in(html) if "window.RK_UNREAL=" not in html else None
+                config = config_in(html) if "window.RK_WINDOW=" not in html and "window.RK_UNREAL=" not in html else None
                 name = str(config.get("title") or config["review"])[:80] if config else None
             _known[path] = (mark, name)
         if _known[path][1]:
@@ -356,7 +356,7 @@ class Text(Page):
         return "Select some words to comment on, strike or replace them. Apply puts your edits into the file."
 
     def on_share(self, m):
-        """The text as a page for people without Unreal."""
+        """The text as a page for people without the engine."""
         studio.refuse("web", "Saving a web page")
         self.write_out(self.bare)
 

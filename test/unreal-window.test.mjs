@@ -137,7 +137,7 @@ for w in shooter: unreal.fire(w, unreal.TRAIL, (100, 0, 150), life=0.2)
   e.click('[data-ue="share"]');
   const file = await e.until(() => e.files().find((f) => f.endsWith('.html')), 'the shared page');
   const html = readFileSync(join(e.project, 'ReviewKit', file), 'utf8');
-  assert.doesNotMatch(html.slice(html.indexOf('window.RK_UNREAL=')), /file:\/\/|shot-1\/|"live": true/);
+  assert.doesNotMatch(html.slice(html.indexOf('window.RK_WINDOW=')), /file:\/\/|shot-1\/|"live": true/);
   await e.end();
 });
 

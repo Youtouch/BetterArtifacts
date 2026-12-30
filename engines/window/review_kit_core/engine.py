@@ -17,6 +17,9 @@ says what is missing.
 """
 
 
+from . import setup
+
+
 class Stage:
     """One review as it stands in the editor: what is under review, its cameras, and the values being tried. Nothing of it is
     ever saved, and close() leaves the project and the level as they were."""
@@ -289,5 +292,7 @@ ENGINE = _Here()
 
 
 def use(engine):
+    """The add-on's one call, before anything else of the process."""
     ENGINE.it = engine
+    setup.ENGINE.update(name=engine.name, example=engine.example)
     return engine

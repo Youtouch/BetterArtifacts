@@ -38,7 +38,7 @@ class Session(Handed):
 
     def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None, sheet=None):
         """more: what else is known of what was selected. say(message) hands a message to the page. host: whose review this is, if it isn't yours, with the setup that came
-        from there. remote: the effect plays in their Unreal only, because yours has another one."""
+        from there. remote: the effect plays in their editor only, because yours has another one."""
         self.say_to_page, self.host, self.remote = say, host, remote
         compare = (more or {}).get("compare") or compare or S.compared(setup or {})
         sheet = (more or {}).get("sheet") or sheet or (setup or {}).get("sheet") or []
@@ -155,7 +155,7 @@ class Session(Handed):
         """These values of a MetaSound have no recording yet: play it with them. Only the latest ones count."""
         self.toplay = [x for x in self.toplay if "key" not in x]
         if self.remote:
-            return  # it comes from their Unreal once they have these values on screen
+            return  # it comes from their editor once they have these values on screen
         self.toplay.append({"version": str(m.get("of")), "values": m.get("values") or {}, "key": str(m.get("key"))})
 
     def play_tick(self):

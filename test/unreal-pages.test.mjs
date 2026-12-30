@@ -76,7 +76,7 @@ test('a page an agent made: listed, reviewed in the window, its values applied, 
   e.click('#pages button');
   await e.until(() => /From the project/.test(e.bar), 'the page in the window');
   assert.deepEqual(e.pageErrors, []);
-  assert.ok(existsSync(join(e.project, 'ReviewKit/trail/index.in-unreal.html')), 'beside the original, where its pictures are');
+  assert.ok(existsSync(join(e.project, 'ReviewKit/trail/index.in-review-window.html')), 'beside the original, where its pictures are');
   e.w.ReviewKit.show('a'); { const p = e.d.querySelector('[data-pick="a"]'); p.click(); p.dispatchEvent(new e.w.Event('change', { bubbles: true })); }
   await e.until(() => e.w.ReviewKit.versions().find((v) => v.picked)?.id === 'a', 'the pick');
   await e.py('S["answers"] += [unreal.AppReturnType.YES]');

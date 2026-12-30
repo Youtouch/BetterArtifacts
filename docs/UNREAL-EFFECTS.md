@@ -1,0 +1,74 @@
+# Review effects inside Unreal
+
+A bullet trail lives for a few frames. Reviewing one used to mean standing at the desk of the person who makes it. The
+review window does it inside the editor: frame by frame, from several cameras, with the values at hand.
+
+**[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
+
+> **Not tried in a real editor yet.** It is written from Epic's Python reference for 5.8 and tested against a stand-in for
+> the `unreal` module. If you try it, please [open an issue](https://github.com/Youtouch/BetterArtifacts/issues) with what
+> the Output Log says.
+
+## Put it in a project
+
+1. Download `betterartifacts-unreal-python-X.Y.Z.zip` from the [releases](https://github.com/Youtouch/BetterArtifacts/releases) and unzip it into the project's `Plugins` folder.
+2. Restart the editor. It turns on the plugins it uses: Python Editor Script Plugin, Web Browser, Editor Scripting Utilities, Niagara and Sequencer Scripting.
+
+There is nothing to compile, no server and no account. With the folder in source control, everyone has it after their next
+sync. Made for Unreal 5.8. From 5.3 on it should open too, but before 5.8 Unreal can't say what an effect's values are today.
+
+## Review an effect by itself
+
+Click a Niagara system, a Blueprint that has one, or an effect in the level, and press **Review** in the toolbar. The effect
+plays by itself in the level, as a copy that is never saved.
+
+- **← →** step one game frame. The viewport shows the real effect at that frame.
+- **View from** changes the camera on the same frame. Cameras in the level are used; without any, four are placed for you.
+- **Tweak** has the effect's own values. A slider changes the effect at once.
+- When you stop, a picture of that moment arrives in the window, to pin a note on or draw on.
+
+A level sequence works the same way, with its own frames.
+
+## Catch a shot from the game
+
+Press **Play and catch the next shot**, then play as you always do, alone or with a server and clients (the players and net
+mode are the ones set in Unreal's Play menu). Fire once.
+
+The moment the effect appears, every game stops between two frames. They move on together, 1/60 of a second at a time, while
+each player's view is photographed, and then the game goes on. The review shows the same instant on every player's screen and
+from three cameras around the shot.
+
+To see another version, change a value and press **Shoot this version**. Your next shot is caught with it, beside the first.
+
+**Network delay** runs on the real clock, which goes on while the pictures are taken. A delay that players notice can look
+shorter in a caught shot.
+
+## Take it from there
+
+- **Apply** lists what changes, checks the files out, and is one undo step. Nothing is saved until you save. If someone else has a file checked out, it stops and says who.
+- **Share** writes one web page with every frame from every camera, for people without Unreal.
+- **Send** writes the feedback into the project's `ReviewKit` folder, for an agent or a colleague.
+- **‹ Reviews** goes back to all your reviews. Notes are kept.
+
+Unreal lets only its own editor or compiled code change an effect's defaults (its User Parameters). Apply lists those for you
+to type in, and writes values that live in other assets by itself. Add one of those under **Set up**, like
+`/Game/Weapons/DA_Trail.Speed`.
+
+## What it does to your project
+
+Nothing until Apply. The effect and cameras under review are temporary. A value tried in another asset is set without marking
+the asset changed, and put back when the review closes. The running game gets its own clock settings back after a shot.
+Reviews are kept in `Saved/ReviewKit`, and nothing is sent anywhere.
+
+## If something doesn't work
+
+| What you see | What to do |
+| --- | --- |
+| No Review button | Turn on **BetterArtifacts Review Bridge** under Edit > Plugins and restart |
+| "needs Unreal's Web Browser plugin" | Turn on **Web Browser** under Edit > Plugins and restart |
+| "Unreal took no picture" | Keep a level viewport open, and don't minimize the editor |
+| The effect has no values | Give it User Parameters, or add a value of another asset under Set up |
+| Anything else | The Output Log has a line that starts with `Review` |
+
+In Python: `import review_window; review_window.open_window()`, `open_review()` for the selected effect, `catch_shot()` for the
+running game, `close_review()`.

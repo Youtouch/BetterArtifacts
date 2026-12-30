@@ -23,7 +23,8 @@ async function hand(e, to, note, me) {
 async function answer(e, say) {
   e.click('[data-ue="answer"]');
   const form = e.d.querySelector('.ue-sheet form');
-  form.querySelector(`input[value="${say}"]`).checked = true; submit(e, form);
+  assert.equal(form.querySelector('.ue-main').disabled, true, 'nothing is decided for them'); assert.doesNotMatch(e.d.querySelector('.rk').textContent, /saves a small file/, 'one way to send is told, not two');
+  form.querySelector(`input[value="${say}"]`).click(); assert.equal(form.querySelector('.ue-main').disabled, false); submit(e, form);
   await e.until(() => /^You /.test(pill(e)), 'that the answer is out');
 }
 /** An editor that looks often, so a test doesn't have to wait. */

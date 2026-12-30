@@ -59,10 +59,11 @@
     const cam = host.dataset.cam, cv = el('canvas'), tag = el('span', 'ue-tag'), g = cv.getContext && cv.getContext('2d');
     host.append(cv, tag);
     const v = { opt: ctx.option, tokens, vals: valuesKey(tokens), ctx, host, cam };
-    let raf = 0, drawn = '', had = false;
-    const paint = () => {
+    let raf = 0, drawn = '', had = false, sized = 0;
+    const paint = (t) => {
       raf = requestAnimationFrame(paint);
       if (!host.offsetParent) return;
+      if (t - sized > 400 || !sized) { sized = t || 1; const w = host.getBoundingClientRect().width; if (w) host.style.setProperty('--ue-s', (host.offsetWidth / w).toFixed(2)); } // the picture is shown smaller than it is: its words are not
       const f = at(v), im = pictureFor(v, cam, f), ready = im && im.complete && im.naturalWidth;
       const key = [f, v.vals, ready ? im.src : '', im && im._bad, lost, connected, v.ctx.playing].join('|');
       if (key === drawn) return;
@@ -232,6 +233,8 @@
     statusEl = bar.querySelector('.ue-status');
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
+    if (REVIEWING) document.documentElement.classList.add('ue-answers'); // one button to answer with, not two
+    if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--ue-bar', bar.offsetHeight + 'px')).observe(bar);
     if (SCREEN || U.source === 'sound') document.documentElement.classList.add('ue-look'); // nothing of it is in the viewport: this page has to show it large
     document.addEventListener('click', (e) => { // the window is small: who opens the values has found the way around, and gets the room
       const tab = e.target.closest && e.target.closest('[data-panel]');
@@ -413,8 +416,9 @@
   function answerForm() {
     const doc = window.ReviewKit.feedback(), n = Object.keys(doc.options || {}).reduce((k, id) => k + ((doc.options[id].marks || []).length) + (doc.options[id].note ? 1 : 0), doc.overall ? 1 : 0), who = team ? team.from : '';
     const body = el('div', '', '<div class="ue-says"></div><p class="ue-hint"></p><p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Send it</button></p>');
-    const form = open('Your answer to ' + who, body), says = form.querySelector('.ue-says'), now = doc.approval || (n ? 'changes-required' : 'approved');
+    const form = open('Your answer to ' + who, body), says = form.querySelector('.ue-says'), now = doc.approval, send = form.querySelector('.ue-main'), ready = () => { send.disabled = !form.querySelector('.ue-say input:checked'); };
     for (const [k, word, what] of SAYS) { const l = el('label', 'ue-say', '<input type="radio" name="say"><span><b></b><small></small></span>'), i = l.querySelector('input'); i.value = k; i.checked = k === now; l.querySelector('b').textContent = word; l.querySelector('small').textContent = what; says.append(l); }
+    ready(); says.onchange = ready; // nobody approves by pressing Enter
     form.querySelector('.ue-hint').textContent = n ? 'Your ' + (n === 1 ? 'note goes' : n + ' notes go') + ' with it.' : 'You left no notes. Cancel to add some: Note and Draw are at the bottom.';
     form.querySelector('.ue-cancel').onclick = close;
     form.onsubmit = (e) => { e.preventDefault(); const say = form.elements.say.value; close(); tell('sent', { doc: Object.assign(window.ReviewKit.feedback(), { status: 'sent', sentAt: new Date().toISOString(), approval: say || null }) }); };

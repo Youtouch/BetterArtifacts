@@ -19,6 +19,7 @@ from review_kit_core import setup as S
 from review_kit_core.setup import Problem, effect_name, names_in_text
 
 M = 100.0  # Unreal's units are centimetres
+MOST_PICKED = 300  # of what is selected, looked at
 
 
 def settings_of(name):
@@ -520,6 +521,44 @@ def fingerprint(asset_path, level=None):
 
 # ---------- what is selected ----------
 
+class Picked:
+    """One asset that is selected in the Content Browser, without loading it. Only its name and kind are known."""
+
+    def __init__(self, about):
+        self.path, self.name, self.about = str(about.package_name), str(about.asset_name), about
+        self.kind = class_of(about)
+
+    def get(self):
+        return self.about.get_asset()
+
+
+_kinds = {}  # a class's path -> its class in Python
+
+
+def class_of(about):
+    """The class of an asset, told from the project's list of assets. A class that only the project has is met by loading one of its kind."""
+    named = about.asset_class_path
+    key = "%s.%s" % (named.package_name, named.asset_name)
+    if key not in _kinds:
+        found = getattr(unreal, str(named.asset_name), None) if str(named.package_name).startswith("/Script/") else None
+        if not isinstance(found, type):
+            asset = about.get_asset()
+            if not asset:
+                return type(None)
+            found = type(asset)
+        _kinds[key] = found
+    return _kinds[key]
+
+
+def picked_assets():
+    """Asking Unreal for the assets themselves would load every one of them, at every click."""
+    return [Picked(a) for a in list(unreal.EditorUtilityLibrary.get_selected_asset_data())[:MOST_PICKED]]
+
+
+def picked_actors():
+    return [] if playing() else list(subsystem("EditorActorSubsystem").get_selected_level_actors())[:MOST_PICKED]
+
+
 def _asset_path(obj):
     return obj.get_path_name().split(".")[0].split(":")[0]
 
@@ -534,9 +573,9 @@ def selection():
 def data_selected():
     """The paths of what has gameplay values among the selected: data assets, tables, and Blueprints, also of an actor in the level."""
     from . import data
-    out = [_asset_path(a) for a in unreal.EditorUtilityLibrary.get_selected_assets() if data.is_data(a) or isinstance(a, unreal.Blueprint) and not isinstance(a, unreal.WidgetBlueprint)]
-    if not out and not playing():
-        made_by = [a.get_class().get_path_name() for a in subsystem("EditorActorSubsystem").get_selected_level_actors()]
+    out = [a.path for a in picked_assets() if issubclass(a.kind, data.KINDS + (unreal.Blueprint,)) and not issubclass(a.kind, unreal.WidgetBlueprint)]
+    if not out:
+        made_by = [a.get_class().get_path_name() for a in picked_actors()]
         out = [m.split(".")[0] for m in made_by if m.startswith("/Game") and m.endswith("_C")]
     return list(dict.fromkeys(out))
 
@@ -548,7 +587,7 @@ def _data():
 
 def _selection():
     from . import things
-    picked = [] if playing() else subsystem("EditorActorSubsystem").get_selected_level_actors()
+    picked = picked_actors()
     for a in picked:
         parts = list(a.get_components_by_class(unreal.NiagaraComponent))
         if not parts:
@@ -566,25 +605,25 @@ def _selection():
             source, asset, more = found
             p, r = a.get_actor_location(), a.get_actor_rotation()
             return source, _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], more
-    assets = list(unreal.EditorUtilityLibrary.get_selected_assets())
+    assets = picked_assets()
     for asset in assets:
-        if things.of_asset(asset) == "data":
+        source = things.of_kind(asset.kind)
+        if source == "data":
             return _data()
-        if isinstance(asset, unreal.LevelSequence):
-            return "sequence", _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
-        if isinstance(asset, (unreal.NiagaraSystem, unreal.Blueprint)) and not isinstance(asset, unreal.WidgetBlueprint):
+        if issubclass(asset.kind, unreal.LevelSequence):
+            return "sequence", asset.path, asset.name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
+        if source == "effect":
             v = viewport_view()  # in front of the person, level with the ground, flying across what they see
             d = forward(rotator(v["turn"][0], v["turn"][1]))
-            return "effect", _asset_path(asset), asset.get_name(), [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], beside(assets, asset, "effect")
-        source = things.of_asset(asset)
+            return "effect", asset.path, asset.name, [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], beside(assets, asset, "effect")
         if source in S.FLAT:  # not in the level: a sound, or textures. More of them than fit side by side go on one sheet
-            many = [a for a in assets if things.of_asset(a) == source]
-            more = {"sheet": [_asset_path(a) for a in many[:S.MOST_ON_SHEET]]} if source == "picture" and len(many) > S.MOST_COMPARED else beside(assets, asset, source)
-            return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], more
+            many = [a for a in assets if things.of_kind(a.kind) == source]
+            more = {"sheet": [a.path for a in many[:S.MOST_ON_SHEET]]} if source == "picture" and len(many) > S.MOST_COMPARED else beside(assets, asset, source)
+            return source, asset.path, asset.name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], more
         if source == "screen":
-            return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], beside(assets, asset, source)
+            return source, asset.path, asset.name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], beside(assets, asset, source)
         if source:  # its place in front of the person comes once its size is known
-            return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, things.facing(source, asset, viewport_view()["turn"][1]), 0.0], dict(beside(assets, asset, source), new=True)
+            return source, asset.path, asset.name, [0.0, 0.0, 0.0], [0.0, things.facing(source, asset.kind, viewport_view()["turn"][1]), 0.0], dict(beside(assets, asset, source), new=True)
     path, name = open_level()  # nothing that can be reviewed by itself: then it is the level
     return "level", path, name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
 
@@ -592,17 +631,16 @@ def _selection():
 def beside(assets, first, source):
     """What else of its kind is selected, to compare them as versions of one review: { compare: [...] }, or nothing."""
     from . import things
-    kind = lambda a: things.of_asset(a) or ("effect" if isinstance(a, (unreal.NiagaraSystem, unreal.Blueprint)) else None)
-    same = [first] + [a for a in assets if a != first and kind(a) == source]
+    same = [first] + [a for a in assets if a is not first and things.of_kind(a.kind) == source]
     if len(same) < 2:
         return {}
     out, used = [], set()
     for a in same[:S.MOST_COMPARED]:
-        id_, n = S.slug(a.get_name(), 32), 2
+        id_, n = S.slug(a.name, 32), 2
         while id_ in used:
-            id_, n = "%s-%d" % (S.slug(a.get_name(), 32), n), n + 1
+            id_, n = "%s-%d" % (S.slug(a.name, 32), n), n + 1
         used.add(id_)
-        out.append({"id": id_, "label": a.get_name()[:40], "asset": _asset_path(a), "about": "", "values": {}})
+        out.append({"id": id_, "label": a.name[:40], "asset": a.path, "about": "", "values": {}})
     return {"compare": out}
 
 
@@ -626,7 +664,7 @@ def chosen(source=None):
     if not isinstance(asset, unreal.Blueprint) or things.blueprint_source(asset) == "effect":
         return out(got, name_of(got))
     got[5].pop("compare", None)
-    return out(("model", got[1], got[2], [0.0, 0.0, 0.0], [0.0, things.facing("model", asset, viewport_view()["turn"][1]), 0.0], {"new": True}), got[2])
+    return out(("model", got[1], got[2], [0.0, 0.0, 0.0], [0.0, things.facing("model", type(asset), viewport_view()["turn"][1]), 0.0], {"new": True}), got[2])
 
 
 def effect_text(asset_path, folder):

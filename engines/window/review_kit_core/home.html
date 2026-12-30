@@ -62,7 +62,7 @@ progress{width:100%}
 <div class="find"><span id="which" role="group" aria-label="Which ones"></span><input id="find" type="search" placeholder="Find a name, an asset or a task" aria-label="Find"></div>
 <ul id="handed"></ul><p id="more" class="none" hidden></p></div>
 <p class="who"><span id="who"></span><button id="rename" class="quiet" title="Colleagues hand reviews over to this name">Not you?</button><form id="name" hidden><input id="newname" maxlength="40" aria-label="Your name" required> <button>That's me</button></form><button id="latest" class="quiet" hidden></button><button id="overview" class="quiet" title="One web page with all of them: what waits, for whom, since when">Save an overview for producers</button></p>
-<p id="later" class="none" hidden></p></section>
+<p id="later" class="none" hidden></p><p id="away" class="none" hidden>The folder with the team's reviews isn't there, or it doesn't answer. What you see here is how it was before.</p></section>
 <section id="made" hidden><h2>Review pages in this project</h2>
 <ul id="pages"></ul></section>
 <h2>Your reviews</h2>
@@ -113,7 +113,7 @@ progress{width:100%}
       d.textContent = when(r.at);
       b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id }); li.append(b); return li;
     });
-    team(m.team || [], m.sync, m.me);
+    team(m.team || [], m.sync, m.me); $('away').hidden = !m.away; if (m.away) $('team').hidden = false;
     $('join').hidden = (m.off || []).indexOf('live') >= 0; $('later').hidden = !m.later; $('later').textContent = 'Somebody has a later version of BetterArtifacts, and some of what they did can\'t be shown here. Get the project\'s latest and restart RK-ENGINE.'; $('wrong').hidden = !m.wrong; $('wrong').textContent = m.wrong || '';
     if (!rows.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'None yet. They are kept here, on this computer.'; rows.push(p); }
     $('list').replaceChildren(...rows);

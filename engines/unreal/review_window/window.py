@@ -132,10 +132,9 @@ class Window(Desk):
             return
         self.busy = True
         try:
-            self.step()
-        except Exception as error:  # never let the editor pay for a mistake here, and never keep repeating it
-            unreal.log_error(f"Review: the window stopped: {error}")
-            self.close(tab=False)
+            if not self.turn():
+                self.close()
+                tell("The review window stopped, and was closed. Your reviews and notes are kept: open it again from the Review button. The Output Log says what went wrong.")
         finally:
             self.busy = False
 

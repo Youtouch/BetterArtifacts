@@ -29,8 +29,11 @@ LINE = re.compile(r"^\s*- ``(\w+)`` \(([^)\n]*)\):\s+\[Read-Write\] ?(.*)$", re.
 MOVES = ("max_walk_speed", "jump_z_velocity", "gravity_scale", "air_control", "max_acceleration", "braking_deceleration_walking", "ground_friction", "max_walk_speed_crouched")  # what is tuned of a character
 
 
+KINDS = (unreal.DataAsset, unreal.DataTable)
+
+
 def is_data(asset):
-    return isinstance(asset, (unreal.DataAsset, unreal.DataTable))
+    return isinstance(asset, KINDS)
 
 
 def listed(obj):

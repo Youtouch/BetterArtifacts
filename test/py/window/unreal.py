@@ -207,6 +207,24 @@ class Asset(Object):
         return "%s.%s" % (self.path, self.name_)
 
 
+class AssetData:
+    """What Unreal knows of an asset without loading it. get_asset() loads it: STATE["loaded"] counts that."""
+
+    def __init__(self, asset):
+        self._asset = asset
+        self.package_name, self.asset_name = asset.path, asset.name_
+        self.asset_class_path = TopLevelAssetPath("/Script/Engine", type(asset).__name__)
+
+    def get_asset(self):
+        STATE["loaded"] = STATE.get("loaded", 0) + 1
+        return self._asset
+
+
+class TopLevelAssetPath:
+    def __init__(self, package_name, asset_name):
+        self.package_name, self.asset_name = package_name, asset_name
+
+
 class NiagaraSystem(Asset):
     def __init__(self, path, users):
         super().__init__(path)
@@ -1874,8 +1892,8 @@ class EditorUtilityLibrary:
         return widget_class
 
     @staticmethod
-    def get_selected_assets():
-        return list(STATE["selected_assets"])
+    def get_selected_asset_data():
+        return [AssetData(a) for a in STATE["selected_assets"]]
 
 
 class BlueprintEditorLibrary:

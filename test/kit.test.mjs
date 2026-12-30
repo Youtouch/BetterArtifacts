@@ -4832,7 +4832,9 @@ test('live review: one version that everybody’s sliders move, and everyone kee
   assert.equal(+a.d.querySelector('input[type="range"][data-k="hud-scale"]').value, 0.9, 'the slider on Ana’s page moves too');
   assert.equal(a.d.querySelector(`.rk-frame[data-opt="${cur(a).id}"] .rk-screen`).style.getPropertyValue('--hud-scale'), '0.9', 'and her picture');
   slide(a, '1.1'); slide(b, '1.3');
-  await sleep(1600);
+  // first they swap values; a second after the last change the one who made the code says which it is
+  await sleep(1200);
+  await until(() => has(a) === has(b), 6000); await sleep(300);
   assert.equal(has(a), has(b), 'two hands on one slider end on one value');
   // presenting goes on: the version is one and the same, not a second one lent to the page
   live(a).querySelector('[data-live="present"]').click(); key(a.w, '1');

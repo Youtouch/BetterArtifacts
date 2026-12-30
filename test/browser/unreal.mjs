@@ -26,7 +26,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shot = (n) => cur.sc
 // The window is a page inside the page: its document, asked from outside
 let cur = page; // which of the two windows is asked
 const inside = (f, a) => cur.evaluate(new Function('a', `const d = document.getElementById(document.getElementById('window') ? 'window' : 'page').contentDocument, w = document.getElementById(document.getElementById('window') ? 'window' : 'page').contentWindow; const got = (${f})(d, w, a); return got && got.nodeType ? true : got;`), a); // an element can't leave the page: Firefox answers nothing for one
-const until = async (f, what, a, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(150)) { const got = await inside(f, a).catch(() => null); if (got) return got; } throw new Error('never: ' + what + '; the window says ' + JSON.stringify(await inside((d) => d.body?.innerText.slice(0, 300)).catch(String))); };
+const until = async (f, what, a, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(150)) { const got = await inside(f, a).catch(() => null); if (got) return got; } throw new Error('never: ' + what + '; the page plays: ' + await inside((d, w) => w.ReviewKit?.playing() + ', ' + d.querySelector('.ue-status')?.textContent).catch(String) + '; the window says ' + JSON.stringify(await inside((d) => d.body?.innerText.slice(0, 300)).catch(String))); };
 const click = (sel) => inside((d, w, s) => { const e = d.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); return true; }, sel);
 const live = (d) => d.querySelector('.ue-status[data-kind=on]')?.textContent;
 const seen = (d, w, cam) => { const c = [...d.querySelectorAll(`.ue-cam[data-cam="${cam}"]`)].find((x) => x.offsetParent); return !!c && !c.classList.contains('ue-old') && c.querySelector('canvas').width === 1280; };
@@ -115,6 +115,12 @@ try {
     const at = () => page.evaluate(() => RKThings.run.x), a = await at(); await wait(400); if (await at() === a) throw new Error('the game stands still');
     await click('[data-ue="settings"]'); await until((d) => d.querySelectorAll('.ue-val').length === 5, 'the values'); await shot('data-setup'); await click('.ue-cancel');
     await page.click('#play'); await wait(600);
+  });
+  await step('any moment of the game: a count, then every frame of it from three places', async () => {
+    await click('[data-ue="home"]'); await until((d) => d.getElementById('moment'), 'the first page'); await click('#moment'); await until((d) => d.getElementById('moment').textContent === 'Catch it now', 'that you say when'); await wait(600); await shot('moment-wait');
+    await click('#moment'); await until((d) => /caught in 2/.test(d.getElementById('game-text').textContent), 'the count'); await shot('moment-count');
+    await until((d, w) => d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit?.versions().length === 1 && /L_Yard/.test(d.body.textContent), 'the review of it', null, 90000); if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
+    await click('[data-screenpick="all"]'); await until(seen, 'its pictures', 'side'); await wait(400); await shot('moment'); await page.click('#play'); await wait(600);
   });
   await step('before and after: a paint is kept, changes, and both are there', async () => {
     await opened('material', 'MI_PaintedMetal'); if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');

@@ -17,6 +17,7 @@ from . import studio, waves
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
 from .kept import MOST_PICTURES, Kept, looks
+from .moment import Moment
 from .team import Handed
 from .together import LIVE, mark_here
 
@@ -50,7 +51,7 @@ class Session(Handed, Kept):
         if host:
             self.setup["with"] = host
         self.moved = not self.fresh and not host and (self.setup.get("at"), self.setup.get("turn")) != (at, turn)
-        for k in ("instead", "scale", "mesh", "sheet", "group"):  # another one of it may be selected this time
+        for k in ("instead", "scale", "mesh", "sheet", "group", "moment"):  # another one of it may be selected this time
             if more is not None:
                 self.setup.pop(k, None)
         if S.compared(self.setup):  # what was found out about them the last time is still there
@@ -319,7 +320,9 @@ class Session(Handed, Kept):
         self.know()
 
     def on_catch(self, m):
-        game = E.game()
+        game, w = E.game(), getattr(self, "waiting", None)
+        if w and w.get("moment"):
+            return w["moment"].go()
         if game["warn"]:
             self.tell(game["warn"], 12000)
         if not game["running"]:
@@ -328,13 +331,19 @@ class Session(Handed, Kept):
         self.on_keep(m)
         self.stage.try_values(values)
         self.waiting = {"values": values, "label": str(m.get("label") or "")[:60] or None, "since": time.monotonic()}
+        if self.setup.get("moment"):
+            self.waiting["moment"] = Moment(self.setup["moment"], bool(game["running"]), self.say_to_page)
+            return
         self.say_to_page({"is": "caught", "text": "Fire when you're ready: the next shot is caught", "kind": "on"})
 
     def catch_tick(self):
         w = getattr(self, "waiting", None)
         if w and not self.catcher:
-            if E.game()["running"]:
-                self.catcher = E.catch(self.setup["asset"], os.path.join(self.dir, "new-shot"), max(30, self.setup["frames"]), self.setup["fps"], LIVE_SIZE, w["values"], {v["name"]: v["kind"] for v in self.setup["values"]})
+            soon = w.get("moment")
+            if E.game()["running"] and (not soon or soon.due()):
+                self.catcher = E.catch(self.setup["asset"], os.path.join(self.dir, "new-shot"), soon.frames if soon else max(30, self.setup["frames"]), self.setup["fps"], LIVE_SIZE, w["values"], {v["name"]: v["kind"] for v in self.setup["values"]}, bool(soon))
+            elif E.game()["running"]:
+                w["since"] = time.monotonic()
             elif time.monotonic() - w["since"] > 90:
                 self.stop_catch()
                 self.say_to_page({"is": "caught", "text": "The game did not start", "kind": "bad"})

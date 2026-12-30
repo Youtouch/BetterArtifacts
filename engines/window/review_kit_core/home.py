@@ -10,6 +10,7 @@ from . import setup as S
 from . import studio
 from .engine import ENGINE as E
 from .files import folder, quiet, read_json, results_folder, write
+from .moment import Moment
 from .session import LIVE_SIZE, Session
 from .team import SHELF, control, get_latest, open_item, rows, save_overview
 from .together import LIVE
@@ -142,9 +143,10 @@ class Home:
         E.start_game()
 
     def on_catch(self, m):
-        """asset: one of the effects heard; without it, the first one that starts."""
-        self.wants = {"asset": m.get("asset")}
+        """asset: one of the effects heard; without it, the first one that starts. moment: not an effect but the game from now on,
+        for so many seconds."""
         game = E.game()
+        self.wants = {"asset": m.get("asset")} if not m.get("moment") else {"asset": E.level()["asset"], "moment": Moment(m["moment"], bool(game["running"]), self.say_to_page)}
         if game["warn"]:
             self.tell(game["warn"])
         if not game["running"]:
@@ -172,8 +174,13 @@ class Home:
         if self.catcher:
             return self.catch_tick()
         if self.wants and self.game["running"]:
-            self.catcher = E.catch(self.wants["asset"], folder("new-shot"), 30, 60, LIVE_SIZE)
-            return
+            soon = self.wants.get("moment")
+            if not soon:
+                self.catcher = E.catch(self.wants["asset"], folder("new-shot"), 30, 60, LIVE_SIZE)
+                return
+            if soon.due():
+                self.catcher = E.catch(self.wants["asset"], folder("new-shot"), soon.frames, 60, LIVE_SIZE, None, None, True)
+                return
         if self.watch:
             for x in self.watch.new():
                 self.heard[x["asset"]] = dict(x, at=time.monotonic())
@@ -198,7 +205,7 @@ class Home:
             if not self.game["running"]:
                 self.heard = {}
         SHELF.look_again()
-        state = {"is": "home", "selected": self.selected(), "game": self.game["words"], "waiting": bool(self.wants),
+        state = {"is": "home", "selected": self.selected(), "game": self.game["words"], "waiting": bool(self.wants), "moment": bool(self.wants and self.wants.get("moment")),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
                  "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "joining": bool(LIVE.visiting)}
         if state != self.last:  # only what changed goes to the page
@@ -256,10 +263,11 @@ class Home:
         if c.state == "picture":
             self.say_to_page({"is": "progress", "text": "Caught it. Frame %d of up to %d" % (c.frame + 1, c.frames), "part": c.frame / float(c.frames)})
         if c.done:
+            soon = self.wants.get("moment")
             self.catcher, self.wants = None, None
             name = c.found.rsplit("/", 1)[-1]
             p, r = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
-            session = Session("game", c.found, name, p, r, say=self.say_to_page)
+            session = Session("game", c.found, name, p, r, more={"moment": soon.seconds} if soon else None, say=self.say_to_page)
             session.adopt(c)
             c.forget()
             shutil.rmtree(folder("new-shot"), ignore_errors=True)

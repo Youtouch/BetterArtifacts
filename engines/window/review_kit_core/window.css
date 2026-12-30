@@ -18,7 +18,7 @@
 .ue-bar button,.ue-sheet button{flex:none;min-height:26px;padding:3px 10px;border:1px solid #4a4a4a;border-radius:5px;background:#333;color:#f2f2f2;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer}
 .ue-bar button:hover,.ue-sheet button:hover{background:#444}
 .ue-bar button:focus-visible,.ue-sheet button:focus-visible,.ue-sheet input:focus-visible,.ue-sheet select:focus-visible{outline:2px solid #58a6ff;outline-offset:1px}
-.ue-shoot,.ue-fresh{display:none}.ue-dirty .ue-fresh{display:block}.ue-need .ue-shoot{display:block;background:#b4570b;border-color:#b4570b}
+.ue-shoot,.ue-fresh{display:none}.ue-dirty .ue-fresh{display:block}.ue-again{display:block}.ue-need .ue-shoot{display:block;background:#b4570b;border-color:#b4570b}
 .ue-bar .ue-main,.ue-sheet .ue-main{background:#0067c5;border-color:#0067c5}
 .ue-sheet{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:52px 12px 12px;box-sizing:border-box;background:rgba(0,0,0,.6);overflow:auto;color:#e8e8e8;font:13px/1.4 system-ui,sans-serif}
 .ue-sheet form{width:100%;max-width:660px;padding:16px;box-sizing:border-box;border:1px solid #000;border-radius:8px;background:#242424}

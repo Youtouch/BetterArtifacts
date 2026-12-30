@@ -143,8 +143,8 @@ class Unreal(engine.Engine):
     def watch(self):
         return game.Heard(game.worlds())
 
-    def catch(self, asset, folder, frames, fps, size, values=None, kinds=None):
-        return game.Catch(game.worlds(), asset, folder, frames, fps, size, values, kinds)
+    def catch(self, asset, folder, frames, fps, size, values=None, kinds=None, now=False):
+        return game.Catch(game.worlds(), asset, folder, frames, fps, size, values, kinds, now)
 
     # ---------- the project ----------
     def write(self, values, title):

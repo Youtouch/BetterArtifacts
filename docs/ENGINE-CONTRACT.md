@@ -55,6 +55,7 @@ complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of
 5. **Only plain data goes in and out**: texts, numbers, lists and dictionaries, and the bytes of a recording. So an add-on doesn't have to be in Python.
 6. **Units and axes are yours.** A view is `{ at, turn, fov }`, or `{ at, turn, wide }` for a camera without perspective. The process stores it, sends it to a colleague's editor of the same kind, and never looks inside.
 7. **What you don't have, you leave out.** No source control, no game to catch a shot from, no sounds: the window has no button for it.
+8. **A caught game stands still between two frames.** `catch()` waits for an effect, or with `now` for nothing: then it takes the game from this very moment, from every player's screen and from a few cameras of your choice, and says nothing of values.
 
 ### Gameplay values
 

@@ -168,8 +168,8 @@ class Paper(engine.Engine):
     def watch(self):
         return Ears(self)
 
-    def catch(self, asset, folder, frames, fps, size, values=None, kinds=None):
-        return Shot(self, asset, folder, frames, fps, size, values or {})
+    def catch(self, asset, folder, frames, fps, size, values=None, kinds=None, now=False):
+        return Shot(self, asset, folder, frames, fps, size, values or {}, now)
 
 
 class Drawing(engine.Stage):
@@ -289,7 +289,8 @@ class Ears:
 class Shot:
     """Both players see the same trail, each from their own place."""
 
-    def __init__(self, paper, asset, folder, frames, fps, size, values):
+    def __init__(self, paper, asset, folder, frames, fps, size, values, now=False):
+        self.now = now  # nothing to wait for: this moment of the game, with or without a trail in it
         self.paper, self.asset, self.folder, self.frames, self.fps, self.size, self.given = paper, asset, folder, frames, fps, size, values
         self.ears, self.state, self.frame, self.found, self.files, self.players = Ears(paper), "waiting", 0, None, {}, 2
         self.views = [{"id": S.slug(p), "name": p, "from": "what this player sees", "player": True} for p in paper.players]
@@ -299,30 +300,33 @@ class Shot:
         return self.state == "done"
 
     def tick(self):
-        if self.state == "waiting":
+        if self.state == "waiting" and self.now:
+            self.found, self.state, self.drawing = self.asset, "picture", None
+        elif self.state == "waiting":
             self.found = next((x["asset"] for x in self.ears.new() if self.asset in (None, x["asset"])), None)
             if self.found:
                 self.state, self.drawing = "picture", Drawing(self.paper, S.new_setup("effect", self.found, "shot"))
                 self.drawing.setup["at"] = [0.0, 0.0, 0.0]
                 self.drawing.open()
         elif self.state == "picture":
-            self.drawing.go(self.frame, self.given, None)
+            if self.drawing:
+                self.drawing.go(self.frame, self.given, None)
             for i, v in enumerate(self.views):
                 name = "%s-%03d.png" % (v["id"], self.frame)
-                draw(os.path.join(self.folder, name), self.size, seen({"at": [40.0 + 40 * i, 0.0, 0.0], "wide": 200.0}, self.drawing.trail(), self.size))
+                draw(os.path.join(self.folder, name), self.size, seen({"at": [40.0 + 40 * i, 0.0, 0.0], "wide": 200.0}, self.drawing.trail() if self.drawing else [], self.size))
                 self.files[name[:-4]] = name
             self.frame += 1
             if self.frame >= self.frames:
                 self.state = "done"
 
     def read(self, name):
-        got = self.paper.load(self.found)["values"].get(name[5:]) if S.effect_name(name) else None
+        got = self.paper.load(self.found)["values"].get(name[5:]) if S.effect_name(name) and not self.now else None
         return None if got is None else (kind_of(got), self.given.get(name, got))
 
     def values(self):
-        return [{"name": "User." + n, "kind": kind_of(v), "value": self.given.get("User." + n, v)} for n, v in self.paper.load(self.found)["values"].items()]
+        return [] if self.now else [{"name": "User." + n, "kind": kind_of(v), "value": self.given.get("User." + n, v)} for n, v in self.paper.load(self.found)["values"].items()]
 
     def forget(self):
-        if self.found:
+        if self.found and self.drawing:
             self.drawing.close()
         self.state = "stopped" if self.state != "done" else "done"

@@ -9,6 +9,7 @@ import unreal
 
 from . import pages
 from . import setup as S
+from . import studio
 from .check import Check
 from .editor import chosen, name_of, quiet, selection
 from .game import APART, Catch, Watch, apart, describe, path_of, worlds
@@ -129,6 +130,7 @@ class Home:
 
     # ---------- a colleague's review ----------
     def on_join(self, m):
+        studio.refuse("live", "Joining a review")
         LIVE.join(m.get("name"), m.get("code"))
         self.tell("Connecting")
 
@@ -196,7 +198,7 @@ class Home:
                 self.heard = {}
         state = {"is": "home", "selected": self.selected(), "game": describe(self.running), "waiting": bool(self.wants),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "joining": bool(LIVE.visiting)}
+                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "joining": bool(LIVE.visiting)}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)

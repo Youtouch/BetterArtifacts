@@ -1,0 +1,77 @@
+# Review inside Unreal, for a studio
+
+For the technical artist or tools programmer who puts the [review window](UNREAL-EFFECTS.md) in for everybody. It takes one
+submit, and one more file if you want to set things for the whole team.
+
+> **Not tried in a real editor yet.** Written from Epic's Python reference for 5.8 and tested against a stand-in. Before you
+> roll it out, press **Check this Unreal** at the bottom of the window in your own version of the engine. It takes about a minute, and
+> every line that says **NO** names something that doesn't work there.
+
+## Roll it out
+
+1. Unzip `betterartifacts-unreal-python-X.Y.Z.zip` into the project's `Plugins` folder and submit it. Everyone has it after their next sync. Nothing is compiled, so programmers' and artists' editors take the same files.
+2. Press **Review** in the toolbar, then **Check this Unreal**, on one computer.
+3. Let the folder `ReviewKit` into source control. If your ignore file or stream view leaves it out, take `ReviewKit/team` back in, or use a shared folder (`team`, below).
+4. If you like, add `ReviewKit/settings.json` and submit it.
+
+**To upgrade,** replace the folder and submit. Reviews that are under way stay as they are.
+**To take it out,** delete the folder. It leaves nothing in your assets. Reviews are in `ReviewKit/` and in each person's `Saved/ReviewKit/`.
+
+## One settings file for everybody
+
+`ReviewKit/settings.json`, beside your `.uproject`. All of it is optional, and a mistake in it is said on the window's first page.
+
+```json
+{
+  "tracker": "https://tracker.example.com/browse/{task}",
+  "notify": "env:REVIEW_CHAT",
+  "folders": {
+    "/Game": { "reviewers": ["Kim"] },
+    "/Game/FX": {
+      "reviewers": ["Sam", "Lee"],
+      "checklist": [{ "text": "It reads at 30 meters", "required": true }, "It ends without a pop"],
+      "values": ["/Game/FX/DA_FXQuality.Scale"]
+    },
+    "/Game/Props": { "limits": { "triangles": 20000, "materials": 4 } },
+    "/Game/UI": { "screens": ["TV 3840x2160", "Handheld 1280x800"], "limits": { "texture": 2048 } }
+  }
+}
+```
+
+| Setting | What it does |
+| --- | --- |
+| `folders` | Settings for the assets in a folder. For each one, the closest folder that says something about it counts |
+| `reviewers` | Who is suggested when a review from this folder is handed over. The person can still write another name |
+| `checklist` | What to go through before the decision: Yes, No or Doesn't apply on each. A point is a text, or has `required`, `for` (whose it is), `help` and `group` |
+| `limits` | `triangles`, `vertices` and `materials` of a static mesh, `texture` (its longest side), `seconds` of a sound. For a mesh with Nanite these are the numbers of its fallback |
+| `values` | Values in other assets that are always there to try with the ones in this folder, like `/Game/Weapons/DA_Trail.Speed` |
+| `screens` | The sizes an interface screen is looked at in |
+| `tracker` | Adds a field for the task to **Hand it over**. The key then opens your tracker from the review, and stands first in the submit's description |
+| `notify` | Where a line goes when a review is handed over or answered: a webhook of Slack, Teams (Workflows), Discord, Mattermost, or anything that takes `{"text": "…"}`. It names the people, the asset and the task, and nothing of the notes. A webhook's address works like a password, so rather write `env:NAME` and set that variable on your computers |
+| `team` | A folder everybody can reach, for the reviews, instead of `ReviewKit/team` in the project |
+| `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join |
+
+## Checks
+
+**Check it** under **Share** asks Unreal's own **Data Validation** about the asset, so the rules your project has already are used
+here too, and compares it with your `limits`. When a review is handed over, this happens by itself, and the reviewer sees
+*2 problems* over the review before they approve. It never stops anybody.
+
+**Line for the changelist** has one line to paste: `PROP-41 SM_Crate: approved by Sam on 2026-12-30, round 2`. A submit trigger of
+your own can ask for it.
+
+## What a security review asks
+
+| Question | Answer |
+| --- | --- |
+| What is installed? | One Unreal plugin with Python files and one web page. No compiled code, no other program, no packages. It turns on five plugins of Epic's: Python Editor Script Plugin, Web Browser, Editor Scripting Utilities, Niagara, Sequencer Scripting |
+| Does it need Python's remote execution? | No. Leave it off |
+| What does it send out? | Nothing by itself: no account, no telemetry, no update check, no server of ours. Two things go out when you turn them on: the line to the address in `notify`, and a live review to the people who were given its code |
+| Does it listen on the network? | Only between **Make a code** and leaving that review, on one TCP port from 41780 to 41799. `"off": ["live"]` ends that for everybody |
+| What does it write? | `ReviewKit/` and `Saved/ReviewKit/` in the project. Into assets only after **Apply**, a question that lists the changes, and a check-out |
+| What does it submit? | The review's own new files, when the box in **Hand it over** is ticked. Never an asset |
+| What does it read outside the project? | Feedback files in the person's Downloads folder, when they press **Bring in feedback** |
+| Who can read the reviews? | Whoever can read the project, or the shared folder |
+| Can someone approve under another name? | Yes. A name is what a person typed. Who submitted the answer's file is what counts |
+
+More on each part: [Trust](TRUST.md).

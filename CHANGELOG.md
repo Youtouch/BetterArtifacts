@@ -13,6 +13,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
 - Hand a review over inside Unreal to someone who looks later: they find it under **Waiting for you**, see it in their own viewport from your cameras, and approve it or ask for
   changes. Rounds, answers to each note, and *Changed since Kim approved it*. It travels with the project's files (Perforce, Git, others) or through a shared folder, with no server.
+- One settings file for a whole studio (`ReviewKit/settings.json`): who reviews a folder, its checklist, limits, values and screen sizes, the tracker, a line to Slack, Teams or Discord when a
+  review is handed over or answered, and switches that turn live reviews or web pages off. Reviews also show what Unreal's own Data Validation says about the asset. See docs/UNREAL-STUDIO.md.
 - Feedback that somebody without Unreal sent back from the web page is found and brought into the review.
 - Every name and argument the review window uses of Unreal is checked against the listing that Unreal writes of its own Python, in the tests and by **Check this Unreal** in the editor.
 - Two or more people look at an effect together, each in their own Unreal: one makes a code, the others join with it, and all are on the same frame, camera and values, with

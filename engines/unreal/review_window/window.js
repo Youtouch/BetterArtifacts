@@ -5,7 +5,7 @@
    Written for the browser built into Unreal, which was Chromium 90 for years: no newer syntax here. */
 (function () {
   'use strict';
-  const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, FPS = U.fps || 60, FRAMES = U.frames || 1;
+  const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, OFF = U.off || [], FPS = U.fps || 60, FRAMES = U.frames || 1;
   const PAGE = U.source === 'page' || U.source === 'text'; // a page that was made elsewhere, or a text: the window only adds its bar
   const SCREEN = U.source === 'screen', PICS = REMOTE || SCREEN; // PICS: nothing to see in the viewport, so the page asks for its pictures
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
@@ -189,6 +189,7 @@
     team(m) { teamed(m); },
     hand(m) { handForm(m); },
     came(m) { cameList(m); },
+    checks(m) { status(fine, 'on'); checked(m.checks); checkList(m.checks); },
     capture(m) { progress(m); },
   };
   if (LIVE) window.RKLink.on(answers);
@@ -202,13 +203,15 @@
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
       + (GAME && !HOST ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other Unreal') + ', so that it can play here') : '')
-      + (HOST ? '' : '<span class="ue-team" hidden></span>')
+      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
         + '<span class="ue-drop">' + button('menu', 'Share', 'Show it to others') + '<span class="ue-menu" hidden>'
         + (REVIEWING ? '' : button('hand', '<b>Hand it over</b><small>A colleague looks when they have time, and approves it or asks for changes</small>', ''))
         + button('live', '', '')
-        + (PAGE && !U.share ? '' : button('share', '<b>Save a web page</b><small>' + (FLAT ? 'With all of it' : 'With every frame from every camera') + ', for people without Unreal</small>', ''))
+        + ((PAGE && !U.share) || OFF.indexOf('web') >= 0 ? '' : button('share', '<b>Save a web page</b><small>' + (FLAT ? 'With all of it' : 'With every frame from every camera') + ', for people without Unreal</small>', ''))
         + (REVIEWING || (PAGE && !U.share) ? '' : button('came', '<b>Bring in feedback</b><small>A file that somebody sent back from the web page</small>', ''))
+        + (PAGE || GAME || U.source === 'level' || REVIEWING ? '' : button('check', '<b>Check it</b><small>Data Validation, and the limits of your studio</small>', ''))
+        + button('line', '<b>Line for the changelist</b><small>Which review it was, and who approved it</small>', '')
         + '</span></span>'
         + (REVIEWING ? button('answer', 'Answer', 'Approve it, or say what has to change', 'ue-main') : U.source === 'picture' || (PAGE && !U.writes) ? '' : button('apply', 'Apply', U.source === 'text' ? 'Put your edits into the file. Nothing else in it changes' : 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'))));
     statusEl = bar.querySelector('.ue-status');
@@ -229,6 +232,10 @@
       if (id === 'hand') return tell('hand', { doc: window.ReviewKit.feedback() });
       if (id === 'answer') return answerForm();
       if (id === 'came') return tell('came');
+      if (id === 'task') return tell('task');
+      if (id === 'check') { status('Checking', ''); return tell('check'); }
+      if (id === 'checks') return checkList(checks);
+      if (id === 'line') return lineForm();
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
       if (id === 'live') return window.ReviewKit.live().on ? document.querySelector('[data-act="live"]').click() : invite(U.me);
@@ -273,7 +280,7 @@
     if (film && REMOTE && !connected) film = null;
     const b = bar && bar.querySelector('[data-ue="live"]');
     if (!b) return;
-    b.hidden = (!!HOST && !connected) || !window.ReviewKit.liveOver;
+    b.hidden = (!!HOST && !connected) || !window.ReviewKit.liveOver || OFF.indexOf('live') >= 0;
     const inMenu = !HOST && !connected && !open_, m = menu(); // while it is on, it has its place in the bar
     if (m && inMenu !== (b.parentNode === m)) { if (inMenu) m.insertBefore(b, m.querySelector('[data-ue="share"]')); else bar.insertBefore(b, bar.querySelector('.ue-drop')); }
     if (inMenu) b.innerHTML = '<b>Review together</b><small>Now, on the same frame, in their Unreal or in a web browser</small>';
@@ -313,10 +320,7 @@
     links_.forEach((x, i) => { const o = el('option'); o.value = i; o.textContent = x.split('/')[2]; pick.append(o); });
     q('.ue-more').hidden = links_.length < 2; pick.onchange = () => { boxes[1].value = links_[pick.value]; };
     form.querySelectorAll('.ue-copy').forEach((b, i) => { b.onclick = () => {
-      boxes[i].select();
-      let ok = false;
-      try { ok = document.execCommand('copy'); } catch (x) { /* not allowed here */ }
-      b.textContent = ok ? 'Copied' : 'Press Ctrl+C to copy';
+      copyFrom(boxes[i], b);
     }; });
     q('.ue-stop').onclick = () => { tell('leave'); close(); };
   }
@@ -326,12 +330,39 @@
     team = m.text ? m : null;
     const t = bar && bar.querySelector('.ue-team'); if (!t) return;
     t.hidden = !team; t.textContent = m.text || ''; t.title = [m.text, m.note].filter(Boolean).join('. '); t.dataset.kind = m.kind || '';
+    const k = bar.querySelector('.ue-task'); k.hidden = !m.task; k.textContent = m.task || ''; k.disabled = !m.tracked; k.title = m.tracked ? 'Open the task in your tracker' : 'The task it is for';
+    if (m.checks) checked(m.checks);
+    bar.querySelector('[data-ue="line"]').hidden = !team;
     const b = bar.querySelector('[data-ue="answer"]'); if (b && m.from) b.textContent = 'Answer ' + m.from;
   }
+  /* what the project itself says: Unreal's Data Validation, and the limits in ReviewKit/settings.json */
+  let checks = null;
+  function checked(c) {
+    checks = c;
+    const b = bar && bar.querySelector('.ue-checks'); if (!b) return;
+    const n = c.bad.length, w = c.warn.length;
+    b.hidden = !n && !w; b.dataset.bad = n ? '1' : ''; b.textContent = n ? n + (n === 1 ? ' problem' : ' problems') : w + (w === 1 ? ' warning' : ' warnings'); b.title = 'What Data Validation and your studio\'s limits say';
+  }
+  function checkWords(c) { return c.bad.length ? c.bad.length + (c.bad.length === 1 ? ' problem' : ' problems') + ' found' : c.warn.length ? 'No problems, ' + c.warn.length + (c.warn.length === 1 ? ' warning' : ' warnings') : c.count ? 'Everything your project checks is fine' : 'This project has no checks for it yet'; }
+  function checkRows(c) { const u = el('ul', 'ue-checked'); for (const [list, kind] of [[c.bad, 'bad'], [c.warn, 'warn']]) for (const x of list) { const li = el('li'); li.dataset.kind = kind; li.textContent = x; u.append(li); } return u; }
+  function checkList(c) {
+    const body = el('div', '', '<p></p><p class="ue-hint">From Unreal\'s Data Validation and the limits in ReviewKit/settings.json. They are asked when somebody presses Check it, and when a review is handed over.</p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
+    const form = open('What the project says about it', body); form.querySelector('p').textContent = checkWords(c) + '.'; form.querySelector('.ue-hint').before(checkRows(c));
+    form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
+  }
+  function lineForm() {
+    const body = el('div', '', '<p>Paste it into the description of your changelist or commit, so everyone sees that it was reviewed.</p><div class="ue-give"><textarea readonly rows="2" aria-label="The line"></textarea><button type="button" class="ue-copy ue-main">Copy</button></div><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
+    const form = open('Line for the changelist', body), box = form.querySelector('textarea'); box.value = (team && team.line) || '';
+    form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
+    form.querySelector('.ue-copy').onclick = (e) => copyFrom(box, e.target);
+  }
+  function copyFrom(box, b) { box.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) { /* not allowed here */ } b.textContent = ok ? 'Copied' : 'Press Ctrl+C to copy'; }
   function handForm(m) {
     const body = el('div', '', '<p class="ue-state"></p><ul class="ue-warn"></ul>'
       + '<label class="ue-wide">Who should look at it? <input name="to" maxlength="400" required placeholder="Kim, Sam" autocomplete="off"></label><div class="ue-names"></div>'
       + '<label class="ue-wide">What should they look at? <textarea name="note" rows="3" maxlength="2000" placeholder="Is the tail still too long up close?"></textarea></label>'
+      + '<label class="ue-wide">The task it is for, if there is one <input name="task" maxlength="300" placeholder="ABC-123" autocomplete="off"></label>'
+      + '<div class="ue-found"></div>'
       + '<label class="ue-wide">Your name <input name="me" maxlength="40" required></label>'
       + '<label class="ue-check ue-submit"><input name="submit" type="checkbox"> <span></span></label>'
       + '<p class="ue-hint ue-how"></p><p class="ue-row"><button type="button" class="ue-closeit">Close this review</button><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Hand it over</button></p>');
@@ -339,13 +370,15 @@
     q('.ue-state').textContent = m.state; q('.ue-state').hidden = !m.state;
     for (const w of m.warn) { const li = el('li'); li.textContent = w; q('.ue-warn').append(li); }
     q('.ue-warn').hidden = !m.warn.length;
+    f.task.value = m.task || ''; f.task.parentNode.hidden = !m.tracker && !m.task;
+    if (m.checks) { checked(m.checks); if (m.checks.bad.length || m.checks.warn.length) { q('.ue-found').textContent = checkWords(m.checks) + '. They see it too.'; q('.ue-found').append(checkRows(m.checks)); } }
     f.to.value = m.to.join(', '); f.me.value = m.me || ''; f.submit.checked = m.submit;
     for (const n of m.names) { const b = el('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { const has = f.to.value.split(',').map((x) => x.trim()).filter(Boolean); if (!has.some((x) => x.toLowerCase() === n.toLowerCase())) has.push(n); f.to.value = has.join(', '); f.to.focus(); }; q('.ue-names').append(b); }
     q('.ue-submit').hidden = !m.control; q('.ue-submit span').textContent = 'Submit the review to ' + m.control + ' now, so they get it. Only its own new files, nothing else of yours';
-    q('.ue-how').textContent = 'It goes ' + (m.shared ? 'into the folder your studio shares' : 'with the project, in ReviewKit/team') + ': your notes, the cameras and the values' + (GAME ? ', and the pictures of the shots' : '') + '. They open Review in their Unreal and find it under Waiting for you.' + (REMOTE || GAME || PAGE ? '' : ' What they see is their own copy, so it has to be the same version as yours.');
+    q('.ue-how').textContent = 'It goes ' + (m.shared ? 'into the folder your studio shares' : 'with the project, in ReviewKit/team') + ': your notes, the cameras and the values' + (GAME ? ', and the pictures of the shots' : '') + '. They open Review in their Unreal and find it under Waiting for you.' + (REMOTE || GAME || PAGE ? '' : ' What they see is their own copy, so it has to be the same version as yours.') + (m.chat ? ' Your studio\'s chat gets a line that names you, them and the asset.' : '');
     q('.ue-closeit').hidden = !m.open; q('.ue-closeit').title = 'Done with it: nobody is asked any more'; q('.ue-closeit').onclick = () => { tell('closed'); close(); };
     q('.ue-cancel').onclick = close; q('.ue-main').disabled = m.stop;
-    form.onsubmit = (e) => { e.preventDefault(); tell('handed', { to: f.to.value, note: f.note.value, name: window.ReviewKit.me(f.me.value) || f.me.value, submit: f.submit.checked, doc: window.ReviewKit.feedback() }); close(); };
+    form.onsubmit = (e) => { e.preventDefault(); tell('handed', { to: f.to.value, note: f.note.value, task: f.task.value, name: window.ReviewKit.me(f.me.value) || f.me.value, submit: f.submit.checked, doc: window.ReviewKit.feedback() }); close(); };
   }
   function cameList(m) {
     const body = el('div', '', '<p></p><div class="ue-files"></div><p class="ue-row"><button type="button" class="ue-again">Look again</button><button type="button" class="ue-cancel">Close</button></p>');

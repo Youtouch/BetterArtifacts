@@ -15,6 +15,8 @@ import unreal
 import review_kit_bridge as rk
 
 from . import editor as E
+from . import setup as S
+from . import studio
 from .editor import quiet, subsystem
 from .setup import OWN, Problem
 from .things import KINDS, Thing
@@ -288,7 +290,9 @@ class Screen(Thing):
 
     def cameras(self):
         rule = project_rule()
-        return [{"id": id_, "name": name, "from": size_words(rule, w, h), "on": on, "screen": [w, h]} for id_, name, w, h, on in SIZES]
+        own = studio.screens(self.path)
+        sizes = [(S.slug(n, 24), n, w, h, True) for n, w, h in own] if own else SIZES
+        return [{"id": id_, "name": name, "from": size_words(rule, w, h), "on": on, "screen": [w, h]} for i, (id_, name, w, h, on) in enumerate(sizes) if id_ not in [x[0] for x in sizes[:i]]]
 
     # ---------- into the project ----------
     def can_write(self):

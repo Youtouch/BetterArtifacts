@@ -12,7 +12,7 @@ import sys
 
 LOG, WORLDS, OBJECTS, TICKS, ASSETS = [], [], [], [], {}
 STATE = {"answers": [], "asked": [], "transactions": [], "checked_out": [], "others": {}, "selected_actors": [], "selected_assets": [], "pilot": None, "play": None, "opened": [], "dirty": set(), "t3d": True, "modified": [], "refused": [], "held": [], "no_viewport": False,
-         "provider": "Perforce", "depot": None, "added": [], "submitted": [], "mine": set(), "offline": False}
+         "provider": "Perforce", "depot": None, "added": [], "submitted": [], "mine": set(), "offline": False, "rules": {}}
 PROJECT = os.environ.get("RK_PROJECT", "/tmp/rk-project")
 
 
@@ -221,6 +221,9 @@ class StaticMesh(Asset):
     def __init__(self, path, lods=1, verts=24, nanite=False, middle=(0, 0, 50), reach=(50, 50, 50)):
         super().__init__(path)
         self.lods, self.verts, self.nanite, self.middle, self.reach = lods, verts, nanite, middle, reach
+
+    def get_num_triangles(self, lod_index):
+        return self.verts // 2
 
 
 class SkeletalMesh(StaticMesh):
@@ -1252,7 +1255,24 @@ class UnrealEditorSubsystem:
         return EDITOR
 
 
+DataValidationResult = enum("DataValidationResult", "INVALID", "VALID", "NOT_VALIDATED")
+DataValidationUsecase = enum("DataValidationUsecase", "NONE", "MANUAL", "SAVE", "PRE_SUBMIT", "SCRIPT")
+
+
+class EditorValidatorSubsystem:
+    """The project's own rules: S["rules"][asset] = ([errors], [warnings]). An asset that no rule is about is not validated."""
+
+    def is_object_valid(self, object, validation_usecase):
+        errors, warnings = STATE["rules"].get(object.path, (None, []))
+        if errors is None:
+            return DataValidationResult.NOT_VALIDATED, [], []
+        return DataValidationResult.INVALID if errors else DataValidationResult.VALID, [Text(e) for e in errors], [Text(w) for w in warnings]
+
+
 class StaticMeshEditorSubsystem:
+    def get_number_materials(self, static_mesh):
+        return 2
+
     def get_lod_count(self, static_mesh):
         return static_mesh.lods
 

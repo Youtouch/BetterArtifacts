@@ -128,6 +128,9 @@ you used, it stands in front of the reader, with its cameras around it.
 
 Every file is written once and never changed, so nothing has to be checked out and two people can answer at the same moment.
 
+**Set it up once for the whole studio:** who reviews which folder, a checklist, limits, your tracker, a line to your chat. See
+[For a studio](UNREAL-STUDIO.md).
+
 **Someone without Unreal** gets the web page (**Share**, **Save a web page**). When they press Send there, they get a small file to send
 back. **Share**, **Bring in feedback** finds it in your Downloads or in `ReviewKit` and puts it beside the other answers.
 

@@ -33,7 +33,7 @@ progress{width:100%}
 .foot{margin:26px 0 0}
 .quiet{border-color:transparent;background:none;color:#bdbdbd;padding:5px 0;font-weight:400;text-decoration:underline}
 .quiet:hover{background:none;color:#fff}
-.none{color:#bdbdbd;margin:0}
+.none{color:#bdbdbd;margin:0}[hidden]{display:none!important}#wrong{margin:8px 0 0;color:#ffb3ad}
 .pill{flex:none;padding:2px 9px;border-radius:10px;background:#3a3a3a;color:#f2f2f2;font:600 12px/1.4 system-ui,sans-serif}
 .pill[data-state=approved]{background:#1c5c34}.pill[data-state=changes],.pill[data-state=notes]{background:#7a3d06}.pill[data-state=waiting]{background:#174a7c}
 #todo button{border-color:#2f7fd0;background:#1d2b3a}#todo button:hover{background:#27405a}
@@ -52,6 +52,7 @@ progress{width:100%}
     <input id="path" aria-label="The file" placeholder="Docs/dash.md" autocomplete="off" spellcheck="false" required><div class="heard" id="texts"></div><button>Review it</button></form>
 </div>
 <p id="say" role="status"></p>
+<p id="wrong" class="none" hidden></p>
 <section id="team" hidden><h2 id="team-head">Waiting for you</h2>
 <ul id="todo"></ul>
 <div id="theirs"><h2>Handed over</h2><ul id="handed"></ul></div>
@@ -105,6 +106,7 @@ progress{width:100%}
       b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id }); li.append(b); return li;
     });
     team(m.team || [], m.sync, m.me);
+    $('join').hidden = (m.off || []).indexOf('live') >= 0; $('wrong').hidden = !m.wrong; $('wrong').textContent = m.wrong || '';
     if (!rows.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'None yet. They are kept here, on this computer.'; rows.push(p); }
     $('list').replaceChildren(...rows);
     $('made').hidden = !(m.pages || []).length;

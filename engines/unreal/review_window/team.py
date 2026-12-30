@@ -23,8 +23,10 @@ import time
 import unreal
 
 from . import setup as S
+from . import studio
 from .editor import fingerprint, open_level, quiet, unsaved, uses, viewport_view
 from .live import clean_name
+from .studio import settings
 from .together import LIVE
 
 KINDS = ("handed", "answer", "closed")
@@ -45,11 +47,6 @@ def same(a, b):
 def and_(names):
     names = list(names)
     return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1]) if names else ""
-
-
-def settings():
-    from .session import read_json, results_folder
-    return read_json(os.path.join(results_folder(), "settings.json")) or {}
 
 
 def place():
@@ -290,7 +287,13 @@ def clean_event(raw, name):
     text = lambda v, most: " ".join(str(v or "").split())[:most]
     return {"stamp": stamp, "kind": kind, "file": name, "who": clean_name(raw.get("who")), "at": text(raw.get("at"), 40), "round": max(1, min(999, int(S.number(raw.get("round"), 1)))),
             "to": [clean_name(n) for n in raw.get("to") or [] if str(n).strip()][:20], "note": str(raw.get("note") or "")[:2000], "name": text(raw.get("name"), 80), "source": raw.get("source") if raw.get("source") in S.SOURCES + ("page", "text") else "effect",
-            "level": text(raw.get("level"), 300), "mark": text(raw.get("mark"), 2000) or None, "verdict": raw.get("verdict") if raw.get("verdict") in VERDICTS else None, "notes": max(0, int(S.number(raw.get("notes"), 0)))}
+            "level": text(raw.get("level"), 300), "mark": text(raw.get("mark"), 2000) or None, "verdict": raw.get("verdict") if raw.get("verdict") in VERDICTS else None, "notes": max(0, int(S.number(raw.get("notes"), 0))),
+            "task": raw["task"] if isinstance(raw.get("task"), str) and re.fullmatch(studio.TASK, raw["task"]) else "", "checks": clean_checks(raw.get("checks"))}
+
+
+def clean_checks(raw):
+    lines = lambda v: [" ".join(str(x).split())[:400] for x in v[:40]] if isinstance(v, list) else []
+    return {"bad": lines(raw.get("bad")), "warn": lines(raw.get("warn")), "count": max(0, int(S.number(raw.get("count"), 0)))} if isinstance(raw, dict) else None
 
 
 # ---------- what was said the last time, for the page ----------
@@ -461,7 +464,27 @@ class Handed:
             old = [e["who"] for e in item["answers"].values() if e["mark"] and mark and e["mark"] != mark]
             if old:
                 text, kind = "Changed since %s approved it" % and_(old), "changes"
-        return {"is": "team", "text": text, "kind": kind, "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "note": item["handed"]["note"]}
+        return {"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": item["handed"]["checks"], "line": self.line(), "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "note": item["handed"]["note"]}
+
+    def line(self):
+        """What to put into the changelist: which review it was, and what it came to."""
+        item = self.item
+        done = item["answers"] and item["state"] == "approved"
+        last = max(item["answers"].values(), key=lambda e: e["stamp"])["at"][:10] if done else ""
+        return "%s%s: %s%s, round %d" % (item["handed"]["task"] + " " if item["handed"]["task"] else "", item["name"], item["words"][:1].lower() + item["words"][1:], " on " + last if last else "", item["round"])
+
+    def on_task(self, m):
+        page = studio.task_page(self.item["handed"]["task"]) if self.item else ""
+        if page:
+            unreal.SystemLibrary.launch_url(page)
+
+    def checks(self):
+        """What the project itself says about what is under review, for things that are assets."""
+        return studio.look_over(shown(self.setup)) if self.setup["source"] not in ("page", "text", "level", "game") else None
+
+    def on_check(self, m):
+        got = self.checks()
+        self.say_to_page({"is": "checks", "checks": got or {"bad": [], "warn": [], "count": 0}})
 
     def team_up(self):
         """The page is there: it hears where the review stands, and the author gets what the others said."""
@@ -484,6 +507,8 @@ class Handed:
 
     def team_look(self):
         """Did somebody answer, or hand over another round, while this is open?"""
+        while studio.said:
+            self.tell(studio.said.pop(0), 12000)
         item = self.item
         if not item or item["last"] == self.seen:
             return
@@ -510,12 +535,13 @@ class Handed:
                 raise S.Problem("%s is outside the project, so the others don't have it. Put it in the project first." % self.setup["name"])
         item = self.item
         dirty, mine = not_there_yet(self.setup)
+        checks = quiet(self.checks)
         warn = []
         if dirty:
             warn.append("Save %s first: the others get what is saved." % and_(dirty[:4]))
         if mine:
             warn.append("%s %s checked out or changed, and not submitted to %s. Submit %s too, or the others see the version from before." % (and_(mine[:4] + (["%d more" % (len(mine) - 4)] if len(mine) > 4 else [])), "is" if len(mine) == 1 else "are", provider(), "it" if len(mine) == 1 else "them"))
-        self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": item["to"] if item else [], "round": self.next_round(item), "control": provider(),
+        self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": item["to"] if item else studio.of(self.setup["asset"], "reviewers") or [], "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
                           "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty), "state": item["words"] if item else "", "open": bool(item) and item["state"] != "closed"})
 
     def next_round(self, item):
@@ -537,15 +563,18 @@ class Handed:
         id_ = item["id"] if item else "%s-%s-%s" % (S.slug(s["review"], 32), time.strftime("%Y%m%d"), secrets.token_hex(3))
         if s["source"] not in ("page", "text"):
             s["round"] = round_
-        given = self.to_give()
+        given, task = self.to_give(), studio.task(m.get("task"))
+        if str(m.get("task") or "").strip() and not task:
+            raise S.Problem("Write the task as its key, like ABC-123, or paste its address.")
         files = {".setup.json": json.dumps(given.pop("setup"), indent=1, ensure_ascii=False)}
         files.update(given)
         if doc:
             files[".feedback.json"] = json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False)
-        words = "Review: %s, round %d, for %s" % (s["name"], round_, and_(to))
-        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], level=open_level()[0] if self.in_level else "", mark=quiet(mark_of, s))
+        words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(to))
+        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], level=open_level()[0] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks))
         remember_submit(m.get("submit"))
         told = deliver(paths, words, bool(m.get("submit")))
+        studio.notify("%s would like %s to review %s%s%s" % (name, and_(to), s["name"], ", round %d" % round_ if round_ > 1 else "", " (%s)" % task if task else ""))
         item = SHELF.items[id_]
         s.update(team=id_, extra=extra(item, name, True))
         self.seen = item["last"]
@@ -616,6 +645,7 @@ class Handed:
         doc = dict(doc, reviewer=me)
         paths = SHELF.add(item["id"], "answer", me, {".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, round=item["round"], verdict=verdict, notes=notes_in(doc), mark=quiet(mark_of, self.setup))
         told = deliver(paths, "Review of %s: %s" % (item["name"], (verdict or "notes").replace("-", " ")), submits())
+        studio.notify("%s %s: %s%s" % (me, VERDICTS.get(verdict, "sent notes on it"), item["name"], " (%s)" % item["handed"]["task"] if item["handed"]["task"] else ""))
         self.seen = self.item["last"]
         self.say_to_page(self.team_words())
         self.tell("%s to %s. %s" % ({"approved": "Approved, and sent", "approved-with-changes": "Approved with changes, and sent", "changes-required": "Sent your changes"}.get(verdict, "Sent your notes"), item["from"], told), 12000)

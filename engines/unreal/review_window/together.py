@@ -14,6 +14,7 @@ import zlib
 import unreal
 
 from . import setup as S
+from . import studio
 from .editor import quiet
 from .live import Guest, Host, Refused, clean_name, web_links
 
@@ -73,7 +74,7 @@ class Together:
             raise S.Problem("You are in %s's review. %s can invite more people." % ((self.visiting.host or "a colleague",) * 2))
         if not self.inviting:
             try:
-                self.inviting = Host(self.called(name), page=join_page())
+                self.inviting = Host(self.called(name), page=b"" if studio.off("web") else join_page())
             except Refused as why:
                 raise S.Problem(str(why))
             self.reset()
@@ -81,7 +82,7 @@ class Together:
 
     def links(self):
         """For someone without Unreal: the same code as an address that a web browser opens."""
-        return web_links(self.inviting.code) if self.inviting else []
+        return web_links(self.inviting.code) if self.inviting and not studio.off("web") else []
 
     def join(self, name, code):
         name = self.called(name)

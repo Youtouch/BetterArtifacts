@@ -20,7 +20,7 @@ page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon/i.test(m.text())) errors.push('console: ' + m.text()); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shot = (n) => page.screenshot({ path: join(out, `unreal-${n}.jpg`), type: 'jpeg', quality: 82 });
 // The window is a page inside the page: its document, asked from outside
-const inside = (f, a) => page.evaluate(new Function('a', `const d = document.getElementById('window').contentDocument, w = document.getElementById('window').contentWindow; return (${f})(d, w, a)`), a);
+const inside = (f, a) => page.evaluate(new Function('a', `const d = document.getElementById('window').contentDocument, w = document.getElementById('window').contentWindow; const got = (${f})(d, w, a); return got && got.nodeType ? true : got;`), a); // an element can't leave the page: Firefox answers nothing for one
 const until = async (f, what, a, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(150)) { const got = await inside(f, a).catch(() => null); if (got) return got; } throw new Error('never: ' + what + '; the window says ' + JSON.stringify(await inside((d) => d.body?.innerText.slice(0, 300)).catch(String))); };
 const click = (sel) => inside((d, w, s) => { const e = d.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); return true; }, sel);
 const live = (d) => d.querySelector('.ue-status[data-kind=on]')?.textContent;

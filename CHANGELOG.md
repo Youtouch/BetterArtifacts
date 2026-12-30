@@ -76,6 +76,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ### Fixed
 - In Unreal, an answer to a colleague is no longer set to **Approve** before anybody chose, there is one button to answer with, and a narrow window keeps its status line and readable words on the picture. A form that has something typed in it no longer closes when somebody clicks beside it, and its
   buttons stay in sight.
+- After some hundred pictures in one review, Unreal's window could wait forever for one that had been cleared away. It takes it again.
 - In Unreal's review window, a color keeps how see-through it is when it is tried or applied, and one that is partly see-through no longer starts out white. An effect that is opened again
   from another place brings its cameras along.
 - In a live review, whoever follows sees every single frame the presenter steps to. A step of one frame at 60 fps or more could be missed.

@@ -44,11 +44,15 @@
     const src = name ? (U.pictures || {})[name] || name : pics.get(shotKey(v.opt, v.vals, cam, f));
     return src ? load(src) : null;
   }
-  const loaded = new Map();
+  const loaded = new Map(), losses = {};
+  function lose(src) { // only the last few hundred pictures are kept: one from long ago is asked for again
+    let had = false; for (const [k, x] of pics) if (x === src) { pics.delete(k); had = true; }
+    if (had && (losses[src] = (losses[src] || 0) + 1) < 3) { loaded.delete(src); still = performance.now(); wantKey = ''; }
+  }
   function load(src) {
     let im = loaded.get(src);
     if (!im) {
-      im = new Image(); im.decoding = 'async'; im.onerror = () => { im._bad = true; }; im.src = src; loaded.set(src, im);
+      im = new Image(); im.decoding = 'async'; im.onerror = () => { im._bad = true; if (LIVE) lose(src); }; im.src = src; loaded.set(src, im);
       if (LIVE && loaded.size > 160) loaded.delete(loaded.keys().next().value); // full size pictures: keep the last ones only
     }
     return im;

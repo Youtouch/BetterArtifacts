@@ -135,11 +135,11 @@
     shot(m) { pics.set(shotKey(m.option, m.vals, m.camera, m.frame), m.src); },
     arrived(m) { if (m.url) { U.pictures = U.pictures || {}; U.pictures[m.src] = m.url; } else loaded.delete(m.src); }, // a picture of a shot that was still on its way
     invite(m) { code = m.code; links_ = m.links || []; invite(m.me); },
-    people(m) { people = m.names; connected = people.length > 0; open_ = m.open; together(); },
+    people(m) { people = m.names; connected = people.length > 0; open_ = m.open; together(); if (WEB && !connected) { lost = false; status('Not live any more', ''); } },
     live(m) {
       const had = links.get(m.id);
       if (m.do === 'got') { if (had) had.got(m.s); return; }
-      if (had) { links.delete(m.id); current.delete(m.id); had.gone(m.do === 'join'); }
+      if (had) { links.delete(m.id); current.delete(m.id); had.gone(m.do === 'join' || WEB); } // the page around this one says why
       if (m.do !== 'join') return;
       const turn = ++turns; // words of a connection that was made anew since are not sent
       current.set(m.id, turn);
@@ -333,7 +333,7 @@
       buildBar();
       if (HOST && U.me) window.ReviewKit.me(U.me); // the name you joined with
       window.RKLink.start({ page: 'review', kit: window.ReviewKit.version }, () => status('Unreal is not answering. Close this tab and open the review again.', 'bad'));
-      setInterval(() => { if (window.RKLink.heard && !lost && performance.now() - lastBeat > 6000) { lost = true; status('Unreal is busy', 'bad'); } }, 1000);
+      setInterval(() => { if (window.RKLink.heard && !lost && performance.now() - lastBeat > 6000 && !(WEB && !connected)) { lost = true; status('Unreal is busy', 'bad'); } }, 1000);
       // The browser keeps the notes by itself. Where it can't, or on another computer, the editor's copy comes back.
       const mark = 'rk-unreal:' + (U.store || cfg.review);
       let had = null;

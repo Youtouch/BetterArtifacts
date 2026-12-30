@@ -6229,7 +6229,7 @@ let scrubbing = false, scrubWasPlaying = false;
 function bindTransport() {
   const sc = els.scrub;
   sc.addEventListener('pointerdown', () => { scrubbing = true; scrubWasPlaying = S.playing; if (S.playing) setPlaying(false); renderTop(); });
-  sc.addEventListener('input', () => { if (!scrubbing && S.playing) { setPlaying(false); renderTop(); } seek(+sc.value); });
+  sc.addEventListener('input', () => { const to = +sc.value; if (!scrubbing && S.playing) { setPlaying(false); renderTop(); } seek(to); }); // pausing puts the bar on the clock
   const done = () => { if (!scrubbing) return; scrubbing = false; if (scrubWasPlaying) { setPlaying(true); renderTop(); } };
   sc.addEventListener('pointerup', done);
   sc.addEventListener('pointercancel', done);
@@ -8540,7 +8540,7 @@ function coach() {
   els.coach.innerHTML = narrow() ? shortTips(`<b>First time here?</b> ${S.opts.length < 2 ? 'Tap Note to point at something,' : 'Swipe to compare, tap Note to point at something,'} ${S.opts.length < 2 ? 'say what you think' : 'pick one'}, then Send.`) : `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
       <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
-      <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
+      <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db || RK.host?.sent ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
     </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
   els.coach.hidden = false;
 }

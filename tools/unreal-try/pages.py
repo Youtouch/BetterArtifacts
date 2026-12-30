@@ -41,7 +41,11 @@ effect = setup("effect", [cam("shooter", "Shooter", "placed for you"), cam("side
 game = setup("game", [cam("client-1", "Client 1 (fires)", "what this player sees"), cam("client-2", "Client 2", "what this player sees"), cam("side", "Side", "placed for you"), cam("muzzle", "Muzzle", "placed for you")])
 game["review"] += "-in-game"
 game["shots"] = [{"id": "shot-1", "label": "Shot 1", "summary": "Caught in the game, 2 players.", "tokens": {}}]
-setups = {"effect": effect, "game": game}
+# a stretch of the running game: the soldier runs and jumps (things.js draws it)
+moment = S.new_setup("game", "/Game/Maps/L_Yard", "L_Yard")
+moment.update(review="l-yard-in-game", moment=1, frames=60, fps=60, cameras=[cam("player", "Player", "what this player sees"), cam("side", "Side", "goes with Player"), cam("front", "Front", "goes with Player")])
+moment["shots"] = [dict(game["shots"][0], summary="Caught in the game.")]
+setups = {"effect": effect, "game": game, "moment": moment}
 for source, (path, frames, fps, cams, about) in BESIDES.items():
     s = setups[source] = S.new_setup(source, path, path.rsplit("/", 1)[-1])
     s.update(frames=frames, fps=fps, about=about, cameras=[cam(c, c.capitalize(), "placed for you") for c in cams])
@@ -111,6 +115,6 @@ text_page = S.dress(S.empty_page("The bullet trail", {"format": S.FORMAT, "revie
 home = S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1)
 join = S.file("join.html").replace("/*RK-JOIN*/", S.file("join.js"), 1)
 sys.stdout.reconfigure(encoding="utf-8")
-pages = {k: S.page(s, {"live": True, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k == "game" else {})}) for k, s in setups.items() if k != "text"}
+pages = {k: S.page(s, {"live": True, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k in ("game", "moment") else {})}) for k, s in setups.items() if k != "text"}
 pages["text"] = text_page
 json.dump({"home": home, "join": join, **pages, "setups": setups}, sys.stdout)

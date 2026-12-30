@@ -191,12 +191,20 @@ void main() {
     }
     return look();
   }
+  /** The same moment from the cameras that go along with whoever plays. */
+  function along(cam) {
+    if (!canvas) see('animation', 'side', 0, RUN, {});
+    if (!paint) return said;
+    const x = run.x, views = { player: [[x - 3.4, -1.3, 2.1], [x + 1.6, 0, 1.1], 66], side: [[x, -4.6, 1.5], [x, 0, 1.15], 52], front: [[x + 4.4, 0.3, 1.4], [x, 0, 1.1], 50] };
+    paint('animation', views[cam], 0, RUN, {}, 1280, 720, pose(run.z > 0 ? 6 : run.step % RUN).map((p) => [p[0] + run.x, p[1], p[2] + run.z]));
+    return canvas;
+  }
   function look() {
     if (!canvas) see('animation', 'side', 0, RUN, {});
     if (!paint) return said;
     paint('animation', [[0.2, -7.6, 1.7], [0, 0, 1.25], 62], 0, RUN, {}, 1280, 720, pose(run.z > 0 ? 6 : run.step % RUN).map((p) => [p[0] + run.x, p[1], p[2] + run.z]));
     return canvas;
   }
-  return { see, play, look, run, painter, pose, RUN, get drawn() { return !!paint; } };
+  return { see, play, look, along, run, painter, pose, RUN, get drawn() { return !!paint; } };
 })();
 if (typeof module !== 'undefined') module.exports = RKThings;

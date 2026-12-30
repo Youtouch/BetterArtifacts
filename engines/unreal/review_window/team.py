@@ -22,11 +22,11 @@ import time
 
 import unreal
 
-from . import setup as S
+from review_kit_core import setup as S
 from . import studio
 from .editor import fingerprint, open_level, quiet, unsaved, uses, viewport_view
-from .live import clean_name
-from .rounds import EVENT, VERDICTS, and_, clean_event, newer, same, state_of, todo, when
+from review_kit_core.live import clean_name
+from review_kit_core.rounds import EVENT, VERDICTS, and_, clean_event, newer, same, state_of, todo, when
 from .studio import settings
 from .together import LIVE
 
@@ -651,7 +651,7 @@ def rows(me):
 
 def save_overview():
     """One page about all of them, for people without Unreal."""
-    from . import overview
+    from review_kit_core import overview
     from .session import file_url, results_folder, write
     SHELF.all()
     out = os.path.join(results_folder(), "reviews.html")

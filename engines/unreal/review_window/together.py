@@ -13,10 +13,10 @@ import zlib
 
 import unreal
 
-from . import setup as S
+from review_kit_core import setup as S
 from . import studio
 from .editor import quiet
-from .live import Guest, Host, Refused, clean_name, web_links
+from review_kit_core.live import Guest, Host, Refused, clean_name, web_links
 
 MOST_FILE = 64 * 1024 * 1024
 MOST_ASKED = 24

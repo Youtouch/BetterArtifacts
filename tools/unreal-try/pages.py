@@ -1,13 +1,13 @@
 """The review window's own pages for the version to try in a browser (tools/unreal-try.mjs): python3 pages.py <Content/Python>.
 
-They come from the same code as in Unreal (engines/unreal/review_window/setup.py), so what people try is the real window.
+They come from the same code as in Unreal (engines/window/review_kit_core/setup.py), so what people try is the real window.
 """
 import importlib.util
 import json
 import os
 import sys
 
-here = os.path.join(sys.argv[1], "review_window")
+here = os.path.join(sys.argv[1], "review_kit_core")
 spec = importlib.util.spec_from_file_location("setup", os.path.join(here, "setup.py"))
 S = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(S)

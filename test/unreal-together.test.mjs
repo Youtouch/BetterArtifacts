@@ -1,4 +1,4 @@
-// Two people in one review, each in their own Unreal (engines/unreal/review_window/together.py and live.py): two whole editors
+// Two people in one review, each in their own Unreal (engines/unreal/review_window/together.py and engines/window/review_kit_core/live.py): two whole editors
 // from test/py/window/editor.mjs, connected the way two computers are, over a socket.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -265,6 +265,6 @@ test('someone without Unreal opens the link: the same frame, every frame, and th
 });
 
 test('a code that is wrong, a name that is taken, and strangers at the door', { skip, timeout: 60000 }, () => {
-  const out = execFileSync(py, [join(root, 'test/py/live.py'), join(root, 'engines/unreal/review_window')], { encoding: 'utf8', timeout: 50000 });
+  const out = execFileSync(py, [join(root, 'test/py/live.py'), join(root, 'engines/window')], { encoding: 'utf8', timeout: 50000 });
   assert.match(out, /all good/);
 });

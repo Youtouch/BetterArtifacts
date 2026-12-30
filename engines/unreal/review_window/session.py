@@ -16,7 +16,7 @@ import unreal
 
 import review_kit_bridge as rk
 
-from . import setup as S
+from review_kit_core import setup as S
 from . import studio
 from . import toolset
 from .editor import Stage, as_text, fingerprint_of, level_cameras, quiet, subsystem, usual_cameras, viewport_view

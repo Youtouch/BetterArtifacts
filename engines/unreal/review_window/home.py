@@ -8,7 +8,7 @@ import time
 import unreal
 
 from . import pages
-from . import setup as S
+from review_kit_core import setup as S
 from . import studio
 from .check import Check
 from .editor import chosen, name_of, quiet, selection

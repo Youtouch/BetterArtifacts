@@ -16,7 +16,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CODE = sorted(glob.glob(os.path.join(ROOT, "engines/unreal/review_window/*.py"))) + [os.path.join(ROOT, "engines/unreal/review_kit_bridge.py")]
+CODE = [p for d in ("engines/unreal/review_window", "engines/window/review_kit_core") for p in sorted(glob.glob(os.path.join(ROOT, d, "*.py")))] + [os.path.join(ROOT, "engines/unreal/review_kit_bridge.py")]
 STAND_IN = os.path.join(ROOT, "test/py/window/unreal.py")
 FACTS = os.path.join(ROOT, "test/py/window/names.json")
 SHIPPED = os.path.join(ROOT, "engines/unreal/review_window/names.py")

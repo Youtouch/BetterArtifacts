@@ -16,7 +16,7 @@ import unreal
 
 import review_kit_bridge as rk
 
-from . import setup as S
+from review_kit_core import setup as S
 from . import studio
 from .editor import quiet
 from .session import SAME_EVERY, Session, file_of, folder, hash_of, put, read_json, results_folder, safe_name, write

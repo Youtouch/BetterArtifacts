@@ -9,9 +9,9 @@ import unreal
 
 from .editor import quiet, subsystem
 from .home import Home
-from .link import Pieces, call, in_address
+from review_kit_core.link import Pieces, call, in_address
 from .session import file_url
-from .setup import Problem
+from review_kit_core.setup import Problem
 from .team import SHELF
 from .together import LIVE
 

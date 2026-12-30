@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Unreal review window to try in a browser, in one file: node tools/unreal-try.mjs [out.html]
-// The window is the real one (engines/unreal/review_window); a stand-in answers it in Unreal's place, with the frames of the
+// The window is the real one (engines/window/review_kit_core); a stand-in answers it in Unreal's place, with the frames of the
 // bullet trail example. Needs Python, which makes the window's pages as it does inside Unreal.
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -28,7 +28,7 @@ export function tryPage(python = findPython()) {
   const example = read(root, 'examples/bullet-trail/index.html'), config = /<script type="application\/json" id="rk-config">[\s\S]*?<\/script>/.exec(example)[0];
   const inert = (id, text) => `<script type="text/plain" id="${id}">${text}</script>\n`;
   const data = inert('kit', kit) + `<script type="application/json" id="pages">${JSON.stringify(pages).replace(/</g, '\\u003c')}</script>\n` + config
-    + `\n<script>const MOUNTS={};window.ReviewKit={mount:(n,f)=>{MOUNTS[n]=f}};</script>\n<script>\n${read(root, 'examples/bullet-trail/shots.js')}\n</script>\n<script>\n${read(root, 'examples/bullet-trail/trail.js')}\n</script>\n<script>\n${read(root, 'engines/unreal/review_window/join.js')}\n</script>\n<script>\n${read(here, 'things.js')}\n</script>\n<script>\n${read(here, 'screens.js')}\n</script>\n<script>\n${read(here, 'editor.js')}\n</script>`;
+    + `\n<script>const MOUNTS={};window.ReviewKit={mount:(n,f)=>{MOUNTS[n]=f}};</script>\n<script>\n${read(root, 'examples/bullet-trail/shots.js')}\n</script>\n<script>\n${read(root, 'examples/bullet-trail/trail.js')}\n</script>\n<script>\n${read(root, 'engines/window/review_kit_core/join.js')}\n</script>\n<script>\n${read(here, 'things.js')}\n</script>\n<script>\n${read(here, 'screens.js')}\n</script>\n<script>\n${read(here, 'editor.js')}\n</script>`;
   return read(here, 'page.html').replace('<!--DATA-->', () => data);
 }
 

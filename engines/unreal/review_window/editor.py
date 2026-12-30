@@ -13,8 +13,8 @@ import unreal
 import review_kit_bridge as rk
 
 from . import toolset
-from . import setup as S
-from .setup import Problem, effect_name, names_in_text
+from review_kit_core import setup as S
+from review_kit_core.setup import Problem, effect_name, names_in_text
 
 M = 100.0  # Unreal's units are centimetres
 

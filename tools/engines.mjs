@@ -85,12 +85,14 @@ export function addUnrealPanel(python) {
   return dir;
 }
 
-/** The review window's folder for Unreal's Content/Python (engines/unreal/review_window), with the empty page it fills in. */
+/** What the review window is made of, by its folder in Unreal's Content/Python: Unreal's own part, and the one every engine shares. */
+export const UNREAL_WINDOW = { review_window: 'engines/unreal/review_window', review_kit_core: 'engines/window/review_kit_core' };
+/** Puts the review window in a Content/Python, with the empty page it fills in. */
 export function addUnrealWindow(python) {
-  const dir = join(python, 'review_window');
-  copy(join(root, 'engines/unreal/review_window'), dir);
-  writeFileSync(join(dir, 'template.html'), pageTemplate());
-  return dir;
+  for (const [name, from] of Object.entries(UNREAL_WINDOW)) copy(join(root, from), join(python, name));
+  writeFileSync(join(python, 'review_kit_core/template.html'), pageTemplate());
+  rmSync(join(python, 'review_window/template.html'), { force: true }); // where it was up to 0.39
+  return join(python, 'review_window');
 }
 
 /** The plugin with no Source: Unreal loads a plugin that has only content, and runs its Content/Python/init_unreal.py. */

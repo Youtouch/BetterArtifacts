@@ -168,7 +168,7 @@ def export_tokens(asset_path, fields, prefix="", group=None):
     for field, rng in fields.items():
         value = asset
         for part in field.split("."):
-            value = value.get_editor_property(_snake(part))
+            value = _get(value, part)
         out[prefix + _kebab(field.replace(".", "-"))] = f"{_spec(value, rng)} @{group.replace(' ', '_')} ~{asset_path}.{field}"
     return json.dumps(out, indent=1)
 
@@ -255,17 +255,37 @@ def _own_name(obj, name):
     return _snake(name)
 
 
+def _is_list(value):
+    return isinstance(value, getattr(unreal, "Array", ()))
+
+
+def _get(obj, name):
+    """A property, or the item with this number in a list: /Game/Weapons/DA_Rifle.Falloff.2, counted from 0 as in the Details panel."""
+    if _is_list(obj):
+        if not str(name).isdigit() or int(name) >= len(obj):
+            raise ValueError(f"the list has no item {name}")
+        return obj[int(name)]
+    return obj.get_editor_property(_own_name(obj, name))
+
+
+def _put(obj, name, value, *how):
+    if _is_list(obj):
+        obj[int(name)] = value
+    else:
+        obj.set_editor_property(_own_name(obj, name), value, *how)
+
+
 def _set_path(obj, path, text):
-    """Sets obj.a.b.c = text. Structs come back as copies, so each level is written back on the way out."""
-    name = _own_name(obj, path[0])
-    current = obj.get_editor_property(name)
+    """Sets obj.a.b.c = text. Structs and lists come back as copies, so each level is written back on the way out."""
+    name = path[0]
+    current = _get(obj, name)
     if len(path) == 1:
         new = _convert(text, current)
-        obj.set_editor_property(name, new)
+        _put(obj, name, new)
         return current
     old = _set_path(current, path[1:], text)
     if not _kind(current, "Object"):  # a part of a Blueprint is no copy: it is the thing itself
-        obj.set_editor_property(name, current)
+        _put(obj, name, current)
     return old
 
 

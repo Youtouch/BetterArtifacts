@@ -533,6 +533,13 @@ class LevelSequence(Asset):
     first, last, rate = 100, 220, 60
 
 
+class Array(list):
+    """A list of Unreal's. Like a struct it comes back as a copy: nothing changes before it is set again."""
+    def __getitem__(self, index):
+        import copy
+        return copy.deepcopy(super().__getitem__(index))
+
+
 class StructBase:
     """A struct comes out of a property as a copy."""
 
@@ -542,7 +549,7 @@ class StructBase:
     def get_editor_property(self, name):
         import copy
         v = self.props[name]
-        return copy.deepcopy(v) if isinstance(v, StructBase) else v
+        return copy.deepcopy(v) if isinstance(v, (StructBase, Array)) else v
 
     def set_editor_property(self, name, value, notify_mode=None):
         if name not in self.props:
@@ -554,7 +561,7 @@ class DataAsset(Asset):
     def get_editor_property(self, name):
         import copy
         v = super().get_editor_property(name)
-        return copy.deepcopy(v) if isinstance(v, StructBase) else v
+        return copy.deepcopy(v) if isinstance(v, (StructBase, Array)) else v
 
 
 class DataTable(Asset):

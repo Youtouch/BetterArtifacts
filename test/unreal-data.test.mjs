@@ -165,3 +165,28 @@ S["selected_assets"] = [DA]; play("server", "client")`, 'DA_Rifle');
   assert.deepEqual(await e.py('out = [DA.props["fire_mode"].name, sorted(S["dirty"])]'), ['FULL_AUTO', ['/Game/Weapons/DA_Rifle']]);
   assert.deepEqual(e.pageErrors, []);
 });
+
+test('a list: each of its numbers by its place, tried in the running game, and put into the project', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data list');
+  await open(e, `
+class Gun(unreal.DataAsset):
+    """
+    - \`\`falloff\`\` (Array[float]):  [Read-Write] What is left of the damage every ten meters
+    - \`\`pattern\`\` (Array[Recoil]):  [Read-Write]
+    """
+G = Gun("/Game/Weapons/DA_Gun"); G.props.update(falloff=unreal.Array([24.0, 18.0, 9.0]), pattern=unreal.Array([Recoil(up=1.0, sideways=0.0), Recoil(up=2.0, sideways=0.5)]))
+S["selected_assets"] = [G]; play("client")`, 'DA_Gun');
+  const G = '/Game/Weapons/DA_Gun.';
+  assert.deepEqual((await names(e)).map((x) => [x[0].replace(G, ''), x[2]]), [['Falloff.0', 24], ['Falloff.1', 18], ['Falloff.2', 9], ['Pattern.0.Up', 1], ['Pattern.0.Sideways', 0], ['Pattern.1.Up', 2], ['Pattern.1.Sideways', 0.5]]);
+  const v = () => e.py('out = [list(G.props["falloff"]), [x.props["up"] for x in list.__iter__(G.props["pattern"])]]');
+  const token = Object.keys(e.w.ReviewKit.versions()[0].tokens);
+  slide(e, token.find((t) => /falloff.*1/.test(t)), 15); slide(e, token.find((t) => /pattern.*1.*up/.test(t)), 3);
+  await e.until(async () => JSON.stringify(await v()) === '[[24,15,9],[1,3]]', 'both in the game at once');
+  await e.py('S["answers"].append(unreal.AppReturnType.YES)');
+  e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /is in the project, as one undo step/.test(m.text || '')), 'the values in the project');
+  assert.match(await e.py('out = S["asked"][-1]'), /Falloff\.1: 15, was 18/);
+  await e.py('review_window.close_review()');
+  assert.deepEqual(await v(), [[24, 15, 9], [1, 3]]);
+  await e.end();
+});

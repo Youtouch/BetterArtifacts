@@ -23,7 +23,8 @@ from .editor import data_kind, kind_of, load, playing, viewport_view
 READY = 12     # how many values are on from the start, when there are more than ALL
 ALL = 24
 MOST = 400
-DEEP = 3       # structs in structs
+DEEP = 3       # structs and lists in one another
+LONGEST = 32   # items of a list
 SEEN = ("what this player sees", "the game, or the viewport")  # where our own cameras are from: they are wherever the person looks
 LINE = re.compile(r"^\s*- ``(\w+)`` \(([^)\n]*)\):\s+\[Read-Write\] ?(.*)$", re.M)
 MOVES = ("max_walk_speed", "jump_z_velocity", "gravity_scale", "air_control", "max_acceleration", "braking_deceleration_walking", "ground_friction", "max_walk_speed_crouched")  # what is tuned of a character
@@ -66,13 +67,17 @@ def camel(name):
 def walk(obj, names, at, deep=0):
     """[(address, value, tooltip)] of the plain values among these, and of the ones in structs."""
     out = []
-    for name, says in names.items():
-        value = quiet(obj.get_editor_property, rk._own_name(obj, name))
-        address = "%s.%s" % (at, camel(re.sub(r"\s", "_", name)))
+
+    def one(value, address, says, deep):
         if kind_of(value):
             out.append((address, value, says))
         elif deep < DEEP and isinstance(value, unreal.StructBase):
-            out += walk(value, listed(value), address, deep + 1)
+            out.extend(walk(value, listed(value), address, deep + 1))
+        elif deep < DEEP and rk._is_list(value):  # its items by their number, as the Details panel counts them
+            for i, item in enumerate(list(value)[:LONGEST]):
+                one(item, "%s.%d" % (address, i), says, deep + 1)
+    for name, says in names.items():
+        one(quiet(obj.get_editor_property, rk._own_name(obj, name)), "%s.%s" % (at, camel(re.sub(r"\s", "_", name))), says, deep)
     return out
 
 
@@ -195,17 +200,17 @@ def reach_all(old):
 
 def value_at(obj, names):
     for n in names:
-        obj = obj.get_editor_property(rk._own_name(obj, n))
+        obj = rk._get(obj, n)
     return obj
 
 
 def put(obj, path, was, new):
     never = unreal.PropertyAccessChangeNotifyMode.NEVER
-    name = rk._own_name(obj, path[0])
-    now = obj.get_editor_property(name)
+    name = path[0]
+    now = rk._get(obj, name)
     if len(path) > 1:
         put(now, path[1:], was, new)
         if not isinstance(now, unreal.Object):
-            obj.set_editor_property(name, now, never)
+            rk._put(obj, name, now, never)
     elif kind_of(now) == kind_of(was):  # one that was given another value by hand or by the game keeps it
-        obj.set_editor_property(name, new, never)
+        rk._put(obj, name, new, never)

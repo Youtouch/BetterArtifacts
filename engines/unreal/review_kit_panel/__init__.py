@@ -123,7 +123,7 @@ def preview(values):
             if not value or not fields:
                 raise ValueError("isn't in this project")
             for f in fields:
-                value = value.get_editor_property(f)
+                value = rk._get(value, f)
             out.append((src, rk._text(value), rk._text(rk._convert(str(text), value)), None))
         except Exception as e:  # Unreal raises its own kinds for a property that isn't there
             out.append((src, None, None, one_line(e)[:120] or "can't be set"))

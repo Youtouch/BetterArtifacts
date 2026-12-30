@@ -10,6 +10,7 @@
   "AnimationLibrary": {"b": ["BlueprintFunctionLibrary"], "m": {"get_num_frames": [["animation_sequence_base"], 0, "int"], "get_num_keys": [["animation_sequence_base"], 0, "int"]}, "p": []},
   "AppMsgType": {"b": ["EnumBase"], "m": {}, "p": ["OK", "YES_NO"]},
   "AppReturnType": {"b": ["EnumBase"], "m": {}, "p": ["OK", "YES"]},
+  "Array": {"b": ["_WrapperBase", "MutableSequence"], "m": {"__init__": [["type"], 0, "None"], "append": [["value"], 0, "None"], "clear": [[], 0, "None"], "extend": [["values"], 0, "None"], "index": [["value", "start", "stop"], 2, "int"], "pop": [["index"], 1, "_ElemType"], "remove": [["value"], 0, "None"], "sort": [["key", "reverse"], 2, "None"]}, "p": []},
   "AssetData": {"b": ["StructBase"], "m": {"get_asset": [[], 0, "Object"], "get_class": [[], 0, "Class"], "is_valid": [[], 0, "bool"]}, "p": ["asset_class_path", "asset_name", "package_name"]},
   "AssetExportTask": {"b": ["Object"], "m": {}, "p": []},
   "AssetRegistry": {"b": ["Interface"], "m": {"get_assets_by_package_name": [["package_name", "include_only_on_disk_assets", "skip_ar_filtered_assets"], 2, "Optional[Array[AssetData]]"], "get_dependencies": [["package_name", "dependency_options"], 0, "Optional[Array[Name]]"]}, "p": []},

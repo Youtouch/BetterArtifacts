@@ -155,7 +155,7 @@ def property_value(src):
         return data_kind(cell[2]) if cell else None
     value = rk._holder(value)
     for p in path:
-        value = quiet(value.get_editor_property, rk._own_name(value, p))
+        value = quiet(rk._get, value, p)
         if value is None:
             return None
     return kind_of(value)
@@ -204,15 +204,15 @@ def set_quietly(src, value, ready=False):
     never = unreal.PropertyAccessChangeNotifyMode.NEVER
 
     def put(obj, names):
-        name = rk._own_name(obj, names[0])
-        now = obj.get_editor_property(name)
+        name = names[0]
+        now = rk._get(obj, name)
         if len(names) == 1:
             new = value if ready else rk._convert(value, now)
-            obj.set_editor_property(name, new, never)
+            rk._put(obj, name, new, never)
             return now, new
         got = put(now, names[1:])  # a struct comes back as a copy: written back on the way out
         if not isinstance(now, unreal.Object):
-            obj.set_editor_property(name, now, never)
+            rk._put(obj, name, now, never)
         return got
     try:
         if isinstance(asset, unreal.DataTable):

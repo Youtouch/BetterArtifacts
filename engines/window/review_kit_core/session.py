@@ -242,7 +242,9 @@ class Session(Handed, Kept):
         quiet(self.guard, True)
         self.stage.close()
         for name in PASSING:  # they are drawn again the next time, and a studio has hundreds of reviews
-            shutil.rmtree(os.path.join(self.dir, name), ignore_errors=True)
+            for file in glob.glob(os.path.join(glob.escape(os.path.join(self.dir, name)), "**", "*"), recursive=True):
+                if os.path.isfile(file):  # the folders stay: the engine may still be writing its last picture into one
+                    quiet(os.remove, file)
 
     def guard(self, last=False):
         """Values that are being tried may never slip into the project with somebody's save."""

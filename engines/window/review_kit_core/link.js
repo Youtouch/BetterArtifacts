@@ -13,6 +13,11 @@
     got(m) {
       L.heard = true;
       if (m && m.is === 'ack') { if (m.n === waiting) { waiting = 0; next(); } return; }
+      if (m && m.is === 'console') { // it does hear the console, it was only slow to answer: a big project opens slowly
+        byHash = false; waiting = 0;
+        while (queue.length) console.log(queue.shift());
+        return;
+      }
       const f = handlers[m && m.is]; if (f) f(m);
     },
     tell(kind, more) {

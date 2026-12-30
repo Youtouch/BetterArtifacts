@@ -12,7 +12,7 @@ import traceback
 from .engine import ENGINE as E
 from .files import file_url, quiet
 from .home import Home, tidy
-from .link import Pieces, call, in_address
+from .link import MARK, Pieces, call, in_address
 from .team import SHELF
 from .together import LIVE
 
@@ -23,7 +23,7 @@ TRIES = 6  # so many mistakes in a short time, and what is open is closed
 class Desk:
     def __init__(self):
         self.session, self.pieces, self.inbox, self.out, self.address = None, Pieces(), collections.deque(), collections.deque(), 0
-        self.tidied = False
+        self.tidied = self.console = False  # console: whether a line of the page came that way
         self.wrong, self.rest = [], 0.0  # when something went wrong lately, and until when nothing is tried
 
     # ---------- what the add-on does ----------
@@ -36,8 +36,11 @@ class Desk:
         raise NotImplementedError
 
     # ---------- words ----------
-    def take(self, line):
+    def take(self, line, console=True):
         """A line of the page's console."""
+        if console and not self.console and line.startswith(MARK):
+            self.console = True
+            self.say({"is": "console"})
         m = self.pieces.take(line)
         if m:
             self.inbox.append(m)  # done in the next step: the editor may be in the middle of the browser's own work now
@@ -47,7 +50,7 @@ class Desk:
         got = in_address(url)
         if got and got[0] != self.address:
             self.address = got[0]
-            self.take(got[1])
+            self.take(got[1], False)
             self.say({"is": "ack", "n": got[0]})
 
     def say(self, message):
@@ -70,7 +73,7 @@ class Desk:
         self.load()
 
     def load(self):
-        self.pieces, self.address = Pieces(), 0
+        self.pieces, self.address, self.console = Pieces(), 0, False
         self.inbox.clear()
         self.out.clear()
         LIVE.page_gone()

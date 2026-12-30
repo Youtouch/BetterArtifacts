@@ -382,6 +382,8 @@ class Host:
             door = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             if os.name == "nt":  # on Windows two programs could share a port otherwise
                 door.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            else:  # Linux and Mac keep a port for a minute after a review ended; this takes it again, and never one in use
+                door.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 door.bind((reach, port))
                 door.listen(8)

@@ -69,7 +69,7 @@ test('before and after: a look is kept as pictures, the asset changes, and both 
 
 test('asking about work that nobody has yet: the colleague sees its pictures, and approves those', { skip, timeout: 90000 }, async () => {
   const a = await start('keep-ask'), b = new Editor('keep-ask-lead'), depot = `\nS["depot"] = ${JSON.stringify(join(a.project, '..', 'depot-keep'))}\n`;
-  await b.py(quick + depot + 'from review_kit_core.together import LIVE; LIVE.called("Kim")'); await a.py(depot + 'S["dirty"].add("/Game/FX/NS_Trail")');
+  await b.py(quick + depot + 'from review_kit_core.together import LIVE; LIVE.called("Kim"); S["user"] = "kim.lee"'); await a.py(depot + 'S["dirty"].add("/Game/FX/NS_Trail")');
   await a.until(() => a.d.documentElement.classList.contains('ue-dirty'), 'that it has changes nobody saved');
   assert.ok(said(a, /NS_Trail has changes that nobody saved\. New picture shows them\./));
   a.click('[data-ue="hand"]');
@@ -93,7 +93,7 @@ test('asking about work that nobody has yet: the colleague sees its pictures, an
   for (const no of ['look', 'fresh', 'apply', 'catch', 'settings']) assert.equal(b.d.querySelector(`[data-ue="${no}"]`), null, no);
   await approve(b);
   // with another version of it, theirs comes first and yours is there to compare
-  const c = new Editor('keep-ask-sam'); await c.py(quick + depot + EFFECT + 'S["selected_assets"] = []\nunreal.TRAIL.users["User.Width"] = 8.0\nLIVE = __import__("review_kit_core.together").together.LIVE; LIVE.called("Sam"); team.get_latest(); review_window.open_window()');
+  const c = new Editor('keep-ask-sam'); await c.py(quick + depot + EFFECT + 'S["selected_assets"] = []\nunreal.TRAIL.users["User.Width"] = 8.0\nLIVE = __import__("review_kit_core.together").together.LIVE; LIVE.called("Sam"); S["user"] = "srivera"; team.get_latest(); review_window.open_window()');
   (await c.until(() => row(c, 'todo', /NS_Trail/), 'it in the list')).click();
   await c.until(() => pill(c), 'the review');
   assert.equal(c.w.ReviewKit.versions().find((v) => v.shown).label, 'Round 1');

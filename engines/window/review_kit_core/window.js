@@ -347,7 +347,7 @@
   function teamed(m) {
     team = m.text ? m : null;
     const t = bar && bar.querySelector('.ue-team'); if (!t) return;
-    t.hidden = !team; t.textContent = m.text || ''; t.title = [m.text, m.note].filter(Boolean).join('. '); t.dataset.kind = m.kind || '';
+    t.hidden = !team; t.textContent = m.text || ''; t.title = [m.text, m.signed ? 'Answered by ' + m.signed : '', m.note].filter(Boolean).join('. '); t.dataset.kind = m.kind || '';
     const k = bar.querySelector('.ue-task'); k.hidden = !m.task; k.textContent = m.task || ''; k.disabled = !m.tracked; k.title = m.tracked ? 'Open the task in your tracker' : 'The task it is for';
     if (m.checks) checked(m.checks);
     bar.querySelector('[data-ue="line"]').hidden = !team;

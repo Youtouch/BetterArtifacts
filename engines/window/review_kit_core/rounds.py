@@ -50,7 +50,7 @@ def clean_event(raw, name):
             "to": [_text(n, 40) for n in to if _text(n, 40)][:20] if isinstance(to, list) else [], "note": str(raw.get("note") or "")[:2000], "name": _text(raw.get("name"), 80),
             "source": raw["source"] if raw.get("source") in SOURCES else "effect", "asset": _text(raw.get("asset"), 300), "level": _text(raw.get("level"), 300), "mark": _text(raw.get("mark"), 2000) or None,
             "verdict": raw["verdict"] if raw.get("verdict") in VERDICTS else None, "notes": _whole(raw.get("notes"), 0, 100000), "task": task if isinstance(task, str) and re.fullmatch(TASK, task) else "",
-            "checks": {"bad": lines(checks.get("bad")), "warn": lines(checks.get("warn")), "count": _whole(checks.get("count"), 0, 100000)} if isinstance(checks, dict) else None, "plugin": _text(raw.get("plugin"), 20), "pictures": raw.get("pictures") is True}
+            "checks": {"bad": lines(checks.get("bad")), "warn": lines(checks.get("warn")), "count": _whole(checks.get("count"), 0, 100000)} if isinstance(checks, dict) else None, "plugin": _text(raw.get("plugin"), 20), "pictures": raw.get("pictures") is True, "account": _text(raw.get("account"), 60)}
 
 
 def newer(raw):
@@ -84,7 +84,14 @@ def state_of(id_, events):
         return dict(out, state="waiting", words="Waiting for %s" % and_(out["waits"]))
     if says(None):
         return dict(out, state="notes", since=since(says(None)), words="%s sent notes" % and_(says(None)))
-    return dict(out, state="approved", since=since(answers), words="Approved%s by %s" % (" with changes" if says("approved-with-changes") else "", and_(answers)))
+    # a name is only what somebody typed, so an approval from the author's own computer account is said to be that
+    own = [k for k, e in answers.items() if e["account"] and same(e["account"], now["account"])]
+    return dict(out, state="approved", since=since(answers), own=own, words="Approved%s by %s%s" % (" with changes" if says("approved-with-changes") else "", and_(answers), ", on %s's own account" % now["who"] if own else ""))
+
+
+def signed(item):
+    """Who answered, and the accounts of their computers: "Kim (kim.lee), Sam (srivera)". "" before anybody did."""
+    return ", ".join("%s (%s)" % (k, e["account"]) if e["account"] and not same(k, e["account"]) else k for k, e in item["answers"].items())
 
 
 def waits_for(item):

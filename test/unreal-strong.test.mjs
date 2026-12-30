@@ -152,3 +152,18 @@ test('an editor that is slow to answer: the page goes back to the quick way of t
   await e.until(() => /You are Kim/.test(e.d.getElementById('who').textContent) || e.d.getElementById('me').value === 'Kim' || e.said.some((m) => m.me === 'Kim'), 'what the page says after that');
   await e.end();
 });
+
+test('who approved: an answer has the account it came from, and an approval from the author\'s own account says so', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-who');
+  await e.py(HANDED + `
+S["user"] = "ada.ng"
+hand("mine", "Trail", to="Sam")
+def says(who, user):
+    S["user"] = user
+    team.SHELF.add("mine", "answer", who, {}, round=1, verdict="approved", notes=0, mark="a")
+    from review_kit_core.rounds import signed
+    i = team.SHELF.items["mine"]; return [i["words"], signed(i)]
+`);
+  assert.deepEqual(await e.py('out = [says("Sam", "ada.ng"), says("Sam", "srivera")]'), [['Approved by Sam, on Kim\'s own account', 'Sam (ada.ng)'], ['Approved by Sam', 'Sam (srivera)']]);
+  await e.end();
+});

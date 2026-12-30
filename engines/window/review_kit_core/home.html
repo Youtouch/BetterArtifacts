@@ -142,7 +142,7 @@ progress{width:100%}
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), p = document.createElement('i'), d = document.createElement('small');
     n.textContent = r.name;
     t.textContent = [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.task, r.bad ? r.bad + (r.bad === 1 ? ' problem' : ' problems') : '', r.todo && r.note ? '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' : ''].filter(Boolean).join(' · ');
-    p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = r.state; p.textContent = r.todo && !r.mine ? 'Your turn' : r.words;
+    p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = r.state; p.textContent = r.todo && !r.mine ? 'Your turn' : r.words; p.title = r.signed ? 'Answered by ' + r.signed : '';
     d.textContent = since(r.since); d.title = when(Date.parse(r.since) / 1000);
     b.append(n, t, p, d); b.onclick = () => L.tell('team', { id: r.id }); li.append(b); return li;
   }

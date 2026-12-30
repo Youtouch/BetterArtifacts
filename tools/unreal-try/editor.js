@@ -102,16 +102,18 @@
   }
   // any moment of the game: a few seconds to go back into it, then every frame of it from the player and from two cameras that go along
   let counting = 0;
+  // Takes a long row of pictures, coarser ones where each takes a while: a computer without a graphics card would need minutes
+  async function row(todo) { let first = true; try { await todo((draw) => { const t = performance.now(), url = draw().toDataURL('image/webp', 0.85); if (first && performance.now() - t > 150) RKThings.rough(true); first = false; return url; }); } finally { RKThings.rough(false); } }
   async function count() {
     if (counting || !waiting?.moment) return; const mine = waiting; counting = 1;
     for (let n = 3; n > 0; n--) { say({ is: 'count', left: n }); await sleep(1000); if (waiting !== mine || !playing) { counting = 0; return; } }
     counting = 0; busy = true; const id = 'shot-' + (shots.moment.length + 1), n = 60 * mine.moment, pictures = {}, from = at; waiting = null; $('hint').textContent = 'Caught it. The game stands still between two frames.';
-    for (let f = 0; f < n; f++) {
+    await row(async (take) => { for (let f = 0; f < n; f++) {
       if (f % 3 === 0) { say(from === 'home' ? { is: 'progress', text: `Caught it. Frame ${f + 1} of ${n}`, part: f / n } : { is: 'caught', text: `Caught it. Frame ${f + 1} of ${n}`, kind: 'on' }); await sleep(0); }
       if (RKThings.drawn) RKThings.play(SOLDIER, 1 / 60);
-      for (const c of setups.moment.cameras) pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = RKThings.along(c.id).toDataURL('image/webp', 0.8);
-      paint(0, RKThings.along('player'), 'Player');
-    }
+      for (const c of setups.moment.cameras) pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = take(() => RKThings.along(c.id));
+      if (f % 10 === 0) paint(0, RKThings.along('player'), 'Player');
+    } });
     shots.moment.push({ id, label: 'Shot ' + (shots.moment.length + 1), summary: 'Caught in the game.', tokens: {}, pictures }); setups.moment.frames = n;
     busy = false; last = 0; kept('moment', { versions: shots.moment.length }); openGame('moment'); look(); idle(); if (room?.hosting) for (const to of room.mates.keys()) give(to);
   }
@@ -170,6 +172,8 @@
     });
     return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot });
   }
+  // so that the drawing itself is timed too, where it doesn't wait for the page
+  const drawn = async (cam, tokens, f) => { if (at === 'effect' || at === 'screen') { const cv = await moment(cam, tokens, f); return () => cv; } return () => RKThings.see(setups[at].source, cam, f, setups[at].frames, tokens); };
   let stopped = false, spot = null; // spot: the camera and the frame that the page is on, for the next one
   async function keep(all, label, round) { // every camera and frame, one picture at a time, as Unreal does it
     const source = at, s = setups[source], mine = kept_(source).filter((x) => !round || x.round !== round); stopped = false; await ready;
@@ -177,11 +181,12 @@
       const id = 'kept-' + (++takes), x = { id, label: all.length > 1 || source === 'pair' ? `${label} · ${v.label}` : label, summary: 'How it was a moment ago.', tokens: { ...v.tokens }, pictures: {}, frames: 1, of: source === 'pair' ? v.from || v.id : '', round };
       if (source === 'sound') { x.sound = RKScreens.url(RKScreens.sound(v.tokens)); x.tokens['snd-sound'] = id; } else {
         x.frames = source === 'screen' && !v.tokens.animation ? 1 : s.frames; const n = x.frames * s.cameras.length; let i = 0;
-        for (const c of s.cameras) for (let f = 0; f < x.frames; f++) {
-          if (stopped || at !== source) return false;
+        await row(async (take) => { for (const c of s.cameras) for (let f = 0; f < x.frames; f++) {
+          if (stopped || at !== source) return;
           if (i % 5 === 0) say({ is: 'capture', text: `Picture ${i + 1} of ${n}`, part: i / n }); if (i++ % 4 === 0) await sleep(0); // the page says in between where it is, and may press Stop
-          x.pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = (await moment(c.id, v.tokens, f)).toDataURL('image/webp', 0.85);
-        }
+          x.pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = take(await drawn(c.id, v.tokens, f));
+        } });
+        if (stopped || at !== source) return false;
       }
       mine.push(x);
     }

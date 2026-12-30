@@ -158,7 +158,14 @@ void main() {
       gl.uniform3fv(at('J[0]'), (joints || pose(frame % RUN)).flat()); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   }
-  let canvas = null, paint = null, said = null;
+  let canvas = null, paint = null, said = null, coarse = null;
+  // Many pictures in a row on a computer without a graphics card: a ninth of the dots, drawn large. rough(true) turns it on
+  const size = () => (coarse ? [428, 240] : [1280, 720]);
+  function shown() {
+    if (!coarse) return canvas;
+    coarse.getContext('2d').drawImage(canvas, 0, 480, 428, 240, 0, 0, 1280, 720); return coarse;
+  }
+  function rough(on) { coarse = on ? Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }) : null; }
   /** A canvas of one moment of one of them. Without WebGL it says so, in words. */
   function see(source, cam, frame, frames, tokens) {
     if (!canvas) { canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720; const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }); paint = gl && painter(gl); }
@@ -170,8 +177,8 @@ void main() {
       }
       return said;
     }
-    paint(source, cam, frame, frames, tokens, 1280, 720);
-    return canvas;
+    paint(source, cam, frame, frames, tokens, ...size());
+    return shown();
   }
   /* ---------- a game: the soldier runs across the yard and jumps, with the values as they are at every moment ---------- */
   const run = { x: -4.4, z: 0, vx: 0, vz: 0, step: 0, jumps: 0 };
@@ -196,8 +203,8 @@ void main() {
     if (!canvas) see('animation', 'side', 0, RUN, {});
     if (!paint) return said;
     const x = run.x, views = { player: [[x - 3.4, -1.3, 2.1], [x + 1.6, 0, 1.1], 66], side: [[x, -4.6, 1.5], [x, 0, 1.15], 52], front: [[x + 4.4, 0.3, 1.4], [x, 0, 1.1], 50] };
-    paint('animation', views[cam], 0, RUN, {}, 1280, 720, pose(run.z > 0 ? 6 : run.step % RUN).map((p) => [p[0] + run.x, p[1], p[2] + run.z]));
-    return canvas;
+    paint('animation', views[cam], 0, RUN, {}, ...size(), pose(run.z > 0 ? 6 : run.step % RUN).map((p) => [p[0] + run.x, p[1], p[2] + run.z]));
+    return shown();
   }
   function look() {
     if (!canvas) see('animation', 'side', 0, RUN, {});
@@ -205,6 +212,6 @@ void main() {
     paint('animation', [[0.2, -7.6, 1.7], [0, 0, 1.25], 62], 0, RUN, {}, 1280, 720, pose(run.z > 0 ? 6 : run.step % RUN).map((p) => [p[0] + run.x, p[1], p[2] + run.z]));
     return canvas;
   }
-  return { see, play, look, along, run, painter, pose, RUN, get drawn() { return !!paint; } };
+  return { see, play, look, along, rough, run, painter, pose, RUN, get drawn() { return !!paint; } };
 })();
 if (typeof module !== 'undefined') module.exports = RKThings;

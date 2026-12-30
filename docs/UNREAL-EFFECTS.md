@@ -1,7 +1,8 @@
 # Review effects inside Unreal
 
 A bullet trail lives for a few frames. Reviewing one used to mean standing at the desk of the person who makes it. The
-review window does it inside the editor: frame by frame, from several cameras, with the values at hand.
+review window does it inside the editor: frame by frame, from several cameras, with the values at hand. Animations, models
+and materials are reviewed in the same window.
 
 **[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
 
@@ -29,6 +30,19 @@ plays by itself in the level, as a copy that is never saved.
 - When you stop, a picture of that moment arrives in the window, to pin a note on or draw on.
 
 A level sequence works the same way, with its own frames.
+
+## Review an animation, a model or a material
+
+Click one in the Content Browser, or a character or prop in the level, and press **Review**. It stands in the level in front
+of you, in the level's own light, as a copy that is never saved. If you picked one that stands in the level, the copy takes
+its place, size and materials, and the original is out of sight until you close the review.
+
+- **An animation** (a sequence, montage or composite) is on the character Unreal previews it with. The arrow keys step one of the frames it was made with, and no sounds or effects go off on the way.
+- **A model** (a static or skeletal mesh, or a Blueprint with one) turns ten degrees with each step. The page says how many vertices, levels of detail and materials it has. **Tweak** has the level of detail, which is only for looking.
+- **A material** is on a ball, a box and a flat sheet. **Tweak** has its number and color parameters, first the ones this instance changes itself. **Apply** writes them into a material instance. For a material that isn't an instance, it lists them for you.
+
+Four cameras are placed around it. The level's own cameras wait under **Set up**. Notes, **Share**, **Send** and
+**Look at it together** work as they do for an effect.
 
 ## Catch a shot from the game
 
@@ -79,7 +93,7 @@ it, Apply lists them for you to type in. Values that live in other assets need n
 
 ## What it does to your project
 
-Nothing until Apply. The effect and cameras under review are temporary. A value tried in another asset is set without marking
+Nothing until Apply. What is under review and its cameras are temporary, and a material is tried on a copy in memory. A value tried in another asset is set without marking
 the asset changed, and put back when the review closes. The running game gets its own clock settings back after a shot,
 and you can stop it at any moment, also halfway through one.
 Reviews are kept in `Saved/ReviewKit`. Nothing leaves your computer, unless you make a code and someone joins with it.
@@ -93,9 +107,11 @@ Reviews are kept in `Saved/ReviewKit`. Nothing leaves your computer, unless you 
 | "Unreal took no picture" | Keep a level viewport open, and don't minimize the editor |
 | The review closed when you opened another level | An effect is reviewed in the level it stands in. Open the review again from the list |
 | Only one player's screen in a caught shot | Turn on **Run Under One Process** in Unreal's Play settings: games in other processes can't be held. The window says so when you press Catch |
+| An animation has no character | Open it in Unreal and choose a **Preview Mesh**. A character in the level that plays it works too |
+| A material "is not made for surfaces" | UI, decal and post process materials can't be shown on a ball. Review them where they are used |
 | The effect has no values | Give it User Parameters, or add a value of another asset under Set up |
 | "Nobody answered" when joining, or the link doesn't open | Be on the same network or VPN, keep the review open on the first computer, and let its firewall allow Unreal Editor on TCP ports 41780 to 41799. With a VPN, try the other addresses offered under the link |
 | Anything else | Press **Check this Unreal** at the bottom of the window's first page. The Output Log also has lines that start with `Review` |
 
-In Python: `import review_window; review_window.open_window()`, `open_review()` for the selected effect, `catch_shot()` for the
+In Python: `import review_window; review_window.open_window()`, `open_review()` for what is selected, `catch_shot()` for the
 running game, `close_review()`.

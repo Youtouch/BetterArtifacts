@@ -1,5 +1,5 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""The effect under review in Unreal: stepping it, looking at it from the cameras, trying values and taking pictures.
+"""What is under review in Unreal: stepping it, looking at it from the cameras, trying values and taking pictures.
 
 Nothing in the project changes here. The effect is a copy that is never saved with the level, and so are the cameras;
 values of other assets that a review tries are set without marking them changed, and put back when it closes (Stage.close).
@@ -59,10 +59,10 @@ _SET = {  # the names since 5.3, and the ones before
 }
 
 
-def native(kind, value):
+def native(kind, value, alpha=1.0):
     if kind == "color":
         r, g, b = (int(value[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
-        return unreal.LinearColor(rk._to_linear(r), rk._to_linear(g), rk._to_linear(b), 1.0)
+        return unreal.LinearColor(rk._to_linear(r), rk._to_linear(g), rk._to_linear(b), alpha)
     if kind == "vec3":
         return vector(value)
     return {"int": int, "bool": bool}.get(kind, float)(value)
@@ -71,7 +71,12 @@ def native(kind, value):
 def set_effect_value(component, name, kind, value):
     new, old = _SET[kind]
     f = getattr(component, new, None) or getattr(component, old)
-    f(name, native(kind, value))
+    alpha = 1.0
+    if kind == "color" and hasattr(component, "get_variable_color"):  # the page has no word for it: it stays what it is
+        now = quiet(component.get_variable_color, name)
+        now = (now[0] if now[-1] else None) if isinstance(now, tuple) else now
+        alpha = now.a if now else 1.0
+    f(name, native(kind, value, alpha))
     if kind == "vec3" and hasattr(component, "set_variable_position"):  # a position is another type with the same three numbers
         quiet(component.set_variable_position, name, native(kind, value))
 
@@ -180,6 +185,12 @@ class Effect:
             quiet(c.set_random_seed_offset, self.seed)
         self.frame = None
 
+    def names(self, folder):
+        return effect_names(self.path, folder)
+
+    def read(self, name):
+        return next((got for got in (effect_value(c, name) for c in self.parts) if got), None)
+
     def remove(self):
         if self.actor:
             quiet(subsystem("EditorActorSubsystem").destroy_actor, self.actor)
@@ -248,6 +259,12 @@ class Sequence:
 
     def remove(self):
         self.frame = None
+
+    def names(self, folder):
+        return []
+
+    def read(self, name):
+        return None
 
     def go(self, frame, fps, values, kinds, flight=None):
         if not self.asset:
@@ -347,10 +364,13 @@ class Stage:
         self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
 
     def open(self):
+        from . import things
         self.home = quiet(viewport_view)
         s = self.setup
         if s["source"] == "sequence":
             self.source = Sequence(s["asset"])
+        elif s["source"] in things.KINDS:
+            self.source = things.KINDS[s["source"]](s["asset"], s["at"], s["turn"], s)
         else:
             self.source = Effect(s["asset"], s["at"], s["turn"], s.get("seed", 1))
         self.source.spawn()
@@ -359,12 +379,20 @@ class Stage:
 
     # values that live in other assets: tried in memory only, and put back at the end
     def try_properties(self, values):
-        new = {n: as_text(self.kinds[n], v) for n, v in values.items() if not effect_name(n)}
+        new = {n: self.property_text(n, v) for n, v in values.items() if not effect_name(n)}
         new = {n: v for n, v in new.items() if self.props.get(n, {}).get("now") != v}
         for n, v in new.items():
             was = set_quietly(n, v)
             self.props.setdefault(n, {"was": was})["now"] = v
         return bool(new)
+
+    def property_text(self, name, value):
+        """How the bridge takes it. A color keeps how see-through it is, which the page has no word for."""
+        text = as_text(self.kinds[name], value)
+        if self.kinds[name] == "color":
+            now = kind_of(self.props[name]["was"]) if name in self.props else property_value(name)
+            text += now[1][7:] if now and now[0] == "color" else ""
+        return text
 
     def restore_properties(self):
         back, self.props = self.props, {}
@@ -375,8 +403,7 @@ class Stage:
         """(kind, value) of a value as the project has it now, or None."""
         if not effect_name(name):
             return property_value(name)
-        parts = self.source.parts if isinstance(self.source, Effect) else []
-        return next((got for got in (effect_value(c, name) for c in parts) if got), None)
+        return self.source.read(name) if self.source else None
 
     def now(self, name, otherwise):
         """What a property holds in the project: not a value that this review is trying in it."""
@@ -384,7 +411,7 @@ class Stage:
         return got[1] if got else otherwise
 
     def go(self, frame, values, flight):
-        if self.try_properties(values) and isinstance(self.source, Effect):
+        if self.try_properties(values) and not isinstance(self.source, Sequence):
             self.source.spawn()  # a Blueprint reads its assets when it is made
         self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
         quiet(subsystem("LevelEditorSubsystem").editor_invalidate_viewports)
@@ -495,8 +522,11 @@ def _asset_path(obj):
 
 
 def selection():
-    """(source, asset path, name, place, turn) of what the person has selected. Raises Problem with what to do."""
-    for a in subsystem("EditorActorSubsystem").get_selected_level_actors():
+    """(source, asset path, name, place, turn, more) of what the person has selected. more goes into the setup as it is.
+    Raises Problem with what to do."""
+    from . import things
+    picked = subsystem("EditorActorSubsystem").get_selected_level_actors()
+    for a in picked:
         parts = list(a.get_components_by_class(unreal.NiagaraComponent))
         if not parts:
             continue
@@ -506,15 +536,34 @@ def selection():
             made_by = a.get_class().get_path_name()  # /Game/BP/BP_Bullet.BP_Bullet_C
             asset = unreal.EditorAssetLibrary.load_asset(made_by.split(".")[0]) if made_by.startswith("/Game") or made_by.endswith("_C") else None
         if asset:
-            return "effect", _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll]
+            return "effect", _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], {}
+    for a in picked:
+        found = things.of_actor(a)
+        if found:
+            source, asset, more = found
+            p, r = a.get_actor_location(), a.get_actor_rotation()
+            return source, _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], more
     for asset in unreal.EditorUtilityLibrary.get_selected_assets():
         if isinstance(asset, unreal.LevelSequence):
-            return "sequence", _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+            return "sequence", _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
         if isinstance(asset, (unreal.NiagaraSystem, unreal.Blueprint)):
             v = viewport_view()  # in front of the person, level with the ground, flying across what they see
             d = forward(rotator(v["turn"][0], v["turn"][1]))
-            return "effect", _asset_path(asset), asset.get_name(), [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0]
-    raise Problem("Select an effect first: a Niagara system or a Blueprint with one in the Content Browser, an effect in the level, or a level sequence.")
+            return "effect", _asset_path(asset), asset.get_name(), [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], {}
+        source = things.of_asset(asset)
+        if source:  # its place in front of the person comes once its size is known
+            return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, things.facing(source, asset, viewport_view()["turn"][1]), 0.0], {"new": True}
+    raise Problem("Select something to review first: an effect, animation, model, material or level sequence in the Content Browser, or an effect or model in the level.")
+
+
+def chosen():
+    """The selection when someone wants to review it: a Blueprint without an effect in it is reviewed as a model."""
+    from . import things
+    got = selection()
+    asset = unreal.EditorAssetLibrary.load_asset(got[1]) if got[0] == "effect" else None
+    if not isinstance(asset, unreal.Blueprint) or things.blueprint_source(asset) == "effect":
+        return got
+    return "model", got[1], got[2], [0.0, 0.0, 0.0], [0.0, things.facing("model", asset, viewport_view()["turn"][1]), 0.0], {"new": True}
 
 
 def effect_text(asset_path, folder):

@@ -18,7 +18,8 @@ import review_kit_bridge as rk
 
 from . import setup as S
 from . import toolset
-from .editor import Stage, as_text, effect_names, fingerprint, level_cameras, quiet, subsystem, usual_cameras, viewport_view
+from .editor import Stage, as_text, fingerprint, level_cameras, quiet, subsystem, usual_cameras, viewport_view
+from . import things
 from .game import APART, Catch, apart, worlds
 from .together import LIVE
 
@@ -78,10 +79,11 @@ def review_folder(source, asset, name):
 
 
 class Session:
-    """source: "effect" (by itself in the level), "sequence", or "game" (shots caught while someone played)."""
+    """source: "effect", "animation", "model" or "material" (by itself in the level), "sequence", or "game" (shots caught
+    while someone played)."""
 
-    def __init__(self, source, asset, name, at, turn, say, host=None, setup=None, remote=False):
-        """say(message) hands a message to the page. host: whose review this is, if it isn't yours, with the setup that came
+    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False):
+        """more: what else is known of what was selected. say(message) hands a message to the page. host: whose review this is, if it isn't yours, with the setup that came
         from there. remote: the effect plays in their Unreal only, because yours has another one."""
         self.say_to_page, self.host, self.remote = say, host, remote
         self.dir = review_folder(source, asset, name) + ("-with-" + S.slug(host, 24) if host else "")
@@ -90,7 +92,11 @@ class Session:
         self.setup = S.new_setup(source, asset, name) if self.fresh else kept
         if host:
             self.setup["with"] = host
-        self.setup.update(source=source, asset=asset, at=at, turn=turn)
+        self.moved = not self.fresh and not host and (self.setup.get("at"), self.setup.get("turn")) != (at, turn)
+        for k in ("instead", "scale", "mesh"):  # another one of it may be selected this time
+            if more is not None:
+                self.setup.pop(k, None)
+        self.setup.update(more or {}, source=source, asset=asset, at=at, turn=turn)
         if self.fresh and source == "game":
             self.setup.update(frames=30, review=self.setup["review"] + "-in-game")
         self.stage = Stage(self.setup)
@@ -111,24 +117,51 @@ class Session:
         s = self.setup
         if self.in_level:
             self.stage.open()
+            self.settle()
         if self.fresh and not self.game:
             if s["source"] == "sequence":
                 s["frames"], s["fps"] = self.stage.source.length()
                 s["frames"] = min(600, s["frames"])
             s["values"] = self.found_values(self.stage.read)
+        elif self.moved and self.in_level:  # where it stands now is another place than the last time
+            usual = {c["id"]: c for c in self.usual()}
+            s["cameras"] = [dict(c, view=usual[c["id"]]["view"]) if c.get("from") == things.FROM and c["id"] in usual else c for c in s["cameras"]]
         if not s["cameras"]:
             s["cameras"] = level_cameras()
-            if s["source"] == "effect" and not any(c["on"] for c in s["cameras"]):
-                s["cameras"] = usual_cameras(s["at"], s["turn"], 6.0)
+            if s["source"] in things.KINDS:  # the level's cameras look at the level: they wait under Set up
+                s["cameras"] = self.usual() + [dict(c, on=False) for c in s["cameras"]]
+            elif s["source"] == "effect" and not any(c["on"] for c in s["cameras"]):
+                s["cameras"] = self.usual()
             if not s["cameras"]:
                 s["cameras"] = [{"id": "view", "name": "View", "on": True, "from": "where the viewport was", "view": viewport_view()}]
         self.know()
         shutil.rmtree(os.path.join(self.dir, "shots"), ignore_errors=True)
         self.save()
 
+    def usual(self):
+        """The cameras that are placed for you, around where it stands."""
+        s = self.setup
+        return self.stage.source.cameras() if s["source"] in things.KINDS else usual_cameras(s["at"], s["turn"], (s.get("path") or {}).get("distance", 6.0))
+
+    def settle(self):
+        """An animation, model or material that came from the Content Browser finds its place, and says what it is."""
+        s = self.setup
+        if s["source"] not in things.KINDS:
+            return
+        thing = self.stage.source
+        if s.pop("new", None):
+            s["at"] = thing.stand_before(self.stage.home or viewport_view())
+        words, more = thing.about()
+        s.update(more, about=words)
+        if self.fresh:
+            s["frames"], s["fps"] = thing.length()
+            s["frames"] = min(600, s["frames"])
+
     def know(self):
         self.stage.setup = self.setup
         self.stage.kinds = {v["name"]: v["kind"] for v in self.setup["values"]}
+        if self.setup["source"] in things.KINDS and self.stage.source:
+            self.stage.source.more = self.setup
 
     def close(self):
         self.stop_catch()
@@ -157,13 +190,14 @@ class Session:
 
     def found_values(self, read, names=None):
         """The effect's own values, by the names in Unreal's text of it. Nobody has to type them."""
-        if self.setup["source"] == "sequence":
-            return []
         out = []
-        for name in effect_names(self.setup["asset"], self.dir) if names is None else names:
+        for name in self.stage.source.names(self.dir) if names is None else names:
             got = read(name)
-            if got:
-                out.append(S.clean_value({"name": name, "kind": got[0], "value": got[1]}))
+            try:
+                if got:
+                    out.append(S.clean_value({"name": name, "kind": got[0], "value": got[1], "on": self.setup["source"] != "material" or len(out) < things.MOST_SHOWN}))
+            except S.Problem as p:  # a name the page can't use
+                unreal.log("Review: %s" % p)
         return out
 
     # ---------- a shot from the running game ----------
@@ -273,7 +307,17 @@ class Session:
         if self.fresh:
             self.fresh = False
             n = len(S.values_on(self.setup))
-            self.tell("%s Pick what may change, and how far, under Set up." % ("%s has %d values you can try." % (self.setup["name"], n) if n else "Unreal showed no values of this effect."), 9000)
+            self.tell(self.welcome(n), 9000)
+
+    def welcome(self, n):
+        s = self.setup
+        if s["source"] in ("animation", "model"):
+            return "%s%s Add or move cameras under Set up." % (s["name"], ": %s." % s["about"] if s.get("about") else " is here.")
+        if s["source"] == "sequence":
+            return "%s is here, on its own frames. Add or move cameras under Set up." % s["name"]
+        more = len(s["values"]) - n
+        found = "%s has %d values you can try%s." % (s["name"], n, ", and %d more under Set up" % more if more else "") if n else "Unreal showed no values of this %s." % ("material" if s["source"] == "material" else "effect")
+        return "%s Pick what may change, and how far, under Set up." % found
 
     def on_home(self, m):
         self.on_keep(m)
@@ -378,7 +422,8 @@ class Session:
         known = {c["id"] for c in s["cameras"]} | {c.get("actor") for c in s["cameras"]}
         cams = [dict(c) for c in s["cameras"]] + ([] if self.game else [dict(c, on=False) for c in level_cameras() if c["actor"] not in known])
         values = [dict(v, shown=S.shown(v["value"])) for v in s["values"]]
-        hint = "Values come from the effect by themselves. For a value in another asset, add it like /Game/Weapons/DA_Trail.Speed."
+        own = {"material": "Values come from the material by themselves. ", "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}.get(s["source"], "")
+        hint = own + "For a value in another asset, add it like /Game/Weapons/DA_Trail.Speed."
         self.say_to_page({"is": "settings", "source": s["source"], "frames": s["frames"], "fps": s["fps"], "path": s["path"], "cameras": cams, "values": values, "hint": hint})
 
     def on_setup(self, m):
@@ -445,10 +490,11 @@ class Session:
         if unreal.EditorDialog.show_message("Apply", text, unreal.AppMsgType.YES_NO) != unreal.AppReturnType.YES:
             return
         self.stage.restore_properties()
-        props = {n: as_text(self.stage.kinds[n], v) for n, v in changed.items() if not S.effect_name(n)}
+        props = {n: self.stage.property_text(n, v) for n, v in changed.items() if not S.effect_name(n)}
         own = {n: v for n, v in changed.items() if S.effect_name(n)}
-        helper = getattr(unreal, "ReviewKitLibrary", None)
-        able = bool(own) and not helper and quiet(toolset.variables, self.setup["asset"]) is not None
+        thing = self.stage.source if self.setup["source"] in things.KINDS else None
+        helper = None if thing else getattr(unreal, "ReviewKitLibrary", None)
+        able = bool(own) and (thing.can_write() if thing else not helper and quiet(toolset.variables, self.setup["asset"]) is not None)
         files = {file_of(n) for n in props} | ({self.setup["asset"]} if own and (helper or able) else set())
         self.check_out(sorted(files))
         left = []
@@ -457,7 +503,7 @@ class Session:
                 old = rk.apply_values(props, save=False, transaction="Apply review: %s" % self.setup["name"])
                 left += [n for n in props if n not in old]
             if able:
-                left += self.set_with_toolset(own)
+                left += thing.write(own, self.stage.kinds) if thing else self.set_with_toolset(own)
             else:
                 left += [n for n, v in own.items() if not (helper and self.set_default(helper, n, v))]
         for v in self.setup["values"]:
@@ -465,8 +511,9 @@ class Session:
                 v["value"] = changed[v["name"]]
         if left:
             todo = "; ".join("%s = %s" % (S.short(n), S.shown(changed[n])) for n in left)
-            how = "" if helper or able else " Turn on Niagara Toolsets under Edit > Plugins, and Apply does it for you next time."
-            self.tell("%sLeft for you: set %s under User Parameters in %s.%s" % ("The rest is in. " if len(left) < len(changed) else "", todo, self.setup["name"], how), 20000)
+            how = "" if helper or able else " Apply can write into a material instance, not into the material itself." if thing else " Turn on Niagara Toolsets under Edit > Plugins, and Apply does it for you next time."
+            where = "in the parameters of" if thing else "under User Parameters in"
+            self.tell("%sLeft for you: set %s %s %s.%s" % ("The rest is in. " if len(left) < len(changed) else "", todo, where, self.setup["name"], how), 20000)
         else:
             self.tell("%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label"), 9000)
         if len(left) < len(changed):

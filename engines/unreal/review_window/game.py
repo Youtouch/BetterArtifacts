@@ -9,6 +9,7 @@ The delay between server and clients runs on the real clock, which goes on while
 sees late in a real match can show earlier in a caught shot. The page says so where there is more than one player.
 Written from Epic's Python API reference (5.8) and tested against a stand-in for the unreal module, not inside Unreal.
 """
+import math
 import os
 
 import unreal
@@ -205,6 +206,28 @@ def player_view(world):
     return {"at": [p.x, p.y, p.z], "turn": [r.pitch, r.yaw, r.roll], "fov": float(m.get_fov_angle())}
 
 
+class Beside:
+    """Where a camera stands that goes with a player: always on the same side, however the player turns, so a step or a jump
+    is seen as one. Without a body, it looks at what the player had in front."""
+
+    FAR, UP = 420.0, 90.0
+
+    def __init__(self, world, view):
+        self.world, self.yaw = world, view["turn"][1]
+        ahead = forward(rotator(0.0, self.yaw, 0.0))
+        self.spot = [a + 300.0 * b for a, b in zip(view["at"], ahead)]
+
+    def body(self):
+        player = quiet(unreal.GameplayStatics.get_player_controller, self.world, 0)
+        p = quiet(lambda: player.get_view_target().get_actor_location()) if player else None
+        return [p.x, p.y, p.z] if p else self.spot
+
+    def view(self, turn):
+        x, y, z = self.body()
+        out = forward(rotator(0.0, self.yaw + turn, 0.0))
+        return {"at": [x - self.FAR * out[0], y - self.FAR * out[1], z + self.UP], "turn": [-math.degrees(math.atan2(self.UP, self.FAR)), self.yaw + turn, 0.0], "fov": 75.0}
+
+
 class OwnEyes:
     """What only the player sees, like the arms and the gun, and what only the others see, like the player's own body.
 
@@ -256,21 +279,25 @@ class OwnEyes:
 class Catch:
     """One shot, from waiting for it to its last picture. tick() until done; stop() at any time puts the games back."""
 
-    def __init__(self, list_, asset, folder, frames, fps, size, values=None, kinds=None):
-        """asset: which effect to wait for (its path), or None for the first one that starts. values: to put in it as it starts."""
+    def __init__(self, list_, asset, folder, frames, fps, size, values=None, kinds=None, now=False):
+        """asset: which effect to wait for (its path), or None for the first one that starts. values: to put in it as it starts.
+        now: waits for nothing. asset is then only what the shot is of: the level."""
         self.list, self.asset, self.folder, self.frames, self.fps, self.size = list_, asset, folder, frames, fps, size
         self.given, self.kinds = values or {}, kinds or {}
         self.watch, self.clock = Watch(list_), Clock(list_, fps)
         self.views, self.files, self.frame, self.state, self.lenses, self.quiet_for = [], {}, 0, "waiting", {}, 0
         self.effect = self.where = self.found = None
-        self.names, self.holds = [], {}
+        self.names, self.holds, self.now, self.center = [], {}, now, None
 
     @property
     def done(self):
         return self.state == "done"
 
     def tick(self):
-        if self.state == "waiting":
+        if self.state == "waiting" and self.now:
+            self.clock.hold()
+            self.from_now()
+        elif self.state == "waiting":
             for where, component, asset in self.watch.new():
                 if self.asset is None or path_of(asset) == self.asset:
                     self.clock.hold()
@@ -297,14 +324,32 @@ class Catch:
         names = quiet(effect_names, self.found, self.folder) or []  # read now: a short effect is gone before its last picture
         self.holds = {n: effect_value(component, n) for n in set(names) | {n for n in self.kinds if effect_name(n)}}
         self.names = names
-        others = [w for w in self.list if w["screen"] and w is not where]
-        for w in ([where] + others)[:MOST_PLAYERS]:
-            shooter = len(self.list) > 1 and w is where
-            self.views.append({"id": slug(w["name"]), "name": w["name"] + (" (fires)" if shooter else ""), "world": w["world"], "player": True, "from": "what this player sees"})
+        self.players_see([where] + [w for w in self.list if w["screen"] and w is not where], " (fires)" if len(self.list) > 1 else "")
         p, r = component.get_world_location(), component.get_world_rotation()
         for c in usual_cameras([p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], 20.0):
             if c["id"] != "shooter":
                 self.views.append(dict(c, world=where["world"]))
+        self.level_sees()
+
+    def from_now(self):
+        """This very moment, whatever happens in it: every player's screen, and two cameras that go with the first player."""
+        screens = [w for w in self.list if w["screen"]]
+        if not screens:
+            raise Problem("No player has a screen in this game.")
+        self.where, self.found = screens[0], self.asset
+        self.players_see(screens)
+        view = player_view(self.where["world"])
+        self.center = Beside(self.where["world"], view) if view else None
+        for id_, name, turn in (("side", "Side", 90.0), ("front", "Front", 180.0)) if self.center else ():
+            self.views.append({"id": id_, "name": name, "world": self.where["world"], "beside": turn, "from": "goes with %s" % self.where["name"]})
+        self.level_sees()
+
+    def players_see(self, screens, first=""):
+        for i, w in enumerate(screens[:MOST_PLAYERS]):
+            self.views.append({"id": slug(w["name"]), "name": w["name"] + ("" if i else first), "world": w["world"], "player": True, "from": "what this player sees"})
+
+    def level_sees(self):
+        where = self.where
         for a in list(unreal.GameplayStatics.get_all_actors_of_class(where["world"], unreal.CameraActor))[:3]:
             self.views.append({"id": "camera-%d" % (len(self.views) + 1), "name": str(a.get_actor_label())[:24], "world": where["world"], "view": actor_view(a), "from": "camera in the level"})
         os.makedirs(self.folder, exist_ok=True)
@@ -312,7 +357,7 @@ class Catch:
 
     def pictures(self):
         for v in self.views:
-            view = player_view(v["world"]) if v.get("player") else v["view"]
+            view = player_view(v["world"]) if v.get("player") else self.center.view(v["beside"]) if v.get("beside") else v["view"]
             if not view:
                 continue
             if v["id"] not in self.lenses:  # one for each view: what a camera saw before stays in its picture for a moment
@@ -320,7 +365,7 @@ class Catch:
             name = "%s-%03d.jpg" % (v["id"], self.frame)
             self.lenses[v["id"]].picture(view, os.path.join(self.folder, name), OwnEyes(v["world"]) if v.get("player") else None)
             self.files["%s-%03d" % (v["id"], self.frame)] = name
-        alive = quiet(self.effect.is_active)
+        alive = self.now or quiet(self.effect.is_active)
         self.quiet_for = 0 if alive else self.quiet_for + 1  # a few frames more after it has gone, to see it end
 
     def read(self, name):
@@ -350,7 +395,7 @@ class Catch:
     def forget(self):
         """Lets go of everything in the games. Unreal can't end a game while something still holds on to it."""
         self.stop()
-        self.list, self.watch, self.effect, self.where = [], None, None, None
+        self.list, self.watch, self.effect, self.where, self.center = [], None, None, None, None
         self.clock.list = []
         self.views = [{k: v[k] for k in ("id", "name", "from")} for v in self.views]
 

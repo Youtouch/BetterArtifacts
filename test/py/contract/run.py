@@ -39,7 +39,7 @@ for raw in sys.stdin:
             answer["out"] = space["out"]
         for _ in range(c.get("tick", 0)):
             paper.turn()
-            W.step()
+            W.turn()
     except Exception:
         answer["failed"] = traceback.format_exc()[-1500:]
     answer["browser"], shown[:] = list(shown), []

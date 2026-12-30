@@ -42,7 +42,7 @@ class Window(Desk):                 # how a page is shown
     def run_script(self, script): ...
 ```
 
-Call `window.step()` at every turn of the editor, and `window.take(line)` with each line the page writes to its console.
+Call `window.turn()` at every turn of the editor (it answers False when the window should be closed), and `window.take(line)` with each line the page writes to its console.
 Every call is described where it is defined, in [`engine.py`](../engines/window/review_kit_core/engine.py). The smallest
 complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of JSON files and a pencil, in 300 lines.
 

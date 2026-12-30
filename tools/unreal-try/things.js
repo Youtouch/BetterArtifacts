@@ -158,20 +158,20 @@ void main() {
       gl.uniform3fv(at('J[0]'), (joints || pose(frame % RUN)).flat()); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   }
-  let canvas = null, paint = null, said = null, large = null, coarse = false, slow = false;
-  // Without a graphics card one picture can take seconds. So whatever moves, and many pictures in a row, get a ninth of the
-  // dots there, drawn large. One picture by itself stays sharp.
-  const size = () => (coarse ? [428, 240] : [1280, 720]);
+  let canvas = null, paint = null, said = null, large = null, coarse = false, share = 1;
+  // Without a graphics card one picture can take seconds. So whatever moves, and many pictures in a row, get fewer dots
+  // there, drawn large: as many as keep a picture quick. One picture by itself stays sharp.
+  const size = () => (coarse ? [Math.round(1280 * share), Math.round(720 * share)] : [1280, 720]);
   function timed(gl) { const t = performance.now(); paint('animation', 'side', 0, RUN, {}, 1280, 720); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t; }
   function shown() {
     if (!coarse) return canvas;
     large = large || Object.assign(document.createElement('canvas'), { width: 1280, height: 720 });
-    large.getContext('2d').drawImage(canvas, 0, 480, 428, 240, 0, 0, 1280, 720); return large;
+    large.getContext('2d').drawImage(canvas, 0, 720 - size()[1], ...size(), 0, 0, 1280, 720); return large;
   }
-  function rough(on) { coarse = on && slow; }
+  function rough(on) { coarse = on && share < 1; }
   /** A canvas of one moment of one of them. Without WebGL it says so, in words. */
   function see(source, cam, frame, frames, tokens) {
-    if (!canvas) { canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720; const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }); paint = gl && painter(gl); if (gl) { timed(gl); slow = timed(gl) > 150; } }
+    if (!canvas) { canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720; const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }); paint = gl && painter(gl); if (gl) { timed(gl); const ms = timed(gl); if (ms > 150) share = Math.max(1 / 6, Math.min(1 / 2, Math.sqrt(100 / ms))); } }
     if (!paint) {
       if (!said) {
         said = document.createElement('canvas'); said.width = 1280; said.height = 720;

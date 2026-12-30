@@ -69,6 +69,7 @@ class Session(Handed, Kept):
         self.ended = 0.0  # when the last game ended
         self.why = ""  # why the running game doesn't have the values yet
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
+        self.looking = 0.0  # seconds that the last look for changes took
 
     dirty = False      # it has changes that nobody saved
     seen_once = False  # there was a look at the asset before
@@ -763,8 +764,9 @@ class Session(Handed, Kept):
         if now - self.beat > 2.0:
             self.beat = now
             self.say_to_page({"is": "beat"})
-        if now - self.marked > SAME_EVERY:
+        if now - self.marked > max(SAME_EVERY, 50 * self.looking):
             self.look_again()
+            self.looking = time.monotonic() - now  # what uses hundreds of other assets takes a while, so it's asked less often
         try:
             if self.game:
                 self.catch_tick()

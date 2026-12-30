@@ -12,12 +12,14 @@ two people can answer at the same moment, nothing has to be checked out, and the
   <when>-<who>-answer.json     approved, approved with changes, changes required, or only notes. Beside it .feedback.json
   <when>-<who>-closed.json     done with it
 """
+import collections
 import datetime
 import json
 import os
 import re
 import secrets
 import shutil
+import threading
 import time
 
 from . import setup as S
@@ -31,8 +33,11 @@ from .kept import SENT_SIZE, looks
 from .together import LIVE
 
 EVERY = 4.0        # seconds between two looks through the folder
-AT_ONCE = 0.004    # seconds of a turn of the editor that a look may take
+WHOLE = 15         # every so many looks, all of it is read again
+SLOW = 15.0        # seconds after which a folder that doesn't answer counts as away
+AT_ONCE = 0.004    # seconds of a turn of the editor that taking in what is new may take
 MOST_FILE = 64 * 1024 * 1024
+AWAY = "The folder with the team's reviews doesn't answer, so nothing was sent. Your notes are kept: try again once you are connected."
 SPOT = {"pin": "pin", "pen": "stroke", "loop": "loop around", "cross": "cross out", "arrow": "arrow", "span": "note on a stretch", "box": "box around", "text": "text written on", "measure": "measurement", "words": "words"}
 
 
@@ -118,13 +123,9 @@ def not_there_yet(setup):
     return dirty, (quiet(it.not_submitted, shown(setup)) or []) if it else []
 
 
-def changed_since(item):
+def changed_since(item, setup):
     """Who approved another version than the project has now. Nothing is loaded for it: the files tell."""
-    try:
-        setup = json.loads(SHELF.beside(item["id"], item["handed"], ".setup.json") or "")
-    except ValueError:
-        return []
-    mark = mark_of(setup)
+    mark = mark_of(setup) if setup else None
     return [e["who"] for e in item["answers"].values() if e["mark"] and mark and e["mark"] != mark]
 
 
@@ -148,70 +149,148 @@ def ahead(version):
 
 # ---------- the folder ----------
 
+class Look:
+    """One look through the folder, on a thread of its own: it can be on a server that is slow, or away, and the editor never
+    waits for it. Reads files and nothing else: an engine answers only on its own thread."""
+
+    def __init__(self, where, shared, known, times, asked):
+        """known: the files read before. times: { id: when its folder last changed }, to pass over the ones that are the same.
+        asked: [(id, file)] to read besides."""
+        self.where, self.shared, self.known, self.times, self.asked = where, shared, known, times, asked
+        self.got, self.there, self.away, self.done, self.began = collections.deque(), {}, False, False, time.monotonic()
+
+    def start(self):
+        threading.Thread(target=self.run, name="review-folder", daemon=True).start()
+        return self
+
+    def run(self):
+        try:
+            self.through()
+        except OSError:
+            self.away = True
+        finally:
+            self.done = True
+        return self
+
+    def through(self):
+        if not os.path.isdir(self.where):
+            self.away = self.shared and not os.path.isdir(os.path.dirname(self.where))
+            return
+        with os.scandir(self.where) as folders:
+            for d in folders:
+                if re.fullmatch(S.NAME, d.name) and d.is_dir():
+                    self.there[d.name] = d.stat().st_mtime_ns
+        for id_, changed in self.there.items():
+            if self.times.get(id_) == changed:
+                continue
+            at = os.path.join(self.where, id_)
+            names = sorted(n for n in os.listdir(at) if EVENT.fullmatch(n))
+            self.got.append((id_, changed, names, {n: read_json(os.path.join(at, n)) for n in names if "%s/%s" % (id_, n) not in self.known}))
+        for id_, file in self.asked:
+            self.got.append((id_, file, read_json(os.path.join(self.where, id_, file))))
+
+
 class Shelf:
-    """The reviews in the team's folder. Looks through it a little at every turn of the editor, however many there are."""
+    """The reviews in the team's folder, however many there are: somebody else reads the files (Look), and what is new is taken
+    in a little at every turn of the editor."""
 
     def __init__(self):
-        self.items, self.heads, self.going, self.ended, self.where = {}, {}, None, -1e9, None
+        self.items, self.heads, self.times, self.looking, self.ended, self.where = {}, {}, {}, None, -1e9, None
         self.later, self.old = set(), {}  # files of a later version; id -> (when it was looked at, whether it changed since it was approved)
+        self.touched, self.given, self.asked, self.looks, self.rest, self.away = {}, {}, set(), 0, 0.0, False
+
+    def begin(self):
+        where = place()
+        if where != self.where:
+            self.where, self.items, self.heads, self.times, self.given, self.away = where, {}, {}, {}, {}, False
+        self.looks += 1
+        # a drive may not say that something changed in a folder, so now and then all of them are read
+        return Look(where, bool(settings().get("team")), set(self.heads), {} if self.looks % WHOLE == 0 else dict(self.times), sorted(self.asked))
 
     def tick(self):
         now = time.monotonic()
-        if not self.going:
-            if now - self.ended < EVERY:
-                return
-            self.going = self.look()
-        try:
-            while time.monotonic() - now < AT_ONCE:
-                next(self.going)
-        except StopIteration:
-            self.going, self.ended = None, time.monotonic()
-        except OSError:  # the server is away for a moment
-            self.going, self.ended = None, time.monotonic() + 10
+        if not self.looking:
+            if now - self.ended >= EVERY:
+                self.looking = self.begin().start()
+            return
+        look = self.looking
+        while look.got and time.monotonic() - now < AT_ONCE:
+            self.take(look)
+        if look.done and not look.got:
+            self.end(look)
+        elif now - look.began > SLOW:
+            self.away = True  # it doesn't answer: the thread waits for it, and the editor doesn't
 
     def all(self):
         """Looks through all of it now."""
-        for _ in self.look():
-            pass
+        look = self.begin().run()
+        while look.got:
+            self.take(look)
+        self.end(look)
         return self.items
 
-    def look(self):
-        where, there = place(), set()
-        if where != self.where:
-            self.where, self.items, self.heads = where, {}, {}
-        folders = [d.name for d in os.scandir(where) if re.fullmatch(S.NAME, d.name) and d.is_dir()] if os.path.isdir(where) else []
-        for id_ in folders:
-            there.add(id_)
-            self.read(id_, there)
-            yield
-        self.heads = {k: v for k, v in self.heads.items() if k in there}
-        self.items = {k: v for k, v in self.items.items() if k in there}
+    def take(self, look):
+        got = look.got.popleft()
+        if look.where != self.where:
+            return
+        if len(got) == 3:
+            self.asked.discard(got[:2])
+            self.given[got[0]] = got[1:]
+        elif self.touched.get(got[0], -1.0) < look.began:  # what was written here meanwhile is not in what was read
+            id_, changed, names, read = got
+            if self.know(id_, names, read):
+                self.times[id_] = changed
 
-    def read(self, id_, there=None):
-        at, new = os.path.join(place(), id_), False
+    def end(self, look):
+        self.looking, self.ended = None, time.monotonic()
+        if look.where != self.where:
+            return
+        self.away = look.away
+        if look.away:  # the server is away: what was there is still true
+            return
+        gone = {k for k in self.items.keys() | self.times.keys() if k not in look.there and self.touched.get(k, -1.0) < look.began}
+        for k in gone:
+            for kept in (self.items, self.times, self.given):
+                kept.pop(k, None)
+        if gone:
+            self.heads = {k: v for k, v in self.heads.items() if k.split("/")[0] not in gone}
+
+    def know(self, id_, names, read):
+        """Takes in what is new of a review. Whether all of it could be read: half a file is read again the next time."""
+        whole = True
+        for name, raw in read.items():
+            path, e = "%s/%s" % (id_, name), clean_event(raw, name)
+            if newer(raw):
+                self.later.add(path)
+            if e:
+                self.heads[path] = e
+            elif raw is None:
+                whole = False
+        item = state_of(id_, [self.heads["%s/%s" % (id_, n)] for n in names if "%s/%s" % (id_, n) in self.heads])
+        if item:
+            self.items[id_] = item
+        else:
+            self.items.pop(id_, None)
+        return whole
+
+    def read(self, id_):
+        """One review, now."""
+        at = os.path.join(place(), id_)
         names = sorted(n for n in (os.listdir(at) if os.path.isdir(at) else []) if EVENT.fullmatch(n))
-        for name in names:
-            path = "%s/%s" % (id_, name)
-            if there is not None:
-                there.add(path)
-            if path not in self.heads:
-                raw = read_json(os.path.join(at, name))
-                e = clean_event(raw, name)
-                if newer(raw):
-                    self.later.add(path)
-                if e:  # half a file is read again the next time
-                    self.heads[path], new = e, True
-        events = [self.heads["%s/%s" % (id_, n)] for n in names if "%s/%s" % (id_, n) in self.heads]
-        if new or id_ not in self.items or len(events) != len(self.items[id_]["events"]):
-            item = state_of(id_, events)
-            if item:
-                self.items[id_] = item
-            else:
-                self.items.pop(id_, None)
+        self.know(id_, names, {n: read_json(os.path.join(at, n)) for n in names if "%s/%s" % (id_, n) not in self.heads})
+        self.touched[id_] = time.monotonic()
         return self.items.get(id_)
 
     def add(self, id_, kind, who, files=None, **more):
         """Writes down one thing somebody did. files: { ending: text or bytes }. Returns the paths of the new files."""
+        if self.looking and time.monotonic() - self.looking.began > SLOW:
+            raise S.Problem(AWAY)  # trying it would make the editor wait too
+        try:
+            return self.write(id_, kind, who, files, more)
+        except OSError as error:
+            raise S.Problem("%s (%s)" % (AWAY, error) if settings().get("team") else "Nothing was written: %s" % error)
+
+    def write(self, id_, kind, who, files, more):
         to, item = os.path.join(place(), id_), self.items.get(id_)
         at = datetime.datetime.now(datetime.timezone.utc)
         if item:  # after everything that is there, also when this computer's clock is behind
@@ -244,9 +323,16 @@ class Shelf:
     def look_again(self):
         """One approved review at a time: is the asset still the one that was approved? The answer is good for a minute."""
         now = time.monotonic()
+        if now < self.rest:
+            return
         for id_, item in self.items.items():
             if item["state"] == "approved" and now - self.old.get(id_, (-1e9,))[0] > 60:
-                self.old[id_] = (now, bool(quiet(changed_since, item)))
+                file = item["handed"]["file"][:-5] + ".setup.json"
+                if self.given.get(id_, (None,))[0] != file:
+                    self.asked.add((id_, file))  # comes with the next look
+                    continue
+                self.old[id_] = (now, bool(quiet(changed_since, item, self.given[id_][1])))
+                self.rest = now + 50 * (time.monotonic() - now)  # an asset that uses hundreds of others takes a while
                 return
 
     def people(self):

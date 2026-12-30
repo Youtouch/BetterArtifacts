@@ -385,31 +385,34 @@ def of_actor(actor):
     return source, asset, dict(more, instead=actor.get_path_name(), scale=[size.x, size.y, size.z])
 
 
-def of_asset(asset):
-    """The source for an asset in the Content Browser, or None."""
-    if isinstance(asset, (unreal.StaticMesh, unreal.SkeletalMesh)):
+def of_kind(kind):
+    """The source for a class of assets, or None."""
+    is_ = lambda *names: issubclass(kind, names)
+    if is_(unreal.StaticMesh, unreal.SkeletalMesh):
         return "model"
-    if isinstance(asset, unreal.AnimSequenceBase):
+    if is_(unreal.AnimSequenceBase):
         return "animation"
-    if isinstance(asset, unreal.MaterialInterface):
+    if is_(unreal.MaterialInterface):
         return "material"
-    if isinstance(asset, unreal.SoundBase):
+    if is_(unreal.SoundBase):
         return "sound"
-    if isinstance(asset, unreal.Texture2D):
+    if is_(unreal.Texture2D):
         return "picture"
-    if isinstance(asset, unreal.WidgetBlueprint):
+    if is_(unreal.WidgetBlueprint):
         return "screen"
-    if isinstance(asset, (unreal.DataAsset, unreal.DataTable)):
+    if is_(unreal.DataAsset, unreal.DataTable):
         return "data"
+    if is_(unreal.NiagaraSystem, unreal.Blueprint):
+        return "effect"
     return None
 
 
-def facing(source, asset, yaw):
+def facing(source, kind, yaw):
     """How it has to be turned to look at a person who looks along `yaw`."""
     if source in FLAT + ("screen",):
         return 0.0
     towards = yaw + 180
-    return towards - 90 if source == "animation" or isinstance(asset, unreal.SkeletalMesh) else towards
+    return towards - 90 if source == "animation" or issubclass(kind, unreal.SkeletalMesh) else towards
 
 
 def blueprint_source(asset):

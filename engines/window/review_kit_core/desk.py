@@ -2,11 +2,14 @@
 """The review window behind its page: takes what the page says, gives the review its turn, and goes from one page to the next.
 
 An add-on makes one of these with a way to show a page and to run a line of script in it. Where its editor can show web pages
-that is a tab; where it can't, a web browser beside the editor. It calls step() at every turn of the editor, and take() with
+that is a tab; where it can't, a web browser beside the editor. It calls turn() at every turn of the editor, and take() with
 each line the page writes to its console.
 """
 import collections
+import time
+import traceback
 
+from .engine import ENGINE as E
 from .files import file_url, quiet
 from .home import Home
 from .link import Pieces, call, in_address
@@ -14,9 +17,13 @@ from .team import SHELF
 from .together import LIVE
 
 
+TRIES = 6  # so many mistakes in a short time, and what is open is closed
+
+
 class Desk:
     def __init__(self):
         self.session, self.pieces, self.inbox, self.out, self.address = None, Pieces(), collections.deque(), collections.deque(), 0
+        self.wrong, self.rest = [], 0.0  # when something went wrong lately, and until when nothing is tried
 
     # ---------- what the add-on does ----------
     def show_page(self, address):
@@ -81,6 +88,36 @@ class Desk:
         if self.session:
             quiet(self.session.close)
             self.session = None
+
+    def turn(self):
+        """What the add-on calls at every turn of the editor. False when the window can't go on and should be closed."""
+        now = time.monotonic()
+        if now < self.rest:
+            return True
+        try:
+            self.step()
+        except Exception as error:  # never let the editor pay for a mistake here, and never leave the person with a dead page
+            return self.failed(error, now)
+        return True
+
+    def failed(self, error, now):
+        """It carries on. When the same place keeps failing it closes the review, and only then gives up."""
+        E.log("the window: %s" % "".join(traceback.format_exception(type(error), error, error.__traceback__)), True)
+        self.wrong = [t for t in self.wrong if now - t < 20] + [now]
+        self.rest = now + 0.2 * len(self.wrong)
+        if len(self.wrong) == 1:
+            self.say({"is": "say", "text": "Something went wrong here: %s. The review goes on and your notes are kept. %s's log has the rest." % (error, E.name)})
+        if len(self.wrong) < TRIES:
+            return True
+        self.wrong = []
+        if isinstance(self.session, Home):
+            return False
+        try:
+            self.go(self.home("The review was closed because this kept going wrong: %s. It's kept in the list below, with your notes." % error))
+        except Exception as again:
+            E.log("the window: %s" % again, True)
+            return False
+        return True
 
     def step(self):
         """One turn of the editor."""

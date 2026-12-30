@@ -1,7 +1,7 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """The first page of the window: what is selected, the running game, what waits for you, and every review so far."""
-import glob
 import os
+import re
 import shutil
 import time
 
@@ -16,6 +16,7 @@ from .team import SHELF, control, get_latest, open_item, rows, save_overview
 from .together import LIVE
 
 LOOK_EVERY = 0.5
+MOST_LISTED = 500
 
 
 class Home:
@@ -24,7 +25,7 @@ class Home:
         self.say_to_page, self.note = say, note
         self.home = self.reload = False
         self.next = self.catcher = self.watch = self.check = self.finding = None
-        self.agent, self.syncs = "", None
+        self.agent, self.syncs, self.kept = "", None, {}
         self.paged, self.found = 0.0, None
         self.heard, self.last, self.looked, self.game, self.wants = {}, None, 0.0, {"running": [], "words": "", "warn": ""}, None
 
@@ -191,9 +192,9 @@ class Home:
                 self.finding = None
                 self.say_to_page({"is": "texts", "texts": found.value or []})
         now = time.monotonic()
-        if now - self.looked >= LOOK_EVERY:
-            self.looked = now
+        if now >= self.looked:
             self.look()
+            self.looked = now + max(LOOK_EVERY, 50 * (time.monotonic() - now))  # never more than a fiftieth of the editor's time
 
     def look(self):
         was, self.game = self.game["running"], E.game()
@@ -207,7 +208,7 @@ class Home:
         SHELF.look_again()
         state = {"is": "home", "selected": self.selected(), "game": self.game["words"], "waiting": bool(self.wants), "moment": bool(self.wants and self.wants.get("moment")),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "joining": bool(LIVE.visiting)}
+                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "away": SHELF.away, "joining": bool(LIVE.visiting)}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)
@@ -234,16 +235,30 @@ class Home:
         return self.found
 
     def reviews(self):
-        out = []
-        sent = results_folder()
-        for path in glob.glob(folder("*", "setup.json")):
-            kept = read_json(path)
-            if not kept or not kept.get("review") or kept.get("team") in SHELF.items:
+        """This computer's own reviews, the newest first. A set up is read again only when it changed."""
+        out, sent, there = [], {}, folder()
+        for name in os.listdir(results_folder()) if os.path.isdir(results_folder()) else []:
+            m = re.fullmatch(r"(.+)-r\d.*\.feedback\.json", name)
+            if m:
+                sent[m.group(1)] = sent.get(m.group(1), 0) + 1
+        now = {}
+        for d in os.scandir(there) if os.path.isdir(there) else []:
+            try:
+                changed = os.stat(os.path.join(d.path, "setup.json")).st_mtime_ns
+            except OSError:
                 continue
-            files = glob.glob(os.path.join(sent, "%s-r*.feedback.json" % glob.escape(kept["review"])))
-            out.append({"id": os.path.basename(os.path.dirname(path)), "name": kept["name"], "source": kept["source"], "versions": len(kept.get("shots") or []), "with": kept.get("with") or "",
-                        "at": int(os.path.getmtime(path)), "sent": len(files)})
-        return sorted(out, key=lambda r: -r["at"])[:40]
+            was = self.kept.get(d.name)
+            now[d.name] = was if was and was[0] == changed else (changed, self.about(read_json(os.path.join(d.path, "setup.json"))))
+        self.kept = now
+        for id_, (changed, about) in now.items():
+            if about and about["team"] not in SHELF.items:
+                out.append(dict({k: v for k, v in about.items() if k not in ("team", "review")}, id=id_, at=changed // 1000000000, sent=sent.get(about["review"], 0)))
+        return sorted(out, key=lambda r: -r["at"])[:MOST_LISTED]
+
+    def about(self, kept):
+        if not kept or not kept.get("review"):
+            return None
+        return {"name": kept["name"], "source": kept["source"], "versions": len(kept.get("shots") or []), "with": kept.get("with") or "", "team": kept.get("team"), "review": kept["review"]}
 
     def catch_tick(self):
         c = self.catcher

@@ -21,6 +21,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   engine is still missing. A tiny example engine shows all of it. There is no window for Unity or Godot yet.
 - Change gameplay values while you play, in Unreal: a data asset, a data table or what a Blueprint starts with, its values found by themselves, live in every player's game and on the server,
   as versions, then into the project as one undo step. Numbers, switches, colors, choices from a list and texts. A real Godot editor keeps to the same contract for its resources. Try it at /unreal/ with the soldier's movement.
+- The review window in Unreal stays light however big the project and the team are: reviews on a shared drive are read beside the editor and never by it, so a slow server or one that is away
+  can't hold the editor up; clicking assets no longer loads them; and a mistake somewhere is said and the review goes on, instead of a page that no longer answers.
 - The review window in Unreal stays out of the way of a running game: it no longer asks for things that Unreal refuses while one runs.
 - In a live review, **Change values together** makes one version that everybody's sliders move, on every page and in each person's editor. Each of you keeps it afterwards.
 - Before and after, in Unreal: **Keep this look** keeps an asset as it is now, as pictures, while you go on working on it. The review follows when you save, and both are there on the same

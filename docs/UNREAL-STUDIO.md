@@ -78,6 +78,7 @@ your own can ask for it.
 | --- | --- |
 | What is installed? | One Unreal plugin with Python files and one web page. No compiled code, no other program, no packages. It turns on five plugins of Epic's: Python Editor Script Plugin, Web Browser, Editor Scripting Utilities, Niagara, Sequencer Scripting |
 | Does it need Python's remote execution? | No. Leave it off |
+| What does it cost the editor? | Its first page takes about a fiftieth of its time, measured with 500 reviews on a drive that takes 3 ms for each answer (in our stand-in for the editor, not in Unreal). A review that is open adds the pictures you ask for, one at a time. The shared folder is read beside the editor, so a server that is slow or away never holds it up. |
 | What does it send out? | Nothing by itself: no account, no telemetry, no update check, no server of ours. Two things go out when you turn them on: the line to the address in `notify`, and a live review to the people who were given its code |
 | Does it listen on the network? | Only between **Make a code** and leaving that review, on one TCP port from 41780 to 41799. `"off": ["live"]` ends that for everybody |
 | What does it write? | `ReviewKit/` and `Saved/ReviewKit/` in the project. Into assets only after **Apply**, a question that lists the changes, and a check-out |

@@ -1,6 +1,6 @@
-/* The other end of a live review for someone without Unreal: a web browser that opened the address of a colleague's editor.
+/* The other end of a live review for someone without the engine: a web browser that opened the address of a colleague's editor.
    Everything about the review comes over one connection, encrypted with the key in the address (the part after #, which a
-   browser never sends). live.py is the end in Unreal. The page it was opened from holds nothing but this. */
+   browser never sends). live.py is the end in the editor. The page it was opened from holds nothing but this. */
 (function () {
   'use strict';
   /* ---------- SHAKE-256 (FIPS 202): the one thing both ends need. A page without https has no built-in one ---------- */
@@ -56,7 +56,7 @@
   const HELLO = text.encode('RKLIVE2\n'), FRAME = 4 * 1024 * 1024, PIECE = 256 * 1024;
 
   /** One end of the connection. on: { up(), message(m), file(name, bytes, last), down() }. hosting: the other end, for the
-      version to try in a browser, where a page plays Unreal's part. */
+      version to try in a browser, where a page plays the editor's part. */
   function Line(socket, key, on, hosting) {
     const mine = crypto.getRandomValues(new Uint8Array(16));
     let got = new Uint8Array(0), lock = null, unlock = null, sent = 0, taken = 0, open = true;
@@ -152,10 +152,10 @@
           const m = { is: 'heard', key: what.slice(6), name: 'values-' + (sounds.size + 1), data: 'data:audio/wav;base64,' + btoa(text) }; sounds.set(m.key, m); if (up) ui.say(m);
         } else if (what.indexOf('game:') === 0) { const src = what.slice(5), url = picture(all); if (here.has(src)) URL.revokeObjectURL(here.get(src)); here.set(src, url); if (up) ui.say({ is: 'arrived', src, url }); }
       },
-      down() { end(host ? 'The connection to ' + host + ' was lost.' : 'Nobody answered. Is the review still open in Unreal, and is this the newest link?'); },
+      down() { end(host ? 'The connection to ' + host + ' was lost.' : 'Nobody answered. Is the review still open in RK-ENGINE, and is this the newest link?'); },
       page(m) {
         if (m.is === 'hello') {
-          up = true; ui.say({ is: 'ready', text: 'Pictures from ' + host + '\'s Unreal' });
+          up = true; ui.say({ is: 'ready', text: 'Pictures from ' + host + '\'s RK-ENGINE' });
           here.forEach((url, src) => ui.say({ is: 'arrived', src, url })); sounds.forEach((m) => ui.say(m));
           if (ended) return; greet(); ui.say({ is: 'people', names: [host], open: false });
         } else if (m.is === 'live') line.send({ k: 'page', s: m.s });

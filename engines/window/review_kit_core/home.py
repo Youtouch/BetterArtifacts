@@ -29,8 +29,7 @@ class Home:
 
     def page_file(self):
         out = folder("home.html")
-        read = lambda name: open(os.path.join(S.HERE, name), encoding="utf-8").read()
-        write(out, read("home.html").replace("/*RK-LINK*/", read("link.js"), 1))
+        write(out, S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1))
         return out
 
     def close(self):

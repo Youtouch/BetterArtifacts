@@ -1,7 +1,7 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""The words between the review page and the editor. Nothing from Unreal in here.
+"""The words between the review page and the editor. Nothing of an engine in here.
 
-The page can't call Python. It writes lines to its console, which Unreal's browser widget hands on, or puts them in its own
+The page can't call Python. It writes lines to its console, which an editor's browser hands on, or puts them in its own
 address where console lines don't arrive. A long message comes in pieces: "RKW <id> <piece> <pieces> <text>".
 """
 import json

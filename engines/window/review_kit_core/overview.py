@@ -1,7 +1,7 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """One page about all reviews that were handed over, for a producer or a wall screen: what waits, for whom, since when.
 
-The window writes it with "Save an overview". A build machine makes the same page without Unreal:
+The window writes it with "Save an overview". A build machine makes the same page without the editor:
 
     python Plugins/BetterArtifacts/Content/Python/review_window/overview.py ReviewKit/team reviews.html "https://tracker.example.com/browse/{task}"
 """

@@ -90,7 +90,7 @@ def clean(raw):
         folders = {}
     out["folders"] = {}
     for name, x in folders.items():
-        if not name.startswith("/") or not isinstance(x, dict):
+        if not re.match(r"/|res://|Assets\b|Packages\b", name) or not isinstance(x, dict):
             bad.append("folders: %s should be a folder like /Game/FX with its settings" % json.dumps(name))
             continue
         out["folders"][name.rstrip("/")] = kept = {}
@@ -143,7 +143,7 @@ def more_values(asset, read, have):
     """Values in other assets that are always tried with the ones in this folder."""
     out = []
     for name in of(asset, "values") or []:
-        got = read(name) if "." in name and name not in have else None
+        got = read(name) if re.search(r"[.#]", name) and name not in have else None
         if got:
             out.append(S.clean_value({"name": name, "kind": got[0], "value": got[1], "on": True}))
     return out

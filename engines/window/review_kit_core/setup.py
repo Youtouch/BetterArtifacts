@@ -1,7 +1,7 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """What one review is about: the effect, animation, model, material, sound, texture or interface screen, its frames, cameras and values, and the page made from them.
 
-Plain Python with nothing from Unreal in it, so it can be tested anywhere.
+Plain Python with nothing of an engine in it, so it can be tested anywhere.
 """
 import json
 import math
@@ -10,6 +10,7 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAT = "betterartifacts.review/1.3"
+ENGINE = {"name": "The editor", "example": "/Game/Weapons/DA_Trail.Speed"}  # engine.use() puts in what it is called, and how the address of a value looks
 KINDS = ("float", "int", "bool", "color", "vec3", "text")
 AXES = ("x", "y", "z")
 MOST_TEXT = 2000
@@ -23,7 +24,7 @@ WHICH = {
     "screen": "Which of these screens reads best? Look at each on every size of screen, step through its animations, and mark what should change.",
     "picture": "Which of these textures is right? Zoom in, lay one over the other, and mark what should change.",
 }
-OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen."}  # what the names of its own values start with; for the rest that is Unreal's own "User."
+OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen."}  # what the names of its own values start with; for the rest that is "User."
 FLAT = ("sound", "picture")  # what is not in the level: the page has the sound or the picture itself
 SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen", "level") + FLAT
 GROUPS = {"material": "Material", "sound": "Sound", "screen": "Screen"}  # what the page calls its values
@@ -52,8 +53,12 @@ def slug(text, most=40):
 
 
 def short(name):
-    """User.TrailWidth -> TrailWidth; Material.Tint -> Tint; /Game/FX/DA_Trail.Speed -> Speed"""
-    return re.sub(r"^(User|Material|Sound|Screen)\.", "", name, flags=re.I) if not name.startswith("/") else name.rsplit("/", 1)[-1].split(".", 1)[-1]
+    """User.TrailWidth -> TrailWidth; Material.Tint -> Tint; /Game/FX/DA_Trail.Speed -> Speed; Assets/FX/Trail.asset#speed -> speed"""
+    if effect_name(name):
+        return re.sub(r"^(User|Material|Sound|Screen)\.", "", name, flags=re.I)
+    if "#" in name:
+        return re.sub(r"^(resource|[\w/ ]*):", "", name.split("#", 1)[1])
+    return name.rsplit("/", 1)[-1].split(".", 1)[-1]
 
 
 def words(name):
@@ -93,20 +98,20 @@ def three(value):
 
 
 def effect_name(name):
-    """Whether a value is one of the effect's own (User.Width), not a property of another asset (/Game/FX/DA_Trail.Width)"""
-    return not name.startswith("/")
+    """Whether a value is one of the effect's own (User.Width), not a property of another asset by its address"""
+    return "/" not in name and "#" not in name
 
 
 def full_name(name, own=None):
-    """What a person typed, as Unreal calls it: Width -> User.Width. own: what the names start with here, if it is known. Raises Problem with what to change."""
+    """What a person typed, by its whole name: Width -> User.Width. own: what the names start with here, if it is known. Raises Problem with what to change."""
     name = str(name or "").strip()
-    if name.startswith("/"):
-        if "." not in name.rsplit("/", 1)[-1]:
-            raise Problem("%s names an asset but no property. Write it like /Game/Weapons/DA_Trail.Speed" % name)
+    if not effect_name(name):
+        if "#" not in name and ("." not in name.rsplit("/", 1)[-1] or "#" in ENGINE["example"]):
+            raise Problem("%s names an asset but no property. Write it like %s" % (name, ENGINE["example"]))
         return name
     name = re.sub(r"\s+", " ", name)
     if not re.fullmatch(r"[\w. \-]+", name):
-        raise Problem("%s is not a value's name. Copy it from the parameters in Unreal" % (name or "An empty name"))
+        raise Problem("%s is not a value's name. Copy it from the parameters in %s" % (name or "An empty name", ENGINE["name"]))
     if not own and re.match(r"(user|material|sound|screen)\.", name, flags=re.I):
         return name
     own = own or "User."
@@ -133,7 +138,7 @@ def clean_value(v):
     """One value with its kind and today's value known: { name, kind, value, min, max, on }. Raises Problem with what to change."""
     name, kind, now = full_name(v.get("name")), v.get("kind"), v.get("value")
     if kind not in KINDS:
-        raise Problem("Unreal has no value called %s" % short(name))
+        raise Problem("%s has no value called %s" % (ENGINE["name"], short(name)))
     out = {"name": name, "kind": kind, "on": v.get("on", True) is not False}
     if kind == "color":
         out["value"] = hex_color(now)
@@ -167,7 +172,7 @@ def new_setup(source, asset, name):
 
 
 def clean_setup(s, changes, read):
-    """The setup with what the form sent put in. read(name) gives a value's (kind, value) in Unreal, or None. Raises Problem."""
+    """The setup with what the form sent put in. read(name) gives a value's (kind, value) in the project, or None. Raises Problem."""
     out = dict(s)
     out["frames"] = max(1, min(600, int(number(changes.get("frames"), s["frames"]))))
     out["fps"] = max(1, min(240, int(number(changes.get("fps"), s["fps"]))))
@@ -185,7 +190,7 @@ def clean_setup(s, changes, read):
                 v["name"] = v["name"].replace(" ", "")
                 got = read(v["name"])
             if not got:
-                raise Problem("There is no value called %s. Copy its name from %s, or write another asset's property like /Game/Weapons/DA_Trail.Speed" % (short(v["name"]), {"material": "the material's parameters", "screen": "the screen's variables", "sound": "the MetaSound's inputs"}.get(s["source"], "the effect's User Parameters")))
+                raise Problem("There is no value called %s. Copy its name from %s, or write another asset's property like %s" % (short(v["name"]), {"material": "the material's parameters", "screen": "the screen's variables", "sound": "the MetaSound's inputs"}.get(s["source"], "the effect's own parameters"), ENGINE["example"]))
             v["kind"], v["value"] = got
         values.append(clean_value(v))
     out["values"] = values
@@ -216,10 +221,10 @@ def clean_setup(s, changes, read):
 # ---------- the same review on another computer ----------
 
 NAME = r"[^\W_][\w\-]{0,60}"
-ASSET = r"(/[\w\-. ]+){2,20}"
+ASSET = r"(?:(?:res:/|Assets|Packages)(?:/[\w\-. ]+){1,20}|(?:/[\w\-. ]+){2,20})"  # Godot, Unity, Unreal
 MOST_COMPARED = 6
 MOST_ON_SHEET = 400
-ACTOR = r"/[\w\-./: ]{1,300}"
+ACTOR = r"/?\w[\w\-./: ]{1,300}"
 
 
 def compared(s):
@@ -357,7 +362,7 @@ def tokens_of(s):
         specs["flight-distance"] = "m %s..%s =%s @Flight :Distance ?How far it flies. Only this review uses it" % (plain(min(1, far)), plain(max(100, far * 2)), plain(far))
     if s.get("lods", 1) > 1:
         used.add("lod")
-        specs["lod"] = "0..%d/1 =0 @Model :Level_of_detail ?0 lets Unreal choose and 1 is the finest. Only this review uses it" % s["lods"]
+        specs["lod"] = "0..%d/1 =0 @Model :Level_of_detail ?0 is as in the game and 1 is the finest. Only this review uses it" % s["lods"]
     if s["source"] == "screen":  # what only this review knows: which animation is on, and what is behind the screen
         used.update(("animation", "behind"))
         if s.get("animations"):
@@ -365,7 +370,7 @@ def tokens_of(s):
         specs["behind"] = {"type": "select", "options": [{"value": b, "label": b.capitalize()} for b in ("dark", "gray", "light")], "default": "dark", "group": "Screen", "label": "Behind it", "hint": "In the game, the game is there. Only this review uses it"}
     for v in values_on(s):
         name, kind = v["name"], v["kind"]
-        src = re.sub(r"\s", "_", name if name.startswith("/") else "%s.%s" % (s["asset"], name))
+        src = re.sub(r"\s", "_", name if not effect_name(name) else "%s.%s" % (s["asset"], name) if s["asset"].startswith("/") else "%s#%s" % (s["asset"], short(name)))
         if name in (VOLUME, PITCH):  # the page's own sound player has these two
             if name == VOLUME:
                 put(WAVE + "-gain", "db %s..%s/0.1 =%s @Sound :Volume ~%s" % (plain(math.floor(gain(max(min(0.03, v["value"]), v["min"])))), plain(math.ceil(gain(v["max"]))), gain(v["value"]), src), (name, None, "gain"))
@@ -527,7 +532,7 @@ def views_html(s):
     if s["source"] in FLAT:
         return ""
     cams = cameras_on(s)
-    one = lambda c: '<div class="ue-cam" data-part="%s" data-mount="unreal" data-cam="%s"></div>' % (c["id"], c["id"])
+    one = lambda c: '<div class="ue-cam" data-part="%s" data-mount="viewport" data-cam="%s"></div>' % (c["id"], c["id"])
     out = ['<section data-screen="%s">%s</section>' % (c["id"], one(c)) for c in cams]
     if 1 < len(cams) <= 9:
         across = 2 if len(cams) <= 4 else 3
@@ -535,13 +540,14 @@ def views_html(s):
     return '<template data-template="view"><div class="ue">%s</div></template>' % "".join(out)
 
 
-def _read(name):
+def file(name):
+    """One of the files of the window's pages, with the engine's name in it."""
     with open(os.path.join(HERE, name), encoding="utf-8") as f:
-        return f.read()
+        return f.read().replace("RK-ENGINE", ENGINE["name"])
 
 
 def page(s, data, options=None):
-    """The whole review page as text. data becomes window.RK_UNREAL: live, or the pictures of a saved page."""
+    """The whole review page as text. data becomes window.RK_WINDOW: live, or the pictures of a saved page."""
     config = dict(config_of(s, options, data.get("media")), **(s.get("extra") or {} if data.get("live") and not data.get("web") else {}))  # what colleagues said in earlier rounds stays in the studio
     if s.get("checklist"):
         config["checklist"] = s["checklist"]
@@ -553,17 +559,17 @@ def page(s, data, options=None):
 
 def empty_page(title, config):
     """The kit's own page with this config in it, and nothing of the window's."""
-    template = _read("template.html")
+    template = file("template.html")
     if "/*RK-CONFIG*/" not in template or "/*RK-FILES*/" not in template:
         raise Problem("template.html in the plugin's folder is not the empty review page: download the plugin again")
     return template.replace("RK-TITLE", _html(title), 1).replace("/*RK-CONFIG*/", _script(config), 1).replace("/*RK-FILES*/", "{}", 1)
 
 
 def dress(html, info, inside=""):
-    """Any review page with the window's own scripts in it. info becomes window.RK_UNREAL, inside goes into the page."""
+    """Any review page with the window's own scripts in it. info becomes window.RK_WINDOW, inside goes into the page."""
     # the older browser first, so it is ready when the kit adds its styles; the picture drawing right after the kit
-    link = "<script>\n%s\n</script>\n" % _read("link.js") if info.get("live") else ""
-    html = html.replace("</head>", "<script>\n%s\n</script>\n%s<style>\n%s\n</style>\n</head>" % (_read("older-browser.js"), link, _read("window.css")), 1)
-    tail = "%s\n<script>window.RK_UNREAL=%s;</script>\n<script>\n%s\n</script>\n" % (inside, _script(info), _read("window.js"))
+    link = "<script>\n%s\n</script>\n" % file("link.js") if info.get("live") else ""
+    html = html.replace("</head>", "<script>\n%s\n</script>\n%s<style>\n%s\n</style>\n</head>" % (file("older-browser.js"), link, file("window.css")), 1)
+    tail = "%s\n<script>window.RK_WINDOW=%s;</script>\n<script>\n%s\n</script>\n" % (inside, _script(dict({"engine": ENGINE["name"]}, **info)), file("window.js"))
     at = html.rfind("</body>")
     return html[:at] + tail + html[at:] if at >= 0 else html + tail

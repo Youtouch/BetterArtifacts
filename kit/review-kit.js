@@ -12090,7 +12090,7 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set || S.screens.length > 1 ? { screen: S.screen } : {}), ...(cfg.widths ? { width: S.width } : {}), ...(cfg.text ? { line: textTop() } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set || S.screens.length > 1 ? { screen: S.screen } : {}), ...(cfg.widths ? { width: S.width } : {}), ...(cfg.text ? { line: textTop() } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1e6) / 1e6 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -12120,7 +12120,7 @@ function liveFollow(m) {
   if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
-    if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.02)) seek(m.time);
+    if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.0001)) seek(m.time); // stopped: the same frame, also at 240 a second
   }
   if (Array.isArray(m.m3) && m.m3.length === 3 && m.m3.every(Number.isFinite)) modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0]?.turnTo({ yaw: m.m3[0], pitch: clamp(m.m3[1], -90, 90), zoom: clamp(m.m3[2], 0.05, 10) });
 }

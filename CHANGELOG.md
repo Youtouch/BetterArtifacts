@@ -30,6 +30,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- In a live review, whoever follows sees every single frame the presenter steps to. A step of one frame at 60 fps or more could be missed.
 - Pausing names the frame it stopped on. It could still show the one drawn before it.
 - In a live review, someone who joins while nothing moves is taken to the presenter's frame at once.
 - On a phone, a text review's bar takes a second row in place of running off the screen, so *With my edits* is in sight. The words you are on stay where they are when it appears.

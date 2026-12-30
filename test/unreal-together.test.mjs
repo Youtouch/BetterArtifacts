@@ -69,6 +69,7 @@ test('two editors with the same effect: one frame, one camera, one set of values
   await both(a, b, () => live(a).presenter === 'Kim', 'Kim presents');
   await stopAt(b, 4);
   await both(a, b, () => frameNow(a) === 4 && a.shows('side')?.effects[0]?.frame === 4, 'the first viewport follows');
+  for (const [act, f] of [['step+', 5], ['step+', 6], ['step-', 5]]) { b.click(`[data-act="${act}"]`); await both(a, b, () => frameNow(b) === f && frameNow(a) === f, 'one step at a time, to frame ' + f); }
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
   // leaving ends it, and nothing listens any more
   await a.py('review_window.close_review()');

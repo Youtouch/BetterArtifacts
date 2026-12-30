@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Editor, EFFECT, py, root, skip, slide, stopAt } from './py/window/editor.mjs';
 
@@ -24,6 +25,15 @@ test('the example engine keeps to the whole contract', { skip: !py }, () => {
   const lines = python('engines/window/example/try.py').trim().split('\n');
   assert.deepEqual(lines.filter((l) => l.startsWith('NO')), []);
   assert.ok(lines.filter((l) => l.startsWith('ok')).length > 55, lines.join('\n'));
+});
+
+test('an add-on in another language answers over a line, and keeps to it too', { skip: !py }, () => {
+  const room = mkdtempSync(join(tmpdir(), 'rk-line-'));
+  try {
+    const lines = execFileSync(py, ['-B', '-m', 'review_kit_core.wire', room, py, '-B', join(root, 'test/py/contract/far.py')], { cwd: join(root, 'engines/window'), encoding: 'utf8', timeout: 60000 }).trim().split('\n');
+    assert.deepEqual(lines.filter((l) => l.startsWith('NO')), []);
+    assert.ok(lines.filter((l) => l.startsWith('ok')).length > 55, lines.join('\n'));
+  } finally { rmSync(room, { recursive: true, force: true }); }
 });
 
 test('an engine that does one thing wrong is told which', { skip: !py }, () => {

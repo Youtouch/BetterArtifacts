@@ -16,7 +16,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CODE = [p for d in ("engines/unreal/review_window", "engines/window/review_kit_core") for p in sorted(glob.glob(os.path.join(ROOT, d, "*.py")))] + [os.path.join(ROOT, "engines/unreal/review_kit_bridge.py")]
+SHARED = os.path.join("engines", "window", "review_kit_core")
+CODE = [p for d in ("engines/unreal/review_window", SHARED) for p in sorted(glob.glob(os.path.join(ROOT, d, "*.py")))] + [os.path.join(ROOT, "engines/unreal/review_kit_bridge.py")]
 STAND_IN = os.path.join(ROOT, "test/py/window/unreal.py")
 FACTS = os.path.join(ROOT, "test/py/window/names.json")
 SHIPPED = os.path.join(ROOT, "engines/unreal/review_window/names.py")
@@ -125,7 +126,7 @@ class Ours:
             if path == SHIPPED:
                 continue
             with open(path, encoding="utf-8") as f:
-                trees.append((os.path.basename(path), ast.parse(f.read())))
+                trees.append((path, ast.parse(f.read())))
         for _, tree in trees:
             for n in ast.walk(tree):
                 if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
@@ -133,9 +134,11 @@ class Ours:
                 if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) or isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
                     own.add(n.attr if isinstance(n, ast.Attribute) else n.id)
         self.own = own
-        for name, tree in trees:
+        for path, tree in trees:
+            if SHARED in path:
+                continue  # it asks nothing of Unreal: only its names are ours
             for n in ast.walk(tree):
-                where = "%s:%d" % (name, getattr(n, "lineno", 0))
+                where = "%s:%d" % (os.path.basename(path), getattr(n, "lineno", 0))
                 if isinstance(n, ast.Attribute):
                     if of_unreal(n):
                         self.top.setdefault(n.attr, where)

@@ -1,0 +1,13 @@
+; A small project that asks a real Godot for the review window's contract (docs/ENGINE-CONTRACT.md). Not part of the add-on.
+config_version=5
+
+[application]
+config/name="Review contract"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/contract/plugin.cfg")
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

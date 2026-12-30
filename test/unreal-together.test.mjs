@@ -102,6 +102,7 @@ S["selected_assets"] = [unreal.MaterialInstanceConstant("/Game/M/MI_New", BASE, 
 review_window.open_window()`);
   await b.py('review_window.open_window()');
   await a.until(() => /MI_New and MI_Old/.test(a.d.getElementById('sel-name')?.textContent), 'both on the first page');
+  assert.equal(a.d.getElementById('sel').textContent, 'Compare them');
   a.click('#sel');
   await a.until(() => /Live in the viewport/.test(a.bar), 'the review');
   await join_(b, await invite(a, 'Alex'), 'Kim');

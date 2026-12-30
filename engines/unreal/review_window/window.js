@@ -117,6 +117,10 @@
     statusEl = bar.querySelector('.ue-status');
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
+    document.addEventListener('click', (e) => { // the window is small: who opens the values has found the way around, and gets the room
+      const tab = e.target.closest && e.target.closest('[data-panel]');
+      if (tab) document.documentElement.classList.toggle('ue-values', tab.dataset.panel === 'tweak');
+    });
     status('Connecting to the editor', '');
     bar.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ue]'); if (!b) return;

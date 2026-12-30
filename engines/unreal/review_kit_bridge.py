@@ -234,7 +234,8 @@ def table_cells(table):
         name = lib.get_data_table_column_name_from_export_name(table, column)
         texts = list(lib.get_data_table_column_as_string(table, name)) if name else []
         out += [(row, str(column), str(text)) for row, text in zip(rows, texts)]
-    return sorted(out, key=lambda cell: rows.index(cell[0]))
+    place = {r: i for i, r in enumerate(rows)}
+    return sorted(out, key=lambda cell: place[cell[0]])
 
 
 def _cell_value(text):
@@ -279,16 +280,25 @@ def table_values(table):
     return out
 
 
+_READ = {}  # the table that was read last: asked for one cell after another, a table of thousands of rows is read once
+
+
 def _cell(table, path):
     """(row, column, value) of the cell that an address names, or None."""
-    want = [_bare(p) for p in path]
-    return next(((r, c, v) for r, c, v in table_values(table) if [_bare(r), _bare(c)] == want), None)
+    name, now = table.get_path_name(), time.monotonic()
+    if _READ.get("name") != name or now - _READ["at"] > 0.5:
+        cells = {}
+        for r, c, v in table_values(table):
+            cells.setdefault((_bare(r), _bare(c)), (r, c, v))
+        _READ.update(name=name, at=time.monotonic(), cells=cells)
+    return _READ["cells"].get(tuple(_bare(p) for p in path))
 
 
 def set_cells(table, cells):
     """cells: {(row, column): value}. Unreal's Python can only fill a whole table, so this writes it out, changes these and fills it again."""
     if _playing():  # filling it throws its rows away, and a game may hold on to one
         raise ValueError("stop the game first: it may hold on to a row of this table")
+    _READ.clear()
     lib = unreal.DataTableFunctionLibrary
     text = lib.export_data_table_to_json_string(table)
     rows = json.loads(text) if text else []
@@ -353,6 +363,7 @@ def _set_path(obj, path, text):
 def apply_values(values, save=True, transaction="Apply review feedback"):
     """values: {"/Game/FX/DA_Campfire.Flame.Rate": "120", ...}. Returns the old values as text."""
     old = {}
+    _READ.clear()
     with unreal.ScopedEditorTransaction(transaction):
         touched, tables = {}, {}
         for src, text in values.items():

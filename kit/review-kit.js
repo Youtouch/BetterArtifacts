@@ -10719,7 +10719,7 @@ async function send() {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
     doc.sentAt = new Date().toISOString();
-    if (RK.host?.sent) { RK.host.sent({ ...forAgent(doc), state: doc.state }); savedRev = rev; return; }
+    if (RK.host?.sent) { if (RK.host.sent({ ...forAgent(doc), state: doc.state }) !== false) savedRev = rev; return; } // false: it asks first where to
     const name = inApp() ? '' : saveFile(doc); // no file to be had there: the text is the feedback
     const text = byPerson() ? plainText(doc) : doc.digest, copied = await copyText(text);
     return sentCard(name, copied, text, doc);

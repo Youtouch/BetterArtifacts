@@ -419,6 +419,13 @@
     form.querySelector('.ue-cancel').onclick = close;
     form.onsubmit = (e) => { e.preventDefault(); const say = form.elements.say.value; close(); tell('sent', { doc: Object.assign(window.ReviewKit.feedback(), { status: 'sent', sentAt: new Date().toISOString(), approval: say || null }) }); };
   }
+  function whereTo(doc) { // the author pressed Send: who is it for?
+    const body = el('div', '', '<div class="ue-files"></div><p class="ue-row"><button type="button" class="ue-cancel">Cancel</button></p>'), form = open('Send it to whom?', body);
+    const one = (word, what, go) => { const b = el('button', 'ue-file', '<b></b><small></small>'); b.type = 'button'; b.children[0].textContent = word; b.children[1].textContent = what; b.onclick = () => { close(); go(); }; form.querySelector('.ue-files').append(b); };
+    one(team ? 'A colleague, as the next round' : 'A colleague', 'You write who. They look when they have time, and approve it or ask for changes', () => tell('hand', { doc: window.ReviewKit.feedback() }));
+    one('Nobody yet', 'Your notes are kept with the project as a file, which an AI agent can read too', () => tell('sent', { doc }));
+    form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close; form.querySelector('.ue-file').focus();
+  }
   function progress(m) {
     if (m.done) { close(); if (m.text) window.ReviewKit.say(m.text, 9000); return; }
     if (!sheet || !sheet.dataset.progress) {
@@ -494,11 +501,11 @@
     window.ReviewKit.host = {
       name: ENGINE,
       to: PAGE ? '' : 'your team', // a page or a text can be an agent's, and says so itself
-      hint: REVIEWING ? 'Send gives your answer to ' + (cfg.from || 'the author') + ': they find it under Reviews.' : PAGE ? '' : 'Send keeps your feedback with the project, in its ReviewKit folder. To ask a colleague, choose Share, then Hand it over.',
+      hint: REVIEWING ? 'Send gives your answer to ' + (cfg.from || 'the author') + ', with your decision.' : PAGE ? '' : HOST ? 'Send gives your feedback to ' + HOST + '.' : 'Send asks who it is for: a colleague, or nobody yet.',
       store: U.store,
       live: { open() { invite(U.me); }, leave() { links.clear(); current.clear(); tell('leave'); } },
       save(name, data, type) { b64(data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }), (text) => tell('save', { name, data: text })); },
-      sent(doc) { tell('sent', { doc }); },
+      sent(doc) { if (REVIEWING) answerForm(); else if (HOST || PAGE) return tell('sent', { doc }); else whereTo(doc); return false; },
       changed() { clearTimeout(keepTimer); keepTimer = setTimeout(() => tell('keep', { doc: window.ReviewKit.feedback() }), 1500); }, // the editor keeps a copy on disk
     };
     addEventListener('DOMContentLoaded', () => {

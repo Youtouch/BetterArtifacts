@@ -31,6 +31,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   once after the last one ended.
 - In the review window the page speaks of your team and of who asked you, not of an agent, says what **Send** does there, and no longer adds the setup of Unreal's own browser to the feedback.
   A program that shows a review page can say who it goes to: `ReviewKit.host.to` and `ReviewKit.host.hint`.
+- **Send** in the review window asks who it is for: a colleague, or nobody yet. For somebody who was asked, it opens the answer, with approve or ask for changes.
 - What waits for you comes first on the first page of the window. While an effect plays in the viewport, the page says so in the middle of its picture instead of staying black.
 - An answer to a review in Unreal has the account of the computer it came from, beside the name that was typed. An approval from the author's own account says so.
 - **Changed:** everything of BetterArtifacts in Unreal's menus is in one place now: **Review** in the toolbar, and **Review Window** and **Feedback and Pages** under Tools. There is no **Review**

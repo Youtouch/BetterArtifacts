@@ -173,9 +173,13 @@ test('the words are for colleagues: no agent where people review with people, an
   await openEffect(e);
   const said = () => e.d.querySelector('.rk-panel, [role="tabpanel"]')?.textContent || e.d.body.textContent;
   await e.until(() => /Tell your team whether this is done/.test(said()), 'who it goes to');
-  assert.match(said(), /Send keeps your feedback with the project/);
+  assert.match(said(), /Send asks who it is for: a colleague, or nobody yet/);
   assert.doesNotMatch(said().replace(/See the text that is sent[^]*/, ''), /agent|Send my setup|paste in a chat/i);
   assert.equal(e.w.ReviewKit.feedback().setup, undefined);
+  const words = e.d.querySelector('.rk-pbody textarea'); words.value = 'Too thin'; words.dispatchEvent(new e.w.Event('input', { bubbles: true })); words.dispatchEvent(new e.w.Event('change', { bubbles: true }));
+  e.click('[data-act="send"]'); (await e.until(() => e.d.querySelector('.ue-sheet .ue-file'), 'who it is for')).click();
+  await e.until(() => /Hand it over/.test(e.d.querySelector('.ue-sheet h2')?.textContent), 'the form for a colleague');
+  e.click('.ue-sheet .ue-cancel');
   await e.py(HANDED + 'hand("one", "A trail", to="Sam Rivera")');
   e.click('[data-ue="home"]');
   await e.until(() => e.d.getElementById('todo')?.children.length && rows(e).includes('A trail'), 'what waits');

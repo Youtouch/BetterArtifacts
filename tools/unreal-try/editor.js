@@ -4,6 +4,26 @@
   'use strict';
   const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const P = JSON.parse($('pages').textContent), KIT = $('kit').textContent, setups = P.setups, SHOT = 4, LATE = 2; // Client 2 sees the shot two frames later
+  // A browser's link: this window is a colleague without Unreal, on the page that Unreal hands out (review_window/join.html).
+  // Between two windows of one browser the bytes go by a channel; between two computers it is a connection.
+  if (location.hash.startsWith('#RKU-')) {
+    window.RKSocket = () => {
+      const ch = new BroadcastChannel('rk-try-' + location.hash.slice(1)), me = Math.random().toString(36).slice(2, 9);
+      const sock = { send: (data) => ch.postMessage({ k: 'bytes', from: me, data }), close() { ch.postMessage({ k: 'hang', from: me }); setTimeout(() => ch.close(), 50); } };
+      let heard = false;
+      ch.onmessage = (e) => { if (e.data.to !== me) return; if (e.data.k === 'bytes') { heard = true; sock.onmessage({ data: e.data.data }); } else if (e.data.k === 'hang') sock.onclose(); };
+      setTimeout(() => sock.onopen(), 0); setTimeout(() => { if (!heard) sock.onclose(); }, 4000);
+      addEventListener('pagehide', () => sock.close());
+      return sock;
+    };
+    document.documentElement.style.visibility = 'hidden';
+    addEventListener('load', () => setTimeout(() => { document.open(); document.write(P.join); document.close(); document.documentElement.style.visibility = ''; }, 0)); // not while this page is still being read
+    return;
+  }
+  // A window behind another one gets no frames to draw in, and a colleague may be waiting for a picture: then a timer does it.
+  const raf = requestAnimationFrame.bind(window), caf = cancelAnimationFrame.bind(window), off = new Set();
+  window.requestAnimationFrame = (f) => { let done = false, id = 0; const go = (t) => { if (done) return; done = true; if (!off.delete(id)) f(t); }; id = raf(go); if (document.hidden) setTimeout(() => go(performance.now()), 16); else setTimeout(() => go(performance.now()), 400); return id; };
+  window.cancelAnimationFrame = (id) => { off.add(id); caf(id); };
   const NAMES = { speed: 'speed', length: 'length', lead: 'lead', width: 'width', fade: 'fade', bright: 'bright', color: 'color', smoke: 'smoke', 'smoke-life': 'smoke-life' };
   const today = { speed: 400, length: 2.5, lead: 0, width: 3, fade: 1.6, bright: 1, color: '#ffc46b', smoke: 0, 'smoke-life': 0.3 };
   const VIEW = { shooter: 'shooter', side: 'side', target: 'target', muzzle: 'muzzle', 'client-1': 'shooter', 'client-2': 'target' };
@@ -40,7 +60,7 @@
     if (Object.keys(have).length < +m[3]) return;
     pieces.delete(m[1]); const msg = JSON.parse(have.join('')); (on[at + ':' + msg.is] || on[msg.is] || (() => {}))(msg);
   });
-  setInterval(() => say({ is: 'beat' }), 2000);
+  setInterval(() => { say({ is: 'beat' }); if (room) for (const l of room.web.values()) l.send({ k: 'here' }); }, 2000);
 
   /* ---------- the editor ---------- */
   let selected = true, playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
@@ -88,33 +108,57 @@
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
   const openEffect = () => show('effect', dress(P.effect, about()));
+  const gamePage = () => P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame() {
     const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
-    const html = P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
-    show('game', dress(html, info));
+    show('game', dress(gamePage(), info));
   }
 
   /* ---------- two people: in Unreal two editors connect over the network, here two windows of one browser ---------- */
-  let room = null; // { ch, code, name, hosting, mates: Map(id -> name), up: Set, host, me }
-  const post = (m) => room?.ch.postMessage({ ...m, from: room.me });
+  let room = null; // { ch, code, name, hosting, mates: Map(id -> name), up: Set, host, me, web: Map(id -> line) }
+  const post = (m) => { if (!room) return; const line = room.web.get(m.to); if (line) return line.send(m); room.ch.postMessage({ ...m, from: room.me }); if (!m.to) for (const l of room.web.values()) l.send(m); };
   const people = () => say({ is: 'people', names: room ? (room.hosting ? [...room.mates.values()] : room.host ? [room.host] : []) : [], open: !!room?.hosting });
   function enter(code, name, hosting) {
     leave();
-    room = { ch: new BroadcastChannel('rk-try-' + code), code, name, hosting, mates: new Map(), up: new Set(), host: '', me: Math.random().toString(36).slice(2, 9) };
+    room = { ch: new BroadcastChannel('rk-try-' + code), code, name, hosting, mates: new Map(), up: new Set(), web: new Map(), host: '', me: Math.random().toString(36).slice(2, 9) };
     room.ch.onmessage = (e) => { const m = e.data; if (!room || (m.to && m.to !== room.me)) return; const f = (hosting ? HOST : GUEST)[m.k]; if (f && (hosting || !room.boss || m.from === room.boss)) f(m); };
   }
-  function leave() { if (!room) return; post({ k: 'bye' }); room.ch.close(); room = null; }
-  const give = (to) => post({ to, k: 'review', name: room.name, at, versions: at === 'game' ? versions : [] });
+  function leave() { if (!room) return; const r = room; post({ k: 'bye' }); room = null; setTimeout(() => r.ch.close(), 50); }
+  const bytesOf = (url) => Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
+  async function giveBrowser(id) { // it has no editor to make the page: it gets the page, and the pictures after it
+    const line = room.web.get(id), all = Object.assign({}, ...versions.map((v) => v.pictures)), game = at === 'game';
+    const info = { host: room.name, me: room.mates.get(id), web: true, remote: true, store: 'try-with-' + room.name, ...(game ? { shots: Object.fromEntries(Object.keys(all).map((k) => [k, k])), versions: versions.map((v) => ({ id: v.id })) } : {}) };
+    const html = dress(game ? gamePage() : P.effect, info).replace('/*RK-KIT*/', () => KIT);
+    line.sendFile('html', new Uint8Array(await new Response(new Response(html).body.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()));
+    if (game) for (const [k, url] of Object.entries(all)) { line.sendFile('game:' + k, bytesOf(url)); await sleep(2); }
+  }
+  const give = (to) => room.web.has(to) ? giveBrowser(to) : post({ to, k: 'review', name: room.name, at, versions: at === 'game' ? versions : [] });
+  const taken = (name) => [room.name, ...room.mates.values()].some((n) => n.toLowerCase() === name.toLowerCase()), why = (name) => `${name} is already in this review. Join with another name, like ${name} 2.`;
+  let asked = []; // pictures for browsers
   const ids = new Map(); // a guest's letters -> the number the page knows them by
   const HOST = {
+    bytes(m) { // a browser at the other end, with the same words and the same lock as Unreal's own
+      let line = room.web.get(m.from) || room.calls?.get(m.from);
+      if (!line) {
+        const id = m.from, ch = room.ch, sock = { send: (data) => ch.postMessage({ to: id, k: 'bytes', data }), close() { ch.postMessage({ to: id, k: 'hang' }); } };
+        line = RKJoin.Line(sock, RKJoin.readCode(room.code).key, { up() {}, down() { if (room) HOST.bye({ from: id }); },
+          message(x) {
+            if (x.k === 'hi') { if (taken(x.name)) return line.send({ k: 'no', why: why(x.name) }); line.send({ k: 'hi', name: room.name }); room.web.set(id, line); HOST.knock({ from: id, name: x.name }); } else if (x.k === 'shoot') { asked = asked.filter((y) => y.to !== id).concat(x.shots.map((y) => ({ ...y, to: id }))); work(); } else HOST[x.k]?.({ ...x, from: id });
+          },
+          file(name, data, last) { const f = (line.file ||= []); f.push(data); if (last) { line.file = null; if (name === 'sent') HOST.sent({ name: room.mates.get(id) }); } } }, true);
+        (room.calls ||= new Map()).set(id, line); sock.onopen(); line.sock = sock;
+      }
+      line.sock.onmessage({ data: m.data });
+    },
+    hang(m) { (room.web.get(m.from) || room.calls?.get(m.from))?.sock.onclose(); },
     knock(m) {
-      if (m.name.toLowerCase() === room.name.toLowerCase() || [...room.mates.values()].some((n) => n.toLowerCase() === m.name.toLowerCase())) return post({ to: m.from, k: 'no', why: `${m.name} is already in this review. Join with another name, like ${m.name} 2.` });
+      if (taken(m.name)) return post({ to: m.from, k: 'no', why: why(m.name) });
       room.mates.set(m.from, m.name); ids.set(m.from, ids.size + 1); give(m.from); people();
     },
     fresh(m) { if (room.mates.has(m.from) && at !== 'home') { room.up.add(m.from); say({ is: 'live', do: 'join', id: ids.get(m.from), hosting: true }); } },
     page(m) { if (room.up.has(m.from)) say({ is: 'live', do: 'got', id: ids.get(m.from), s: m.s }); },
     sent(m) { say2(`${m.name} sent feedback. In Unreal it's in the project's ReviewKit folder.`); },
-    bye(m) { if (room.mates.delete(m.from)) { room.up.delete(m.from); say({ is: 'live', do: 'gone', id: ids.get(m.from) }); people(); } },
+    bye(m) { room.web.delete(m.from); room.calls?.delete(m.from); if (room.mates.delete(m.from)) { room.up.delete(m.from); say({ is: 'live', do: 'gone', id: ids.get(m.from) }); people(); } },
   };
   const GUEST = {
     no(m) { leave(); say2(m.why); homeState(); },
@@ -131,8 +175,10 @@
   let running = false;
   async function work() {
     if (running) return; running = true; await ready;
-    while (want || queue.length) {
-      if (want) { const m = want; want = null; const cam = m.cameras.length === 1 ? m.cameras[0] : 'shooter'; paint(0, await see(VIEW[cam], m.values, m.frame), setups.effect.cameras.find((c) => c.id === cam).name); } else await shot(queue.shift());
+    while (want || queue.length || asked.length) {
+      if (want) { const m = want; want = null; const cam = m.cameras.length === 1 ? m.cameras[0] : 'shooter'; paint(0, await see(VIEW[cam], m.values, m.frame), setups.effect.cameras.find((c) => c.id === cam).name); } else if (queue.length) await shot(queue.shift()); else {
+        const x = asked.shift(), cv = await see(VIEW[x.camera], x.values, x.frame); room?.web.get(x.to)?.sendFile('shot:' + x.n, bytesOf(cv.toDataURL('image/jpeg', 0.85)));
+      }
     }
     running = false;
   }
@@ -145,7 +191,7 @@
     'home:check': () => say2('In Unreal this tries everything the window needs, for about a minute, and writes a short report.'),
     'home:stop': () => { waiting = null; look(); homeState(); },
     'home:join': (m) => {
-      const code = String(m.code || '').trim();
+      const code = String(m.code || '').trim().replace(/^.*#/, '');
       if (!/^RKU-/.test(code)) return say2("That isn't a live review code. It starts with RKU-.");
       waiting = null; enter(code, m.name, false); post({ k: 'knock', name: m.name }); homeState(); const mine = room;
       setTimeout(() => { if (room === mine && !room.host) { leave(); say2('Nobody answered. Here the two windows have to be in the same browser on one computer. In Unreal it works between two computers.'); homeState(); } }, 4000);
@@ -156,9 +202,9 @@
       people();
     },
     invite: (m) => {
-      if (!room) enter('RKU-' + [...crypto.getRandomValues(new Uint8Array(24))].map((n) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'[n % 56]).join(''), m.name, true);
-      say({ is: 'invite', code: room.code, me: room.name }); people();
-      $('hint').textContent = 'To try it here, open this page in a second window of this browser and join with the code. In Unreal it works between two computers.';
+      if (!room) enter('RKU-' + btoa(String.fromCharCode(1, 0, 0, ...crypto.getRandomValues(new Uint8Array(16)), 0, 0, 0, 0, 0, 0)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), m.name, true);
+      say({ is: 'invite', code: room.code, links: [location.href.split('#')[0] + '#' + room.code], me: room.name }); people();
+      $('hint').textContent = 'To try it here, open the link in a second window of this browser, beside this one. In Unreal it works between two computers.';
     },
     leave: () => { leave(); people(); },
     live: (m) => { if (room) post({ to: room.hosting ? [...ids].find(([, n]) => n === m.id)?.[0] : room.boss, k: 'page', s: m.s }); },

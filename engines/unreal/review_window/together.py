@@ -9,12 +9,13 @@ it is not the same. Nothing is open before someone makes a code or joins with on
 import getpass
 import json
 import os
+import zlib
 
 import unreal
 
 from . import setup as S
 from .editor import quiet
-from .live import Guest, Host, Refused, clean_name
+from .live import Guest, Host, Refused, clean_name, web_links
 
 MOST_FILE = 64 * 1024 * 1024
 MOST_ASKED = 24
@@ -27,7 +28,7 @@ class Together:
         self.reset()
 
     def reset(self):
-        self.up, self.given, self.asked, self.parts, self.last, self.home, self.wont = set(), {}, {}, {}, None, None, False
+        self.up, self.given, self.asked, self.parts, self.last, self.home, self.wont, self.filming = set(), {}, {}, {}, None, None, False, set()
 
     @property
     def on(self):
@@ -72,11 +73,15 @@ class Together:
             raise S.Problem("You are in %s's review. %s can invite more people." % ((self.visiting.host or "a colleague",) * 2))
         if not self.inviting:
             try:
-                self.inviting = Host(self.called(name))
+                self.inviting = Host(self.called(name), page=join_page())
             except Refused as why:
                 raise S.Problem(str(why))
             self.reset()
         return self.inviting.code
+
+    def links(self):
+        """For someone without Unreal: the same code as an address that a web browser opens."""
+        return web_links(self.inviting.code) if self.inviting else []
 
     def join(self, name, code):
         name = self.called(name)
@@ -141,7 +146,12 @@ class Together:
     # ---------- the one who invites ----------
     def welcome(self, who, id_):
         """Gives a guest the review as it is now, and the pictures of its shots."""
-        self.inviting.send(id_, {"k": "review", "setup": S.for_others(who.setup, who.stage.view_of), "print": who.mark})
+        if id_ in self.inviting.web:  # a browser has no editor to make the page: it gets the page
+            html = who.page_for(self.inviting.names[id_], self.inviting.name)
+            self.inviting.lines[id_].drop_files(lambda name: name == "html")
+            self.inviting.send_file(id_, "html", zlib.compress(html.encode("utf-8"), 6))
+        else:
+            self.inviting.send(id_, {"k": "review", "setup": S.for_others(who.setup, who.stage.view_of), "print": who.mark})
         have = self.given.setdefault(id_, set())
         for x in who.setup["shots"]:
             for name in x["files"].values():
@@ -188,6 +198,11 @@ class Together:
             shots = [dict(y, to=id_) for y in x[0].get("shots") or [] if isinstance(y, dict) and isinstance(y.get("n"), int) and isinstance(y.get("values"), dict)]
             self.asked[id_] = shots[:MOST_ASKED]  # only where they are now matters
             self.inviting.lines[id_].drop_files(lambda name: name.startswith("shot:"))
+            if x[0].get("film") and id_ not in self.filming:
+                self.filming.add(id_)
+                who.tell("%s is getting every frame, so your viewport steps through them for a moment" % self.inviting.names[id_])
+            elif not x[0].get("film"):
+                self.filming.discard(id_)
 
     def next_asked(self):
         """The next picture a guest waits for."""
@@ -212,9 +227,9 @@ class Together:
         return bytes(self.parts.pop(key)) if last else None
 
     # ---------- the one who joins ----------
-    def ask(self, shots):
+    def ask(self, shots, film=False):
         if self.visiting:
-            self.visiting.send({"k": "shoot", "shots": shots})
+            self.visiting.send({"k": "shoot", "shots": shots, "film": film})
 
     def give_feedback(self, path):
         """The feedback a guest sends goes to the one who invited as well: that is where the pick is applied."""
@@ -278,6 +293,12 @@ class Together:
             s.remote = self.wont = True
             s.open()
         self.home, who.next, who.reload = s, s, True
+
+
+def join_page():
+    """What a browser gets: a page that knows how to connect, and nothing else."""
+    read = lambda name: open(os.path.join(S.HERE, name), encoding="utf-8").read()
+    return read("join.html").replace("/*RK-JOIN*/", read("join.js"), 1).encode("utf-8")
 
 
 LIVE = Together()

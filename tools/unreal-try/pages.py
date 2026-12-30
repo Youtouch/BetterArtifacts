@@ -39,6 +39,8 @@ with open(os.path.join(here, "home.html"), encoding="utf-8") as f:
     home = f.read()
 with open(os.path.join(here, "link.js"), encoding="utf-8") as f:
     home = home.replace("/*RK-LINK*/", f.read(), 1)
+with open(os.path.join(here, "join.html"), encoding="utf-8") as f, open(os.path.join(here, "join.js"), encoding="utf-8") as j:
+    join = f.read().replace("/*RK-JOIN*/", j.read(), 1)
 sys.stdout.reconfigure(encoding="utf-8")
-json.dump({"home": home, "effect": S.page(effect, {"live": True}), "game": S.page(game, {"live": True, "shots": {}, "versions": []}),
+json.dump({"home": home, "join": join, "effect": S.page(effect, {"live": True}), "game": S.page(game, {"live": True, "shots": {}, "versions": []}),
            "setups": {"effect": effect, "game": game}}, sys.stdout)

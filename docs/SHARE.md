@@ -69,4 +69,5 @@ making codes. With the default setting, a public address lookup service sees you
 contain network addresses. See [what live review shares](TRUST.md) for details. Blind reviews and pages with
 `"live": false` hide this option.
 
-Inside Unreal, [the review window](UNREAL-EFFECTS.md#look-at-it-together-each-in-your-own-unreal) connects two editors with one code.
+Inside Unreal, [the review window](UNREAL-EFFECTS.md#look-at-it-together) connects two editors with one code, and people without
+Unreal with a link to open in a browser. The code also works in **Join with a code** on any review page: it leads to that link.

@@ -136,17 +136,24 @@ class Session:
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        shots, versions = {}, []
-        for x in self.setup["shots"]:
-            versions.append({"id": x["id"]})
-            shots.update({key.replace("-%03d" % f, "-%s-%03d" % (x["id"], f)): "%s/%s" % (x["id"], name) for key, name in x["files"].items() for f in [int(key.rsplit("-", 1)[1])]})
-        about = {"live": True, "shots": shots, "versions": versions, "show": self.new, "me": LIVE.me()}
+        about = dict(self.pictures(), live=True, show=self.new, me=LIVE.me())
         if self.host:
             about.update(host=self.host, remote=self.remote, store="%s-with-%s" % (self.setup["review"], S.slug(self.host, 24)))
         write(self.page_file(), S.page(self.setup, about))
 
     def page_file(self):
         return os.path.join(self.dir, "review.html")
+
+    def pictures(self):
+        shots, versions = {}, []
+        for x in self.setup["shots"]:
+            versions.append({"id": x["id"]})
+            shots.update({key.replace("-%03d" % f, "-%s-%03d" % (x["id"], f)): "%s/%s" % (x["id"], name) for key, name in x["files"].items() for f in [int(key.rsplit("-", 1)[1])]})
+        return {"shots": shots, "versions": versions}
+
+    def page_for(self, guest, host):
+        """This review for a guest in a web browser, who has only the pictures."""
+        return S.page(self.setup, dict(self.pictures(), live=True, web=True, remote=True, host=host, me=guest, store="%s-with-%s" % (self.setup["review"], S.slug(host, 24))))
 
     def found_values(self, read, names=None):
         """The effect's own values, by the names in Unreal's text of it. Nobody has to type them."""
@@ -289,7 +296,7 @@ class Session:
             for x in shots:
                 self.n += 1
                 self.due[self.n] = x
-            LIVE.ask([{"n": n, "values": x.get("values"), "camera": x.get("camera"), "frame": x.get("frame")} for n, x in self.due.items()])
+            LIVE.ask([{"n": n, "values": x.get("values"), "camera": x.get("camera"), "frame": x.get("frame")} for n, x in self.due.items()], bool(m.get("film")))
         elif not self.run:
             self.shots = shots
 
@@ -298,7 +305,7 @@ class Session:
         self.on_keep(m)
         code = LIVE.invite(m.get("name"))
         self.look_again()
-        self.say_to_page({"is": "invite", "code": code, "me": LIVE.me()})
+        self.say_to_page({"is": "invite", "code": code, "links": LIVE.links(), "me": LIVE.me()})
         self.live_people()
 
     def on_leave(self, m):

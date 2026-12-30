@@ -4703,6 +4703,11 @@ test('live review: two pages connect by swapping codes, see each other’s notes
   press(b, 'answer');
   await until(() => live(b).querySelector('.rk-lerr'));
   assert.match(live(b).querySelector('.rk-lerr').textContent, /starts with BALIVE1/, 'a wrong code says what a code looks like');
+  // a code from the review window in Unreal leads to the page that Unreal hands out, and back
+  live(b).querySelector('[data-livein]').value = 'RKU-AaM0AAECAwQFBgcICQoLDA0ODwoBAgPAqAAHeno';
+  press(b, 'answer');
+  assert.deepEqual([...live(b).querySelectorAll('a')].map((x) => x.href), ['http://10.1.2.3:41780/#RKU-AaM0AAECAwQFBgcICQoLDA0ODwoBAgPAqAAHeno', 'http://192.168.0.7:41780/#RKU-AaM0AAECAwQFBgcICQoLDA0ODwoBAgPAqAAHeno']);
+  press(b, 'back'); press(b, 'join');
   live(b).querySelector('[data-livein]').value = invite;
   press(b, 'answer');
   await until(() => live(b).querySelector('[data-livecode]'));

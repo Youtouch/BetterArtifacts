@@ -102,15 +102,15 @@
   }
   // any moment of the game: a few seconds to go back into it, then every frame of it from the player and from two cameras that go along
   let counting = 0;
-  // Takes a long row of pictures, coarser ones where each takes a while: a computer without a graphics card would need minutes
-  async function row(todo) { let first = true; try { await todo((draw) => { const t = performance.now(), url = draw().toDataURL('image/webp', 0.85); if (first && performance.now() - t > 150) RKThings.rough(true); first = false; return url; }); } finally { RKThings.rough(false); } }
+  // Takes a long row of pictures: coarser ones on a computer without a graphics card, which would need minutes
+  async function row(todo) { RKThings.rough(true); try { await todo((draw) => draw().toDataURL('image/webp', 0.85)); } finally { RKThings.rough(false); } }
   async function count() {
     if (counting || !waiting?.moment) return; const mine = waiting; counting = 1;
     for (let n = 3; n > 0; n--) { say({ is: 'count', left: n }); await sleep(1000); if (waiting !== mine || !playing) { counting = 0; return; } }
     counting = 0; busy = true; const id = 'shot-' + (shots.moment.length + 1), n = 60 * mine.moment, pictures = {}, from = at; waiting = null; $('hint').textContent = 'Caught it. The game stands still between two frames.';
     await row(async (take) => { for (let f = 0; f < n; f++) {
       if (f % 3 === 0) { say(from === 'home' ? { is: 'progress', text: `Caught it. Frame ${f + 1} of ${n}`, part: f / n } : { is: 'caught', text: `Caught it. Frame ${f + 1} of ${n}`, kind: 'on' }); await sleep(0); }
-      if (RKThings.drawn) RKThings.play(SOLDIER, 1 / 60);
+      if (RKThings.drawn) RKThings.move(SOLDIER, 1 / 60);
       for (const c of setups.moment.cameras) pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = take(() => RKThings.along(c.id));
       if (f % 10 === 0) paint(0, RKThings.along('player'), 'Player');
     } });

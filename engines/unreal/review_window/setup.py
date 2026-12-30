@@ -13,6 +13,12 @@ FORMAT = "betterartifacts.review/1.3"
 KINDS = ("float", "int", "bool", "color", "vec3")
 AXES = ("x", "y", "z")
 STAGE = (1920, 1080)
+WHICH = {
+    "effect": "Which of these effects reads best? Step through them, change the camera, and mark what feels wrong.",
+    "animation": "Which of these animations reads best? Step through them frame by frame, change the camera, and mark what feels wrong.",
+    "model": "Which of these models looks right? Turn them, change the camera, and mark what feels wrong.",
+    "material": "Which of these materials looks right? Turn them, try other values, and mark what feels wrong.",
+}
 OWN = {"material": "Material."}  # what the names of its own values start with; for the rest that is Unreal's own "User."
 SOURCES = ("effect", "sequence", "game", "animation", "model", "material")
 ASKS = {
@@ -182,14 +188,26 @@ def clean_setup(s, changes, read):
 
 NAME = r"[^\W_][\w\-]{0,60}"
 ASSET = r"(/[\w\-. ]+){2,20}"
+MOST_COMPARED = 6
 ACTOR = r"/[\w\-./: ]{1,300}"
+
+
+def compared(s):
+    """The assets that are side by side in this review: [{ id, label, asset, about, values }]. None when it is about one."""
+    return s.get("compare") or []
+
+
+def asset_of(s, version):
+    """{ id, label, asset, values } of the asset a version shows: the version's own one, or the only one there is."""
+    alone = {"id": "", "label": s["name"], "asset": s["asset"], "values": {}}
+    return next((x for x in compared(s) if x["id"] == version), (compared(s) or [alone])[0])
 
 
 def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
-    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh")), cameras=cams, values=s["values"],
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames")) for x in s["shots"]])
 
 
@@ -219,6 +237,14 @@ def from_other(raw):
             s["instead"] = raw["instead"]
         if re.fullmatch(ASSET, str(raw.get("mesh") or "")) and ".." not in raw["mesh"]:
             s["mesh"] = raw["mesh"]
+        both = []
+        for x in (raw.get("compare") or [])[:MOST_COMPARED]:
+            if not is_name(x.get("id")) or not re.fullmatch(ASSET, str(x.get("asset"))) or ".." in x["asset"]:
+                raise bad
+            kept = {full_name(k): t for k, t in dict(x.get("values") or {}).items() if isinstance(t, (int, float, str, bool, list)) and len(str(t)) < 100}
+            both.append({"id": x["id"], "label": text(x.get("label"), 40) or x["id"], "asset": x["asset"], "about": text(x.get("about"), 200), "values": kept})
+        if both:
+            s["compare"] = both
         s["values"] = [clean_value(dict(v)) for v in raw.get("values") or []][:200]
         for c in (raw.get("cameras") or [])[:24]:
             if not is_name(c.get("id")) or c["id"] == "all":
@@ -357,13 +383,15 @@ def cameras_on(s):
 
 def config_of(s, options=None):
     specs, _ = tokens_of(s)
+    if not options and compared(s):
+        options = [{"id": x["id"], "label": x["label"], "summary": x.get("about") or "", "tokens": tokens_with(s, x["values"])} for x in compared(s)]
     if not options and s["shots"]:
         options = [{k: x[k] for k in ("id", "label", "summary", "tokens") if x.get(k)} for x in s["shots"]]
     question, today = ASKS.get(s["source"], ASKS["effect"])
     options = options or [{"id": "today", "label": "Today", "summary": today + (" %s." % s["about"] if s.get("about") else "")}]
     return {
         "format": FORMAT, "review": s["review"], "round": s["round"], "title": s["name"],
-        "question": s.get("question") or question,
+        "question": s.get("question") or (WHICH[s["source"]] if compared(s) else question),
         "view": "single", "loop": round(s["frames"] / float(s["fps"]), 4), "fps": s["fps"], "screens": "views",
         "stage": {"width": STAGE[0], "height": STAGE[1], "backdrop": "#0b0d12"},
         "theme": {"accent": "#58a6ff", "mode": "dark", "stage": "#0b0d12"},
@@ -392,7 +420,7 @@ def page(s, data, options=None):
     template = _read("template.html")
     if "/*RK-CONFIG*/" not in template or "/*RK-FILES*/" not in template:
         raise Problem("template.html in the plugin's folder is not the empty review page: download the plugin again")
-    info = dict({"name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"],
+    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"],
                  "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
     # the older browser first, so it is ready when the kit adds its styles; the picture drawing right after the kit
     link = "<script>\n%s\n</script>\n" % _read("link.js") if data.get("live") else ""

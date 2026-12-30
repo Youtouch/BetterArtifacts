@@ -115,3 +115,50 @@ test('a Blueprint without an effect is a model, a UI material says why not, and 
   assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors]'), []);
   await e.end();
 });
+
+test('two materials side by side: each with its own values, and the pick goes into its own asset', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('compare');
+  await open(e, 'MI_New and MI_Old', `
+BASE = unreal.Material("/Game/M/M_Master", {"Roughness": 0.4, "Tint": unreal.LinearColor(1, 1, 1, 1)})
+OLD = unreal.MaterialInstanceConstant("/Game/M/MI_Old", BASE, {"Tint": unreal.LinearColor(1, 0, 0, 1)})
+NEW = unreal.MaterialInstanceConstant("/Game/M/MI_New", BASE, {"Roughness": 0.8})
+S["selected_assets"] = [NEW, OLD, unreal.StaticMesh("/Game/Props/SM_Crate")]`);
+  assert.deepEqual(e.pageErrors, []);
+  assert.deepEqual([...e.w.ReviewKit.versions().map((v) => [v.label, v.tokens.roughness, v.tokens.tint])], [['MI_New', 0.8, '#ffffff'], ['MI_Old', 0.4, '#ff0000']]);
+  assert.match(e.d.body.textContent, /Which of these materials looks right/);
+  await stopAt(e, 3);
+  await e.until(() => thing(e, 'ball')?.wears?.Roughness === 0.8, 'the first one on the ball');
+  e.w.ReviewKit.show('mi-old');
+  await e.until(() => { const t = e.shows('ball')?.things.filter((x) => !x.hidden); return t?.length === 3 && t.every((x) => x.wears.Tint?.[1] === 0); }, 'the other one, and only that one');
+  slide(e, 'roughness', 0.1);
+  await e.until(() => thing(e, 'ball')?.wears?.Roughness === 0.1, 'its new value');
+  await e.py('S["answers"] += [unreal.AppReturnType.YES] * 2');
+  e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /is in the project, as one undo step/.test(m.text)), 'the value in the second one');
+  assert.deepEqual(await e.py('out = [OLD.users["Roughness"], NEW.users["Roughness"], S["checked_out"]]'), [0.1, 0.8, ['/Game/M/MI_Old']]);
+  e.w.ReviewKit.show('mi-new');
+  e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /MI_New is your pick\. Its values are as they are/.test(m.text)), 'a pick with nothing to write');
+  await e.py('review_window.close_review()');
+  assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors]'), []);
+  await e.end();
+});
+
+test('two animations: one frame and camera for both, in the page for others too', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('compare-poses');
+  await open(e, 'A_Run_New and A_Run_Old', 'M = unreal.SkeletalMesh("/Game/Chars/SK_Soldier")\nS["selected_assets"] = [unreal.AnimSequence("/Game/Chars/A_Run_New", M, 5, 0.1667), unreal.AnimSequence("/Game/Chars/A_Run_Old", M, 7, 0.2333)]');
+  assert.equal(await e.py('out = W.session.setup["frames"]'), 8, 'as many frames as the longer one has');
+  await stopAt(e, 4);
+  await e.until(() => thing(e, 'front')?.anim === '/Game/Chars/A_Run_New', 'the first one');
+  e.w.ReviewKit.show('a-run-old');
+  const t = await e.until(() => { const x = thing(e, 'front'); return x?.anim === '/Game/Chars/A_Run_Old' && x; }, 'the second one');
+  near(t.seconds, 4 / 30, 0.001);
+  e.click('[data-ue="share"]');
+  const file = await e.until(() => e.files().find((f) => f.endsWith('.html')), 'the page for others', 30000), html = readFileSync(join(e.project, 'ReviewKit', file), 'utf8');
+  const { JSDOM } = await import('jsdom'), { browserish } = await import('./py/window/editor.mjs');
+  const w = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, beforeParse: (x) => browserish(x, {}) }).window;
+  await e.until(() => w.ReviewKit?.versions, 'the page in a browser');
+  const seen = async (id) => { w.ReviewKit.show(id); return e.until(() => { const c = [...w.document.querySelectorAll('.ue-cam[data-cam="front"]')].find((x) => x.offsetParent)?.querySelector('canvas'); const s = c?.shows && JSON.parse(Buffer.from(c.shows.split(',')[1], 'base64').toString().replace(/^[^{]*/, '')); const v = s?.things.find((x) => !x.hidden); return v?.anim.endsWith(id === 'a-run-new' ? 'New' : 'Old') && v; }, `${id} on the page`); };
+  await seen('a-run-new'); await seen('a-run-old');
+  w.close(); await e.end();
+});

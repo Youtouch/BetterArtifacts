@@ -18,7 +18,7 @@ import review_kit_bridge as rk
 
 from . import setup as S
 from . import toolset
-from .editor import Stage, as_text, fingerprint, level_cameras, quiet, subsystem, usual_cameras, viewport_view
+from .editor import Stage, as_text, fingerprint_of, level_cameras, quiet, subsystem, usual_cameras, viewport_view
 from . import things
 from .game import APART, Catch, apart, worlds
 from .together import LIVE
@@ -82,11 +82,12 @@ class Session:
     """source: "effect", "animation", "model" or "material" (by itself in the level), "sequence", or "game" (shots caught
     while someone played)."""
 
-    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False):
+    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None):
         """more: what else is known of what was selected. say(message) hands a message to the page. host: whose review this is, if it isn't yours, with the setup that came
         from there. remote: the effect plays in their Unreal only, because yours has another one."""
         self.say_to_page, self.host, self.remote = say, host, remote
-        self.dir = review_folder(source, asset, name) + ("-with-" + S.slug(host, 24) if host else "")
+        compare = (more or {}).get("compare") or compare or S.compared(setup or {})
+        self.dir = review_folder(source, "+".join(x["asset"] for x in compare) or asset, name) + ("-with-" + S.slug(host, 24) if host else "")
         kept = setup or read_json(os.path.join(self.dir, "setup.json"))
         self.fresh = not (kept and kept.get("v") == 1 and kept.get("asset") == asset)
         self.setup = S.new_setup(source, asset, name) if self.fresh else kept
@@ -96,6 +97,8 @@ class Session:
         for k in ("instead", "scale", "mesh"):  # another one of it may be selected this time
             if more is not None:
                 self.setup.pop(k, None)
+        if S.compared(self.setup):  # what was found out about them the last time is still there
+            more = {k: v for k, v in (more or {}).items() if k != "compare"}
         self.setup.update(more or {}, source=source, asset=asset, at=at, turn=turn)
         if self.fresh and source == "game":
             self.setup.update(frames=30, review=self.setup["review"] + "-in-game")
@@ -123,6 +126,13 @@ class Session:
                 s["frames"], s["fps"] = self.stage.source.length()
                 s["frames"] = min(600, s["frames"])
             s["values"] = self.found_values(self.stage.read)
+            for x in S.compared(s):  # what each of them has, and a slider for what only another one has
+                self.stage.turn_to(x["id"])
+                own = self.found_values(self.stage.read)
+                x["values"] = {v["name"]: v["value"] for v in own}
+                s["values"] += [v for v in own if v["name"] not in {y["name"] for y in s["values"]}]
+                self.new = S.asset_of(s, "")["id"]  # the page opens on the first one
+            self.stage.turn_to(S.asset_of(s, "")["id"])
         elif self.moved and self.in_level:  # where it stands now is another place than the last time
             usual = {c["id"]: c for c in self.usual()}
             s["cameras"] = [dict(c, view=usual[c["id"]]["view"]) if c.get("from") == things.FROM and c["id"] in usual else c for c in s["cameras"]]
@@ -151,17 +161,28 @@ class Session:
         thing = self.stage.source
         if s.pop("new", None):
             s["at"] = thing.stand_before(self.stage.home or viewport_view())
+        several = list(self.stage.each.values()) or [thing]
+        for other in several:
+            if other is not thing:
+                other.at = list(thing.at)
+                other.spawn()
+                other.show(False)
+        thing.size = max(x.size for x in several)  # the cameras have to see the largest
         words, more = thing.about()
         s.update(more, about=words)
+        for x in S.compared(s):
+            x["about"], more = self.stage.each[x["id"]].about()
+            s["lods"] = max(s.get("lods", 1), more.get("lods", 1))
         if self.fresh:
-            s["frames"], s["fps"] = thing.length()
+            s["frames"], s["fps"] = max(x.length() for x in several)
             s["frames"] = min(600, s["frames"])
 
     def know(self):
         self.stage.setup = self.setup
         self.stage.kinds = {v["name"]: v["kind"] for v in self.setup["values"]}
-        if self.setup["source"] in things.KINDS and self.stage.source:
-            self.stage.source.more = self.setup
+        for thing in list(self.stage.each.values()) + [self.stage.source]:
+            if isinstance(thing, things.Thing):
+                thing.more = self.setup
 
     def close(self):
         self.stop_catch()
@@ -306,11 +327,15 @@ class Session:
         unreal.log("Review: the page is up (%s)" % str(m.get("agent"))[:200])
         if self.fresh:
             self.fresh = False
+            if not self.game:
+                self.new = None  # from now on the page stays where the person left it
             n = len(S.values_on(self.setup))
             self.tell(self.welcome(n), 9000)
 
     def welcome(self, n):
         s = self.setup
+        if S.compared(s):
+            return "%d side by side. The tabs or the number keys go from one to the next, on the same frame and camera." % len(S.compared(s))
         if s["source"] in ("animation", "model"):
             return "%s%s Add or move cameras under Set up." % (s["name"], ": %s." % s["about"] if s.get("about") else " is here.")
         if s["source"] == "sequence":
@@ -340,7 +365,7 @@ class Session:
             for x in shots:
                 self.n += 1
                 self.due[self.n] = x
-            LIVE.ask([{"n": n, "values": x.get("values"), "camera": x.get("camera"), "frame": x.get("frame")} for n, x in self.due.items()], bool(m.get("film")))
+            LIVE.ask([{"n": n, "of": x.get("of"), "values": x.get("values"), "camera": x.get("camera"), "frame": x.get("frame")} for n, x in self.due.items()], bool(m.get("film")))
         elif not self.run:
             self.shots = shots
 
@@ -397,7 +422,7 @@ class Session:
             return
         if not self.in_level:
             return
-        mark = quiet(fingerprint, self.setup["asset"])
+        mark = quiet(fingerprint_of, self.setup)
         if not mark:
             self.have = {}  # not saved, so it may change at any moment without a sign: guests get new pictures
         if mark != self.mark:
@@ -407,7 +432,7 @@ class Session:
 
     def key(self, x):
         """What a picture shows: the values as this review understands them, the camera and the frame."""
-        return json.dumps([S.values_from(self.setup, x.get("values") or {}), str(x.get("camera")), self.frame(x)], sort_keys=True)
+        return json.dumps([str(x.get("of") or ""), S.values_from(self.setup, x.get("values") or {}), str(x.get("camera")), self.frame(x)], sort_keys=True)
 
     def give(self, x):
         """A picture for a guest: one that is there already, or a new one. Returns whether it is on its way."""
@@ -481,10 +506,12 @@ class Session:
         if not pick:
             raise S.Problem("Choose a version first, then apply it.")
         values, _ = S.values_from(self.setup, pick.get("tokens") or {})
-        today = {v["name"]: (self.stage.now(v["name"], v["value"]) if not S.effect_name(v["name"]) else v["value"]) for v in S.values_on(self.setup)}
+        it = S.asset_of(self.setup, pick.get("from") or pick["id"])
+        self.stage.turn_to(it["id"])
+        today = {v["name"]: (self.stage.now(v["name"], v["value"]) if not S.effect_name(v["name"]) else it["values"].get(v["name"], v["value"])) for v in S.values_on(self.setup)}
         changed = {n: v for n, v in values.items() if v != today.get(n)}
         if not changed:
-            raise S.Problem("%s has the same values as today, so there is nothing to change." % pick.get("label"))
+            raise S.Problem(("%s is your pick. Its values are as they are in the project, so there is nothing to write. Send tells the others." if S.compared(self.setup) else "%s has the same values as today, so there is nothing to change.") % pick.get("label"))
         lines = ["%s: %s, was %s" % (S.short(n), S.shown(v), S.shown(today[n])) for n, v in changed.items()]
         text = "Put the values of %s into the project?\n\n%s\n\nIt is one undo step. Nothing is saved until you save." % (pick.get("label"), "\n".join(lines))
         if unreal.EditorDialog.show_message("Apply", text, unreal.AppMsgType.YES_NO) != unreal.AppReturnType.YES:
@@ -494,8 +521,8 @@ class Session:
         own = {n: v for n, v in changed.items() if S.effect_name(n)}
         thing = self.stage.source if self.setup["source"] in things.KINDS else None
         helper = None if thing else getattr(unreal, "ReviewKitLibrary", None)
-        able = bool(own) and (thing.can_write() if thing else not helper and quiet(toolset.variables, self.setup["asset"]) is not None)
-        files = {file_of(n) for n in props} | ({self.setup["asset"]} if own and (helper or able) else set())
+        able = bool(own) and (thing.can_write() if thing else not helper and quiet(toolset.variables, it["asset"]) is not None)
+        files = {file_of(n) for n in props} | ({it["asset"]} if own and (helper or able) else set())
         self.check_out(sorted(files))
         left = []
         with unreal.ScopedEditorTransaction("Apply review: %s" % self.setup["name"]):
@@ -503,36 +530,39 @@ class Session:
                 old = rk.apply_values(props, save=False, transaction="Apply review: %s" % self.setup["name"])
                 left += [n for n in props if n not in old]
             if able:
-                left += thing.write(own, self.stage.kinds) if thing else self.set_with_toolset(own)
+                left += thing.write(own, self.stage.kinds) if thing else self.set_with_toolset(it["asset"], own)
             else:
-                left += [n for n, v in own.items() if not (helper and self.set_default(helper, n, v))]
+                left += [n for n, v in own.items() if not (helper and self.set_default(helper, it["asset"], n, v))]
         for v in self.setup["values"]:
             if v["name"] in changed and v["name"] not in left:
-                v["value"] = changed[v["name"]]
+                if it["id"] and S.effect_name(v["name"]):
+                    it["values"][v["name"]] = changed[v["name"]]
+                if it["asset"] == self.setup["asset"] or not S.effect_name(v["name"]):
+                    v["value"] = changed[v["name"]]
         if left:
             todo = "; ".join("%s = %s" % (S.short(n), S.shown(changed[n])) for n in left)
             how = "" if helper or able else " Apply can write into a material instance, not into the material itself." if thing else " Turn on Niagara Toolsets under Edit > Plugins, and Apply does it for you next time."
             where = "in the parameters of" if thing else "under User Parameters in"
-            self.tell("%sLeft for you: set %s %s %s.%s" % ("The rest is in. " if len(left) < len(changed) else "", todo, where, self.setup["name"], how), 20000)
+            self.tell("%sLeft for you: set %s %s %s.%s" % ("The rest is in. " if len(left) < len(changed) else "", todo, where, it["label"], how), 20000)
         else:
             self.tell("%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label"), 9000)
         if len(left) < len(changed):
             write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
 
-    def set_with_toolset(self, own):
+    def set_with_toolset(self, path, own):
         """The effect's own values, through Epic's plugin. Returns the ones that did not get in."""
-        asset = unreal.EditorAssetLibrary.load_asset(self.setup["asset"])
+        asset = unreal.EditorAssetLibrary.load_asset(path)
         quiet(asset.modify, True)  # so that undo takes them back
         try:
-            return toolset.write(self.setup["asset"], own)
+            return toolset.write(path, own)
         except Exception as error:
             unreal.log_error(f"Review: {error}")
             return list(own)
 
-    def set_default(self, helper, name, value):
+    def set_default(self, helper, path, name, value):
         kind = self.stage.kinds[name]
         text = ",".join(S.plain(x) for x in value) if kind == "vec3" else as_text(kind, value)
-        asset = unreal.EditorAssetLibrary.load_asset(self.setup["asset"])
+        asset = unreal.EditorAssetLibrary.load_asset(path)
         return bool(quiet(helper.set_effect_value, asset, name, kind, text))
 
     def check_out(self, files):
@@ -649,7 +679,7 @@ class Session:
     def show(self, m):
         cams = [c for c in m.get("cameras") or [] if isinstance(c, str)]
         values, flight = S.values_from(self.setup, m.get("values") or {})
-        self.stage.go(self.frame(m), values, flight)
+        self.stage.go(self.frame(m), values, flight, m.get("of"))
         if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
             self.stage.look(cams[0], again=bool(m.get("again")))
 
@@ -658,7 +688,7 @@ class Session:
 
     def start(self, x, size, now, file=None):
         values, flight = S.values_from(self.setup, x.get("values") or {})
-        self.stage.go(self.frame(x), values, flight)
+        self.stage.go(self.frame(x), values, flight, x.get("of"))
         self.n += 1
         self.job = {"x": x, "size": size, "file": file or os.path.join(self.dir, "shots", "%06d.png" % self.n), "ticks": 0, "task": None, "since": now}
 
@@ -714,7 +744,7 @@ class Session:
             return
         v, f, c = r["jobs"][r["at"]]
         key = "%s-%s-%03d" % (c["id"], v["id"], f)
-        self.start({"values": v.get("tokens"), "frame": f, "camera": c["id"], "key": key}, PAGE_SIZE, now, os.path.join(r["room"], key + ".png"))
+        self.start({"of": v.get("from") or v["id"], "values": v.get("tokens"), "frame": f, "camera": c["id"], "key": key}, PAGE_SIZE, now, os.path.join(r["room"], key + ".png"))
 
 
 def hash_of(data):

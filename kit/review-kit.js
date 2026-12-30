@@ -39,7 +39,7 @@ const RK = (window.ReviewKit = {
   liveOver: (send, hosting) => liveOver(send, hosting),
   me(name) { if (name !== undefined && String(name).trim() && !sameName(name, reviewerName())) { setReviewer(name); renderPanel(); } return reviewerName(); }, // the reviewer's name
   feedback: () => { flushNote(); const doc = feedback('draft'); return { ...forAgent(doc), state: doc.state }; },
-  versions: () => S.opts.map((o) => ({ id: o.id, label: o.label, summary: o.summary || '', tokens: { ...o.tokens }, base: { ...(o.base || o.tokens) }, mine: !!o.mine, picked: S.pick === o.id })),
+  versions: () => S.opts.map((o) => ({ id: o.id, label: o.label, summary: o.summary || '', tokens: { ...o.tokens }, base: { ...(o.base || o.tokens) }, mine: !!o.mine, ...(o.mine && o.from ? { from: o.from } : {}), picked: S.pick === o.id })),
   open(doc, name = 'feedback.json') { const said = openDoc(doc, name); renderAll(); if (said) toast(said, 7000); return said; },
   show(id) { if (opt(id)) selectOpt(id); },
   reset(id) { const o = opt(id); if (!o || o.mine) return; pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); }, // a version as it came

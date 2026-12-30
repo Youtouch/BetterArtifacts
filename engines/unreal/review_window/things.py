@@ -72,6 +72,10 @@ class Thing:
         quiet(actor.set_actor_label, "Review: %s" % self.asset.get_name(), False)
         return actor
 
+    def show(self, on):
+        for a in self.actors:
+            quiet(a.set_is_temporarily_hidden_in_editor, not on)
+
     def remove(self):
         for a in self.actors:
             quiet(subsystem("EditorActorSubsystem").destroy_actor, a)

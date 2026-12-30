@@ -69,7 +69,7 @@ progress{width:100%}
   function show(m) {
     const s = m.selected;
     $('sel-name').textContent = s ? 'Review ' + s.name : 'Review what is selected';
-    $('sel-text').textContent = s ? ABOUT[s.source]
+    $('sel-text').textContent = s ? (s.count > 1 ? s.count + ' side by side, as versions of one review. ' : '') + ABOUT[s.source]
       : m.game ? 'Stop the game to review something by itself.' : 'Click an effect, animation, model or material in the Content Browser or the level. It appears here.';
     $('sel').disabled = !s;
     waiting = m.waiting;

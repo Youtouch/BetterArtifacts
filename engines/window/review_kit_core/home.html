@@ -5,6 +5,7 @@
 <title>Reviews</title>
 <style>
 *{box-sizing:border-box}
+:root{color-scheme:dark}
 body{margin:0;padding:18px;background:#1a1a1a;color:#e8e8e8;font:14px/1.45 system-ui,sans-serif}
 main{max-width:760px;margin:0 auto}
 h1{margin:0 0 14px;font-size:20px}
@@ -29,7 +30,7 @@ li button{display:flex;width:100%;gap:10px;align-items:baseline;margin-bottom:6p
 li b{flex:none}
 li span{color:#bdbdbd;flex:1}
 progress{width:100%}
-#say{min-height:22px;margin:12px 0 0;color:#ffd38a}
+#say{margin:12px 0 0;color:#ffd38a}
 .foot{margin:26px 0 0}
 .quiet{border-color:transparent;background:none;color:#bdbdbd;padding:5px 0;font-weight:400;text-decoration:underline}
 .quiet:hover{background:none;color:#fff}
@@ -41,14 +42,14 @@ progress{width:100%}
 .find{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.find input{flex:1 1 180px}.find span{display:flex;gap:4px}.find button{font-weight:400}.find button[aria-pressed=true]{background:#0067c5;border-color:#0067c5}
 .bad{color:#ffb3ad}
 .own{display:flex;gap:6px;align-items:flex-start}.own .x{width:auto;flex:none;border-color:transparent;background:none;color:#bdbdbd}.own .x:hover,.own .x:focus-visible{background:#444;color:#fff}
-#say .quiet{padding:0 4px}
+#say:empty{margin:0}#say .quiet{padding:0 4px}
 .who{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
 </style>
 </head>
 <body>
 <main>
 <h1>Reviews</h1>
-<div class="start">
+<div class="start" id="start">
   <section class="card"><b id="sel-name">Review what is selected</b><p id="sel-text"></p><button id="sel" class="main">Review it</button> <button id="also" hidden>Review its values</button></section>
   <section class="card"><b>Catch a shot from the game</b><p id="game-text"></p><div class="heard" id="heard"></div><progress id="part" max="1" hidden></progress><button id="catch">Play and catch the next shot</button> <button id="moment" title="Not an effect: the game itself, from every player's screen, frame by frame">Catch a moment</button> <label class="long">of <select id="long"><option value="1">1 second</option><option value="2">2 seconds</option><option value="4">4 seconds</option></select></label></section>
   <form class="card" id="join"><b>Join a colleague's review</b><p>They press Review together in their review and send you a code. You see the same frame, notes and pointer.</p>
@@ -142,7 +143,7 @@ progress{width:100%}
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), p = document.createElement('i'), d = document.createElement('small');
     n.textContent = r.name;
     t.textContent = [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.task, r.bad ? r.bad + (r.bad === 1 ? ' problem' : ' problems') : '', r.todo && r.note ? '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' : ''].filter(Boolean).join(' · ');
-    p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = r.state; p.textContent = r.todo && !r.mine ? 'Your turn' : r.words;
+    p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = r.state; p.textContent = r.todo && !r.mine ? 'Your turn' : r.words; p.title = r.signed ? 'Answered by ' + r.signed : '';
     d.textContent = since(r.since); d.title = when(Date.parse(r.since) / 1000);
     b.append(n, t, p, d); b.onclick = () => L.tell('team', { id: r.id }); li.append(b); return li;
   }
@@ -158,6 +159,8 @@ progress{width:100%}
   }
   function team(all, sync, me) {
     const mine = all.filter((r) => r.todo), rest = all.filter((r) => !r.todo);
+    // what waits for you comes before what you could start
+    if (mine.length) { if ($('start').previousElementSibling !== $('team')) $('start').before($('team')); } else if ($('wrong').nextElementSibling !== $('team')) $('wrong').after($('team'));
     $('team').hidden = !all.length && !sync; $('rename').hidden = !$('name').hidden;
     $('todo').replaceChildren(...mine.map(row));
     if (!mine.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'Nothing now. What a colleague hands over to you appears here.'; $('todo').replaceChildren(p); }

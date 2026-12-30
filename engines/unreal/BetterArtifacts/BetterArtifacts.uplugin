@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 4100,
-	"VersionName": "0.41.0",
+	"Version": 4200,
+	"VersionName": "0.42.0",
 	"FriendlyName": "BetterArtifacts",
 	"Description": "Reviews inside the editor: step effects, animations and shots from the running game frame by frame, from several cameras, try values, leave notes, hand it to a colleague or look at it together. What is decided goes into your assets as one undo step. Editor only: nothing ships in your game.",
 	"Category": "Editor",

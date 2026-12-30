@@ -27,7 +27,7 @@ from . import studio
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, write
 from .live import clean_name
-from .rounds import EVENT, VERDICTS, and_, clean_event, newer, same, state_of, todo, when
+from .rounds import EVENT, VERDICTS, and_, clean_event, newer, same, signed, state_of, todo, when
 from .studio import settings
 from .kept import SENT_SIZE, looks
 from .together import LIVE
@@ -301,7 +301,7 @@ class Shelf:
             path = os.path.join(to, ending) if "/" in ending else base + ending
             put(path, data.encode("utf-8") if isinstance(data, str) else data)
             paths.append(path)
-        write(base + ".json", json.dumps(dict(more, v=1, plugin=plugin(), kind=kind, who=who, at=at.strftime("%Y-%m-%dT%H:%M:%SZ")), indent=1, ensure_ascii=False))  # last: who sees it finds the rest there
+        write(base + ".json", json.dumps(dict(more, v=1, plugin=plugin(), kind=kind, who=who, account=(quiet(E.user) or "")[:60], at=at.strftime("%Y-%m-%dT%H:%M:%SZ")), indent=1, ensure_ascii=False))  # last: who sees it finds the rest there
         self.read(id_)
         return paths + [base + ".json"]
 
@@ -508,7 +508,7 @@ class Handed:
             old = [e["who"] for e in item["answers"].values() if e["mark"] and mark and e["mark"] != mark]
             if old:
                 text, kind = "Changed since %s approved it" % and_(old), "changes"
-        return {"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": item["handed"]["checks"], "line": self.line(), "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "note": item["handed"]["note"]}
+        return {"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": item["handed"]["checks"], "line": self.line(), "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "signed": signed(item), "note": item["handed"]["note"]}
 
     def line(self):
         """What to put into the changelist: which review it was, and what it came to."""
@@ -720,7 +720,7 @@ def rows(me):
     for i in SHELF.items.values():
         old = i["state"] == "approved" and SHELF.old.get(i["id"], (0, False))[1]
         out.append({"id": i["id"], "name": i["name"], "source": i["source"], "from": i["from"], "to": i["to"], "mine": same(i["from"], me), "words": "Changed since it was approved" if old else i["words"], "state": "changes" if old else i["state"], "open": i["state"] not in ("approved", "closed") or old,
-                    "round": i["round"], "todo": todo(i, me), "note": i["handed"]["note"] if i["state"] == "waiting" else "", "task": i["handed"]["task"], "bad": len((i["handed"]["checks"] or {}).get("bad") or []), "since": when(i["since"]).strftime("%Y-%m-%dT%H:%M:%SZ")})
+                    "round": i["round"], "signed": signed(i), "todo": todo(i, me), "note": i["handed"]["note"] if i["state"] == "waiting" else "", "task": i["handed"]["task"], "bad": len((i["handed"]["checks"] or {}).get("bad") or []), "since": when(i["since"]).strftime("%Y-%m-%dT%H:%M:%SZ")})
     return sorted(sorted(out, key=lambda r: r["since"], reverse=True), key=lambda r: not r["todo"])[:500]
 
 

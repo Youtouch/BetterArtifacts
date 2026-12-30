@@ -33,7 +33,7 @@ async function editor(name_, more = '') {
   return e;
 }
 const pages = (e) => e.files('team').map((id) => [id, e.files('team', id)]);
-const name = (e, n) => e.py(`from review_kit_core.together import LIVE; LIVE.called("${n}")`);
+const name = (e, n) => e.py(`from review_kit_core.together import LIVE; LIVE.called("${n}"); S["user"] = "${n.toLowerCase()}.lee"`);
 
 test('an artist hands an effect over, the lead asks for changes later, and approves the next round', { skip, timeout: 90000 }, async () => {
   const a = await editor('team-artist'), b = await editor('team-lead'), depot = join(a.project, '..', 'depot-1'), perforce = `\nS["depot"] = ${JSON.stringify(depot)}\n`;

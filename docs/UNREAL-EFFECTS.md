@@ -199,7 +199,7 @@ background answers slowly, because Unreal slows itself down there.
 
 - **Apply** lists what changes, checks the files out, and is one undo step. Nothing is saved until you save. If someone else has a file checked out, it stops and says who.
 - **Share**, **Save a web page** writes one page with every frame from every camera, for people without Unreal. What colleagues said in earlier rounds isn't in it.
-- **Send** writes the feedback into the project's `ReviewKit` folder, for an agent or a colleague.
+- **Send** asks who it is for: a colleague, who gets it handed over, or nobody yet, which writes it into the project's `ReviewKit` folder, where an agent can read it too.
 - **‹ Reviews** goes back to all your reviews. Notes are kept.
 
 **An effect's own values** (its User Parameters) need one plugin more: turn on **Niagara Toolsets** under Edit > Plugins. It

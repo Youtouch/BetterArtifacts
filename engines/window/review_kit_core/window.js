@@ -59,7 +59,7 @@
     const cam = host.dataset.cam, cv = el('canvas'), tag = el('span', 'ue-tag'), g = cv.getContext && cv.getContext('2d');
     host.append(cv, tag);
     const v = { opt: ctx.option, tokens, vals: valuesKey(tokens), ctx, host, cam };
-    let raf = 0, drawn = '';
+    let raf = 0, drawn = '', had = false;
     const paint = () => {
       raf = requestAnimationFrame(paint);
       if (!host.offsetParent) return;
@@ -71,12 +71,12 @@
         if (cv.width !== im.naturalWidth || cv.height !== im.naturalHeight) { cv.width = im.naturalWidth; cv.height = im.naturalHeight; }
         g.drawImage(im, 0, 0);
       }
-      host.classList.toggle('ue-old', !ready);
+      host.classList.toggle('ue-old', !ready); host.classList.toggle('ue-mid', !ready && (v.ctx.playing || !had)); had = had || ready;
       const name = camName(cam);
       tag.textContent = ready ? name : KEPT.has(v.opt) && !(im && !im._bad) && !(WEB && im) ? name + (taken(v) ? ' · not kept from here' : ' · kept as it was: try values on another version') : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · ' + ENGINE + ' is not answering'
         : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s ' + ENGINE : SCREEN && !REMOTE ? name + ' · being drawn' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s ' + ENGINE : ' · picture on its way from ' + HOST)
           : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
-            : !GAME ? name + ' · moving in the viewport' : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
+            : !GAME ? name + (v.ctx.playing ? ' plays in the viewport. Stop it to mark the picture' : ' · picture on its way') : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
     };
     raf = requestAnimationFrame(paint);
     views.add(v);
@@ -347,7 +347,7 @@
   function teamed(m) {
     team = m.text ? m : null;
     const t = bar && bar.querySelector('.ue-team'); if (!t) return;
-    t.hidden = !team; t.textContent = m.text || ''; t.title = [m.text, m.note].filter(Boolean).join('. '); t.dataset.kind = m.kind || '';
+    t.hidden = !team; t.textContent = m.text || ''; t.title = [m.text, m.signed ? 'Answered by ' + m.signed : '', m.note].filter(Boolean).join('. '); t.dataset.kind = m.kind || '';
     const k = bar.querySelector('.ue-task'); k.hidden = !m.task; k.textContent = m.task || ''; k.disabled = !m.tracked; k.title = m.tracked ? 'Open the task in your tracker' : 'The task it is for';
     if (m.checks) checked(m.checks);
     bar.querySelector('[data-ue="line"]').hidden = !team;
@@ -418,6 +418,13 @@
     form.querySelector('.ue-hint').textContent = n ? 'Your ' + (n === 1 ? 'note goes' : n + ' notes go') + ' with it.' : 'You left no notes. Cancel to add some: Note and Draw are at the bottom.';
     form.querySelector('.ue-cancel').onclick = close;
     form.onsubmit = (e) => { e.preventDefault(); const say = form.elements.say.value; close(); tell('sent', { doc: Object.assign(window.ReviewKit.feedback(), { status: 'sent', sentAt: new Date().toISOString(), approval: say || null }) }); };
+  }
+  function whereTo(doc) { // the author pressed Send: who is it for?
+    const body = el('div', '', '<div class="ue-files"></div><p class="ue-row"><button type="button" class="ue-cancel">Cancel</button></p>'), form = open('Send it to whom?', body);
+    const one = (word, what, go) => { const b = el('button', 'ue-file', '<b></b><small></small>'); b.type = 'button'; b.children[0].textContent = word; b.children[1].textContent = what; b.onclick = () => { close(); go(); }; form.querySelector('.ue-files').append(b); };
+    one(team ? 'A colleague, as the next round' : 'A colleague', 'You write who. They look when they have time, and approve it or ask for changes', () => tell('hand', { doc: window.ReviewKit.feedback() }));
+    one('Nobody yet', 'Your notes are kept with the project as a file, which an AI agent can read too', () => tell('sent', { doc }));
+    form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close; form.querySelector('.ue-file').focus();
   }
   function progress(m) {
     if (m.done) { close(); if (m.text) window.ReviewKit.say(m.text, 9000); return; }
@@ -493,10 +500,12 @@
     let keepTimer = 0;
     window.ReviewKit.host = {
       name: ENGINE,
+      to: PAGE ? '' : 'your team', // a page or a text can be an agent's, and says so itself
+      hint: REVIEWING ? 'Send gives your answer to ' + (cfg.from || 'the author') + ', with your decision.' : PAGE ? '' : HOST ? 'Send gives your feedback to ' + HOST + '.' : 'Send asks who it is for: a colleague, or nobody yet.',
       store: U.store,
       live: { open() { invite(U.me); }, leave() { links.clear(); current.clear(); tell('leave'); } },
       save(name, data, type) { b64(data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }), (text) => tell('save', { name, data: text })); },
-      sent(doc) { tell('sent', { doc }); },
+      sent(doc) { if (REVIEWING) answerForm(); else if (HOST || PAGE) return tell('sent', { doc }); else whereTo(doc); return false; },
       changed() { clearTimeout(keepTimer); keepTimer = setTimeout(() => tell('keep', { doc: window.ReviewKit.feedback() }), 1500); }, // the editor keeps a copy on disk
     };
     addEventListener('DOMContentLoaded', () => {

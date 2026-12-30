@@ -87,6 +87,6 @@ your own can ask for it.
 | What does it submit? | The review's own new files, when the box in **Hand it over** is ticked. Never an asset |
 | What does it read outside the project? | Feedback files in the person's Downloads folder, when they press **Bring in feedback** |
 | Who can read the reviews? | Whoever can read the project, or the shared folder |
-| Can someone approve under another name? | Yes. A name is what a person typed. Who submitted the answer's file is what counts |
+| Can someone approve under another name? | They can type another name, and it shows: each answer has the account of the computer it came from, and an approval from the author's own account says so. Both are texts in a file that a person can edit, so where it has to hold, who submitted the answer's file is what counts |
 
 More on each part: [Trust](TRUST.md).

@@ -14,7 +14,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.41.0';
+const VERSION = '0.42.0';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -8474,7 +8474,7 @@ function toggleHelp(force) {
         ${tweakable() ? `<li><b>Try changes.</b> Open <i>Tweak</i> and change any value; the picture follows. <i>Ways to explore</i> tries several at once, and <i>Make my version</i> keeps what you made as an option of its own.</li>` : ''}
         ${cfg.text ? '' : `<li><b>Point at things.</b> <i>Note</i> pins a comment; <i>Draw</i> has a pen, shapes and text. Say whether it is a problem, a change, something to keep or an idea, and type a few words.${need.words ? ` <i>Change words</i>${touch ? '' : ', or a double click on any text,'} types what the text should say, right on the page.` : ''}${need.audioOnly ? '' : ' <i>Measure and colors</i>, in <i>View</i>, gives sizes, distances and contrast, and keeps one as a note.'}</li>`}
         ${cfg.checklist.length ? '<li><b>Go through the checklist.</b> It is in <i>Feedback</i>: Yes, No or Doesn\'t apply on each, with a note where something is wrong.</li>' : ''}
-        <li><b>Send.</b> ${S.opts.length > 1 ? 'Rate, pick a favorite and add a note' : 'Add a note on the whole'} in <i>Feedback</i>, then press Send. ${byPerson() ? `That saves a file to give back to ${esc(toWhom())}.` : 'Your agent\'s answers appear under your marks.'}</li>
+        <li><b>Send.</b> ${S.opts.length > 1 ? 'Rate, pick a favorite and add a note' : 'Add a note on the whole'} in <i>Feedback</i>, then press Send. ${RK.host?.hint ? esc(RK.host.hint) : byPerson() ? `That saves a file to give back to ${esc(toWhom())}.` : 'Your agent\'s answers appear under your marks.'}</li>
       </ol>
       <div class="rk-keys">
         <section><h4>${touch ? 'Touch' : 'Mouse and trackpad'}</h4><ul>
@@ -8537,7 +8537,7 @@ function coach() {
     els.coach.innerHTML = narrow() ? shortTips('<b>First time here?</b> Press and hold a word, or tap a paragraph, to comment, strike or replace. Then Send.') : `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       <li>${ico('words')}<span><b>Select any words.</b> ${touch ? 'Press and hold one, or tap a paragraph.' : 'Or point at a paragraph and press <b>+</b>.'}</span></li>
       <li>${ico('strike')}<span><b>Say what to do with them.</b> Comment, strike, replace, add after, or keep.</span></li>
-      <li>${ico('send')}<span><b>Send.</b> ${byPerson() ? `You get a small file to give to ${esc(toWhom())}, with every edit in its place.` : 'Your agent gets every edit with its line, ready to write into the file.'}</span></li>
+      <li>${ico('send')}<span><b>Send.</b> ${RK.host?.hint ? esc(RK.host.hint) : byPerson() ? `You get a small file to give to ${esc(toWhom())}, with every edit in its place.` : 'Your agent gets every edit with its line, ready to write into the file.'}</span></li>
     </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
     els.coach.hidden = false;
     return;
@@ -9045,7 +9045,7 @@ function feedbackPanel(o) {
   if (cfg.set?.ask !== 'choose') html += approvalSection(); // keep, maybe and no are the decision there
   html += `<div class="rk-sec rk-out"><label class="rk-row rk-who"><span>Your name</span><input data-reviewer value="${esc(reviewerName())}" maxlength="40" placeholder="${watermarkOn() ? 'Your name goes across the pictures' : 'So they know whose it is'}"></label>${watermarkOn() ? `<p class="rk-hint rk-wmhint">This page marks your name and today's date across the pictures, the printed summary and saved clips. It discourages passing it on; it can't stop it.</p>` : ''}${setupRow()}
     <div class="rk-btns">${sessionAt() ? `<button class="rk-btn ${lastPage() ? 'rk-primary' : 'rk-nextp'}" data-act="send" title="${lastPage() ? 'Send your feedback on every page' : 'What you did here is kept. Go to the next page'}">${lastPage() ? ico('send') + 'Send all pages' : 'Next page →'}</button>` : `<button class="rk-btn rk-primary" data-act="send" title="Send your ${cfg.text ? 'notes and edits' : 'pick, stars, notes and marks'}">${ico('send')}Send feedback</button>`}<button class="rk-btn" data-fly="more" aria-haspopup="true" aria-expanded="false" title="Save it as a file, copy it, print a summary, open a colleague's file">Other ways${ico('down')}</button></div>
-    <p class="rk-hint">${inSession() ? sessionAt() ? 'What you do here is kept. Send all, at the top, sends every page at once.' : 'This page is part of a review session: Send all sends every page at once. ' : ''}${sessionAt() ? '' : caps.db ? `Send saves it where ${esc(toWhom())} can read it.` : byPerson() ? `Send saves a small file. Give that file to ${esc(toWhom())}.` : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
+    <p class="rk-hint">${RK.host?.hint ? esc(RK.host.hint) : inSession() ? sessionAt() ? 'What you do here is kept. Send all, at the top, sends every page at once.' : 'This page is part of a review session: Send all sends every page at once. ' : ''}${sessionAt() ? '' : caps.db ? `Send saves it where ${esc(toWhom())} can read it.` : byPerson() ? `Send saves a small file. Give that file to ${esc(toWhom())}.` : 'Send copies a short text to paste in a chat and saves the same feedback as a file.'}</p>
     <details><summary title="See the text that will be sent">See the text that is sent</summary><pre class="rk-digest"></pre></details></div>`;
   queueMicrotask(seenSoon);
   queueMicrotask(() => {
@@ -10719,7 +10719,7 @@ async function send() {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
     doc.sentAt = new Date().toISOString();
-    if (RK.host?.sent) { RK.host.sent({ ...forAgent(doc), state: doc.state }); savedRev = rev; return; }
+    if (RK.host?.sent) { if (RK.host.sent({ ...forAgent(doc), state: doc.state }) !== false) savedRev = rev; return; } // false: it asks first where to
     const name = inApp() ? '' : saveFile(doc); // no file to be had there: the text is the feedback
     const text = byPerson() ? plainText(doc) : doc.digest, copied = await copyText(text);
     return sentCard(name, copied, text, doc);
@@ -10814,9 +10814,10 @@ function showDigestSelected(text) {
 
 /* ---------- feedback as a file: works with no server at all ---------- */
 /* Who gets the feedback: "from" names the person who made the page ("Mia"), and "maker" says a person made it with the
-   page maker. With neither, an agent did. The page's words follow. */
-const byPerson = () => !!(cfg.from || cfg.maker);
-const toWhom = () => (cfg.from ? cutAt(String(cfg.from).trim(), 40) : cfg.maker ? 'the person who sent you this' : 'your agent');
+   page maker. A program that shows the page (RK.host) can say who it goes to there ("to") and what Send does ("hint").
+   With none of them, an agent made it. The page's words follow. */
+const byPerson = () => !!(cfg.from || cfg.maker || RK.host?.to);
+const toWhom = () => (cfg.from ? cutAt(String(cfg.from).trim(), 40) : RK.host?.to ? cutAt(String(RK.host.to), 40) : cfg.maker ? 'the person who sent you this' : 'your agent');
 const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // The reviewer's name, shared by every review page in this browser, so several reviewers' files can be told apart.
 let reviewer = null;
@@ -12405,7 +12406,7 @@ function setupLine(x) {
   return parts.join('; ');
 }
 function setupRow() {
-  if (cfg.maker) return ''; // someone picking a drawing is not asked about their screen
+  if (cfg.maker || RK.host) return ''; // someone picking a drawing is not asked about their screen, and a program's own browser says nothing about it
   const on = S.sendSetup !== false;
   return `<label class="rk-row rk-setup" title="Your browser, screen, refresh rate and the inputs you used, so ${esc(toWhom())} knows how you saw and played it. Only what the browser tells any page."><span><input type="checkbox" data-sendsetup ${on ? 'checked' : ''}> Send my setup</span><small>${on ? esc(setupLine(setupInfo())) : 'Left out'}</small></label>`;
 }
@@ -12889,7 +12890,7 @@ function feedback(status) {
   };
   if (reviewerName()) doc.reviewer = reviewerName();
   if (APPROVAL[S.approval]) doc.approval = S.approval;
-  if (S.sendSetup !== false && !cfg.maker) doc.setup = setupInfo();
+  if (S.sendSetup !== false && !cfg.maker && !RK.host) doc.setup = setupInfo();
   if (guidesOn()) doc.guides = guidesDoc();
   if (S.voice?.audio) doc.voice = { ...S.voice };
   if (S.images?.length) doc.images = S.images.map((x) => ({ ...x }));

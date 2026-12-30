@@ -1561,7 +1561,7 @@ class SystemLibrary:
 
     @staticmethod
     def get_platform_user_name():
-        return "sam.rivera"
+        return STATE.get("user", "sam.rivera")
 
     @staticmethod
     def get_system_path(object):

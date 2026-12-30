@@ -150,6 +150,8 @@ test('notes are kept: Send writes the file, and a computer with no notes in its 
   const overall = e.d.querySelector('.rk-pbody textarea'); assert.ok(overall || note);
   overall.value = 'The trail is too thin at the end'; overall.dispatchEvent(new e.w.Event('input', { bubbles: true })); overall.dispatchEvent(new e.w.Event('change', { bubbles: true }));
   e.click('[data-act="send"]');
+  const whom = [...e.d.querySelectorAll('.ue-sheet .ue-file')]; assert.deepEqual(whom.map((b) => b.children[0].textContent), ['A colleague', 'Nobody yet']);
+  whom[1].click();
   const sent = await e.until(() => e.files().find((f) => f.endsWith('.feedback.json')), 'the feedback file');
   assert.match(readFileSync(join(e.project, 'ReviewKit', sent), 'utf8'), /too thin at the end/);
   e.click('[data-ue="home"]');

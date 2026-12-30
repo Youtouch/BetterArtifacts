@@ -152,3 +152,37 @@ test('an editor that is slow to answer: the page goes back to the quick way of t
   await e.until(() => /You are Kim/.test(e.d.getElementById('who').textContent) || e.d.getElementById('me').value === 'Kim' || e.said.some((m) => m.me === 'Kim'), 'what the page says after that');
   await e.end();
 });
+
+test('who approved: an answer has the account it came from, and an approval from the author\'s own account says so', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-who');
+  await e.py(HANDED + `
+S["user"] = "ada.ng"
+hand("mine", "Trail", to="Sam")
+def says(who, user):
+    S["user"] = user
+    team.SHELF.add("mine", "answer", who, {}, round=1, verdict="approved", notes=0, mark="a")
+    from review_kit_core.rounds import signed
+    i = team.SHELF.items["mine"]; return [i["words"], signed(i)]
+`);
+  assert.deepEqual(await e.py('out = [says("Sam", "ada.ng"), says("Sam", "srivera")]'), [['Approved by Sam, on Kim\'s own account', 'Sam (ada.ng)'], ['Approved by Sam', 'Sam (srivera)']]);
+  await e.end();
+});
+
+test('the words are for colleagues: no agent where people review with people, and what waits for you comes first', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-words');
+  await openEffect(e);
+  const said = () => e.d.querySelector('.rk-panel, [role="tabpanel"]')?.textContent || e.d.body.textContent;
+  await e.until(() => /Tell your team whether this is done/.test(said()), 'who it goes to');
+  assert.match(said(), /Send asks who it is for: a colleague, or nobody yet/);
+  assert.doesNotMatch(said().replace(/See the text that is sent[^]*/, ''), /agent|Send my setup|paste in a chat/i);
+  assert.equal(e.w.ReviewKit.feedback().setup, undefined);
+  const words = e.d.querySelector('.rk-pbody textarea'); words.value = 'Too thin'; words.dispatchEvent(new e.w.Event('input', { bubbles: true })); words.dispatchEvent(new e.w.Event('change', { bubbles: true }));
+  e.click('[data-act="send"]'); (await e.until(() => e.d.querySelector('.ue-sheet .ue-file'), 'who it is for')).click();
+  await e.until(() => /Hand it over/.test(e.d.querySelector('.ue-sheet h2')?.textContent), 'the form for a colleague');
+  e.click('.ue-sheet .ue-cancel');
+  await e.py(HANDED + 'hand("one", "A trail", to="Sam Rivera")');
+  e.click('[data-ue="home"]');
+  await e.until(() => e.d.getElementById('todo')?.children.length && rows(e).includes('A trail'), 'what waits');
+  assert.equal(e.d.getElementById('start').previousElementSibling.id, 'team');
+  await e.end();
+});

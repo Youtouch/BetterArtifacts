@@ -73,7 +73,7 @@ def page(items, tracker="", now=None, old=(), late=3):
         link = '<a href="%s">%s</a>' % (e(tracker.replace("{task}", quote(task, safe="-._:"))), e(task)) if task and tracker.startswith(("http://", "https://")) else e(task)
         bad = len((i["handed"]["checks"] or {}).get("bad") or [])
         rows.append('<tr><td><b>%s</b><small>%s%s%s</small></td><td><span class="s %s">%s</span></td><td%s>%s</td><td>%s</td><td>%s</td></tr>' % (
-            e(i["name"]), R.SOURCES[i["source"]], ", round %d" % i["round"] if i["round"] > 1 else "", ", %d problem%s in its checks" % (bad, "" if bad == 1 else "s") if bad else "", state, e(words), ' class="late"' if open_ and n >= late else "", ago(n), e(i["from"]), link))
+            e(i["name"]), R.SOURCES[i["source"]], ", round %d" % i["round"] if i["round"] > 1 else "", ", %d problem%s in its checks" % (bad, "" if bad == 1 else "s") if bad else "", state, e(words) + ('</span><br><small>%s</small><span hidden>' % e(R.signed(i)) if i["answers"] else ""), ' class="late"' if open_ and n >= late else "", ago(n), e(i["from"]), link))
     turn = {}
     for i in items:
         for who in R.waits_for(i):

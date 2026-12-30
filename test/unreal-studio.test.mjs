@@ -34,11 +34,11 @@ test('one file for the studio: reviewers, checklist, limits and Data Validation,
   e.click('[data-ue="hand"]');
   const form = await e.until(() => e.d.querySelector('.ue-sheet form'), 'the form');
   assert.equal(form.elements.to.value, 'Sam, Lee'); assert.match(form.textContent, /2 problems found\. They see it too\./); assert.match(form.textContent, /Your studio's chat gets a line that names you, them and the asset/);
-  form.elements.task.value = 'https://tracker.example.com/browse/PROP-41'; form.elements.me.value = 'Alex'; form.elements.note.value = 'Not a word of this goes to the chat';
+  form.elements.task.value = 'https://tracker.example.com/browse/PROP-41'; form.elements.me.value = 'Ada'; form.elements.note.value = 'Not a word of this goes to the chat';
   const loads = e.loads; send(e); await e.until(() => e.loads > loads && /Waiting for Sam and Lee/.test(e.d.querySelector('.ue-team')?.textContent), 'that it is handed over');
   assert.match(await e.py('out = S["submitted"][0][0]'), /^PROP-41 Review: SM_Crate, round 1, for Sam and Lee$/);
   await e.until(() => lines.length, 'the line in the chat');
-  assert.deepEqual(lines, [{ text: 'Alex would like Sam and Lee to review SM_Crate (PROP-41)' }]);
+  assert.deepEqual(lines, [{ text: 'Ada would like Sam and Lee to review SM_Crate (PROP-41)' }]);
   assert.equal(e.d.querySelector('.ue-checks').textContent, '2 problems', 'who opens it sees them without asking');
   e.click('[data-ue="task"]'); await e.until(async () => (await e.py('out = S["opened"]')).length, 'the tracker');
   assert.deepEqual(await e.py('out = S["opened"]'), ['https://tracker.example.com/browse/PROP-41']);
@@ -52,7 +52,7 @@ test('switched off for everybody: no live review, no web page, and the window sa
   await e.py(EFFECT + 'review_window.open_window()'); await e.until(() => e.d.getElementById('join')?.hidden, 'no way to join');
   await open(e, '');
   assert.equal(e.d.querySelector('[data-ue="share"]'), null); assert.ok(e.d.querySelector('[data-ue="live"]').hidden);
-  await e.py('W.session.got({"is": "invite", "name": "Alex"}); W.session.got({"is": "share"})');
+  await e.py('W.session.got({"is": "invite", "name": "Ada"}); W.session.got({"is": "share"})');
   await e.until(() => said(e, /Review together is switched off in this project/) && said(e, /Saving a web page is switched off/), 'why not');
   assert.equal(await e.py('from review_kit_core.together import LIVE; out = LIVE.on'), false);
   await e.end();

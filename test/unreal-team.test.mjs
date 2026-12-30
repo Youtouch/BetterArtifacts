@@ -41,14 +41,14 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   await openEffect(a);
   assert.equal(pill(a), '', 'nobody has it yet');
   assert.ok(a.d.querySelector('.ue-menu').hidden); a.click('[data-ue="menu"]'); assert.ok(!a.d.querySelector('.ue-menu').hidden);
-  const how = await hand(a, 'kim, Sam, KIM', 'Is the tail too long up close?', 'Alex');
+  const how = await hand(a, 'kim, Sam, KIM', 'Is the tail too long up close?', 'Ada');
   assert.match(how, /Submit the review to Perforce now/);
   assert.equal(pill(a), 'Waiting for kim and Sam');
   assert.ok(said(a, /Handed over to kim and Sam\. It's submitted to Perforce\./));
   const [words, files] = (await a.py('out = S["submitted"]'))[0];
   assert.match(words, /^Review: NS_Trail, round 1, for kim and Sam$/);
   assert.ok(files.every((f) => f.startsWith('ReviewKit/team/ns-trail-')), files.join());
-  assert.ok(files.some((f) => /-alex-handed\.json$/.test(f)) && files.some((f) => /-alex-handed\.setup\.json$/.test(f)));
+  assert.ok(files.some((f) => /-ada-handed\.json$/.test(f)) && files.some((f) => /-ada-handed\.setup\.json$/.test(f)));
 
   // the lead, later, on another computer
   await b.py(EFFECT + 'S["selected_assets"] = []\nreview_window.open_window()');
@@ -56,10 +56,10 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   assert.match(b.d.getElementById('todo').textContent, /Nothing now/);
   b.click('#latest');
   const mine = await b.until(() => row(b, 'todo', /NS_Trail/), 'what waits for Kim', 15000);
-  assert.match(mine.textContent, /from Alex.*Is the tail too long up close\?.*Your turn/);
+  assert.match(mine.textContent, /from Ada.*Is the tail too long up close\?.*Your turn/);
   mine.click();
   await b.until(() => /Live in the viewport/.test(b.bar) && pill(b), 'the review in the lead\'s own viewport');
-  assert.equal(pill(b), 'From Alex');
+  assert.equal(pill(b), 'From Ada');
   assert.equal(b.w.ReviewKit.config.question, 'Is the tail too long up close?');
   for (const no of ['hand', 'settings', 'apply']) assert.equal(b.d.querySelector(`[data-ue="${no}"]`), null, no + ' is the author\'s');
   await stopAt(b, 9); b.click('[data-screenpick="side"]');
@@ -68,7 +68,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   await b.w.ReviewKit.open({ format: 'betterartifacts.feedback/1.3', review: 'ns-trail', round: 1, reviewer: 'Kim', state: { v: 1, marks: [{ id: 'm1', kind: 'pin', opt: 'today', x: 300, y: 200, label: 'Too long here', t: 0.15, screen: 'side', color: '#ffb020' }], overall: 'Close, but not yet' }, options: {} });
   await answer(b, 'changes-required');
   assert.equal(pill(b), 'You asked for changes');
-  assert.ok(said(b, /Sent your changes to Alex\. It's submitted to Perforce\./));
+  assert.ok(said(b, /Sent your changes to Ada\. It's submitted to Perforce\./));
 
   // the artist gets the project's latest while the review is still open
   await a.py('from review_kit_core import team; team.get_latest()');
@@ -85,13 +85,13 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   assert.equal(pill(a), 'Waiting for Kim');
   assert.equal(a.w.ReviewKit.config.history[0].approval, 'changes-required');
 
-  await b.until(async () => { await b.py('from review_kit_core import team; team.get_latest()'); return said(b, /Alex handed over round 2/); }, 'that there is another round', 15000);
+  await b.until(async () => { await b.py('from review_kit_core import team; team.get_latest()'); return said(b, /Ada handed over round 2/); }, 'that there is another round', 15000);
   b.click('[data-ue="home"]');
   (await b.until(() => row(b, 'todo', /round 2/), 'round 2 in the list', 15000)).click();
-  await b.until(() => b.w.ReviewKit?.config?.round === 2 && pill(b) === 'From Alex', 'round 2');
+  await b.until(() => b.w.ReviewKit?.config?.round === 2 && pill(b) === 'From Ada', 'round 2');
   const last = b.w.ReviewKit.config.lastRound;
   assert.deepEqual([...last.items].map((x) => [x.key, x.said, x.status, x.reply]), [['today#1', 'Too long here', 'done', 'Shorter now'], ['overall', 'Close, but not yet', 'answered', 'Half as long, and thinner']]);
-  assert.match(b.d.body.textContent, /Alex answered 2 of 2/);
+  assert.match(b.d.body.textContent, /Ada answered 2 of 2/);
   await answer(b, 'approved');
   await a.py('from review_kit_core import team; team.get_latest()');
   await a.until(() => pill(a) === 'Approved by Kim', 'the approval', 15000);
@@ -129,9 +129,9 @@ test('what the others would not have is said before it goes out; a server that i
   a.click('.ue-cancel');
   await a.py('S["dirty"].clear(); S["offline"] = True');
   a.click('[data-ue="hand"]'); await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');
-  type(a, a.d.querySelector('.ue-sheet form').elements.to, 'Alex'); type(a, a.d.querySelector('.ue-sheet form').elements.me, 'Alex'); submit(a);
+  type(a, a.d.querySelector('.ue-sheet form').elements.to, 'Ada'); type(a, a.d.querySelector('.ue-sheet form').elements.me, 'Ada'); submit(a);
   await a.until(() => said(a, /Write the name of someone else/), 'that it is yourself');
-  await hand(a, 'Kim', '', 'Alex');
+  await hand(a, 'Kim', '', 'Ada');
   assert.ok(said(a, /Perforce did not submit it: the server is not there\. The files are marked for add, so submit ReviewKit\/team yourself\./));
   assert.equal(pages(a).length, 1);
   await a.end();
@@ -141,7 +141,7 @@ test('in another level it stands in front of the lead, with its cameras; another
   const a = await editor('team-level-a'), shared = join(a.project, '..', 'shared reviews'), use = (e) => { mkdirSync(join(e.project, 'ReviewKit'), { recursive: true }); writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ team: shared })); };
   const b = await editor('team-level-b'); for (const e of [a, b]) use(e);
   await name(b, 'Kim'); await openEffect(a);
-  assert.doesNotMatch(await hand(a, 'Kim', '', 'Alex'), /Submit the review to \w/, 'a shared folder needs no source control');
+  assert.doesNotMatch(await hand(a, 'Kim', '', 'Ada'), /Submit the review to \w/, 'a shared folder needs no source control');
   assert.ok(said(a, /It's in the shared folder/)); assert.deepEqual(await a.py('out = S["submitted"] + S["added"]'), []);
   assert.deepEqual(a.files('team'), []);
   await b.py('review_window.open_window()');
@@ -149,8 +149,8 @@ test('in another level it stands in front of the lead, with its cameras; another
   await b.until(() => said(b, /NS_Trail isn't in your project yet\. Get the project's latest/), 'that it is not here');
   await b.py(EFFECT + 'S["selected_assets"] = []\nunreal.TRAIL.users["User.Width"] = 8.0\nunreal.EDITOR.name_ = "L_Other"\nunreal.UnrealEditorSubsystem.view = (unreal.Vector(5000, 0, 100), unreal.Rotator(yaw=90))');
   row(b, 'todo', /NS_Trail/).click();
-  await b.until(() => pill(b) === 'From Alex', 'the review');
-  await b.until(() => said(b, /another version of NS_Trail than Alex handed over/) && said(b, /Alex made this in .*Here it stands in the level you have open/), 'both of it');
+  await b.until(() => pill(b) === 'From Ada', 'the review');
+  await b.until(() => said(b, /another version of NS_Trail than Ada handed over/) && said(b, /Ada made this in .*Here it stands in the level you have open/), 'both of it');
   const far = await b.py('s = W.session.setup; import math; out = [math.dist(c["view"]["at"], s["at"]) for c in s["cameras"]] + [s["at"], s["turn"]]'), was = await a.py('s = W.session.setup; import math; out = [math.dist(c["view"]["at"], s["at"]) for c in s["cameras"]] + [s["at"], s["turn"]]');
   for (let i = 0; i < 4; i++) assert.ok(Math.abs(far[i] - was[i]) < 0.01, 'the cameras are as far from it as they were');
   assert.notDeepEqual(far[4], was[4]);
@@ -164,7 +164,7 @@ test('a text goes round: the reader gets the words as they were handed over, and
   await a.py('review_window.open_window()'); await a.until(() => a.d.getElementById('path'), 'the first page');
   type(a, a.d.getElementById('path'), 'Docs/dash.md'); submit(a, a.d.getElementById('text'));
   await a.until(() => a.d.querySelector('.rk-doc'), 'the text');
-  await hand(a, 'Kim', 'Is the cost right?', 'Alex');
+  await hand(a, 'Kim', 'Is the cost right?', 'Ada');
   const open = async (round) => {
     await b.py('from review_kit_core import team; team.get_latest(); team.SHELF.all(); review_window.open_window()');
     (await b.until(() => row(b, 'todo', new RegExp(round > 1 ? 'round ' + round : 'Dash|dash')), 'it waits for Kim', 15000)).click();
@@ -194,13 +194,13 @@ test('a shot from the game goes with its pictures, two people answer at once, an
   await a.until(async () => (await a.py('c = W.session.catcher; out = bool(c and c.watch.on is not None)')), 'waiting for a shot');
   await a.py('unreal.fire(unreal.WORLDS[1], unreal.TRAIL, (100, 0, 150), life=0.1)');
   await a.until(() => /Shots from the game/.test(a.bar), 'the review of the shot', 20000);
-  assert.match(await hand(a, 'Kim, Sam', 'From the client', 'Alex'), /the pictures of the shots/);
+  assert.match(await hand(a, 'Kim, Sam', 'From the client', 'Ada'), /the pictures of the shots/);
   const readers = [];
   for (const who of ['Kim', 'Sam']) {
     const e = await editor('team-game-' + who); readers.push(e);
     await name(e, who); await e.py(`S["depot"] = ${JSON.stringify(depot)}; team.get_latest(); review_window.open_window()`);
     (await e.until(() => row(e, 'todo', /NS_Trail/), 'it waits for ' + who)).click();
-    await e.until(() => pill(e) === 'From Alex' && /Shots from the game/.test(e.bar), 'the shot');
+    await e.until(() => pill(e) === 'From Ada' && /Shots from the game/.test(e.bar), 'the shot');
     const cam = e.w.ReviewKit.config && e.d.querySelector('.rk-stage .ue-cam').dataset.cam;
     await e.until(() => [...e.d.querySelectorAll('.rk-stage .ue-cam')].some((c) => e.shows(c.dataset.cam)), 'its pictures, without the effect in the project ' + cam);
   }
@@ -217,21 +217,21 @@ test('a shot from the game goes with its pictures, two people answer at once, an
   assert.equal(files.length, 1); assert.match(files[0].textContent, /Lee.*1 note/); files[0].click();
   await a.until(() => pill(a) === 'Lee asks for changes' && a.w.ReviewKit.others().some((o) => o.name === 'Lee'), 'what Lee said');
   a.click('[data-ue="hand"]'); await a.until(() => a.d.querySelector('.ue-closeit'), 'the form'); a.click('.ue-closeit');
-  await a.until(() => pill(a) === 'Closed by Alex', 'that it is over');
+  await a.until(() => pill(a) === 'Closed by Ada', 'that it is over');
   await a.end(); for (const e of readers) await e.end();
 });
 
 test('files that are half there, made by hand or by a later version do no harm', { skip, timeout: 60000 }, async () => {
   const a = await editor('team-odd'), at = join(a.project, 'ReviewKit/team/ns-x-20261230-aaaaaa'); mkdirSync(at, { recursive: true });
   const put = (n, x) => writeFileSync(join(at, n), typeof x === 'string' ? x : JSON.stringify(x));
-  put('20261230T100000000Z-alex-handed.json', '{"v": 1, "kind": "han');
-  put('20261230T100000001Z-alex-handed.json', { v: 2, who: 'Alex', to: ['Kim'] });
+  put('20261230T100000000Z-ada-handed.json', '{"v": 1, "kind": "han');
+  put('20261230T100000001Z-ada-handed.json', { v: 2, who: 'Ada', to: ['Kim'] });
   put('20261230T100000002Z-kim-answer.json', { v: 1, who: 'Kim', round: 1, verdict: 'maybe' });
   put('notes.txt', 'not ours'); mkdirSync(join(a.project, 'ReviewKit/team/.hidden'));
   await a.py('review_window.open_window()'); await a.until(() => a.d.getElementById('todo'), 'the first page');
   assert.deepEqual(await a.py('out = list(team.SHELF.all())'), []);
   await a.py('W.session.last = None'); await a.until(() => !a.d.getElementById('later').hidden, 'that somebody has a later version');
-  put('20261230T100000000Z-alex-handed.json', { v: 1, who: '<b>Alex</b>', to: ['Kim', 7], round: 'x', name: '<img src=x onerror=alert(1)>', source: 'virus', note: 5 });
+  put('20261230T100000000Z-ada-handed.json', { v: 1, who: '<b>Ada</b>', to: ['Kim', 7], round: 'x', name: '<img src=x onerror=alert(1)>', source: 'virus', note: 5 });
   await name(a, 'Kim'); await a.py('W.session.last = None');
   const it = await a.until(() => row(a, 'handed', /img src/) || row(a, 'todo', /img src/), 'it, once it is whole');
   assert.equal(a.d.querySelector('#team img'), null);

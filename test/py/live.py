@@ -9,7 +9,7 @@ import time
 sys.path.insert(0, sys.argv[1])
 from review_kit_core import live, setup as S  # noqa: E402
 
-host = live.Host("Alex", page=b"<html>the door</html>")
+host = live.Host("Ada", page=b"<html>the door</html>")
 places, port, key = live.read_code(host.code)
 
 
@@ -23,10 +23,10 @@ def run(turns, *guests):
     return out
 
 
-kim, twin = live.Guest(" Kim\n", host.code), live.Guest("alex", host.code)
+kim, twin = live.Guest(" Kim\n", host.code), live.Guest("ada", host.code)
 seen = run(150, kim, twin)
 assert ("host", "in", 1, "Kim") in seen or ("host", "in", 2, "Kim") in seen, seen
-assert ("Kim", "in", "Alex") in seen
+assert ("Kim", "in", "Ada") in seen
 assert twin.over and "already in this review" in twin.why
 id_ = next(iter(host.names))
 

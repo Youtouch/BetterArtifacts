@@ -77,15 +77,15 @@ test('asking about work that nobody has yet: the colleague sees its pictures, an
   assert.match(form.textContent, /NS_Trail has changes that nobody saved\. Send pictures along, or save first/);
   assert.match(form.textContent, /Send 8 pictures along, so they see yours, also where they don't have it yet/);
   const f = form.elements; assert.ok(f.along.checked); f.along.click(); assert.ok(form.querySelector('.ue-main').disabled); f.along.click(); assert.ok(!form.querySelector('.ue-main').disabled);
-  type(a, f.to, 'Kim, Sam'); type(a, f.note, 'Too bright?'); type(a, f.me, 'Alex');
+  type(a, f.to, 'Kim, Sam'); type(a, f.note, 'Too bright?'); type(a, f.me, 'Ada');
   await again(a, () => submit(a, form), 'the review after it was handed over');
   await a.until(() => pill(a) === 'Waiting for Kim and Sam', 'where it stands');
   assert.deepEqual(labels(a), ['Today', 'Round 1']);
   // the lead has nothing of it in the project
   await b.py('team.get_latest(); review_window.open_window()');
   (await b.until(() => row(b, 'todo', /NS_Trail/), 'it in the list')).click();
-  await b.until(() => pill(b) === 'From Alex', 'the review');
-  await b.until(() => said(b, /These are the pictures that Alex sent along: NS_Trail isn't in your project\./), 'whose pictures');
+  await b.until(() => pill(b) === 'From Ada', 'the review');
+  await b.until(() => said(b, /These are the pictures that Ada sent along: NS_Trail isn't in your project\./), 'whose pictures');
   assert.deepEqual(labels(b), ['Round 1']);
   await stopAt(b, 3); b.click('[data-screenpick="side"]');
   assert.equal((await b.until(() => b.shows('side'), 'the picture')).effects[0].frame, 3);
@@ -147,7 +147,7 @@ S["selected_assets"] = [NEW, OLD]`, 'MI_New and MI_Old');
   e.w.ReviewKit.show('mi-old'); await e.until(() => rough(e) === 0.6, 'the one of now');
   e.w.ReviewKit.show('kept-1'); await e.until(() => rough(e) === 0.2, 'the one of then');
   // someone without Unreal
-  e.click('[data-ue="live"]'); const form = e.d.querySelector('.ue-sheet form'); type(e, form.elements.me, 'Alex'); submit(e, form);
+  e.click('[data-ue="live"]'); const form = e.d.querySelector('.ue-sheet form'); type(e, form.elements.me, 'Ada'); submit(e, form);
   await e.until(() => e.d.querySelectorAll('.ue-sheet textarea').length === 2, 'a link'); const g = new Browser();
   let there = false; g.open(e.d.querySelectorAll('.ue-sheet textarea')[1].value.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
   await e.until(() => there, 'the door'); g.join('Kim');

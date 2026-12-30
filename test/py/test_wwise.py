@@ -34,7 +34,7 @@ class WwiseReview(unittest.TestCase):
     def setUp(self):
         self.client = Fake()
         self.binding = w.selection(self.client, 10000)
-        self.row = dict(review="test", round=1, option="a", ref="a#2", reviewer="Alex",
+        self.row = dict(review="test", round=1, option="a", ref="a#2", reviewer="Ada",
                         note="Too quiet", seconds=1.25)
 
     def test_project_and_clock(self):

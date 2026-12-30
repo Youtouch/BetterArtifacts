@@ -110,13 +110,13 @@ test('the whole window on an engine that is not Unreal: step, try values, apply,
   e.click('[data-ue="menu"]'); e.click('[data-ue="hand"]');
   const form = await e.until(() => e.d.querySelector('.ue-sheet form'), 'the form');
   assert.doesNotMatch(words(e), /Unreal/);
-  form.elements.to.value = 'Kim'; form.elements.me.value = 'Alex';
+  form.elements.to.value = 'Kim'; form.elements.me.value = 'Ada';
   form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
   await e.until(() => e.said.some((m) => /Handed over to Kim/.test(m.text)), 'that it is handed over', 15000);
   await e.py('from review_kit_core.together import LIVE; LIVE.called("Kim"); W.go(W.home())');
   const row = await e.until(() => [...e.d.querySelectorAll('#todo button')].find((b) => /trail/.test(b.textContent)), 'what waits for Kim', 15000);
   row.click();
-  await e.until(() => e.d.querySelector('.ue-team')?.textContent === 'From Alex', "Kim's page");
+  await e.until(() => e.d.querySelector('.ue-team')?.textContent === 'From Ada', "Kim's page");
   const views = await e.py('out = [c["view"] for c in W.session.setup["cameras"]]');
   assert.deepEqual(Object.keys(views[0]).sort(), ['at', 'turn', 'wide'], 'a camera without perspective stays one');
   assert.deepEqual(e.pageErrors, []);

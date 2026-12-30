@@ -47,7 +47,7 @@
   const versions = []; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
     say({ is: 'home', selected: selected && !playing ? { name: 'NS_BulletTrail', source: 'effect' } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting,
-      heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews });
+      heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews, joining: !!room && !room.host && !room.hosting });
   }
   function kept(source, more) { reviews = reviews.filter((r) => r.source !== source); reviews.unshift({ id: source, name: 'NS_BulletTrail', source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
   function look() {
@@ -83,14 +83,48 @@
     }
     const diff = Object.keys(t).filter((k) => versions[0] && String(t[k]) !== String(versions[0].tokens[k])).slice(0, 2).map((k) => `${k[0].toUpperCase() + k.slice(1).replace('-', ' ')} ${t[k]}`).join(', ');
     versions.push({ id, label: w.label || diff || 'Shot ' + (versions.length + 1), summary: 'Caught in the game, 2 players.', tokens: t, pictures });
-    kept('game', { versions: versions.length }); await idle(); look(); openGame();
+    kept('game', { versions: versions.length }); await idle(); look(); openGame(); if (room?.hosting) for (const id of room.mates.keys()) give(id);
   }
+  const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
+  const dress = (html, info) => html.replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
+  const openEffect = () => show('effect', dress(P.effect, about()));
   function openGame() {
-    const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: versions[versions.length - 1].id };
-    const html = P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; })
-      .replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
-    show('game', html);
+    const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
+    const html = P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
+    show('game', dress(html, info));
   }
+
+  /* ---------- two people: in Unreal two editors connect over the network, here two windows of one browser ---------- */
+  let room = null; // { ch, code, name, hosting, mates: Map(id -> name), up: Set, host, me }
+  const post = (m) => room?.ch.postMessage({ ...m, from: room.me });
+  const people = () => say({ is: 'people', names: room ? (room.hosting ? [...room.mates.values()] : room.host ? [room.host] : []) : [], open: !!room?.hosting });
+  function enter(code, name, hosting) {
+    leave();
+    room = { ch: new BroadcastChannel('rk-try-' + code), code, name, hosting, mates: new Map(), up: new Set(), host: '', me: Math.random().toString(36).slice(2, 9) };
+    room.ch.onmessage = (e) => { const m = e.data; if (!room || (m.to && m.to !== room.me)) return; const f = (hosting ? HOST : GUEST)[m.k]; if (f && (hosting || !room.boss || m.from === room.boss)) f(m); };
+  }
+  function leave() { if (!room) return; post({ k: 'bye' }); room.ch.close(); room = null; }
+  const give = (to) => post({ to, k: 'review', name: room.name, at, versions: at === 'game' ? versions : [] });
+  const ids = new Map(); // a guest's letters -> the number the page knows them by
+  const HOST = {
+    knock(m) {
+      if (m.name.toLowerCase() === room.name.toLowerCase() || [...room.mates.values()].some((n) => n.toLowerCase() === m.name.toLowerCase())) return post({ to: m.from, k: 'no', why: `${m.name} is already in this review. Join with another name, like ${m.name} 2.` });
+      room.mates.set(m.from, m.name); ids.set(m.from, ids.size + 1); give(m.from); people();
+    },
+    fresh(m) { if (room.mates.has(m.from) && at !== 'home') { room.up.add(m.from); say({ is: 'live', do: 'join', id: ids.get(m.from), hosting: true }); } },
+    page(m) { if (room.up.has(m.from)) say({ is: 'live', do: 'got', id: ids.get(m.from), s: m.s }); },
+    sent(m) { say2(`${m.name} sent feedback. In Unreal it's in the project's ReviewKit folder.`); },
+    bye(m) { if (room.mates.delete(m.from)) { room.up.delete(m.from); say({ is: 'live', do: 'gone', id: ids.get(m.from) }); people(); } },
+  };
+  const GUEST = {
+    no(m) { leave(); say2(m.why); homeState(); },
+    review(m) { room.boss = m.from; room.host = m.name; versions.splice(0, versions.length, ...m.versions); if (m.at === 'game') openGame(); else openEffect(); },
+    again() { greet(); },
+    page(m) { say({ is: 'live', do: 'got', id: 0, s: m.s }); },
+    bye(m) { const n = room.host; if (!n) return; room.ch.close(); room = null; say({ is: 'live', do: 'gone', id: 0 }); people(); say2(`${n} ended the live review. Your notes are kept.`); },
+  };
+  function greet() { say({ is: 'live', do: 'join', id: 0, hosting: false }); post({ k: 'fresh' }); }
+  addEventListener('pagehide', leave);
 
   /* ---------- what the window asks, as review_window/session.py and home.py answer it ---------- */
   const shot = async (x) => { const cv = await see(VIEW[x.camera], x.values, x.frame); say({ is: 'shot', option: x.option, vals: x.vals, camera: x.camera, frame: x.frame, src: cv.toDataURL('image/webp', 0.9) }); return cv; };
@@ -105,22 +139,39 @@
   const ask = (title, text) => new Promise((done) => { const d = $('ask'); d.querySelector('h2').textContent = title; d.querySelector('p').textContent = text; d.returnValue = 'no'; d.onclose = () => done(d.returnValue === 'yes'); d.showModal(); });
   const on = {
     'home:hello': () => homeState(),
-    'home:selected': () => { kept('effect'); show('effect', P.effect); },
-    'home:open': (m) => (m.id === 'game' ? openGame() : show('effect', P.effect)),
+    'home:selected': () => { kept('effect'); openEffect(); },
+    'home:open': (m) => (m.id === 'game' ? openGame() : openEffect()),
     'home:catch': () => { waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },
     'home:check': () => say2('In Unreal this tries everything the window needs, for about a minute, and writes a short report.'),
     'home:stop': () => { waiting = null; look(); homeState(); },
-    hello: () => say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : 'Live in the viewport'}. Nothing in your project has changed` }),
+    'home:join': (m) => {
+      const code = String(m.code || '').trim();
+      if (!/^RKU-/.test(code)) return say2("That isn't a live review code. It starts with RKU-.");
+      waiting = null; enter(code, m.name, false); post({ k: 'knock', name: m.name }); homeState(); const mine = room;
+      setTimeout(() => { if (room === mine && !room.host) { leave(); say2('Nobody answered. Here the two windows have to be in the same browser on one computer. In Unreal it works between two computers.'); homeState(); } }, 4000);
+    },
+    hello: () => {
+      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : 'Live in the viewport'}. Nothing in your project has changed` });
+      if (room?.hosting) { room.up.clear(); post({ k: 'again' }); } else if (room?.host) greet();
+      people();
+    },
+    invite: (m) => {
+      if (!room) enter('RKU-' + [...crypto.getRandomValues(new Uint8Array(24))].map((n) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'[n % 56]).join(''), m.name, true);
+      say({ is: 'invite', code: room.code, me: room.name }); people();
+      $('hint').textContent = 'To try it here, open this page in a second window of this browser and join with the code. In Unreal it works between two computers.';
+    },
+    leave: () => { leave(); people(); },
+    live: (m) => { if (room) post({ to: room.hosting ? [...ids].find(([, n]) => n === m.id)?.[0] : room.boss, k: 'page', s: m.s }); },
     restore: () => { if (doc[at]) say({ is: 'open', doc: doc[at], name: 'the editor' }); },
     keep: (m) => { doc[at] = m.doc; },
-    home: (m) => { doc[at] = m.doc; waiting = null; show('home', P.home); look(); },
+    home: (m) => { doc[at] = m.doc; waiting = null; leave(); show('home', P.home); look(); },
     at: (m) => { if (at === 'effect' && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },
     settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: 'Values come from the effect by themselves.',
       values: s.values.map((v) => ({ ...v, shown: String(v.value) })) }); },
     setup: () => say2('Unreal would save that and open the review again. This stand-in keeps its own cameras and values.'),
-    sent: (m) => { doc[at] = m.doc; const r = reviews.find((x) => x.id === at); if (r) r.sent = 1; say2(`Sent. In Unreal it's in the project's ReviewKit folder. Apply writes its values into the project.`); },
+    sent: (m) => { doc[at] = m.doc; const r = reviews.find((x) => x.id === at); if (r) r.sent = 1; if (room?.host) { post({ to: room.boss, k: 'sent', name: room.name }); return say2(`Sent to ${room.host}.`); } say2(`Sent. In Unreal it's in the project's ReviewKit folder. Apply writes its values into the project.`); },
     save: (m) => { const a = document.createElement('a'); a.href = 'data:application/octet-stream;base64,' + m.data; a.download = m.name; a.click(); },
     share: () => say2('Unreal would write one web page with every frame from every camera into the ReviewKit folder. The bullet trail example in the gallery is such a page.'),
     apply: async (m) => {
@@ -133,6 +184,6 @@
   };
   $('play').onclick = () => play(!playing); $('fire').onclick = fire;
   $('asset').onclick = () => { selected = !selected; look(); if (at === 'home') homeState(); };
-  $('review').onclick = () => { waiting = null; show('home', P.home); look(); };
+  $('review').onclick = () => { waiting = null; leave(); show('home', P.home); look(); };
   look(); idle(); show('home', P.home);
 })();

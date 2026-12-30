@@ -166,6 +166,59 @@ def clean_setup(s, changes, read):
     return out
 
 
+# ---------- the same review on another computer ----------
+
+NAME = r"[^\W_][\w\-]{0,60}"
+ASSET = r"(/[\w\-. ]+){2,20}"
+
+
+def for_others(s, view_of):
+    """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
+    keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
+    cams = [dict(keep(c, ("id", "name", "from", "actor")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn")), cameras=cams, values=s["values"],
+                shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames")) for x in s["shots"]])
+
+
+def from_other(raw):
+    """A review as another computer sent it, taken apart and put together again: only what has the right form gets in.
+    Its names become files, addresses and parts of a page here. Raises Problem."""
+    bad = Problem("The review that came is not one this window can show. Do you both have the same version of BetterArtifacts?")
+    text = lambda v, most: " ".join(str(v or "").split())[:most]
+    is_name = lambda v: isinstance(v, str) and re.fullmatch(NAME, v)
+    if not isinstance(raw, dict) or raw.get("source") not in ("effect", "sequence", "game") or not re.fullmatch(ASSET, str(raw.get("asset"))) or ".." in raw["asset"] or not is_name(raw.get("review")):
+        raise bad
+    try:
+        s = new_setup(raw["source"], raw["asset"], text(raw.get("name"), 80) or "Effect")
+        s.update(review=raw["review"], round=max(1, min(999, int(number(raw.get("round"), 1)))), seed=int(number(raw.get("seed"), 1)), at=three(raw.get("at")), turn=three(raw.get("turn")))
+        if raw.get("question"):
+            s["question"] = text(raw["question"], 400)
+        s["frames"], s["fps"] = max(1, min(600, int(number(raw.get("frames"), 60)))), max(1, min(240, int(number(raw.get("fps"), 60))))
+        p = raw.get("path")
+        s["path"] = {"speed": max(0.01, number(p.get("speed"), 400)), "distance": max(0.01, number(p.get("distance"), 40))} if isinstance(p, dict) else None
+        s["values"] = [clean_value(dict(v)) for v in raw.get("values") or []][:200]
+        for c in (raw.get("cameras") or [])[:24]:
+            if not is_name(c.get("id")) or c["id"] == "all":
+                raise bad
+            v = c.get("view") if isinstance(c.get("view"), dict) else {}
+            cam = {"id": c["id"], "name": text(c.get("name"), 24) or c["id"], "from": text(c.get("from"), 60), "on": True,
+                   "view": {"at": three(v.get("at")), "turn": three(v.get("turn")), "fov": max(1.0, min(170.0, number(v.get("fov"), 90)))}}
+            if re.fullmatch(r"/[\w\-./: ]{1,300}", str(c.get("actor") or "")):
+                cam["actor"] = c["actor"]
+            s["cameras"].append(cam)
+        for x in (raw.get("shots") or [])[:100]:
+            files = {k: n for k, n in dict(x.get("files") or {}).items() if re.fullmatch(NAME + r"-\d{3}", str(k)) and re.fullmatch(NAME + r"-\d{3}\.(jpg|png)", str(n))}
+            if not re.fullmatch(r"shot-\d{1,4}", str(x.get("id"))):
+                raise bad
+            tokens = {str(k)[:80]: t for k, t in dict(x.get("tokens") or {}).items() if is_name(k) and isinstance(t, (int, float, str, bool)) and len(str(t)) < 100}
+            s["shots"].append({"id": x["id"], "label": text(x.get("label"), 60) or x["id"], "summary": text(x.get("summary"), 200), "tokens": tokens, "files": files, "frames": max(1, min(600, int(number(x.get("frames"), 1))))})
+    except (TypeError, AttributeError, KeyError, ValueError):
+        raise bad from None
+    if not s["cameras"]:
+        raise bad
+    return s
+
+
 # ---------- the page's values ----------
 
 FLIGHT = ("flight-speed", "flight-distance")

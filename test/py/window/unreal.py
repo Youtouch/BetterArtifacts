@@ -658,6 +658,56 @@ class SystemLibrary:
     def launch_url(url):
         STATE["opened"].append(url)
 
+    @staticmethod
+    def get_platform_user_name():
+        return "sam.rivera"
+
+    @staticmethod
+    def get_system_path(o):
+        """The asset's file on disk; it is there from the moment someone asks, as saved the last time."""
+        path = os.path.join(PROJECT, "Content", *o.path.split("/")[2:]) + ".uasset"
+        if not os.path.exists(path):
+            save(o)
+        return path
+
+
+def save(asset):
+    path = os.path.join(PROJECT, "Content", *asset.path.split("/")[2:]) + ".uasset"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("%s %s" % (asset.path, sorted((k, str(v) if isinstance(v, (int, float, bool)) else str(vars(v))) for k, v in getattr(asset, "users", asset.props).items())))
+    STATE["dirty"].discard(asset.path)
+
+
+class EditorLoadingAndSavingUtils:
+    @staticmethod
+    def get_dirty_content_packages():
+        return [ASSETS[p] and Package(p) for p in STATE["dirty"]]
+
+
+class Package:
+    def __init__(self, path):
+        self.path = path
+
+    def get_path_name(self):
+        return self.path
+
+
+class AssetRegistryDependencyOptions:
+    def __init__(self, include_soft_package_references=False, include_hard_package_references=False):
+        self.hard = include_hard_package_references
+
+
+class AssetRegistryHelpers:
+    @staticmethod
+    def get_asset_registry():
+        return AssetRegistryHelpers
+
+    @staticmethod
+    def get_dependencies(name, options):
+        assert options.hard
+        return STATE.get("uses", {}).get(name)
+
 
 class GameplayStatics:
     @staticmethod

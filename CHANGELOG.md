@@ -11,6 +11,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
   the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Not tried in a real editor yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
+- Two or more people look at an effect together, each in their own Unreal: one makes a code, the others join with it, and all are on the same frame, camera and values, with
+  each other's notes and pointer. The editors connect directly on the studio's network, encrypted. A colleague with another version of the effect sees pictures from the first Unreal.
+  Try it in two windows of one browser at /unreal/.
+- `ReviewKit.host.live`, `ReviewKit.liveOver()` and `ReviewKit.me()`: a program that shows the page can carry a live review over its own connection.
 - With Unreal 5.8's Niagara Toolsets plugin on, the review window writes an effect's own values into the project. Without it, it lists them to type in.
 - Safer in a running game: clients never take a frame more than the server, the game can be stopped halfway through a shot, another level can be opened, and pictures come out as bright
   as the viewport. All of it from Epic's documentation and what others report, not from a real editor yet.
@@ -24,6 +28,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- In a live review, someone who joins while nothing moves is taken to the presenter's frame at once.
 - On a phone, a text review's bar takes a second row in place of running off the screen, so *With my edits* is in sight. The words you are on stay where they are when it appears.
 - Switching views after sending feedback preserves its sent status. Changing the feedback still marks it as edited.
 - Narrow screens fit the front page and app connections. Measuring handles an option moving out of view.

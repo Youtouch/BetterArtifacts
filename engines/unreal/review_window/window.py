@@ -12,6 +12,7 @@ from .home import Home
 from .link import Pieces, call, in_address
 from .session import file_url
 from .setup import Problem
+from .together import LIVE
 
 PLACES = ("/Temp/ReviewKit", "/Game/ReviewKit")  # /Temp is the editor's own scratch folder: never saved with the project
 ASSET = "BetterArtifactsReview"
@@ -131,6 +132,8 @@ class Window:
         """Shows the home page or a review: either has page_file(), got(), tick() and close()."""
         if self.session and self.session is not to:
             quiet(self.session.close)
+            if isinstance(to, Home) and not isinstance(self.session, Home):
+                LIVE.close()  # leaving the review is leaving the others
         self.session = to
         self.load()
 
@@ -138,6 +141,7 @@ class Window:
         self.pieces, self.address = Pieces(), 0
         self.inbox.clear()
         self.out.clear()
+        LIVE.page_gone()
         self.browser.load_url(file_url(self.session.page_file()))
 
     def close(self, tab=True):
@@ -147,6 +151,7 @@ class Window:
         for on, do in self.events:
             quiet(on.remove_callable, do)
         self.events = []
+        quiet(LIVE.close)
         if self.session:
             quiet(self.session.close)
             self.session = None
@@ -189,11 +194,12 @@ class Window:
                 continue  # only where the page is now matters
             self.session.got(m)
         self.session.tick()
+        LIVE.tick(self.session)
         if self.session.home:
             return self.go(Home(self.say))
         if self.session.reload:
             self.session.reload = False
-            return self.go(getattr(self.session, "next", None) or self.session)
+            return self.go(self.session.next or self.session)
         while self.out:
             self.browser.execute_javascript(call(self.out.popleft()))
 

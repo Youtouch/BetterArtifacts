@@ -70,6 +70,14 @@ browser. jsDelivr sees that someone fetched the reader, as any site would.
   block direct connections; only a TURN relay (named in the page's `ice`) gets through those, and it carries the
   traffic, still encrypted. It is off in blind reviews and hidden with `"live": false`. Notes from the others are
   shown as text, like an opened file, and only the presenter you choose to follow moves your view.
+- **Live review inside Unreal** (Review together, in the review window) connects the editors themselves, over TCP. The first one listens on one port from
+  41780 to 41799 from the moment someone makes a code until they leave, and at no other time. The code holds that computer's network
+  addresses and a random key for this one review: send it only to the people you mean to review with. Everything is encrypted
+  and signed with keys made from it, using SHAKE-256 and BLAKE2 from Python's own library, because Unreal's Python has no ready way to do this
+  with a shared code. Nobody has audited it. Someone who has the code and recorded the traffic could read it later. What goes across is the feedback, pointers and view as above, the
+  review's setup (names of the effect, its values and cameras, and where they stand), pictures of the effect and of caught shots, and a checksum of the effect's files. The files
+  themselves never do. What arrives is taken apart and checked, and can't write into the other project; only the feedback a guest
+  sends is saved there, in `ReviewKit`.
 - **Opening a file** (a colleague's feedback, an agent reply) loads values, notes and marks. Everything in it is checked
   before it is used, the same as what arrives in a live review: text is shown as text, numbers and colors have to be
   numbers and colors, pictures and sounds have to be inside the file, and a value that is a web address is dropped, so

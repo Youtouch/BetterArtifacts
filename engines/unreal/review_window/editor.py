@@ -454,6 +454,40 @@ class Stage:
         self.source = None
 
 
+# ---------- is it the same effect on two computers? ----------
+
+_seen = {}  # file -> (its time and size, its letters)
+
+
+def fingerprint(asset_path):
+    """A few letters that are the same on two computers when the effect and all it uses are the same files, in the same level.
+    None when something of it is not saved yet or can't be read."""
+    import hashlib
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    level = subsystem("UnrealEditorSubsystem").get_editor_world().get_path_name().split(".")[0]
+    first = asset_path.split(".")[0]
+    unsaved = {str(p.get_path_name()) for p in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
+    options, todo, all_ = unreal.AssetRegistryDependencyOptions(include_hard_package_references=True), [first], {first}
+    while todo and len(all_) < 1500:
+        for name in registry.get_dependencies(todo.pop(), options) or []:
+            name = str(name)
+            if not name.startswith(("/Engine/", "/Script/", "/Niagara/", "/Temp/")) and name != level and name not in all_:
+                all_.add(name)
+                todo.append(name)
+    out = hashlib.blake2b(level.encode("utf-8"), digest_size=12)  # its name has to do: a level is open and changes all the time
+    for name in sorted(all_):
+        if name in unsaved:
+            return None
+        file = unreal.SystemLibrary.get_system_path(unreal.EditorAssetLibrary.load_asset(name))
+        about = os.stat(file)
+        mark = (about.st_mtime_ns, about.st_size)
+        if _seen.get(file, (None,))[0] != mark:
+            with open(file, "rb") as f:
+                _seen[file] = (mark, hashlib.blake2b(f.read(65536) + b"%d" % about.st_size, digest_size=12).digest())  # Unreal writes a new mark near the start with every save
+        out.update(name.encode("utf-8") + _seen[file][1])
+    return out.hexdigest()
+
+
 # ---------- what is selected ----------
 
 def _asset_path(obj):

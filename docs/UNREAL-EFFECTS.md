@@ -44,6 +44,24 @@ To see another version, change a value and press **Shoot this version**. Your ne
 **Network delay** runs on the real clock, which goes on while the pictures are taken. A delay that players notice can look
 shorter in a caught shot.
 
+## Look at it together, each in your own Unreal
+
+1. Press **Review together** over the review, then **Make a code**, and send the code to your colleague in any chat.
+2. They open **Review** in their Unreal, paste it under **Join a colleague's review**, and press **Join**.
+
+You are both on the same frame, camera and values, and see each other's notes, drawings and pointer as they happen. Who made
+the code presents: the others follow, look around on their own when they untick **Follow**, or press **Present instead**. The
+code works for up to eight people until you leave the review.
+
+- **Same effect on both computers:** it plays in your colleague's own viewport too.
+- **Another version, or not saved yet:** your colleague sees pictures from your Unreal, so you never talk about two different effects. When their copy becomes the same, it moves to their viewport by itself.
+- **A shot from the game:** its pictures are copied over, and so is each new shot.
+- **Send** on your colleague's side also puts their feedback into your project. **Apply** stays with you.
+
+Your two editors connect directly, over the studio's network or its VPN, with no server and no account. Nothing listens
+before you make a code. Windows may ask once whether Unreal may be reached: allow it for private networks. An editor in the
+background answers slowly, because Unreal slows itself down there.
+
 ## Take it from there
 
 - **Apply** lists what changes, checks the files out, and is one undo step. Nothing is saved until you save. If someone else has a file checked out, it stops and says who.
@@ -61,7 +79,7 @@ it, Apply lists them for you to type in. Values that live in other assets need n
 Nothing until Apply. The effect and cameras under review are temporary. A value tried in another asset is set without marking
 the asset changed, and put back when the review closes. The running game gets its own clock settings back after a shot,
 and you can stop it at any moment, also halfway through one.
-Reviews are kept in `Saved/ReviewKit`, and nothing is sent anywhere.
+Reviews are kept in `Saved/ReviewKit`. Nothing leaves your computer, unless you make a code and someone joins with it.
 
 ## If something doesn't work
 
@@ -73,6 +91,7 @@ Reviews are kept in `Saved/ReviewKit`, and nothing is sent anywhere.
 | The review closed when you opened another level | An effect is reviewed in the level it stands in. Open the review again from the list |
 | Only one player's screen in a caught shot | Turn on **Run Under One Process** in Unreal's Play settings: games in other processes can't be held. The window says so when you press Catch |
 | The effect has no values | Give it User Parameters, or add a value of another asset under Set up |
+| "Nobody answered" when joining | Be on the same network or VPN, keep the review open on the first computer, and let its firewall allow Unreal Editor on TCP ports 41780 to 41799 |
 | Anything else | Press **Check this Unreal** at the bottom of the window's first page. The Output Log also has lines that start with `Review` |
 
 In Python: `import review_window; review_window.open_window()`, `open_review()` for the selected effect, `catch_shot()` for the

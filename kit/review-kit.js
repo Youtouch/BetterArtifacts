@@ -14,7 +14,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.35.1';
+const VERSION = '0.36.0';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -30,7 +30,14 @@ const RK = (window.ReviewKit = {
   // { name, save(name, data, type), sent(doc), changed() }, all optional: files to save, the feedback on Send, and each change.
   // versions() lists what is on the page, show(id) brings one in front and reset(id) takes back the changes to it.
   // feedback() is what Send would send now, and open(doc) takes a feedback or reply file the program read itself.
+  // Two more, for a program that connects people itself: host.store keeps this page's drafts apart from another page of the
+  // same review, and host.live = { open(), leave() } takes the place of the browser's own connection in a live review.
+  // open() is asked for when someone wants to invite, leave() when they leave; liveOver() is the connection itself.
   host: null,
+  /** A person at the other end of the program's connection: send(text) gets each message for them, and what they send goes in
+      with got(text). gone(true) says nothing on the page: the connection is being made anew. */
+  liveOver: (send, hosting) => liveOver(send, hosting),
+  me(name) { if (name !== undefined && String(name).trim() && !sameName(name, reviewerName())) { setReviewer(name); renderPanel(); } return reviewerName(); }, // the reviewer's name
   feedback: () => { flushNote(); const doc = feedback('draft'); return { ...forAgent(doc), state: doc.state }; },
   versions: () => S.opts.map((o) => ({ id: o.id, label: o.label, summary: o.summary || '', tokens: { ...o.tokens }, base: { ...(o.base || o.tokens) }, mine: !!o.mine, picked: S.pick === o.id })),
   open(doc, name = 'feedback.json') { const said = openDoc(doc, name); renderAll(); if (said) toast(said, 7000); return said; },
@@ -3384,7 +3391,7 @@ function boot() {
   try { cfg = loadConfig(); } catch (e) { return fatal(e.message); }
   archived = parse(document.getElementById('rk-record')?.textContent || '');
   W = cfg.stage.width; H = cfg.stage.height;
-  KEY = `rk:${cfg.review}:r${cfg.round}`;
+  KEY = `rk:${RK.host?.store || cfg.review}:r${cfg.round}`;
   S.opts = cfg.options.map((o) => ({
     id: String(o.id), label: o.label || String(o.id), summary: o.summary || '', template: o.template || String(o.id),
     media: o.media || null, base: fullTokens(o.tokens), tokens: fullTokens(o.tokens), layout: {}, from: null, mine: false,
@@ -11797,7 +11804,7 @@ function sessionAnswer() {
 const LIVE_STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
 const LIVE_COLORS = ['#ff7a45', '#36cfc9', '#b37feb', '#ffc53d', '#73d13d', '#ff85c0'];
 const LV = { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, follow: true, step: 'idle', code: '', err: '', busy: '', ptrs: Object.create(null), ptrAt: 0, ptrOn: false, last: '', sentAt: 0, fbTimer: 0, tick: 0, panelLater: false, docs: Object.create(null), ptKey: '' };
-const liveOk = () => cfg.live !== false && !cfg.blind && typeof RTCPeerConnection === 'function';
+const liveOk = () => cfg.live !== false && !cfg.blind && (!!RK.host?.live || typeof RTCPeerConnection === 'function');
 const liveOwnIce = () => Array.isArray(cfg.live?.ice) && cfg.live.ice.length ? cfg.live.ice : null;
 const liveStun = () => tryLS(() => localStorage.getItem('rk:live:stun')) !== '0';
 const liveIce = () => liveOwnIce() || (liveStun() ? LIVE_STUN : []);
@@ -11885,14 +11892,23 @@ async function liveJoin(code) {
 const liveSameName = (n) => `${n} is already in this live review. Put another name in this window (say, ${n} 2) so your notes stay apart, then try again.`;
 function liveWire(pc, ch) {
   const peer = { pc, ch, name: '' };
-  ch.addEventListener('open', () => {
-    LV.peers.push(peer);
-    liveSend(peer, { t: 'hi', name: liveMe(), review: cfg.review, round: +cfg.round, kit: VERSION, presenter: LV.presenter });
-    liveSend(peer, { t: 'fb', doc: liveDoc() });
-  });
+  ch.addEventListener('open', () => liveHi(peer));
   ch.addEventListener('message', (e) => liveGot(peer, e.data));
   ch.addEventListener('close', () => liveGone(peer));
   pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') liveGone(peer); });
+}
+function liveHi(peer) {
+  LV.peers.push(peer);
+  liveSend(peer, { t: 'hi', name: liveMe(), review: cfg.review, round: +cfg.round, kit: VERSION, presenter: LV.presenter });
+  liveSend(peer, { t: 'fb', doc: liveDoc() });
+}
+// The same, over a connection that the program around the page made (RK.host.live). Who started it presents: the others came
+// to look at what is on that person's screen, and anyone can take over.
+function liveOver(send, hosting) {
+  const peer = { name: '', pc: { close() {} }, ch: { readyState: 'open', send, close() { this.readyState = 'closed'; } } };
+  if (!LV.peers.length) { LV.host = !!hosting; if (hosting && !LV.presenter) LV.presenter = liveMe(); }
+  liveHi(peer);
+  return { got: (text) => liveGot(peer, text), gone(quiet) { peer.ch.readyState = 'closed'; liveGone(peer, quiet); } };
 }
 // A browser drops a message over 256 KB (a page full of drawing), so a long one goes in pieces.
 function liveSend(peer, m) {
@@ -11933,6 +11949,7 @@ function liveMessage(peer, m) {
       return;
     }
     peer.name = nm;
+    LV.last = ''; // whoever presents says again where they are, also when nothing moves
     if (!LV.host) { LV.hostName = peer.name; LV.presenter = cleanText(m.presenter, 40) || null; }
     if (LV.host) liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) });
     if (!was) toast(`${peer.name} joined the live review`);
@@ -11953,7 +11970,7 @@ function liveMessage(peer, m) {
     if (m.on) LV.presenter = from; else if (LV.presenter === from) LV.presenter = null;
     toast(m.on ? `${from} is presenting${LV.follow ? ': you follow their option, view, playhead and values' : ''}` : `${from} stopped presenting`);
     liveRender(); liveGuests(); liveShowPresenter();
-  } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => cleanText(n, 40)).filter(Boolean).slice(0, 30); liveRender(); }
+  } else if (m.t === 'peers' && !LV.host && Array.isArray(m.names)) { LV.names = m.names.map((n) => cleanText(n, 40)).filter(Boolean).slice(0, 30); LV.last = ''; liveRender(); }
   else if (m.t === 'bye' && !LV.host && from !== LV.hostName) liveLeft(from); // the host leaving ends it all, below
 }
 function liveFb(name, doc) {
@@ -12012,34 +12029,35 @@ function livePanel() {
   LV.panelLater = false;
   renderPanel();
 }
-function liveLeft(name) {
+function liveLeft(name, quiet) {
   const r = others.find((x) => x.name === name);
   if (r) r.live = false;
   LV.ptrs[name]?.remove(); delete LV.ptrs[name];
   if (LV.presenter === name) LV.presenter = null;
   LV.names = LV.names.filter((n) => n !== name);
   delete LV.docs[name];
-  toast(`${name} left the live review`);
+  if (!quiet) toast(`${name} left the live review`);
   liveRender(); livePanel(); liveGuests(); liveShowPresenter();
 }
-function liveGone(peer) {
+function liveGone(peer, quiet) {
   const i = LV.peers.indexOf(peer);
   if (i < 0) return;
   LV.peers.splice(i, 1);
   try { peer.pc.close(); } catch {}
   if (!peer.name) return;
-  if (LV.host) { liveCast({ t: 'bye', from: peer.name }); liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) }); liveLeft(peer.name); }
+  if (LV.host) { liveCast({ t: 'bye', from: peer.name }); liveCast({ t: 'peers', names: [liveMe(), ...LV.peers.map((p) => p.name)].filter(Boolean) }); liveLeft(peer.name, quiet); }
   else { // the host was the hub, so everyone else went with it
     if (LV.taken) { LV.taken = false; return; }
     for (const n of [peer.name, ...LV.names]) { const r = others.find((x) => x.name === n); if (r) r.live = false; LV.ptrs[n]?.remove(); delete LV.ptrs[n]; }
     LV.names = []; LV.presenter = null; LV.step = 'idle';
     LV.docs = Object.create(null);
-    toast(`The live review ended: ${peer.name} left. Your feedback is all still here.`, 5000);
+    if (!quiet) toast(`The live review ended: ${peer.name} left. Your feedback is all still here.`, 5000);
     liveRender(); livePanel(); liveGuests(); liveShowPresenter();
   }
 }
 function liveLeave() {
   liveCast({ t: 'bye' });
+  RK.host?.live?.leave?.();
   for (const p of [...LV.peers]) { try { p.pc.close(); } catch {} }
   for (const pc of Object.values(LV.pending)) try { pc.close(); } catch {}
   try { LV.pc?.close(); } catch {}
@@ -12182,6 +12200,7 @@ function liveRender() {
   }
   for (const c of $$('.rk-lcount', els.root)) c.textContent = liveOn() && n ? String(n + 1) : '';
   if (els.root) tabsRoom();
+  if (els.live && !els.live.hidden && RK.host?.live && !liveOn()) els.live.hidden = true; // the program shows its own way in
   if (els.live && !els.live.hidden) {
     const keep = $('[data-livein]', els.live)?.value || '';
     keepPlace(els.live, () => { els.live.innerHTML = liveBox(); });
@@ -12190,6 +12209,7 @@ function liveRender() {
 }
 function liveToggle(open = els.live.hidden) {
   const had = els.live.contains(document.activeElement);
+  if (open && RK.host?.live && !liveOn()) return RK.host.live.open();
   els.live.hidden = !open;
   if (!open) return leave(els.live, had);
   enter(els.live);
@@ -12210,7 +12230,7 @@ async function liveDo(act) {
   }
   if (act === 'join') { if (needName()) return; LV.step = 'join'; LV.err = ''; return liveRender(); }
   if (act === 'back') { LV.step = liveOn() ? 'on' : 'idle'; LV.err = ''; if (!liveOn()) { for (const pc of Object.values(LV.pending)) try { pc.close(); } catch {} LV.pending = {}; } return liveRender(); }
-  if (act === 'invite') { if (needName()) return; return run('Making your invite (a few seconds)…', async () => { LV.code = await liveInvite(); LV.step = 'invite'; }); }
+  if (act === 'invite') { if (RK.host?.live) { liveToggle(false); return RK.host.live.open(); } if (needName()) return; return run('Making your invite (a few seconds)…', async () => { LV.code = await liveInvite(); LV.step = 'invite'; }); }
   if (act === 'accept') { const v = $('[data-livein]', els.live)?.value; return run('Connecting…', async () => { await liveAccept(v); LV.busy = 'Connecting…'; }); }
   if (act === 'answer') { if (needName()) return; const v = $('[data-livein]', els.live)?.value; return run('Making your answer (a few seconds)…', async () => { LV.code = await liveJoin(v); LV.step = 'answer'; }); }
   if (act === 'present') return livePresent(true);

@@ -66,7 +66,7 @@ progress{width:100%}
 <ul id="pages"></ul></section>
 <h2>Your reviews</h2>
 <ul id="list"></ul>
-<p class="foot"><button id="check" class="quiet" title="Tries everything this window needs, for about a minute, and writes a short report">Check this Unreal</button></p>
+<p class="foot"><button id="check" class="quiet" title="Tries everything this window needs, for about a minute, and writes a short report">Check this RK-ENGINE</button></p>
 </main>
 <script>
 /*RK-LINK*/
@@ -111,7 +111,7 @@ progress{width:100%}
       b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id }); li.append(b); return li;
     });
     team(m.team || [], m.sync, m.me);
-    $('join').hidden = (m.off || []).indexOf('live') >= 0; $('later').hidden = !m.later; $('later').textContent = 'Somebody has a later version of BetterArtifacts, and some of what they did can\'t be shown here. Get the project\'s latest and restart Unreal.'; $('wrong').hidden = !m.wrong; $('wrong').textContent = m.wrong || '';
+    $('join').hidden = (m.off || []).indexOf('live') >= 0; $('later').hidden = !m.later; $('later').textContent = 'Somebody has a later version of BetterArtifacts, and some of what they did can\'t be shown here. Get the project\'s latest and restart RK-ENGINE.'; $('wrong').hidden = !m.wrong; $('wrong').textContent = m.wrong || '';
     if (!rows.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'None yet. They are kept here, on this computer.'; rows.push(p); }
     $('list').replaceChildren(...rows);
     $('made').hidden = !(m.pages || []).length;
@@ -145,7 +145,7 @@ progress{width:100%}
     $('who').textContent = me ? 'You are ' + me + ' here.' : '';
     $('latest').hidden = !sync; $('latest').textContent = 'Get the latest reviews from ' + sync;
   }
-  // the texts of the project, by what is typed so far: a list of the browser's own doesn't open inside Unreal
+  // the texts of the project, by what is typed so far: a list of the browser's own doesn't open inside every editor
   let texts = null;
   function choices() {
     const typed = $('path').value.trim().toLowerCase(), fit = (texts || []).filter((t) => t.toLowerCase().includes(typed) && t !== $('path').value);
@@ -165,7 +165,7 @@ progress{width:100%}
   $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');
   L.on({ home: show, texts(m) { texts = m.texts; choices(); }, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });
   show({ reviews: [], heard: [], game: '', selected: null, waiting: false });
-  L.start({ page: 'home' }, () => say('Unreal is not answering. Close this tab and press Review again.'));
+  L.start({ page: 'home' }, () => say('RK-ENGINE is not answering. Close this tab and press Review again.'));
 })();
 </script>
 </body>

@@ -5,16 +5,13 @@ import os
 import shutil
 import time
 
-import unreal
-
 from . import pages
-from review_kit_core import setup as S
+from . import setup as S
 from . import studio
-from .check import Check
-from .editor import chosen, name_of, quiet, selection
-from .game import APART, Catch, Watch, apart, describe, path_of, worlds
-from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
-from .team import SHELF, get_latest, open_item, provider, rows, save_overview, SYNCS
+from .engine import ENGINE as E
+from .files import folder, quiet, read_json, results_folder, write
+from .session import LIVE_SIZE, Session
+from .team import SHELF, control, get_latest, open_item, rows, save_overview
 from .together import LIVE
 
 LOOK_EVERY = 0.5
@@ -28,12 +25,11 @@ class Home:
         self.next = self.catcher = self.watch = self.check = self.finding = None
         self.agent, self.syncs = "", None
         self.paged, self.found = 0.0, None
-        self.heard, self.last, self.looked, self.running, self.wants = {}, None, 0.0, [], None
+        self.heard, self.last, self.looked, self.game, self.wants = {}, None, 0.0, {"running": [], "words": "", "warn": ""}, None
 
     def page_file(self):
         out = folder("home.html")
-        read = lambda name: open(os.path.join(S.HERE, name), encoding="utf-8").read()
-        write(out, read("home.html").replace("/*RK-LINK*/", read("link.js"), 1))
+        write(out, S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1))
         return out
 
     def close(self):
@@ -44,13 +40,13 @@ class Home:
         self.catcher = self.check = None
 
     def game_over(self):
-        """Unreal is about to end the game, for whatever reason: let go of everything in it, or Unreal can't."""
+        """The game is about to end, for whatever reason: let go of everything in it, or the engine can't."""
         caught = bool(self.catcher)
         if self.catcher:
             self.catcher.forget()
         if self.check:
             self.check.game_over()
-        self.catcher, self.watch, self.running, self.heard = None, None, [], {}
+        self.catcher, self.watch, self.heard, self.game = None, None, {}, {"running": [], "words": "", "warn": ""}
         if caught:
             self.wants = None
             self.tell("The game was stopped before a shot.")
@@ -67,8 +63,8 @@ class Home:
         except S.Problem as p:
             self.tell(str(p))
         except Exception as error:
-            unreal.log_error(f"Review: {m['is']}: {error}")
-            self.tell("Unreal could not do that: %s" % error)
+            E.log(f"{m['is']}: {error}", True)
+            self.tell("%s could not do that: %s" % (E.name, error))
 
     # ---------- what the page asks ----------
     def on_hello(self, m):
@@ -79,7 +75,8 @@ class Home:
             self.note = None
 
     def on_selected(self, m):
-        self.start(Session(*chosen(), say=self.say_to_page))
+        x = E.chosen()
+        self.start(Session(x["source"], x["asset"], x["title"], x["at"], x["turn"], x["more"], say=self.say_to_page))
 
     def on_open(self, m):
         kept = read_json(os.path.join(folder(os.path.basename(str(m.get("id")))), "setup.json"))
@@ -95,7 +92,7 @@ class Home:
             return pages.open_kept(kept, self.say_to_page)
         host = kept.get("with")
         return Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"),
-                           remote=bool(host) and kept["source"] != "game" and not unreal.EditorAssetLibrary.does_asset_exist(kept["asset"]))
+                           remote=bool(host) and kept["source"] != "game" and not E.exists(kept["asset"]))
 
     def on_team(self, m):
         """A review that somebody handed over."""
@@ -142,15 +139,15 @@ class Home:
         self.tell(why)
 
     def on_play(self, m):
-        from .editor import subsystem
-        subsystem("LevelEditorSubsystem").editor_request_begin_play()
+        E.start_game()
 
     def on_catch(self, m):
         """asset: one of the effects heard; without it, the first one that starts."""
         self.wants = {"asset": m.get("asset")}
-        if apart():
-            self.tell(APART)
-        if not worlds():
+        game = E.game()
+        if game["warn"]:
+            self.tell(game["warn"])
+        if not game["running"]:
             self.on_play(m)
 
     def on_stop(self, m):
@@ -158,28 +155,28 @@ class Home:
         self.close()
 
     def on_check(self, m):
-        """Does everything the window counts on work in this Unreal? For people who set it up, and for bug reports."""
+        """Does everything the window counts on work in this engine? For people who set it up, and for bug reports."""
         if not self.check:
             self.wants = None
-            self.check = Check(folder("check"), os.path.join(results_folder(), "unreal-check.txt"), self.agent, lambda text: self.say_to_page({"is": "say", "text": "Checking: %s" % text}))
+            self.check = E.check(folder("check"), os.path.join(results_folder(), "%s-check.txt" % S.slug(E.name)), self.agent, lambda text: self.say_to_page({"is": "say", "text": "Checking: %s" % text}))
 
     # ---------- every tick ----------
     def tick(self):
         if self.check:
             self.check.tick()
             if self.check.done:
-                bad = sum(1 for x in self.check.lines if x.startswith("NO"))
+                bad = self.check.bad
                 self.check = None
-                self.tell("%s The report is in the project's ReviewKit folder as unreal-check.txt. It names nothing of your project." % ("Everything the review window needs works here." if not bad else "%d thing%s didn't work." % (bad, "" if bad == 1 else "s")))
+                self.tell("%s The report is in the project's ReviewKit folder as %s-check.txt. It names nothing of your project." % ("Everything the review window needs works here." if not bad else "%d thing%s didn't work." % (bad, "" if bad == 1 else "s"), S.slug(E.name)))
             return
         if self.catcher:
             return self.catch_tick()
-        if self.wants and self.running:
-            self.catcher = Catch(self.running, self.wants["asset"], folder("new-shot"), 30, 60, LIVE_SIZE)
+        if self.wants and self.game["running"]:
+            self.catcher = E.catch(self.wants["asset"], folder("new-shot"), 30, 60, LIVE_SIZE)
             return
         if self.watch:
-            for _, _, asset in self.watch.new():
-                self.heard[path_of(asset)] = {"asset": path_of(asset), "name": asset.get_name(), "at": time.monotonic()}
+            for x in self.watch.new():
+                self.heard[x["asset"]] = dict(x, at=time.monotonic())
         if self.finding:
             try:
                 next(self.finding)
@@ -192,16 +189,16 @@ class Home:
             self.look()
 
     def look(self):
-        was = [w["world"].get_path_name() for w in self.running]
-        self.running = worlds()
+        was, self.game = self.game["running"], E.game()
         if self.syncs is None:
-            self.syncs = provider() in SYNCS and provider()
-        if [w["world"].get_path_name() for w in self.running] != was:
-            self.watch = Watch(self.running) if self.running else None
-            if not self.running:
+            it = control()
+            self.syncs = it.name if it and it.in_parts else False
+        if self.game["running"] != was:
+            self.watch = E.watch() if self.game["running"] else None
+            if not self.game["running"]:
                 self.heard = {}
         SHELF.look_again()
-        state = {"is": "home", "selected": self.selected(), "game": describe(self.running), "waiting": bool(self.wants),
+        state = {"is": "home", "selected": self.selected(), "game": self.game["words"], "waiting": bool(self.wants),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
                  "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "joining": bool(LIVE.visiting)}
         if state != self.last:  # only what changed goes to the page
@@ -209,15 +206,16 @@ class Home:
             self.say_to_page(state)
 
     def selected(self):
-        if self.running:
+        if self.game["running"]:
             return None
         try:
-            got = selection()
-            return {"name": name_of(got), "source": got[0], "count": len(got[5].get("sheet") or got[5].get("compare") or [0]), "sheet": bool(got[5].get("sheet"))}
+            got = E.selected()
+            more = got["more"]
+            return {"name": got["title"], "source": got["source"], "count": len(more.get("sheet") or more.get("compare") or [0]), "sheet": bool(more.get("sheet"))}
         except S.Problem:
             return None
         except Exception as error:
-            unreal.log(f"Review: selection: {error}")
+            E.log(f"selection: {error}")
             return None
 
     def pages(self):
@@ -240,7 +238,7 @@ class Home:
 
     def catch_tick(self):
         c = self.catcher
-        if not worlds():
+        if not E.game()["running"]:
             self.close()
             self.wants = None
             self.tell("The game was stopped before a shot.")
@@ -248,10 +246,10 @@ class Home:
         try:
             c.tick()
         except Exception as error:
-            unreal.log_error(f"Review: catching a shot: {error}")
+            E.log(f"catching a shot: {error}", True)
             self.close()
             self.wants = None
-            self.tell("Unreal could not catch that shot: %s" % error)
+            self.tell("%s could not catch that shot: %s" % (E.name, error))
             return
         if c.state == "picture":
             self.say_to_page({"is": "progress", "text": "Caught it. Frame %d of up to %d" % (c.frame + 1, c.frames), "part": c.frame / float(c.frames)})

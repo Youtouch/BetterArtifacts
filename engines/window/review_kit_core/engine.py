@@ -1,0 +1,298 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""What the review process needs of an engine, and nothing more: the contract. In words: docs/ENGINE-CONTRACT.md.
+
+An add-on writes an Engine and hands it over once, with use(). Everything else in this folder asks ENGINE and never the
+engine itself. What goes in and out is plain data (texts, numbers, lists and dictionaries that JSON can write, and the bytes
+of a recording), so an add-on in another language can answer over a line of JSON. conform.py asks an engine all of it and
+says what is missing.
+
+  asset   the engine's own address of something in the project, as in a review page's ~path: /Game/FX/NS_Trail in Unreal,
+          Assets/FX/Trail.prefab in Unity, res://fx/trail.tscn in Godot
+  value   one of the asset's own is called by its group and name, like User.Width or Material.Tint; any other one by its full
+          address: /Game/FX/DA_Trail.Width, Assets/FX/Trail.asset#width, res://fx/trail.tres#resource:width
+  view    { at: [x, y, z], turn: [a, b, c], fov } or { at, turn, wide } for a camera without perspective, in the engine's own
+          units and order. The process keeps it and gives it back, and never looks inside
+  camera  { id, name, from, on, view }, with actor for one that stands in the level and may move, or screen: [wide, high] for
+          a size of screen
+"""
+
+
+from . import setup
+
+
+class Stage:
+    """One review as it stands in the editor: what is under review, its cameras, and the values being tried. Nothing of it is
+    ever saved, and close() leaves the project and the level as they were."""
+
+    def __init__(self, setup):
+        self.setup = setup
+
+    # ---------- in and out ----------
+    def open(self):
+        """Puts what the review is about in the level, or makes it ready to be drawn. Raises Problem."""
+        raise NotImplementedError
+
+    def close(self):
+        """Takes away all that open() and the calls below did."""
+        raise NotImplementedError
+
+    def know(self, setup):
+        """The review changed: other cameras, values, frames or a path. What is on screen is drawn again at the next go()."""
+        self.setup = setup
+
+    def settle(self, fresh):
+        """What there is to know once it is open, for the setup: { about, frames, fps, at, compare: { id: { about } }, … }.
+        fresh: the review is new, so its length counts."""
+        return {}
+
+    def turn_to(self, version):
+        """With more than one asset in a review: the one that this version shows in sight, the others out of it."""
+
+    # ---------- a moment of it ----------
+    def go(self, frame, values, flight, version=None):
+        """To exactly this frame with these values, wherever it was before: the same call always gives the same picture.
+        flight: { speed, distance, lead } of something that flies, or an empty one."""
+        raise NotImplementedError
+
+    def cameras(self):
+        """The cameras a new review starts with: the ones in the level, or some placed around what is under review."""
+        return []
+
+    def usual(self):
+        """Only the ones that are placed for you, for where it stands now."""
+        return []
+
+    def view_of(self, camera):
+        """Where a camera is now, by its id. None when it is gone."""
+        raise NotImplementedError
+
+    def look(self, camera, again=False):
+        """The editor's own view through a camera, by its id. None gives the view back to the person."""
+
+    def picture(self, camera, file, size):
+        """Starts a picture through a camera into a .png. The person's own view and selection don't show in it."""
+        raise NotImplementedError
+
+    def drawn(self):
+        """Whether the last picture is done."""
+        return True
+
+    def plain_picture(self, camera, file, size):
+        """The same picture another way, at once, for when picture() gave none. Raises Problem where there is none."""
+        raise NotImplementedError
+
+    def size_words(self, wide, high):
+        """What a size of screen means here, like "3840 x 2160, interface at 200%"."""
+        return "%d × %d" % (wide, high)
+
+    # ---------- its values ----------
+    def values(self, version, folder):
+        """[{ name, kind, value, on }] of all it has that a person may try, found without anybody typing a name. on: whether it
+        is ready to change from the start. folder: room for files on the way. version: None for the one in sight."""
+        return []
+
+    def read(self, name):
+        """(kind, value) of a value as the project has it, or None."""
+        raise NotImplementedError
+
+    def now(self, name, otherwise):
+        """The same for a value in another asset, also while this review tries another one in it."""
+        got = self.read(name)
+        return got[1] if got else otherwise
+
+    def try_values(self, values):
+        """Values in other assets, tried in memory only. The ones of its own go with go()."""
+
+    def restore(self):
+        """Puts back what try_values() changed."""
+
+    def write(self, version, values, title):
+        """Into the project as one undo step, saved by nobody but the person. Checks files out first, and raises Problem before
+        anything changed where it may not. Returns { left: [names that did not get in], where, how }: how a person does those."""
+        raise NotImplementedError
+
+    # ---------- a sound or a picture, which has no place in the level ----------
+    def pieces(self):
+        """[{ id, asset, label }] of the recordings or pictures in this review."""
+        return []
+
+    def media(self, piece, base):
+        """{ raw, ending, about } of one: a .wav, .png or .jpg. None for a sound that has to be played to be heard.
+        base: a file name without its ending, for a file on the way."""
+        return None
+
+    def record(self, piece, values, folder, longest):
+        """Plays one with these values and records it. Gives something with tick(), done, raw (a .wav) and stop()."""
+        raise NotImplementedError
+
+
+class Control:
+    """The project's source control, as the engine knows it."""
+
+    name = "source control"
+    pushes = False     # what is submitted still has to be pushed, as in Git
+    in_parts = False   # it can get one folder's latest and leave the rest alone
+
+    def not_submitted(self, assets):
+        """Which of these assets the others don't have as they are here."""
+        return []
+
+    def add(self, files):
+        """Marks new files for add. Returns what went wrong, or "" """
+        raise NotImplementedError
+
+    def submit(self, files, words):
+        raise NotImplementedError
+
+    def latest(self, folder):
+        raise NotImplementedError
+
+
+class Engine:
+    name = "The engine"
+    example = "/Game/Weapons/DA_Trail.Speed"  # how the address of a value in another asset looks
+    sources = ()                              # what it can review: the names in setup.SOURCES
+
+    # ---------- the editor ----------
+    def project(self):
+        """{ name, folder, saved }. saved: a folder for what belongs to this computer only."""
+        raise NotImplementedError
+
+    def user(self):
+        """What the person is called on this computer, or ""."""
+        return ""
+
+    def log(self, text, bad=False):
+        raise NotImplementedError
+
+    def ask(self, title, text, then):
+        """A question with yes and no, in the engine's own way. then(True or False), at once or whenever the person answers."""
+        raise NotImplementedError
+
+    def show(self, address):
+        """A web page or a folder, in the program the computer has for it."""
+
+    # ---------- what there is ----------
+    def selected(self):
+        """{ source, asset, name, title, at, turn, more } of what is selected, or else of the open level. Asked twice a second, so
+        nothing is loaded for it. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
+        engine itself wants to find in the setup. Raises Problem with what to select."""
+        raise NotImplementedError
+
+    def chosen(self):
+        """The same when the person presses Review: now it may load the asset to look closer."""
+        return self.selected()
+
+    def exists(self, asset):
+        raise NotImplementedError
+
+    def level(self):
+        """{ asset, name } of the open level or scene."""
+        raise NotImplementedError
+
+    def view(self):
+        """Where the person looks from now."""
+        raise NotImplementedError
+
+    def cameras(self):
+        """The cameras in the open level."""
+        return []
+
+    def bring_here(self, setup):
+        """{ at, turn, cameras } that put a review from another level in front of the person."""
+        return {}
+
+    def mark(self, asset, here=False):
+        """A few letters that are the same on two computers when the asset and all it uses are. None when something of it isn't
+        saved. here: also only in the same level."""
+        raise NotImplementedError
+
+    def not_saved(self, asset):
+        """The names of what this asset uses, itself too, that has changes nobody saved."""
+        return []
+
+    def uses(self, asset):
+        """The asset and everything of the project it uses."""
+        return [asset]
+
+    # ---------- a review ----------
+    def stage(self, setup):
+        raise NotImplementedError
+
+    def hint(self, source):
+        """Where the names of its values come from, for a person who adds one."""
+        return ""
+
+    def smaller(self, png, keep=False):
+        """The picture as a .jpg beside it, or the .png where that can't be made. Returns the path."""
+        return png
+
+    # ---------- the running game ----------
+    def game(self):
+        """{ running: [a name for each running game or player], words, warn }. warn: why not every player can be caught."""
+        return {"running": [], "words": "", "warn": ""}
+
+    def start_game(self):
+        """Starts the game the way the person has set it."""
+
+    def watch(self):
+        """Something with new(): [{ asset, name }] of the effects that started since the last time."""
+        raise NotImplementedError
+
+    def catch(self, asset, folder, frames, fps, size, values=None, kinds=None):
+        """Waits for an effect to start (this one, or any for None), then steps the game frame by frame and takes pictures for each
+        player and camera. Gives something with tick(), done, state, frame, frames, fps, found (the asset), folder,
+        views [{ id, name, from, player }], files { "camera-000": file }, players, values(), read(name) and forget()."""
+        raise NotImplementedError
+
+    # ---------- the project ----------
+    def write(self, values, title):
+        """Values by their full addresses, as one undo step. Returns the names that did not get in."""
+        raise NotImplementedError
+
+    def page_values(self, doc):
+        """(the version's label, { address: value }, [what can't be written]) of the feedback of any review page."""
+        return "", {}, []
+
+    def check_out(self, files):
+        """Makes assets or files ready to change. Raises Problem, before anything changed, where someone else has one."""
+
+    def control(self):
+        """A Control, or None where there is none."""
+        return None
+
+    def measured(self, asset):
+        """{ triangles, vertices, materials, texture, seconds }: the ones that make sense for it."""
+        return {}
+
+    def validate(self, asset):
+        """What the project's own rules say: { looked, bad: [...], warn: [...] }. None when the asset is gone."""
+        return {"looked": False, "bad": [], "warn": []}
+
+    def check(self, folder, report, agent, say):
+        """The engine's own check of itself, if it has one: something with tick(), done, bad, close() and game_over()."""
+        return None
+
+
+class _Here:
+    """The engine this runs in. It is there before the add-on is, so the rest of the process can name it."""
+
+    def __init__(self):
+        self.it = None
+
+    def __getattr__(self, name):
+        return getattr(self.__dict__["it"] or _none(), name)
+
+
+def _none():
+    raise RuntimeError("no engine yet: the add-on calls engine.use() first")
+
+
+ENGINE = _Here()
+
+
+def use(engine):
+    """The add-on's one call, before anything else of the process."""
+    ENGINE.it = engine
+    setup.ENGINE.update(name=engine.name, example=engine.example)
+    return engine

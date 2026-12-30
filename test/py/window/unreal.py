@@ -1105,7 +1105,13 @@ def see(world, at, fov, camera, hidden=()):
             "world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5) if world.kind != "editor" else 0,
             "things": [c.seen() for a in world.actors for c in a.parts if isinstance(c, MeshComponent)],
             "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "at": c.get_world_location().list(),
-                         "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}} for c in world.effects if not c.dead and c.active]}
+                         "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}, **reads(c.asset.path)} for c in world.effects if not c.dead and c.active]}
+
+
+def reads(path):
+    """What a thing takes from the data assets it uses, as a Blueprint does."""
+    used = [ASSETS[p] for p in STATE.get("uses", {}).get(path) or [] if isinstance(ASSETS.get(p), DataAsset)]
+    return {"reads": {a.get_name(): {k: v for k, v in a.props.items() if isinstance(v, (int, float))} for a in used}} if used else {}
 
 
 # ---------- pictures ----------
@@ -1131,7 +1137,7 @@ def picture(start, seen):
     """What a camera saw, in words. For a test in a real browser it is a small real picture with the words behind it."""
     text = json.dumps(seen).encode()
     if not os.environ.get("RK_PICTURES"):
-        return start + text
+        return (start if start != b"\x89PNG" else start + b"\r\n\x1a\n\0\0\0\rIHDR" + bytes((0, 0, 5, 0, 0, 0, 2, 208))) + text  # as large as the viewport
     import struct
     import zlib
     n = seen["effects"][0]["frame"] if seen["effects"] else sum(json.dumps(seen["things"]).encode()) % 64 if seen["things"] else 0

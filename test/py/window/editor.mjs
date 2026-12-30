@@ -36,9 +36,9 @@ export function browserish(w, storage) {
 
 /** An editor with its review window: py() runs Python in it, turn() lets the engine run and the page answer. */
 export class Editor {
-  constructor(name) {
+  constructor(name, program = 'test/py/window/run.py') {
     editors.push(this); this.project = join(out, name); mkdirSync(this.project);
-    this.child = spawn(py, [join(root, 'test/py/window/run.py'), python], { env: { ...process.env, RK_PROJECT: this.project, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' }, stdio: ['pipe', 'pipe', 'inherit'] });
+    this.child = spawn(py, [join(root, program), python], { env: { ...process.env, RK_PROJECT: this.project, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' }, stdio: ['pipe', 'pipe', 'inherit'] });
     running.add(this.child); this.child.on('close', () => running.delete(this.child));
     this.answers = []; this.waiting = [];
     createInterface({ input: this.child.stdout }).on('line', (l) => { const a = JSON.parse(l), w = this.waiting.shift(); w ? w(a) : this.answers.push(a); });

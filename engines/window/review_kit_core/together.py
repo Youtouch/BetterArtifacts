@@ -1,5 +1,5 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""A review that two or more people look at together, each in their own Unreal.
+"""A review that two or more people look at together, each in their own editor.
 
 The pages do the reviewing: marks, notes, pointers and who presents go from page to page as they do between two browsers
 (kit/review-kit.js, "live review together"). This carries their words over the editors' own connection (live.py) and adds
@@ -11,12 +11,11 @@ import json
 import os
 import zlib
 
-import unreal
-
-from review_kit_core import setup as S
+from . import setup as S
 from . import studio
-from .editor import quiet
-from review_kit_core.live import Guest, Host, Refused, clean_name, web_links
+from .engine import ENGINE as E
+from .files import folder, quiet, read_json, write
+from .live import Guest, Host, Refused, clean_name, web_links
 
 MOST_FILE = 64 * 1024 * 1024
 MOST_ASKED = 24
@@ -42,7 +41,6 @@ class Together:
 
     # ---------- your name ----------
     def file(self):
-        from .session import folder
         return os.path.join(folder(), "you.json")
 
     def me(self):
@@ -52,15 +50,13 @@ class Together:
         return self.name
 
     def last_name(self):
-        from .session import read_json
         kept = read_json(self.file())
         if kept and kept.get("name"):
             return clean_name(kept["name"])
-        login = str(quiet(lambda: unreal.SystemLibrary.get_platform_user_name()) or quiet(getpass.getuser) or "")
+        login = str(quiet(E.user) or quiet(getpass.getuser) or "")
         return " ".join(w[:1].upper() + w[1:] for w in login.replace("_", ".").split(".") if w)[:40]
 
     def called(self, name):
-        from .session import read_json, write
         if not str(name or "").strip():
             raise S.Problem("Put your name first, so the others know who is who.")
         self.name = clean_name(name)
@@ -81,7 +77,7 @@ class Together:
         return self.inviting.code
 
     def links(self):
-        """For someone without Unreal: the same code as an address that a web browser opens."""
+        """For someone without the engine: the same code as an address that a web browser opens."""
         return web_links(self.inviting.code) if self.inviting and not studio.off("web") else []
 
     def join(self, name, code):
@@ -142,7 +138,7 @@ class Together:
         except S.Problem as p:
             who.tell(str(p))
         except Exception as error:
-            unreal.log_error(f"Review: live: {x[0]}: {error}")
+            E.log(f"live: {x[0]}: {error}", True)
 
     # ---------- the one who invites ----------
     def welcome(self, who, id_):
@@ -151,7 +147,7 @@ class Together:
             html = who.page_for(self.inviting.names[id_], self.inviting.name)
             self.inviting.lines[id_].drop_files(lambda name: name == "html")
             self.inviting.send_file(id_, "html", zlib.compress(html.encode("utf-8"), 6))
-        elif not who.stage:  # a page or a text: it has no part in their Unreal, and what comes from here is never run there
+        elif not who.stage:  # a page or a text: it has no part in their editor, and what comes from here is never run there
             return self.inviting.send(id_, {"k": "say", "text": "%s is looking at a page. Ask them for the link beside the code: it opens in your web browser." % self.inviting.name})
         else:
             self.inviting.send(id_, {"k": "review", "setup": S.for_others(who.setup, who.stage.view_of), "print": who.mark})
@@ -286,9 +282,8 @@ class Together:
 
     def same(self, setup):
         """Whether this editor would show exactly what the other one shows: the same files, and the same level open."""
-        from .editor import fingerprint_of
         mark = self.last.get("print")
-        return bool(mark) and not self.wont and setup["source"] != "game" and all(unreal.EditorAssetLibrary.does_asset_exist(x["asset"]) for x in S.compared(setup) or [setup]) and quiet(fingerprint_of, setup) == mark
+        return bool(mark) and not self.wont and setup["source"] != "game" and all(E.exists(x["asset"]) for x in S.compared(setup) or [setup]) and quiet(mark_here, setup) == mark
 
     def visit(self, who):
         """Opens the review that came: with the effect in this editor's own viewport where it is the same, and with pictures
@@ -304,16 +299,23 @@ class Together:
             quiet(s.close)
             if s.remote:
                 raise
-            unreal.log_error(f"Review: live: {error}")  # it won't play here: look at the other editor's pictures
+            E.log(f"live: {error}", True)  # it won't play here: look at the other editor's pictures
             s.remote = self.wont = True
             s.open()
         self.home, who.next, who.reload = s, s, True
 
 
+def mark_here(setup):
+    """The same letters for all a review shows, in the same level. None when one of them has none."""
+    if setup["source"] == "level":
+        return None  # it uses too much to tell whether two are the same: a colleague gets pictures of this one
+    marks = [E.mark(x["asset"], here=True) for x in S.compared(setup) or [setup]]
+    return "+".join(marks) if all(marks) else None
+
+
 def join_page():
     """What a browser gets: a page that knows how to connect, and nothing else."""
-    read = lambda name: open(os.path.join(S.HERE, name), encoding="utf-8").read()
-    return read("join.html").replace("/*RK-JOIN*/", read("join.js"), 1).encode("utf-8")
+    return S.file("join.html").replace("/*RK-JOIN*/", S.file("join.js"), 1).encode("utf-8")
 
 
 LIVE = Together()

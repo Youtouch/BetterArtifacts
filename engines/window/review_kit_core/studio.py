@@ -15,11 +15,10 @@ import re
 import threading
 import urllib.request
 
-import unreal
-
-from review_kit_core import setup as S
-from .editor import quiet
-from review_kit_core.rounds import TASK
+from . import setup as S
+from .engine import ENGINE as E
+from .files import quiet, results_folder
+from .rounds import TASK
 
 SWITCHES = ("live", "web")
 LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds"}
@@ -29,7 +28,6 @@ _read = {}  # path -> (its time and size, what is in it, what is wrong with it)
 
 
 def path():
-    from .session import results_folder
     return os.path.join(results_folder(), "settings.json")
 
 
@@ -92,7 +90,7 @@ def clean(raw):
         folders = {}
     out["folders"] = {}
     for name, x in folders.items():
-        if not name.startswith("/") or not isinstance(x, dict):
+        if not re.match(r"/|res://|Assets\b|Packages\b", name) or not isinstance(x, dict):
             bad.append("folders: %s should be a folder like /Game/FX with its settings" % json.dumps(name))
             continue
         out["folders"][name.rstrip("/")] = kept = {}
@@ -145,7 +143,7 @@ def more_values(asset, read, have):
     """Values in other assets that are always tried with the ones in this folder."""
     out = []
     for name in of(asset, "values") or []:
-        got = read(name) if "." in name and name not in have else None
+        got = read(name) if re.search(r"[.#]", name) and name not in have else None
         if got:
             out.append(S.clean_value({"name": name, "kind": got[0], "value": got[1], "on": True}))
     return out
@@ -162,20 +160,7 @@ def screens(asset):
     return out[:12]
 
 
-# ---------- its own checks: Unreal's Data Validation, and the limits ----------
-
-def measured(asset):
-    """{ limit: how much of it this asset has }"""
-    out = {}
-    if isinstance(asset, unreal.StaticMesh):
-        lib = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
-        out = {"triangles": quiet(asset.get_num_triangles, 0), "vertices": quiet(lib.get_number_verts, asset, 0), "materials": quiet(lib.get_number_materials, asset)}
-    elif isinstance(asset, unreal.Texture2D):
-        out = {"texture": max(quiet(asset.blueprint_get_size_x) or 0, quiet(asset.blueprint_get_size_y) or 0)}
-    elif isinstance(asset, unreal.SoundBase):
-        out = {"seconds": quiet(asset.get_editor_property, "duration")}
-    return {k: v for k, v in out.items() if isinstance(v, (int, float)) and 0 < v < 1e9}
-
+# ---------- its own checks: the engine's, and the limits ----------
 
 def number(v):
     return "{:,}".format(int(v)) if v == int(v) or v >= 100 else S.shown(round(v, 2))
@@ -184,22 +169,16 @@ def number(v):
 def look_over(assets):
     """{ bad: [...], warn: [...], count } of what the project itself says about these assets. Asks only: nothing is changed."""
     bad, warn, count = [], [], 0
-    validator = quiet(unreal.get_editor_subsystem, unreal.EditorValidatorSubsystem) if hasattr(unreal, "EditorValidatorSubsystem") else None
     for path_ in assets[:S.MOST_ON_SHEET]:
-        asset, name = unreal.EditorAssetLibrary.load_asset(path_), path_.rsplit("/", 1)[-1]
-        if not asset:
+        got, name = E.validate(path_), path_.rsplit("/", 1)[-1]
+        if not got:
             continue
-        got = quiet(validator.is_object_valid, asset, unreal.DataValidationUsecase.MANUAL) if validator else None
-        if got:
-            result, errors, warnings = got
-            count += result != unreal.DataValidationResult.NOT_VALIDATED
-            bad += ["%s: %s" % (name, " ".join(str(e).split())[:300]) for e in errors]
-            warn += ["%s: %s" % (name, " ".join(str(w).split())[:300]) for w in warnings]
-            if result == unreal.DataValidationResult.INVALID and not errors:
-                bad.append("%s: Data Validation says it is not valid" % name)
+        count += bool(got["looked"])
+        bad += ["%s: %s" % (name, " ".join(str(e).split())[:300]) for e in got["bad"]]
+        warn += ["%s: %s" % (name, " ".join(str(w).split())[:300]) for w in got["warn"]]
         limits = of(path_, "limits") or {}
         if limits:
-            has = measured(asset)
+            has = {k: v for k, v in (quiet(E.measured, path_) or {}).items() if isinstance(v, (int, float)) and 0 < v < 1e9}
             count += any(k in has for k in limits)
             bad += ["%s has %s %s. The limit is %s." % (name, number(has[k]), LIMITS[k], number(limits[k])) for k in LIMITS if k in limits and has.get(k, 0) > limits[k]]
     return {"bad": bad[:40], "warn": warn[:40], "count": int(count)}

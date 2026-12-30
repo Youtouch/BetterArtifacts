@@ -142,6 +142,13 @@ class Watch:
         return out
 
 
+class Heard(Watch):
+    """The same for the first page: which assets were heard."""
+
+    def new(self):
+        return [{"asset": path_of(asset), "name": asset.get_name()} for _, _, asset in super().new()]
+
+
 class Lens:
     """A camera in one running game that belongs to no level: pictures of it change nothing in the game."""
 
@@ -252,7 +259,7 @@ class Catch:
     def __init__(self, list_, asset, folder, frames, fps, size, values=None, kinds=None):
         """asset: which effect to wait for (its path), or None for the first one that starts. values: to put in it as it starts."""
         self.list, self.asset, self.folder, self.frames, self.fps, self.size = list_, asset, folder, frames, fps, size
-        self.values, self.kinds = values or {}, kinds or {}
+        self.given, self.kinds = values or {}, kinds or {}
         self.watch, self.clock = Watch(list_), Clock(list_, fps)
         self.views, self.files, self.frame, self.state, self.lenses, self.quiet_for = [], {}, 0, "waiting", {}, 0
         self.effect = self.where = self.found = None
@@ -282,8 +289,8 @@ class Catch:
 
     def caught(self, where, component, asset):
         self.effect, self.where, self.found = component, where, path_of(asset)
-        if self.values:
-            for name, value in self.values.items():
+        if self.given:
+            for name, value in self.given.items():
                 if effect_name(name):
                     set_effect_value(component, name, self.kinds[name], value)
             component.reinitialize_system()
@@ -319,6 +326,15 @@ class Catch:
     def read(self, name):
         """(kind, value) of one of the effect's own values as this shot had it, or None."""
         return self.holds.get(name)
+
+    def values(self):
+        """[{ name, kind, value }] of all the effect had as this shot was fired."""
+        return [{"name": n, "kind": self.holds[n][0], "value": self.holds[n][1]} for n in self.names if self.holds.get(n)]
+
+    @property
+    def players(self):
+        """How many screens there are of this shot, or 0 for somebody who plays alone."""
+        return sum(1 for v in self.views if v.get("player")) if len(self.list) > 1 else 0
 
     def finish(self):
         self.stop()

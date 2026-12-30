@@ -1,5 +1,5 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""Two or more editors talking to each other on the studio's own network. Plain Python, nothing from Unreal in it.
+"""Two or more editors talking to each other on the studio's own network. Plain Python, nothing of an engine in it.
 
 One editor listens, the others connect to it with a code. The code holds the addresses of the first computer, a port and a
 key made for this one time. There is no server in between and nothing to install or sign in to. Nothing listens before
@@ -8,7 +8,7 @@ someone asks for a code, and it stops when they leave.
 Without the key nobody gets in or reads along: each message is scrambled and signed with SHAKE-256 from Python's own library,
 with keys that both ends make from the code's key and two fresh random numbers.
 
-Someone without Unreal opens the first computer's address in a web browser. The same door then hands out join.html, which
+Someone without the engine opens the first computer's address in a web browser. The same door then hands out join.html, which
 knows nothing of any review, and talks to it in the same way over a WebSocket (web/join.js is the other end).
 
 Everything here is asked, never waited for: poll() is called once every turn of the editor and returns at once.
@@ -65,7 +65,7 @@ def read_code(text):
     """(addresses, port, key). Raises Refused with what is wrong."""
     text = "".join(str(text or "").split()).rpartition("#")[2]  # a browser's link has the code in it
     if text.startswith("BALIVE1"):
-        raise Refused("That code is from a review in a web browser. Here you need the code from a colleague's Unreal, which starts with RKU-.")
+        raise Refused("That code is from a review in a web browser. Here you need the code from a colleague's editor, which starts with RKU-.")
     if not text.startswith("RKU-"):
         raise Refused("That isn't a live review code. It starts with RKU-.")
     body = text[4:]
@@ -376,7 +376,7 @@ class Host:
     def __init__(self, name, ports=PORTS, reach="0.0.0.0", page=b""):
         """reach: 127.0.0.1 lets only this computer in, for a check. page: what a browser gets that opens the address."""
         self.name, self.key, self.lines, self.names, self.last = name, os.urandom(16), {}, {}, 0
-        self.page, self.callers, self.web = page, [], set()  # web: the guests without Unreal
+        self.page, self.callers, self.web = page, [], set()  # web: the guests with only a browser
         self.door = None
         for port in ports:
             door = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -523,7 +523,7 @@ class Guest:
                     self.tries = []
                     return []
         if time.monotonic() > self.until or not any(t.open for t in self.tries):
-            return self.end("Nobody answered at %s, port %d. Is the review still open there, are you both on the same network or VPN, and does that computer's firewall let Unreal Editor be reached?" % (" or ".join(self.places), self.port))
+            return self.end("Nobody answered at %s, port %d. Is the review still open there, are you both on the same network or VPN, and does that computer's firewall let the editor be reached?" % (" or ".join(self.places), self.port))
         return []
 
     def end(self, why):

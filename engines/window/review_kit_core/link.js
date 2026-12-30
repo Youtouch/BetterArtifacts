@@ -1,6 +1,6 @@
-/* The link between a page in the review window and Unreal's Python (link.py on the other side).
-   Out: a line in the console, which Unreal's browser widget hands on; where those don't arrive, the page's own address.
-   In: Unreal runs RKLink.got({ is: "...", ... }) in the page. */
+/* The link between a page in the review window and the editor (link.py on the other side).
+   Out: a line in the console, which an editor's browser hands on; where those don't arrive, the page's own address.
+   In: the editor runs RKLink.got({ is: "...", ... }) in the page. */
 (function () {
   'use strict';
   const PIECE = 12000, SHORT = 1500; // letters in one console line, and in one address
@@ -21,7 +21,7 @@
       const n = Math.max(1, Math.ceil(body.length / size));
       for (let i = 0; i < n; i++) send('RKW ' + id + ' ' + i + ' ' + n + ' ' + body.slice(i * size, (i + 1) * size));
     },
-    // Says hello until Unreal answers: by the console first, by the address after that.
+    // Says hello until the editor answers: by the console first, by the address after that.
     start(hello, silent) {
       const say = () => L.tell('hello', Object.assign({ agent: navigator.userAgent }, hello));
       say();
@@ -30,7 +30,7 @@
     },
   };
   function send(line) { if (byHash) { queue.push(line); next(); } else console.log(line); }
-  function next() { // one address at a time: Unreal answers each before the next goes
+  function next() { // one address at a time: the editor answers each before the next goes
     if (waiting || !queue.length) return;
     waiting = ++count;
     location.replace('#rkw=' + waiting + '=' + encodeURIComponent(queue.shift()));

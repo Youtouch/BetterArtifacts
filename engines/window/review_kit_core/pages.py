@@ -12,14 +12,11 @@ import os
 import re
 import time
 
-import unreal
-
-import review_kit_bridge as rk
-
-from review_kit_core import setup as S
+from . import setup as S
 from . import studio
-from .editor import quiet
-from .session import SAME_EVERY, Session, file_of, folder, hash_of, put, read_json, results_folder, safe_name, write
+from .engine import ENGINE as E
+from .files import folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
+from .session import SAME_EVERY, Session
 from .team import SHELF
 from .together import LIVE
 
@@ -29,7 +26,7 @@ MOST_PAGE = 60 * 1024 * 1024
 MOST_PICTURE, MOST_PICTURES = 3 * 1024 * 1024, 8 * 1024 * 1024
 PICTURES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "avif": "image/avif", "svg": "image/svg+xml"}
 CONFIG = re.compile(r'<script type="application/json" id="rk-config">(.*?)</script>', re.S)
-OPEN = ".in-unreal.html"  # how the open copy of a page is called
+OPEN = ".in-review-window.html"  # how the open copy of a page is called
 PLACES = ("ReviewKit/*.html", "ReviewKit/*/index.html", "ReviewKit/pages/*/index.html", "reviews/*.html", "reviews/*/index.html")  # where agents and the tools put pages
 SKIP = {"saved", "intermediate", "binaries", "deriveddatacache", "node_modules", "content", "reviewkit", "build", "__pycache__", "thirdparty", "source"}
 MOST_LISTED = 400
@@ -37,7 +34,7 @@ _known = {}  # page -> (its time and size, its name or None)
 
 
 def project():
-    return os.path.normpath(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
+    return os.path.normpath(E.project()["folder"])
 
 
 def in_project(path):
@@ -73,7 +70,7 @@ def pages():
     there, out = {}, []
     for place in PLACES:
         for path in glob.glob(os.path.join(glob.escape(project()), *place.split("/"))):
-            if path.endswith(OPEN):  # left behind when Unreal ended with a page open
+            if path.endswith(OPEN):  # left behind when the editor ended with a page open
                 quiet(os.remove, path)
             else:
                 there[path] = os.stat(path)
@@ -83,7 +80,7 @@ def pages():
             name = None
             if about.st_size < MOST_PAGE:
                 html = read(path)
-                config = config_in(html) if "window.RK_UNREAL=" not in html else None
+                config = config_in(html) if "window.RK_WINDOW=" not in html and "window.RK_UNREAL=" not in html else None
                 name = str(config.get("title") or config["review"])[:80] if config else None
             _known[path] = (mark, name)
         if _known[path][1]:
@@ -279,20 +276,17 @@ class Page(Session):
 
     # ---------- into the project ----------
     def on_apply(self, m):
-        _, option, values, loose = rk._feedback_values(m.get("doc") or {})
+        option, values, loose = E.page_values(m.get("doc") or {})
         if not values:
             raise S.Problem("Choose a version whose values are in the project first, then apply it.")
         lines = ["%s: %s" % (k.rsplit("/", 1)[-1], v) for k, v in values.items()]
-        if not self.sure("Put the values of %s into the project?\n\n%s\n\nIt is one undo step. Nothing is saved until you save." % (option, some(lines))):
-            return
-        self.check_out(sorted({file_of(n) for n in values}))
-        old = rk.apply_values(values, save=False, transaction="Apply review: %s" % self.setup["name"])
-        left = [n for n in values if n not in old] + list(loose)
-        self.tell("%s is in the project, as one undo step. Save when you're happy with it." % option if not left else "%sLeft for you: %s" % ("The rest is in. " if old else "", "; ".join(x.rsplit("/", 1)[-1] for x in left)), 12000)
 
-    @staticmethod
-    def sure(text):
-        return unreal.EditorDialog.show_message("Apply", text, unreal.AppMsgType.YES_NO) == unreal.AppReturnType.YES
+        def put_in():
+            E.check_out(sorted({S.file_of(n) for n in values}))
+            not_in = E.write(values, "Apply review: %s" % self.setup["name"])
+            left = list(not_in) + list(loose)
+            self.tell("%s is in the project, as one undo step. Save when you're happy with it." % option if not left else "%sLeft for you: %s" % ("The rest is in. " if len(not_in) < len(values) else "", "; ".join(x.rsplit("/", 1)[-1] for x in left)), 12000)
+        self.ask("Put the values of %s into the project?\n\n%s\n\nIt is one undo step. Nothing is saved until you save." % (option, some(lines)), put_in)
 
 
 class Text(Page):
@@ -362,7 +356,7 @@ class Text(Page):
         return "Select some words to comment on, strike or replace them. Apply puts your edits into the file."
 
     def on_share(self, m):
-        """The text as a page for people without Unreal."""
+        """The text as a page for people without the engine."""
         studio.refuse("web", "Saving a web page")
         self.write_out(self.bare)
 
@@ -378,13 +372,14 @@ class Text(Page):
         if body != self.body:
             raise S.Problem("%s has changed since you opened it. Go back to Reviews and open it again: your notes are kept." % self.setup["name"])
         many = "%d edit%s" % (count, "" if count == 1 else "s")
-        if not self.sure("Write your %s into %s?\n\nNothing else in it changes." % (many, self.short)):
-            return
-        self.check_out([self.path.replace("\\", "/")])
-        if not os.access(self.path, os.W_OK):
-            raise S.Problem("%s is read-only. Check it out first; nothing was changed." % self.setup["name"])
-        write_text(self.path, new, ends, marked)
-        self.tell("Your %s %s in %s.%s" % (many, "is" if count == 1 else "are", self.setup["name"], " %d could not be placed: see your notes." % left if left else " Send tells the others."), 12000)
+
+        def put_in():
+            E.check_out([self.path.replace("\\", "/")])
+            if not os.access(self.path, os.W_OK):
+                raise S.Problem("%s is read-only. Check it out first; nothing was changed." % self.setup["name"])
+            write_text(self.path, new, ends, marked)
+            self.tell("Your %s %s in %s.%s" % (many, "is" if count == 1 else "are", self.setup["name"], " %d could not be placed: see your notes." % left if left else " Send tells the others."), 12000)
+        self.ask("Write your %s into %s?\n\nNothing else in it changes." % (many, self.short), put_in)
 
 
 def some(lines, most=14):

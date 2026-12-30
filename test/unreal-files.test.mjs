@@ -44,7 +44,7 @@ test('a sound: its own recording, with the volume and pitch it has in the projec
   e.click('[data-ue="share"]');
   const name = await e.until(() => e.files().find((f) => /^s-shot-r1\.html$/.test(f)), 'the page for others');
   const html = readFileSync(join(e.project, 'ReviewKit', name), 'utf8');
-  assert.match(html, /"today": ?"data:audio\/wav;base64,/); assert.match(html, /window\.RK_UNREAL=\{[^<]*"live": ?false/);
+  assert.match(html, /"today": ?"data:audio\/wav;base64,/); assert.match(html, /window\.RK_WINDOW=\{[^<]*"live": ?false/);
   assert.deepEqual(e.pageErrors, []);
   await e.end();
 });

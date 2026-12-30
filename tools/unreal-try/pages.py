@@ -11,6 +11,7 @@ here = os.path.join(sys.argv[1], "review_kit_core")
 spec = importlib.util.spec_from_file_location("setup", os.path.join(here, "setup.py"))
 S = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(S)
+S.ENGINE["name"] = "Unreal"
 
 NAME = "NS_BulletTrail"
 BESIDES = {  # what else can be reviewed here (things.js draws them): its name, frames, frames a second, cameras, what is said about it
@@ -98,12 +99,8 @@ s = setups["text"] = S.new_setup("text", "Docs/bullet-trail.md", "bullet-trail.m
 text_page = S.dress(S.empty_page("The bullet trail", {"format": S.FORMAT, "review": "docs-bullet-trail", "round": 1, "title": "The bullet trail", "question": "Is this right? Mark what should change.",
                                                       "theme": {"accent": "#58a6ff"}, "text": {"files": [{"file": "Docs/bullet-trail.md", "id": "bullet-trail", "body": TEXT}]}}),
                     {"source": "text", "flat": True, "name": "bullet-trail.md", "frames": 1, "fps": 60, "cameras": [], "live": True, "writes": True, "share": True})
-with open(os.path.join(here, "home.html"), encoding="utf-8") as f:
-    home = f.read()
-with open(os.path.join(here, "link.js"), encoding="utf-8") as f:
-    home = home.replace("/*RK-LINK*/", f.read(), 1)
-with open(os.path.join(here, "join.html"), encoding="utf-8") as f, open(os.path.join(here, "join.js"), encoding="utf-8") as j:
-    join = f.read().replace("/*RK-JOIN*/", j.read(), 1)
+home = S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1)
+join = S.file("join.html").replace("/*RK-JOIN*/", S.file("join.js"), 1)
 sys.stdout.reconfigure(encoding="utf-8")
 pages = {k: S.page(s, {"live": True, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k == "game" else {})}) for k, s in setups.items() if k != "text"}
 pages["text"] = text_page

@@ -17,6 +17,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   **Save an overview** makes one web page of it for producers, and so does a build machine, without Unreal.
 - One settings file for a whole studio (`ReviewKit/settings.json`): who reviews a folder, its checklist, limits, values and screen sizes, the tracker, a line to Slack, Teams or Discord when a
   review is handed over or answered, and switches that turn live reviews or web pages off. Reviews also show what Unreal's own Data Validation says about the asset. See docs/UNREAL-STUDIO.md.
+- The review window's process no longer knows Unreal: it asks an engine through one [contract](docs/ENGINE-CONTRACT.md), Unreal's side answers it, and a test says what an add-on for another
+  engine is still missing. A tiny example engine shows all of it. There is no window for Unity or Godot yet.
 - Feedback that somebody without Unreal sent back from the web page is found and brought into the review.
 - Every name and argument the review window uses of Unreal is checked against the listing that Unreal writes of its own Python, in the tests and by **Check this Unreal** in the editor.
 - Two or more people look at an effect together, each in their own Unreal: one makes a code, the others join with it, and all are on the same frame, camera and values, with

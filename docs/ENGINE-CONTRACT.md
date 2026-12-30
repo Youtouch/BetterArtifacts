@@ -1,0 +1,107 @@
+# What the review window needs of an engine
+
+For whoever brings the [review window](UNREAL-EFFECTS.md) to another engine or editor. Unreal's add-on is the first one. The
+review process itself doesn't know which engine it runs in: it asks for about forty small things, and this page says what they are.
+
+> **State of it:** Unreal's side keeps to the contract on a stand-in for Unreal's Python, not yet in a real editor. A tiny
+> example engine keeps to it too. There is no window for Unity or Godot yet.
+
+## Who does what
+
+| The same everywhere, in `engines/window/review_kit_core` | The engine's own, in its add-on |
+|---|---|
+| The window's pages: frames, cameras, values, notes, versions | Showing the thing itself, at an exact frame |
+| One review from opening to closing, kept on this computer | What is selected, and where the person looks from |
+| Handing over, rounds, answers, whose turn it is | A few letters that say whether two computers have the same version |
+| A live review between editors, and guests in a browser | Pictures through a camera |
+| A studio's settings, checklists, limits, tracker and chat line | Reading, trying and writing values, as one undo step |
+| Web pages for people without the engine, and the overview | The running game: stepping it, and each player's view |
+| Review pages and texts that an agent made | Source control, and the project's own checks |
+
+Nothing on the left imports an engine, and a test sees to it. Nothing on the right decides how a review works.
+
+## Write an add-on
+
+```python
+from review_kit_core import engine
+from review_kit_core.desk import Desk
+
+class MyEngine(engine.Engine):      # everything the process asks of the editor
+    name = "My Engine"
+    sources = ("effect", "level")   # what it can review; the rest is left out of the window
+    ...
+
+class MyStage(engine.Stage):        # one review as it stands in the editor
+    ...
+
+engine.use(MyEngine())
+
+class Window(Desk):                 # how a page is shown
+    def show_page(self, address): ...
+    def run_script(self, script): ...
+```
+
+Call `window.step()` at every turn of the editor, and `window.take(line)` with each line the page writes to its console.
+Every call is described where it is defined, in [`engine.py`](../engines/window/review_kit_core/engine.py). The smallest
+complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of JSON files and a pencil, in 300 lines.
+
+### Seven rules
+
+1. **A frame is a frame.** `go(7)` gives the same picture whether it comes after 6 or after 30. That is what makes a note on frame 7 mean something to somebody else.
+2. **Looking leaves nothing behind.** After `close()` the level, the assets and the list of unsaved files are as before. Trying a value never marks an asset changed.
+3. **Applying is one undo step**, and only the person saves. `write()` says which values did not get in and how to put them in by hand.
+4. **Say no before, not halfway.** If somebody else has a file checked out, nothing is changed at all.
+5. **Only plain data goes in and out**: texts, numbers, lists and dictionaries, and the bytes of a recording. So an add-on doesn't have to be in Python.
+6. **Units and axes are yours.** A view is `{ at, turn, fov }`, or `{ at, turn, wide }` for a camera without perspective. The process stores it, sends it to a colleague's editor of the same kind, and never looks inside.
+7. **What you don't have, you leave out.** No source control, no game to catch a shot from, no sounds: the window has no button for it.
+
+### Addresses
+
+An asset is called what the engine calls it, as in the `~path` of [any review page](ENGINES.md#what-path-means). A value is one
+of the asset's own (`User.Width`, `Material.Tint`) or has a full address.
+
+| | An asset | A value in another asset |
+|---|---|---|
+| Unreal | `/Game/FX/NS_Trail` | `/Game/Weapons/DA_Trail.Speed` |
+| Unity | `Assets/FX/Trail.prefab` | `Assets/Weapons/Trail.asset#speed` |
+| Godot | `res://fx/trail.tscn` | `res://weapons/trail.tres#resource:speed` |
+
+## Try it: the test of the contract
+
+`conform.py` asks an engine for all of it and prints one line for each thing: `ok`, `NO` with why, or `skipped`.
+
+```
+$ python3 engines/window/example/try.py
+ok      effect: the same moment twice is the same picture
+ok      effect: another frame is another picture
+ok      effect: back to a frame from a later one
+ok      effect: a value in another asset changes the picture
+ok      effect: leaves nothing behind
+ok      effect: what it wrote is there, and it says what is not: 2 of 2
+ok      effect: one undo takes it back
+```
+
+Give it your engine and a `Bench`: a small project with an asset for each kind of review, and how to press undo and fire the
+gun. An add-on is ready when no line says `NO`. Its lines name nothing of a project. **Check this Unreal** in the window runs
+the part of it that writes nothing.
+
+## The same calls in Unity and Godot
+
+From their own documentation, to be sure that nothing here only makes sense in Unreal.
+
+| What is asked | Unreal | Unity | Godot |
+|---|---|---|---|
+| An effect at frame 7 | `AdvanceSimulation` on a paused Niagara component | `ParticleSystem.Simulate(t, true, restart: true, fixedTimeStep)` with a set `randomSeed`; `VisualEffect.Simulate` | `restart(keep_seed)`, then `request_particles_process(t)` with `use_fixed_seed` |
+| An animation at frame 7 | A skeletal mesh component's position | `AnimationMode.SampleAnimationClip`, which puts everything back when it stops | `AnimationPlayer.seek(t, true)` |
+| A copy nobody saves | A transient actor | An object with `HideFlags.HideAndDontSave` | A node without an owner |
+| A picture through a camera | `take_high_res_screenshot` | `Camera.Render` into a `RenderTexture` | A `SubViewport`'s texture |
+| Where the person looks from | `get_level_viewport_camera_info` | `SceneView.lastActiveSceneView` | `EditorInterface.get_editor_viewport_3d().get_camera_3d()` |
+| One undo step | `ScopedEditorTransaction` | `Undo.RecordObject`, `Undo.CollapseUndoOperations` | `EditorUndoRedoManager.create_action` |
+| What an asset uses | The asset registry | `AssetDatabase.GetDependencies` | `ResourceLoader.get_dependencies` |
+| Every player of a running game | All of them in the editor's process, stepped together | Up to four with Multiplayer Play Mode, each in an editor instance of its own | Each game is a program of its own, which talks to the editor through `EditorDebuggerPlugin` |
+| A question | A dialog that waits | `EditorUtility.DisplayDialog`, which waits | A dialog that answers later: so `ask()` takes what to do then |
+| The page beside the viewport | The Web Browser widget | No web view of its own: the page opens in a browser | No web view of its own: the page opens in a browser |
+| Python in the editor | Built in | Its Python package is deprecated since Unity 6.1 | None |
+
+The last three rows are the real work in Unity and Godot. The pages already run in any browser, which is how a colleague without
+the engine joins a live review. What is missing there is a place for the shared part to run, beside an editor that has no Python.

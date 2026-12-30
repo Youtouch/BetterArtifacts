@@ -76,7 +76,7 @@ test('a page an agent made: listed, reviewed in the window, its values applied, 
   e.click('#pages button');
   await e.until(() => /From the project/.test(e.bar), 'the page in the window');
   assert.deepEqual(e.pageErrors, []);
-  assert.ok(existsSync(join(e.project, 'ReviewKit/trail/index.in-unreal.html')), 'beside the original, where its pictures are');
+  assert.ok(existsSync(join(e.project, 'ReviewKit/trail/index.in-review-window.html')), 'beside the original, where its pictures are');
   e.w.ReviewKit.show('a'); { const p = e.d.querySelector('[data-pick="a"]'); p.click(); p.dispatchEvent(new e.w.Event('change', { bubbles: true })); }
   await e.until(() => e.w.ReviewKit.versions().find((v) => v.picked)?.id === 'a', 'the pick');
   await e.py('S["answers"] += [unreal.AppReturnType.YES]');
@@ -105,9 +105,9 @@ test('a page an agent made is handed over, and answered in another project', { s
     writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ team: shared }));
     writeFileSync(join(e.project, 'review.json'), JSON.stringify({ review: 'hud', title: 'HUD', options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'Wide' }], tokens: { width: { type: 'number', min: 0, max: 10, default: 3 } }, panels: [{ text: '{width} wide' }] }));
     execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(e.project, 'review.json'), join(e.project, 'ReviewKit/hud')], { cwd: e.project, stdio: 'pipe' });
-    await e.py('from review_window import team\nteam.EVERY = 0.2');
+    await e.py('from review_kit_core import team\nteam.EVERY = 0.2');
   }
-  await b.py('from review_window.together import LIVE; LIVE.called("Kim")');
+  await b.py('from review_kit_core.together import LIVE; LIVE.called("Kim")');
   await first(a); await a.until(() => a.d.querySelector('#pages button'), 'the page in the list'); a.d.querySelector('#pages button').click();
   await a.until(() => /From the project/.test(a.bar), 'the page in the window');
   a.click('[data-ue="hand"]'); await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');

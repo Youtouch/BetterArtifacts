@@ -1,11 +1,11 @@
-/* The review page inside Unreal's editor, and the same page saved for people without it.
-   Inside the editor the picture under review is the real effect in Unreal's own viewport: this script tells the editor which
+/* The review page inside a game engine's editor, and the same page saved for people without it.
+   Inside the editor the picture under review is the real thing in the editor's own viewport: this script tells the editor which
    version, frame, camera and values the page is on, and the editor answers with a picture of that moment to draw on.
-   In a saved page (RK_UNREAL.shots) the same moments come from pictures taken beforehand, and nothing else is needed.
-   Written for the browser built into Unreal, which was Chromium 90 for years: no newer syntax here. */
+   In a saved page (RK_WINDOW.shots) the same moments come from pictures taken beforehand, and nothing else is needed.
+   Written for the browser built into an editor: Unreal's was Chromium 90 for years: no newer syntax here. */
 (function () {
   'use strict';
-  const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, OFF = U.off || [], FPS = U.fps || 60, FRAMES = U.frames || 1;
+  const U = window.RK_WINDOW || {}, ENGINE = U.engine || 'the editor', LIVE = !!U.live, GAME = U.source === 'game', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, OFF = U.off || [], FPS = U.fps || 60, FRAMES = U.frames || 1;
   const PAGE = U.source === 'page' || U.source === 'text'; // a page that was made elsewhere, or a text: the window only adds its bar
   const SCREEN = U.source === 'screen', PICS = REMOTE || SCREEN; // PICS: nothing to see in the viewport, so the page asks for its pictures
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
@@ -48,8 +48,8 @@
     return im;
   }
 
-  // what is no stage of Unreal's is drawn by the page itself, and the kit shows a play bar as soon as something is mounted
-  if (!FLAT) window.ReviewKit.mount('unreal', (host, tokens, ctx) => {
+  // what is no stage of the engine's is drawn by the page itself, and the kit shows a play bar as soon as something is mounted
+  if (!FLAT) window.ReviewKit.mount('viewport', (host, tokens, ctx) => {
     const cam = host.dataset.cam, cv = el('canvas'), tag = el('span', 'ue-tag'), g = cv.getContext && cv.getContext('2d');
     host.append(cv, tag);
     const v = { opt: ctx.option, tokens, vals: valuesKey(tokens), ctx, host, cam };
@@ -67,8 +67,8 @@
       }
       host.classList.toggle('ue-old', !ready);
       const name = camName(cam);
-      tag.textContent = ready ? name : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · Unreal is not answering'
-        : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s Unreal' : SCREEN && !REMOTE ? name + ' · being drawn' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s Unreal' : ' · picture on its way from ' + HOST)
+      tag.textContent = ready ? name : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · ' + ENGINE + ' is not answering'
+        : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s ' + ENGINE : SCREEN && !REMOTE ? name + ' · being drawn' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s ' + ENGINE : ' · picture on its way from ' + HOST)
           : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
             : !GAME ? name + ' · moving in the viewport' : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
     };
@@ -107,7 +107,7 @@
     if (GAME) { const need = !taken(v); if (bar && bar.classList.contains('ue-need') !== need) { bar.classList.toggle('ue-need', need); status(need ? 'These values have no shot yet' : fine, need ? '' : 'on'); } return; }
     const cams = on.map((x) => x.cam), f = at(v), playing = FRAMES > 1 && v.ctx.playing;
     const key = shotKey(v.opt, v.vals, cams.join('+'), f), now = performance.now();
-    if (PICS) { // the effect plays in the other Unreal, or a screen that is drawn on its own: only pictures can be asked for
+    if (PICS) { // the effect plays in the other editor, or a screen that is drawn on its own: only pictures can be asked for
       if (key !== wantKey) { if (asked) { asked = false; tell('shoot', { shots: [] }); } wantKey = key; still = now; if (film && film.of !== [v.opt, v.vals, cams.join('+')].join('|')) endFilm(); }
       if (film) return filmStep(on, f);
       if (SCREEN && playing && v.tokens.animation && (!REMOTE || connected) && missing(on, Array.from({ length: FRAMES }, (_, i) => i)).length) return startFilm(true); // Play first gets what it needs
@@ -196,19 +196,19 @@
 
   /* ---------- the bar over the review: what is under review, and what only the editor can do ---------- */
   let bar = null, statusEl = null;
-  let fine = FLAT ? 'From the project' : SCREEN ? 'Drawn by Unreal' : 'In the viewport'; // what the bar says when all is well
+  let fine = FLAT ? 'From the project' : SCREEN ? 'Drawn by ' + ENGINE : 'In the viewport'; // what the bar says when all is well
   function status(text, kind) { if (statusEl) { statusEl.textContent = text; statusEl.dataset.kind = kind || ''; } }
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
       + (GAME && !HOST ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
-      + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other Unreal') + ', so that it can play here') : '')
+      + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
       + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
         + '<span class="ue-drop">' + button('menu', 'Share', 'Show it to others') + '<span class="ue-menu" hidden>'
         + (REVIEWING ? '' : button('hand', '<b>Hand it over</b><small>A colleague looks when they have time, and approves it or asks for changes</small>', ''))
         + button('live', '', '')
-        + ((PAGE && !U.share) || OFF.indexOf('web') >= 0 ? '' : button('share', '<b>Save a web page</b><small>' + (FLAT ? 'With all of it' : 'With every frame from every camera') + ', for people without Unreal</small>', ''))
+        + ((PAGE && !U.share) || OFF.indexOf('web') >= 0 ? '' : button('share', '<b>Save a web page</b><small>' + (FLAT ? 'With all of it' : 'With every frame from every camera') + ', for people without ' + ENGINE + '</small>', ''))
         + (REVIEWING || (PAGE && !U.share) ? '' : button('came', '<b>Bring in feedback</b><small>A file that somebody sent back from the web page</small>', ''))
         + (PAGE || GAME || U.source === 'level' || REVIEWING ? '' : button('check', '<b>Check it</b><small>Data Validation, and the limits of your studio</small>', ''))
         + button('line', '<b>Line for the changelist</b><small>Which review it was, and who approved it</small>', '')
@@ -270,7 +270,7 @@
     return sheet.querySelector('form');
   }
 
-  /* ---------- together: a colleague in another Unreal sees the same frame, notes and pointer ---------- */
+  /* ---------- together: a colleague in another editor sees the same frame, notes and pointer ---------- */
   const links = new Map(), current = new Map();
   let turns = 0;
   let connected = false, open_ = false, people = [], code = '', links_ = [];
@@ -283,9 +283,9 @@
     b.hidden = (!!HOST && !connected) || !window.ReviewKit.liveOver || OFF.indexOf('live') >= 0;
     const inMenu = !HOST && !connected && !open_, m = menu(); // while it is on, it has its place in the bar
     if (m && inMenu !== (b.parentNode === m)) { if (inMenu) m.insertBefore(b, m.querySelector('[data-ue="share"]')); else bar.insertBefore(b, bar.querySelector('.ue-drop')); }
-    if (inMenu) b.innerHTML = '<b>Review together</b><small>Now, on the same frame, in their Unreal or in a web browser</small>';
+    if (inMenu) b.innerHTML = '<b>Review together</b><small>Now, on the same frame, in their ' + ENGINE + ' or in a web browser</small>';
     else b.textContent = connected ? 'Live · ' + (people.length + 1) : open_ ? 'Waiting for others' : 'Review together';
-    b.title = connected ? 'Live with ' + people.join(', ') : 'A colleague sees the same frame, your notes and your pointer, in their own Unreal or in a browser';
+    b.title = connected ? 'Live with ' + people.join(', ') : 'A colleague sees the same frame, your notes and your pointer, in their own ' + ENGINE + ' or in a browser';
     b.classList.toggle('ue-onair', connected);
     if (!connected && !open_) code = '';
     if (sheet && sheet.dataset.invite) { if (connected && !shownWith) close(); else who(); }
@@ -296,14 +296,14 @@
     if (HOST) return window.ReviewKit.say(HOST + ' can invite more people');
     shownWith = connected;
     const body = el('div', '', code
-      ? '<fieldset class="ue-withcode"><legend>They have Unreal</legend><p>Send this code. In their Unreal they open Review, paste it under <b>Join a colleague\'s review</b> and press Join.</p>'
+      ? '<fieldset class="ue-withcode"><legend>They have ' + ENGINE + '</legend><p>Send this code. In their ' + ENGINE + ' they open Review, paste it under <b>Join a colleague\'s review</b> and press Join.</p>'
         + '<div class="ue-give"><textarea readonly rows="2" aria-label="The code"></textarea><button type="button" class="ue-copy ue-main">Copy the code</button></div></fieldset>'
-        + '<fieldset><legend>' + (PAGE ? 'Look at it together' : 'They don\'t have Unreal') + '</legend><p>Send this link. It opens in their web browser, with nothing to install.</p>'
+        + '<fieldset><legend>' + (PAGE ? 'Look at it together' : 'They don\'t have ' + ENGINE) + '</legend><p>Send this link. It opens in their web browser, with nothing to install.</p>'
         + '<div class="ue-give"><textarea readonly rows="2" aria-label="The link"></textarea><button type="button" class="ue-copy ue-main">Copy the link</button></div>'
         + '<p class="ue-hint ue-more" hidden>If it doesn\'t open, this computer has other addresses to try: <select aria-label="Address in the link"></select></p></fieldset>'
-        + '<p class="ue-hint ue-who"></p><p class="ue-hint">Both work on your network or VPN, for everyone you give them to, until you stop. Windows may ask once whether Unreal may be reached: allow it for private networks.</p>'
+        + '<p class="ue-hint ue-who"></p><p class="ue-hint">Both work on your network or VPN, for everyone you give them to, until you stop. Windows may ask once whether ' + ENGINE + ' may be reached: allow it for private networks.</p>'
         + '<p class="ue-row"><button type="button" class="ue-stop">Stop</button><button type="button" class="ue-cancel">Close</button></p>'
-      : '<p>A colleague sees the same frame, your notes and your pointer as it happens, in their own Unreal or in a web browser. You see theirs.</p>'
+      : '<p>A colleague sees the same frame, your notes and your pointer as it happens, in their own ' + ENGINE + ' or in a web browser. You see theirs.</p>'
         + '<label>Your name <input name="me" maxlength="40" required></label>'
         + '<p class="ue-hint">You connect directly, over your network or VPN, and what goes between you is encrypted. Nothing listens before you make a code.</p>'
         + '<p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Make a code</button></p>');
@@ -335,7 +335,7 @@
     bar.querySelector('[data-ue="line"]').hidden = !team;
     const b = bar.querySelector('[data-ue="answer"]'); if (b && m.from) b.textContent = 'Answer ' + m.from;
   }
-  /* what the project itself says: Unreal's Data Validation, and the limits in ReviewKit/settings.json */
+  /* what the project itself says: the engine's checks, and the limits in ReviewKit/settings.json */
   let checks = null;
   function checked(c) {
     checks = c;
@@ -346,7 +346,7 @@
   function checkWords(c) { return c.bad.length ? c.bad.length + (c.bad.length === 1 ? ' problem' : ' problems') + ' found' : c.warn.length ? 'No problems, ' + c.warn.length + (c.warn.length === 1 ? ' warning' : ' warnings') : c.count ? 'Everything your project checks is fine' : 'This project has no checks for it yet'; }
   function checkRows(c) { const u = el('ul', 'ue-checked'); for (const [list, kind] of [[c.bad, 'bad'], [c.warn, 'warn']]) for (const x of list) { const li = el('li'); li.dataset.kind = kind; li.textContent = x; u.append(li); } return u; }
   function checkList(c) {
-    const body = el('div', '', '<p></p><p class="ue-hint">From Unreal\'s Data Validation and the limits in ReviewKit/settings.json. They are asked when somebody presses Check it, and when a review is handed over.</p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
+    const body = el('div', '', '<p></p><p class="ue-hint">From the project\'s own checks and the limits in ReviewKit/settings.json. They are asked when somebody presses Check it, and when a review is handed over.</p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
     const form = open('What the project says about it', body); form.querySelector('p').textContent = checkWords(c) + '.'; form.querySelector('.ue-hint').before(checkRows(c));
     form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
   }
@@ -375,7 +375,7 @@
     f.to.value = m.to.join(', '); f.me.value = m.me || ''; f.submit.checked = m.submit;
     for (const n of m.names) { const b = el('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { const has = f.to.value.split(',').map((x) => x.trim()).filter(Boolean); if (!has.some((x) => x.toLowerCase() === n.toLowerCase())) has.push(n); f.to.value = has.join(', '); f.to.focus(); }; q('.ue-names').append(b); }
     q('.ue-submit').hidden = !m.control; q('.ue-submit span').textContent = 'Submit the review to ' + m.control + ' now, so they get it. Only its own new files, nothing else of yours';
-    q('.ue-how').textContent = 'It goes ' + (m.shared ? 'into the folder your studio shares' : 'with the project, in ReviewKit/team') + ': your notes, the cameras and the values' + (GAME ? ', and the pictures of the shots' : '') + '. They open Review in their Unreal and find it under Waiting for you.' + (REMOTE || GAME || PAGE ? '' : ' What they see is their own copy, so it has to be the same version as yours.') + (m.chat ? ' Your studio\'s chat gets a line that names you, them and the asset.' : '');
+    q('.ue-how').textContent = 'It goes ' + (m.shared ? 'into the folder your studio shares' : 'with the project, in ReviewKit/team') + ': your notes, the cameras and the values' + (GAME ? ', and the pictures of the shots' : '') + '. They open Review in their ' + ENGINE + ' and find it under Waiting for you.' + (REMOTE || GAME || PAGE ? '' : ' What they see is their own copy, so it has to be the same version as yours.') + (m.chat ? ' Your studio\'s chat gets a line that names you, them and the asset.' : '');
     q('.ue-closeit').hidden = !m.open; q('.ue-closeit').title = 'Done with it: nobody is asked any more'; q('.ue-closeit').onclick = () => { tell('closed'); close(); };
     q('.ue-cancel').onclick = close; q('.ue-main').disabled = m.stop;
     form.onsubmit = (e) => { e.preventDefault(); tell('handed', { to: f.to.value, note: f.note.value, task: f.task.value, name: window.ReviewKit.me(f.me.value) || f.me.value, submit: f.submit.checked, doc: window.ReviewKit.feedback() }); close(); };
@@ -428,12 +428,12 @@
     if (sizes) { levels[0].hidden = true; levels[1].querySelector('legend').textContent = 'Sizes of screen'; q('.ue-addcam').textContent = 'Add a size'; }
     const cams = q('.ue-cams'), vals = q('.ue-vals');
     const addCam = (c) => { const r = el('div', 'ue-item', '<input type="checkbox" aria-label="Use this camera"><input type="text" aria-label="Name" maxlength="24"><small></small>'); r._cam = c; r.children[0].checked = c.on !== false; r.children[1].value = c.name; r.children[2].textContent = c.from || ''; cams.append(r); };
-    const addVal = (x) => { // Unreal says what kind a value is and what it is today; a person only says how far it may go
-      const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Its name in Unreal" placeholder="Width"><small></small>'
+    const addVal = (x) => { // the engine says what kind a value is and what it is today; a person only says how far it may go
+      const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Its name in the project" placeholder="Width"><small></small>'
         + '<input type="number" step="any" aria-label="Lowest"><span>to</span><input type="number" step="any" aria-label="Highest">');
       const c = r.children, known = !!x.kind, range = !known || /^(float|int|vec3)$/.test(x.kind);
       c[0].checked = x.on !== false; c[1].value = x.name || ''; c[1].readOnly = known;
-      c[2].textContent = known ? KINDS[x.kind] + ', now ' + x.shown : 'read from Unreal when you save';
+      c[2].textContent = known ? KINDS[x.kind] + ', now ' + x.shown : 'read from ' + ENGINE + ' when you save';
       c[3].value = x.min == null ? '' : x.min; c[5].value = x.max == null ? '' : x.max;
       if (!range) for (const i of [3, 4, 5]) c[i].hidden = true;
       r._val = x; vals.append(r); return r;
@@ -462,7 +462,7 @@
   if (LIVE) {
     let keepTimer = 0;
     window.ReviewKit.host = {
-      name: 'Unreal',
+      name: ENGINE,
       store: U.store,
       live: { open() { invite(U.me); }, leave() { links.clear(); current.clear(); tell('leave'); } },
       save(name, data, type) { b64(data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }), (text) => tell('save', { name, data: text })); },
@@ -472,10 +472,10 @@
     addEventListener('DOMContentLoaded', () => {
       buildBar();
       if ((HOST || U.store) && U.me) window.ReviewKit.me(U.me); // the name you joined with, or are asked under
-      window.RKLink.start({ page: 'review', kit: window.ReviewKit.version }, () => status('Unreal is not answering. Close this tab and open the review again.', 'bad'));
-      setInterval(() => { if (window.RKLink.heard && !lost && performance.now() - lastBeat > 6000 && !(WEB && !connected)) { lost = true; status('Unreal is busy', 'bad'); } }, 1000);
+      window.RKLink.start({ page: 'review', kit: window.ReviewKit.version }, () => status(ENGINE + ' is not answering. Close this tab and open the review again.', 'bad'));
+      setInterval(() => { if (window.RKLink.heard && !lost && performance.now() - lastBeat > 6000 && !(WEB && !connected)) { lost = true; status(ENGINE + ' is busy', 'bad'); } }, 1000);
       // The browser keeps the notes by itself. Where it can't, or on another computer, the editor's copy comes back.
-      const mark = 'rk-unreal:' + (U.store || cfg.review);
+      const mark = 'rk-window:' + (U.store || cfg.review);
       let had = null;
       try { had = localStorage.getItem(mark); localStorage.setItem(mark, '1'); } catch (e) { /* no storage: ask */ }
       if (!had) tell('restore');

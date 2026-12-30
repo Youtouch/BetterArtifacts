@@ -18,6 +18,11 @@
       "required": [
         "set"
       ]
+    },
+    {
+      "required": [
+        "text"
+      ]
     }
   ],
   "properties": {
@@ -902,6 +907,56 @@
         }
       ]
     },
+    "text": {
+      "description": "Since 1.3: Markdown or text files to read and mark: comment, strike, replace, add. In place of panels and options. A file, a list, or an object with files.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "$ref": "#/$defs/textFile"
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "$ref": "#/$defs/textFile"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/textFile"
+        }
+      ]
+    },
     "checklist": {
       "description": "Since 1.3: checks to go through before the decision, each answered yes, no or doesn't apply. A list, or an object when all of them are required.",
       "anyOf": [
@@ -1315,6 +1370,58 @@
               }
             }
           }
+        }
+      }
+    },
+    "textFile": {
+      "type": "object",
+      "anyOf": [
+        {
+          "required": [
+            "file"
+          ]
+        },
+        {
+          "required": [
+            "path"
+          ]
+        }
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The file, as a path from the project's folder or from the review.json. The name that comes back in feedback."
+        },
+        "path": {
+          "type": "string",
+          "description": "Where the file is on this computer, when it is outside the project. Tools read it there and keep it out of the page."
+        },
+        "label": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plain": {
+          "type": "boolean",
+          "description": "Show it as it is, not as Markdown. True for .txt, .rst, .adoc and .org when left out."
+        },
+        "body": {
+          "type": "string",
+          "description": "The text itself: tools put it here for the page."
+        },
+        "was": {
+          "type": "string",
+          "description": "The text in the round before: pages show what changed."
+        },
+        "images": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Pictures the text shows, by the address it uses, as data: URLs."
         }
       }
     }

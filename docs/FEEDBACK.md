@@ -127,6 +127,10 @@ How to read it:
 - `change words [desktop] "Pay now" → "Pay $24"`: they pressed that text on the page and typed what it should say (`words` in the
   JSON). Write the new words exactly as given, in the source the text comes from. `everywhere it says this`: every place on that
   option with those words. `(in "Press E to open")`: the line the piece is part of. `(take it out)`: remove the text.
+- `TEXT docs/dash.md: 5 edits to write in, 2 notes`: a [text review](TEXT.md). Each mark starts with its lines in the version they read:
+  `1. L7 "25 stamina" → "20 stamina"` (say this instead), `2. L11 take out "…"`, `3. L13 after "a short trail" add " of light"`,
+  `4. L7 change on "in the air once": "…"` (a note). Long passages keep their start and end here; the JSON has every letter (`passage`),
+  and `review.mjs apply` writes the edits from it. On a text, `APPROVED` means it is good as it is.
 - `[the same note also on b "Slow burn", c "Cold open"; also at 1.2s]`: one note about several places (`also` in the
   JSON). Fix it in all of them; an option with feedback of its own lists it as `here too: a#1`. Answer it once, as `a#1`.
 - `timing they tried and want: hold 0.10 s at 0.42 s (Contact); cut 0.60-0.72 s; 0.80-1.20 s at 1.5×; the loop goes

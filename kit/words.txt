@@ -3354,3 +3354,491 @@ de Eine wählen und sagen, warum
 pt Escolha uma e diga por quê
 ja 1つ選んで理由を書く
 zh 选一个并说明原因
+
+Comment
+fr Commenter
+es Comentar
+de Kommentar
+pt Comentar
+ja コメント
+zh 评论
+
+Strike
+fr Barrer
+es Tachar
+de Streichen
+pt Riscar
+ja 取り消し線
+zh 删除线
+
+Replace
+fr Remplacer
+es Reemplazar
+de Ersetzen
+pt Substituir
+ja 置き換え
+zh 替换
+
+Add after
+fr Ajouter après
+es Añadir después
+de Danach einfügen
+pt Adicionar depois
+ja 後に追加
+zh 在后面添加
+
+Add below
+fr Ajouter dessous
+es Añadir debajo
+de Darunter einfügen
+pt Adicionar abaixo
+ja 下に追加
+zh 在下方添加
+
+Cancel
+fr Annuler
+es Cancelar
+de Abbrechen
+pt Cancelar
+ja キャンセル
+zh 取消
+
+Save
+fr Enregistrer
+es Guardar
+de Speichern
+pt Salvar
+ja 保存
+zh 保存
+
+Edit
+fr Modifier
+es Editar
+de Bearbeiten
+pt Editar
+ja 編集
+zh 编辑
+
+Say why
+fr Dire pourquoi
+es Di por qué
+de Grund angeben
+pt Dizer por quê
+ja 理由を書く
+zh 说明原因
+
+Marks
+fr Marques
+es Marcas
+de Markierungen
+pt Marcas
+ja マーク
+zh 标记
+
+With my edits
+fr Avec mes modifications
+es Con mis cambios
+de Mit meinen Änderungen
+pt Com minhas edições
+ja 編集を反映
+zh 应用我的修改
+
+Contents
+fr Sommaire
+es Contenido
+de Inhalt
+pt Conteúdo
+ja 目次
+zh 目录
+
+File
+fr Fichier
+es Archivo
+de Datei
+pt Arquivo
+ja ファイル
+zh 文件
+
+Files
+fr Fichiers
+es Archivos
+de Dateien
+pt Arquivos
+ja ファイル
+zh 文件
+
+Changed
+fr Modifié
+es Cambiado
+de Geändert
+pt Alterado
+ja 変更あり
+zh 有改动
+
+changed
+fr modifié
+es cambiado
+de geändert
+pt alterado
+ja 変更あり
+zh 有改动
+
+since round {0#}
+fr depuis le tour {0}
+es desde la ronda {0}
+de seit Runde {0}
+pt desde a rodada {0}
+ja ラウンド{0}から
+zh 自第 {0} 轮起
+
+Same as round {0#}
+fr Identique au tour {0}
+es Igual que en la ronda {0}
+de Wie in Runde {0}
+pt Igual à rodada {0}
+ja ラウンド{0}と同じ
+zh 与第 {0} 轮相同
+
+line {0#}
+fr ligne {0}
+es línea {0}
+de Zeile {0}
+pt linha {0}
+ja {0}行目
+zh 第 {0} 行
+
+lines {0#} to {1#}
+fr lignes {0} à {1}
+es líneas {0} a {1}
+de Zeilen {0} bis {1}
+pt linhas {0} a {1}
+ja {0}～{1}行目
+zh 第 {0} 至 {1} 行
+
+{0}, line {1#}
+fr {0}, ligne {1}
+es {0}, línea {1}
+de {0}, Zeile {1}
+pt {0}, linha {1}
+ja {0}、{1}行目
+zh {0}，第 {1} 行
+
+{0}, lines {1#} to {2#}
+fr {0}, lignes {1} à {2}
+es {0}, líneas {1} a {2}
+de {0}, Zeilen {1} bis {2}
+pt {0}, linhas {1} a {2}
+ja {0}、{1}～{2}行目
+zh {0}，第 {1} 至 {2} 行
+
+Your notes and edits
+fr Vos notes et modifications
+es Tus notas y cambios
+de Ihre Notizen und Änderungen
+pt Suas notas e edições
+ja あなたのメモと編集
+zh 你的备注和修改
+
+Select any words, or point at a paragraph and press +: comment on it, strike it, replace it, add after it, or say it should stay.
+fr Sélectionnez des mots, ou pointez un paragraphe et appuyez sur + : commentez, barrez, remplacez, ajoutez après, ou dites de le garder.
+es Selecciona palabras, o apunta a un párrafo y pulsa +: coméntalo, táchalo, reemplázalo, añade después o di que se quede.
+de Wählen Sie Wörter aus, oder zeigen Sie auf einen Absatz und drücken Sie +: kommentieren, streichen, ersetzen, danach einfügen oder behalten.
+pt Selecione palavras, ou aponte para um parágrafo e pressione +: comente, risque, substitua, adicione depois ou diga que deve ficar.
+ja 言葉を選ぶか、段落を指して＋を押します。コメント、取り消し、置き換え、後に追加、またはそのまま残すと伝えられます。
+zh 选中文字，或指向一个段落并按 +：可以评论、删除、替换、在后面添加，或说明应保留。
+
+Press and hold a word to select it, or tap a paragraph: comment on it, strike it, replace it, add after it, or say it should stay.
+fr Appuyez longuement sur un mot pour le sélectionner, ou touchez un paragraphe : commentez, barrez, remplacez, ajoutez après, ou dites de le garder.
+es Mantén pulsada una palabra para seleccionarla, o toca un párrafo: coméntalo, táchalo, reemplázalo, añade después o di que se quede.
+de Halten Sie ein Wort gedrückt, um es auszuwählen, oder tippen Sie auf einen Absatz: kommentieren, streichen, ersetzen, danach einfügen oder behalten.
+pt Mantenha uma palavra pressionada para selecioná-la, ou toque em um parágrafo: comente, risque, substitua, adicione depois ou diga que deve ficar.
+ja 言葉を長押しして選ぶか、段落をタップします。コメント、取り消し、置き換え、後に追加、またはそのまま残すと伝えられます。
+zh 长按一个词来选中，或轻点一个段落：可以评论、删除、替换、在后面添加，或说明应保留。
+
+Press and hold a word, or tap a paragraph, to comment, strike or replace.
+fr Appuyez longuement sur un mot, ou touchez un paragraphe, pour commenter, barrer ou remplacer.
+es Mantén pulsada una palabra, o toca un párrafo, para comentar, tachar o reemplazar.
+de Halten Sie ein Wort gedrückt oder tippen Sie auf einen Absatz, um zu kommentieren, zu streichen oder zu ersetzen.
+pt Mantenha uma palavra pressionada, ou toque em um parágrafo, para comentar, riscar ou substituir.
+ja 言葉を長押しするか段落をタップして、コメント、取り消し、置き換えができます。
+zh 长按一个词或轻点一个段落，即可评论、删除或替换。
+
+Then Send.
+fr Puis Envoyer.
+es Luego, Enviar.
+de Dann Senden.
+pt Depois, Enviar.
+ja そして送ります。
+zh 然后发送。
+
+Select any words.
+fr Sélectionnez des mots.
+es Selecciona palabras.
+de Wählen Sie Wörter aus.
+pt Selecione palavras.
+ja 言葉を選びます。
+zh 选中任意文字。
+
+Or point at a paragraph and press ‹1›.
+fr Ou pointez un paragraphe et appuyez sur ‹1›.
+es O apunta a un párrafo y pulsa ‹1›.
+de Oder zeigen Sie auf einen Absatz und drücken Sie ‹1›.
+pt Ou aponte para um parágrafo e pressione ‹1›.
+ja または段落を指して‹1›を押します。
+zh 或指向一个段落并按 ‹1›。
+
+Say what to do with them.
+fr Dites quoi en faire.
+es Di qué hacer con ellas.
+de Sagen Sie, was damit geschehen soll.
+pt Diga o que fazer com elas.
+ja どうしたいかを伝えます。
+zh 说明要怎么处理。
+
+Comment, strike, replace, add after, or keep.
+fr Commenter, barrer, remplacer, ajouter après ou garder.
+es Comentar, tachar, reemplazar, añadir después o conservar.
+de Kommentieren, streichen, ersetzen, danach einfügen oder behalten.
+pt Comentar, riscar, substituir, adicionar depois ou manter.
+ja コメント、取り消し、置き換え、後に追加、または残す。
+zh 评论、删除、替换、在后面添加或保留。
+
+Your agent gets every edit with its line, ready to write into the file.
+fr Votre agent reçoit chaque modification avec sa ligne, prête à écrire dans le fichier.
+es Tu agente recibe cada cambio con su línea, listo para escribir en el archivo.
+de Ihr Agent bekommt jede Änderung mit ihrer Zeile, bereit zum Schreiben in die Datei.
+pt Seu agente recebe cada edição com a linha, pronta para gravar no arquivo.
+ja エージェントには各編集が行番号つきで届き、そのままファイルに書き込めます。
+zh 你的智能体会收到每处修改及其行号，可直接写入文件。
+
+What should change?
+fr Que faut-il changer ?
+es ¿Qué debería cambiar?
+de Was soll sich ändern?
+pt O que deve mudar?
+ja 何を変えますか？
+zh 应该改什么？
+
+Your comment
+fr Votre commentaire
+es Tu comentario
+de Ihr Kommentar
+pt Seu comentário
+ja あなたのコメント
+zh 你的评论
+
+What it should say
+fr Ce que cela devrait dire
+es Lo que debería decir
+de Was dort stehen soll
+pt O que deveria dizer
+ja 正しい文
+zh 应该写成什么
+
+What to add
+fr Ce qu'il faut ajouter
+es Qué añadir
+de Was hinzukommen soll
+pt O que adicionar
+ja 追加する内容
+zh 要添加的内容
+
+Why, if it helps
+fr Pourquoi, si c'est utile
+es Por qué, si ayuda
+de Warum, falls es hilft
+pt Por quê, se ajudar
+ja 理由（必要なら）
+zh 原因（可选）
+
+Enter saves, Shift + Enter starts a new line
+fr Entrée enregistre, Maj + Entrée passe à la ligne
+es Intro guarda, Mayús + Intro empieza otra línea
+de Enter speichert, Umschalt + Enter beginnt eine neue Zeile
+pt Enter salva, Shift + Enter começa outra linha
+ja Enterで保存、Shift + Enterで改行
+zh Enter 保存，Shift + Enter 换行
+
+Undo this change
+fr Annuler cette modification
+es Deshacer este cambio
+de Diese Änderung zurücknehmen
+pt Desfazer esta edição
+ja この変更を取り消す
+zh 撤销此修改
+
+Anything about the whole text
+fr Une remarque sur tout le texte
+es Algo sobre todo el texto
+de Etwas zum ganzen Text
+pt Algo sobre o texto todo
+ja 全体について
+zh 关于整篇文字的意见
+
+The text is good as it is.
+fr Le texte est bon tel quel.
+es El texto está bien así.
+de Der Text ist gut, wie er ist.
+pt O texto está bom assim.
+ja このままで問題ありません。
+zh 文字保持现状即可。
+
+Take in my edits and notes.
+fr Intégrez mes modifications et mes notes.
+es Incorpora mis cambios y notas.
+de Übernehmen Sie meine Änderungen und Notizen.
+pt Inclua minhas edições e notas.
+ja 編集とメモを取り入れてください。
+zh 采纳我的修改和备注。
+
+Kept: your agent is told to leave this as it is
+fr Gardé : votre agent sait qu'il ne faut pas y toucher
+es Se queda: tu agente sabe que debe dejarlo así
+de Bleibt: Ihr Agent lässt das, wie es ist
+pt Mantido: seu agente sabe que deve deixar assim
+ja 残します：このままにするようエージェントに伝わります
+zh 已保留：智能体会知道保持原样
+
+Select some words first, or press J to go through the paragraphs
+fr Sélectionnez d'abord des mots, ou appuyez sur J pour parcourir les paragraphes
+es Selecciona antes unas palabras, o pulsa J para recorrer los párrafos
+de Wählen Sie zuerst Wörter aus, oder gehen Sie mit J durch die Absätze
+pt Selecione primeiro algumas palavras, ou pressione J para percorrer os parágrafos
+ja 先に言葉を選ぶか、Jで段落を順に移動します
+zh 请先选中文字，或按 J 逐段浏览
+
+Press and hold a word to select it, or tap a paragraph
+fr Appuyez longuement sur un mot pour le sélectionner, ou touchez un paragraphe
+es Mantén pulsada una palabra para seleccionarla, o toca un párrafo
+de Halten Sie ein Wort gedrückt, um es auszuwählen, oder tippen Sie auf einen Absatz
+pt Mantenha uma palavra pressionada para selecioná-la, ou toque em um parágrafo
+ja 言葉を長押しして選ぶか、段落をタップします
+zh 长按一个词来选中，或轻点一个段落
+
+Press and hold a word to select it first, or tap a paragraph
+fr Appuyez d'abord longuement sur un mot, ou touchez un paragraphe
+es Mantén pulsada antes una palabra, o toca un párrafo
+de Halten Sie zuerst ein Wort gedrückt, oder tippen Sie auf einen Absatz
+pt Primeiro mantenha uma palavra pressionada, ou toque em um parágrafo
+ja 先に言葉を長押しするか、段落をタップします
+zh 请先长按一个词，或轻点一个段落
+
+Strike is on: whatever you select is struck at once
+fr Barrer est actif : ce que vous sélectionnez est barré aussitôt
+es Tachar está activo: lo que selecciones se tacha al momento
+de Streichen ist an: Was Sie auswählen, wird sofort gestrichen
+pt Riscar está ativo: o que você selecionar é riscado na hora
+ja 取り消し線がオン：選んだ部分がすぐ取り消されます
+zh 删除线已开启：选中的内容会立即划掉
+
+Comment is on: whatever you select is commented on at once
+fr Commenter est actif : ce que vous sélectionnez se commente aussitôt
+es Comentar está activo: lo que selecciones se comenta al momento
+de Kommentar ist an: Was Sie auswählen, wird sofort kommentiert
+pt Comentar está ativo: o que você selecionar é comentado na hora
+ja コメントがオン：選んだ部分にすぐコメントできます
+zh 评论已开启：选中的内容会立即加评论
+
+There is already a change of yours there.
+fr Vous avez déjà une modification à cet endroit.
+es Ya tienes un cambio ahí.
+de Dort haben Sie schon eine Änderung.
+pt Você já tem uma edição aí.
+ja そこにはすでに変更があります。
+zh 那里已经有你的一处修改。
+
+Here it is
+fr La voici
+es Aquí está
+de Hier ist sie
+pt Aqui está
+ja こちらです
+zh 就在这里
+
+Those words are not in this version of the file any more
+fr Ces mots ne sont plus dans cette version du fichier
+es Esas palabras ya no están en esta versión del archivo
+de Diese Wörter stehen nicht mehr in dieser Version der Datei
+pt Essas palavras não estão mais nesta versão do arquivo
+ja その言葉はこの版のファイルにはもうありません
+zh 这些文字已不在此版本的文件中
+
+Take out “{0}”
+fr Retirer « {0} »
+es Quitar «{0}»
+de „{0}“ streichen
+pt Tirar “{0}”
+ja 「{0}」を削る
+zh 删除“{0}”
+
+Add “{0}” after “{1}”
+fr Ajouter « {0} » après « {1} »
+es Añadir «{0}» después de «{1}»
+de „{0}“ nach „{1}“ einfügen
+pt Adicionar “{0}” depois de “{1}”
+ja 「{1}」の後に「{0}」を追加
+zh 在“{1}”后添加“{0}”
+
+after “{0}”
+fr après « {0} »
+es después de «{0}»
+de nach „{0}“
+pt depois de “{0}”
+ja 「{0}」の後
+zh 在“{0}”之后
+
+Mark the text.
+fr Marquez le texte.
+es Marca el texto.
+de Markieren Sie den Text.
+pt Marque o texto.
+ja 文字に印を付けます。
+zh 标记文字。
+
+Select words, or press + beside a paragraph.
+fr Sélectionnez des mots, ou appuyez sur + à côté d'un paragraphe.
+es Selecciona palabras, o pulsa + junto a un párrafo.
+de Wählen Sie Wörter aus, oder drücken Sie + neben einem Absatz.
+pt Selecione palavras, ou pressione + ao lado de um parágrafo.
+ja 言葉を選ぶか、段落の横の＋を押します。
+zh 选中文字，或按段落旁的 +。
+
+‹1› says something about it, ‹2› takes it out, ‹3› writes what it should say, ‹4› puts something in, ‹5› says it is good.
+fr ‹1› en dit quelque chose, ‹2› le retire, ‹3› écrit ce que cela devrait dire, ‹4› ajoute quelque chose, ‹5› dit que c'est bon.
+es ‹1› dice algo sobre ello, ‹2› lo quita, ‹3› escribe lo que debería decir, ‹4› añade algo, ‹5› dice que está bien.
+de ‹1› sagt etwas dazu, ‹2› nimmt es heraus, ‹3› schreibt, was dort stehen soll, ‹4› fügt etwas ein, ‹5› sagt, dass es gut ist.
+pt ‹1› diz algo sobre isso, ‹2› tira, ‹3› escreve o que deveria dizer, ‹4› coloca algo, ‹5› diz que está bom.
+ja ‹1›は意見、‹2›は削除、‹3›は書き換え、‹4›は追加、‹5›は良いという印です。
+zh ‹1› 提出意见，‹2› 删除，‹3› 写出应有的内容，‹4› 加入内容，‹5› 表示很好。
+
+See it with your edits.
+fr Voyez-le avec vos modifications.
+es Míralo con tus cambios.
+de Sehen Sie ihn mit Ihren Änderungen.
+pt Veja com suas edições.
+ja 編集後の文を見ます。
+zh 查看修改后的效果。
+
+‹1›, above the text, shows how it reads once they are in.
+fr ‹1›, au-dessus du texte, montre comment il se lit une fois intégrées.
+es ‹1›, encima del texto, muestra cómo queda con ellos.
+de ‹1› über dem Text zeigt, wie er sich damit liest.
+pt ‹1›, acima do texto, mostra como fica com elas.
+ja 文の上の‹1›で、反映後の読み方が分かります。
+zh 文字上方的 ‹1› 会显示修改后的样子。
+
+Your agent gets every note and edit with its line in the file.
+fr Votre agent reçoit chaque note et modification avec sa ligne dans le fichier.
+es Tu agente recibe cada nota y cambio con su línea en el archivo.
+de Ihr Agent bekommt jede Notiz und Änderung mit ihrer Zeile in der Datei.
+pt Seu agente recebe cada nota e edição com a linha no arquivo.
+ja エージェントには各メモと編集がファイルの行番号つきで届きます。
+zh 你的智能体会收到每条备注和修改及其在文件中的行号。
+
+Those words are gone from this version
+fr Ces mots ont disparu de cette version
+es Esas palabras no están en esta versión
+de Diese Wörter fehlen in dieser Version
+pt Essas palavras sumiram desta versão
+ja この版にはその言葉がありません
+zh 此版本中已没有这些文字

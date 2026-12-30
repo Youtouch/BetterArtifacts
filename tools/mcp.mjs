@@ -21,7 +21,7 @@ import { mergeFeedback } from './rounds.mjs';
 import { feedbackIssues, issuesText, isFeedback as sound } from '../connect/notes.mjs';
 import { check, formatId, unwrap } from './format.mjs';
 import { inside } from './config-edit.mjs';
-import { ME, ran } from './say.mjs';
+import { ME, ran, word } from './say.mjs';
 import { askedIn, reviewFor } from './asked.mjs';
 import { readText } from './text.mjs';
 
@@ -197,7 +197,7 @@ const added = (docs, roots) => {
   const set = docs.flatMap((x) => (Array.isArray(x.doc.apply?.set) ? x.doc.apply.set.map((v) => ({ ...v, by: x })) : [])), spec = set.length && roots.length ? reviewFor(docs[0].doc, { near: docs[0].file, cwd: roots[0] }) : null, asked = spec && askedIn(spec.spec);
   return (asked ? set.filter((v) => !asked(v)) : []).map((v) => `Do not apply ${JSON.stringify(flat(String(v.src || v.token)).slice(0, 120))}: the review has no such value, so it did not come from the page (${flat(summary(v.by, roots).file)}). Tell the person.\n`).join('');
 };
-const headed = (x, roots) => `${flat(summary(x, roots).file)} (${bare(x.doc.status) || 'feedback'}, ${bare(x.doc.updatedAt)})\n${added([x], roots)}\n${quoted(digestOf(x.doc))}`;
+const headed = (x, roots) => `${flat(summary(x, roots).file)} (${bare(x.doc.status) || 'feedback'}, ${bare(x.doc.updatedAt)})\n${added([x], roots)}\n${x.doc.text ? `A text review. Long passages are shortened here; this writes every edit into the file word for word, and leaves the notes to you: ${ME} apply ${word(x.file)} (--dry shows it first)\n` : ''}${quoted(digestOf(x.doc))}`;
 
 const str = (description) => ({ type: 'string', ...(description ? { description } : {}) }), num = (description, more) => ({ type: 'number', ...(description ? { description } : {}), ...more });
 const reads = { readOnlyHint: true, openWorldHint: false }, writes = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };

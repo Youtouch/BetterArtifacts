@@ -331,6 +331,62 @@
    "why": "1.3: other words typed for text on the page, one place and everywhere it says it, and words taken out"
   },
   {
+   "file": "valid/review-text.json",
+   "kind": "review",
+   "version": "1.3",
+   "valid": true,
+   "options": [],
+   "text": [
+    "docs/dash.md",
+    "docs/trail.md"
+   ],
+   "why": "1.3: two Markdown files to read and mark, with no panels and no options"
+  },
+  {
+   "file": "valid/feedback-text.json",
+   "kind": "feedback",
+   "version": "1.3",
+   "valid": true,
+   "pick": null,
+   "approval": "changes-required",
+   "refs": [
+    "text#1",
+    "text#2",
+    "text#3",
+    "text#4"
+   ],
+   "text": [
+    "docs/dash.md"
+   ],
+   "passages": {
+    "text#1": [
+     "docs/dash.md",
+     7,
+     "25 stamina",
+     "20 stamina"
+    ],
+    "text#2": [
+     "docs/dash.md",
+     10,
+     "- Does not cancel heavy attacks\n",
+     ""
+    ],
+    "text#3": [
+     "docs/dash.md",
+     13,
+     "a short trail",
+     " of light"
+    ],
+    "text#4": [
+     "docs/dash.md",
+     23,
+     "Playtesters asked",
+     null
+    ]
+   },
+   "why": "1.3: words of a Markdown file replaced, struck, added to and kept"
+  },
+  {
    "file": "valid/feedback-images.json",
    "kind": "feedback",
    "version": "1.3",
@@ -654,6 +710,16 @@
    "version": "1.3",
    "valid": false,
    "why": "other words with no new words (an empty string takes them out)"
+  },
+  {
+   "file": "invalid/feedback-passage-no-quote.json",
+   "valid": false,
+   "why": "a mark on a text has to say the words it is on"
+  },
+  {
+   "file": "invalid/review-text-empty.json",
+   "valid": false,
+   "why": "a text review needs at least one file"
   },
   {
    "file": "invalid/session-no-pages.json",

@@ -18,8 +18,9 @@ the only logic in it is the expressions described below, a closed little languag
 | `title`, `question` | string | | Shown to the person. `question` is what they answer. |
 | `search` | string | | One sentence on what the page shows, for search and link previews. |
 | `set` | array, or `{ items, ask, limit, same }` | | Since 1.3: many pictures in one review, in place of `panels`. See Sets. |
-| `panels` | array of objects, at least one | **MUST** without `set` | What the page shows. See Panels. |
-| `options` | array of objects, at least two | **MUST** without `set` | Today first, then the proposals. See Options. |
+| `text` | string, array, or `{ files }` | | Since 1.3: Markdown or text files to read and mark, in place of `panels` and `options`. See Texts. |
+| `panels` | array of objects, at least one | **MUST** without `set` or `text` | What the page shows. See Panels. |
+| `options` | array of objects, at least two | **MUST** without `set` or `text` | Today first, then the proposals. See Options. |
 | `tokens` | object | | The values that can change. See Tokens. |
 | `stage` | `{ width, height, backdrop }` | | The game's pixel size; pages scale it to fit. |
 | `view` | `single` `side` `wipe` `overlay` `grid` | | How options are compared at first. |
@@ -143,6 +144,23 @@ An item is a picture's path or `data:` URL, or an object:
 
 Without `options`, a set of before and after has two: `today` (Before) and `a` (After). A set of single pictures has
 one, `set`.
+
+## Texts (since 1.3)
+
+A text review is one or more Markdown or plain text files that the person reads and marks: words commented on, struck, replaced or added
+after. `text` takes the place of `panels`, `tokens` and `options`. It is a file, a list of files, or `{ "files": [...] }`; a file is its path, or an object:
+
+| Field | | Meaning |
+|---|---|---|
+| `file` | **MUST** without `path` | The file, as a path from the project's folder or from the `review.json`, with `/` between folders. Feedback names it the same way. |
+| `path` | | Where it is on this computer, when that is outside the project. Tools read it there and **MUST NOT** put this path into the page. |
+| `label`, `id` | | A name to show; what the page calls it. |
+| `plain` | | Show it letter for letter, not as Markdown. |
+| `body`, `was`, `images` | | For the page: the text, the text of the round before, and the pictures it shows as `data:` URLs. Tools fill them in; a `review.json` can hold a `body` itself. |
+
+Pages read line ends as `\n` and leave out a byte order mark. Pages **SHOULD** show what changed when there is a `was`, and **MUST NOT** load pictures from
+the web or run HTML that is in the text. A text review has one option, `text`, which holds the marks. Edits come back as marks with a
+[`passage`](feedback.md#marks).
 
 ## Print (since 1.3)
 

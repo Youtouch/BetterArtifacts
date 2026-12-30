@@ -12,6 +12,7 @@ Run these from that project's folder. Each says what to fix and has `--help`, so
 | 2 to 9 clips, pictures, sounds or 3D models next to each other | `node <here>/tools/show.mjs <files> --out reviews/<name> --now <the one in use>` |
 | Choose some out of many pictures | `node <here>/tools/set.mjs choose <folder> --out reviews/<name> --limit 6` |
 | Screens before and after a change | `node <here>/tools/set.mjs compare <before> <after> --out reviews/<name>` |
+| A Markdown or text file to comment on, strike and rewrite (a spec, a plan, a README) | `node <here>/tools/text-review.mjs <file.md> --out reviews/<name>`; `apply` writes their edits into the file |
 | Web pages or prototypes | `node <here>/tools/pages.mjs <a.html> <b.html> --out reviews/<name>` |
 | Several reviews in one sitting | `node <here>/tools/session.mjs <pages> --out session.html`, then `node <here>/tools/review.mjs split <feedback file>` |
 | Sound stems, picture, dialogue or Wwise | `node <here>/tools/audio.mjs desk audio.html` or [build a batch from a cue list](docs/connect/audio.md) |

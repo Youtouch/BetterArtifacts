@@ -16,7 +16,7 @@ from review_kit_core import conform, engine, pages, pictures, setup as S, studio
 
 from . import editor as E
 from . import data, flats, names, things, toolset
-from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
+from .game import Beside, Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .stage import Stage
 from review_kit_core.live import Guest, Host, write_code
 
@@ -493,6 +493,8 @@ class Check:
             keep = os.path.join(os.path.dirname(self.out), "unreal-check.jpg")
             shutil.copyfile(file, keep)
             self.lines.append("        (that picture is beside this file as unreal-check.jpg: does it look like the game? It shows your level, so look before you send it)")
+            beside = Beside(screen["world"], view or {"at": [0, 0, 200], "turn": [0, 0, 0], "fov": 90})
+            self.add(True if beside.body() != beside.spot else None, "a camera that goes along with the player", "" if beside.body() != beside.spot else "no body to go along with, so it stands still")
         except Exception as error:
             self.add(False, "a picture from a player's screen", hidden(error))
         lens.remove()

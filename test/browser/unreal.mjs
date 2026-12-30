@@ -116,6 +116,12 @@ try {
     await click('[data-ue="settings"]'); await until((d) => d.querySelectorAll('.ue-val').length === 5, 'the values'); await shot('data-setup'); await click('.ue-cancel');
     await page.click('#play'); await wait(600);
   });
+  await step('any moment of the game: a count, then every frame of it from three places', async () => {
+    await click('[data-ue="home"]'); await until((d) => d.getElementById('moment'), 'the first page'); await click('#moment'); await until((d) => d.getElementById('moment').textContent === 'Catch it now', 'that you say when'); await wait(600); await shot('moment-wait');
+    await click('#moment'); await until((d) => /caught in 2/.test(d.getElementById('game-text').textContent), 'the count'); await shot('moment-count');
+    await until((d, w) => d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit?.versions().length === 1 && /L_Yard/.test(d.body.textContent), 'the review of it', null, 90000); if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
+    await click('[data-screenpick="all"]'); await until(seen, 'its pictures', 'side'); await wait(400); await shot('moment'); await page.click('#play'); await wait(600);
+  });
   await step('before and after: a paint is kept, changes, and both are there', async () => {
     await opened('material', 'MI_PaintedMetal'); if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
     const reopen = async (f, what, ok) => { await inside((d, w) => { w.OLD = 1; return true; }); await f(); await until((d, w) => !w.OLD && !!d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit.versions().length > 1, what, null, 90000); };

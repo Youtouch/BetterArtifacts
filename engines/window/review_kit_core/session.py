@@ -333,7 +333,7 @@ class Session(Handed, Kept):
         if w and not self.catcher:
             soon = w.get("moment")
             if E.game()["running"] and (not soon or soon.due()):
-                self.catcher = E.catch(self.setup["asset"], os.path.join(self.dir, "new-shot"), soon.frames if soon else max(30, self.setup["frames"]), self.setup["fps"], LIVE_SIZE, w["values"], {v["name"]: v["kind"] for v in self.setup["values"]}, **({"now": True} if soon else {}))
+                self.catcher = E.catch(self.setup["asset"], os.path.join(self.dir, "new-shot"), soon.frames if soon else max(30, self.setup["frames"]), self.setup["fps"], LIVE_SIZE, w["values"], {v["name"]: v["kind"] for v in self.setup["values"]}, bool(soon))
             elif E.game()["running"]:
                 w["since"] = time.monotonic()
             elif time.monotonic() - w["since"] > 90:

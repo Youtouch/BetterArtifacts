@@ -416,6 +416,15 @@ def game(engine, bench, one, add, true):
         one("the values it was fired with", lambda: [S.clean_value(plain(v)) for v in catch.values()], len)
     finally:
         one("lets go of the game", catch.forget)
+    # any moment, with no effect to wait for
+    level = engine.level()["asset"]
+    moment = one("catches the game from this very moment", lambda: engine.catch(level, os.path.join(bench.folder, "moment"), 4, 60, SIZE, None, None, True))
+    if moment:
+        try:
+            yield from until(lambda: moment.tick() or moment.done)
+            one("four frames of it, from every player", lambda: true(moment.done and moment.found == level and moment.frame == 4 and all(os.path.exists(os.path.join(moment.folder, f)) for f in moment.files.values()) and any(v.get("player") or "sees" in v["from"] for v in moment.views), "it stands at %s, frame %s, of %s" % (moment.state, moment.frame, moment.found)), lambda _: len(moment.files))
+        finally:
+            one("and lets go again", moment.forget)
     bench.end_game()
     yield
 

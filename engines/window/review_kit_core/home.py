@@ -179,7 +179,7 @@ class Home:
                 self.catcher = E.catch(self.wants["asset"], folder("new-shot"), 30, 60, LIVE_SIZE)
                 return
             if soon.due():
-                self.catcher = E.catch(self.wants["asset"], folder("new-shot"), soon.frames, 60, LIVE_SIZE, now=True)
+                self.catcher = E.catch(self.wants["asset"], folder("new-shot"), soon.frames, 60, LIVE_SIZE, None, None, True)
                 return
         if self.watch:
             for x in self.watch.new():

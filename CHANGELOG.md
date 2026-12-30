@@ -26,6 +26,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Before and after, in Unreal: **Keep this look** keeps an asset as it is now, as pictures, while you go on working on it. The review follows when you save, and both are there on the same
   frame and camera. It works for effects, animations, models, materials, sounds, textures, interface screens and levels, and asks nothing new of an engine.
 - Ask a colleague about work that isn't submitted, or not even saved: the pictures go along, and your colleague needs neither the asset nor your version of it to answer.
+- **Catch a moment** of the running game, in Unreal: not an effect that starts but any 1, 2 or 4 seconds, from every player's screen and with two cameras that go along. **Catch it again**
+  puts the next try beside it.
 - Feedback that somebody without Unreal sent back from the web page is found and brought into the review.
 - Every name and argument the review window uses of Unreal is checked against the listing that Unreal writes of its own Python, in the tests and by **Check this Unreal** in the editor.
 - Two or more people look at an effect together, each in their own Unreal: one makes a code, the others join with it, and all are on the same frame, camera and values, with

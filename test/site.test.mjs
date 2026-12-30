@@ -110,7 +110,7 @@ test('site.mjs builds every example and a gallery; each page boots from disk wit
     await new Promise((r) => setTimeout(r, 80));
     const d0 = dom.window.document;
     assert.deepEqual(errs, [], `${d}: no script errors`);
-    assert.ok(d0.querySelectorAll('.rk-tabs [role="tab"], .rk-tabs button').length >= 2, `${d}: options are on the page`);
+    assert.ok(d0.querySelector('.rk-doc h1') || d0.querySelectorAll('.rk-tabs [role="tab"], .rk-tabs button').length >= 2, `${d}: options are on the page`);
     assert.equal(d0.querySelector('pre')?.textContent.startsWith('Review kit:') ? d0.querySelector('pre').textContent : '', '', `${d}: no kit error`);
     // a row of a closed menu counts: it is there for whoever opens the menu
     const visible = (el) => !!el && !el.closest('[hidden]:not(.rk-fly)') && dom.window.getComputedStyle(el).display !== 'none';

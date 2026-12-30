@@ -160,6 +160,16 @@ export function check(html) {
     const p = printOf(cfg), f = printFit(p, [cfg.stage.width, cfg.stage.height]);
     if (!f.fits) errors.push(`stage: ${cfg.stage.width} × ${cfg.stage.height} is not the shape of a ${printSize(p)} page${p.bleed ? ` with ${p.bleed} ${p.unit} bleed` : ''}: leave "stage" out and it is made from "print"`);
   }
+  if (cfg.text != null) {
+    const files = (Array.isArray(cfg.text) ? cfg.text : Array.isArray(cfg.text?.files) ? cfg.text.files : [cfg.text]).filter(Boolean);
+    if (!files.length) errors.push('text: name at least one file, like "text": "docs/spec.md"');
+    if (cfg.set || cfg.panels) errors.push('a page shows a text, or panels, or a set: one of them');
+    if (Array.isArray(cfg.options) && cfg.options.length > 1) warns.push('text: a text has no options to compare; for two versions of it, give the next round the new one and the page shows what changed');
+    for (const f of files) if (typeof f?.body !== 'string') errors.push(`text: ${typeof f === 'string' ? f : f?.file || 'a file'}: its words are not in the page: build with review.mjs, which reads the file`);
+    const size = files.reduce((n, f) => n + (f?.body?.length || 0), 0);
+    if (size > 1.5e6) warns.push(`text: ${Math.round(size / 1000)} KB is more than anybody reads on one page: split it into reviews`);
+    cfg.options = [{ id: 'text', label: 'The text', summary: 'The text' }];
+  }
   if (cfg.set != null) {
     const said = Array.isArray(cfg.set) ? { items: cfg.set } : cfg.set || {}, { set, options } = setOf(cfg);
     if (!set.items.length) errors.push('set: give "items": a list of pictures, or a "folder" of them');
@@ -176,7 +186,7 @@ export function check(html) {
   }
   const opts = cfg.options || [];
   if (/[^\w-]/.test(cfg.review || '')) warns.push(`review "${cfg.review}": use only a-z, 0-9 and - in it: feedback files, drafts and "wait" go by this name`);
-  if (opts.length < 2 && !cfg.set) errors.push('give at least two options (today plus proposals)');
+  if (opts.length < 2 && !cfg.set && !cfg.text) errors.push('give at least two options (today plus proposals)');
   for (const f of ['title', 'question']) if (!String(cfg[f] ?? '').trim()) warns.push(`config "${f}" is empty: ${f === 'question' ? 'one sentence the developer answers' : 'a few words'}`);
   for (const o of opts) if (o.id && !cfg.set && !String(o.summary ?? '').trim()) warns.push(`option "${o.id}" has no summary: one line, the idea and why`);
   const ids = new Set();
@@ -185,7 +195,7 @@ export function check(html) {
     if (ids.has(o.id)) errors.push(`option id "${o.id}" is used twice`);
     ids.add(o.id);
     const tpl = o.template || (templates[o.id] ? o.id : cfg.template || Object.keys(templates)[0]);
-    if (!o.media && !cfg.set && !templates[tpl]) errors.push(`option "${o.id}": no <template data-template="${tpl ?? o.id}">`);
+    if (!o.media && !cfg.set && !cfg.text && !templates[tpl]) errors.push(`option "${o.id}": no <template data-template="${tpl ?? o.id}">`);
     if (o !== opts[0] && !cfg.set && !o.media && !o.extends && !o.template && !templates[o.id] && !Object.keys(o.tokens || {}).length) warns.push(`option "${o.id}" is the same as ${opts[0].id}: give it the values that change`);
     if (o.media && !['image', 'video', 'audio'].includes(o.media.type)) errors.push(`option "${o.id}": media.type must be image, video or audio`);
     for (const [k, v] of Object.entries(o.tokens || {})) {
@@ -209,7 +219,7 @@ export function check(html) {
     if (o.was && (cfg.round || 1) < 2) warns.push(`option "${o.id}": was is only shown from round 2`);
   }
   if (cfg.changes != null && !(Array.isArray(cfg.changes) && cfg.changes.every((c) => typeof c === 'string'))) errors.push('changes must be a list of short sentences');
-  if ((cfg.round || 1) >= 2 && !cfg.changes && !opts.some((o) => o.was || o.changes || o.new)) warns.push(`round ${cfg.round}: say what changed (top-level changes, and was/changes/new on options) so the developer sees it`);
+  if ((cfg.round || 1) >= 2 && !cfg.text && !cfg.changes && !opts.some((o) => o.was || o.changes || o.new)) warns.push(`round ${cfg.round}: say what changed (top-level changes, and was/changes/new on options) so the developer sees it`);
   if (opts.length > 6) warns.push('more than 6 options is hard to compare: keep today plus 3');
 
   if (opts.length) {

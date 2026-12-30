@@ -54,6 +54,8 @@ def kind_of(doc):
         return "review"
     if isinstance(options, dict):
         return "feedback"
+    if doc.get("review") and (doc.get("text") or doc.get("set")):
+        return "review"
     if any(k in doc for k in ("replies", "message", "notes", "decision")):
         return "reply"
     return None
@@ -270,6 +272,9 @@ def summary(raw):
         items = doc.get("set") or []
         items = items if isinstance(items, list) else items.get("items") or []
         out["set"] = [x if isinstance(x, str) else next((x[k] for k in ("file", "id", "label", "after", "before", "image") if x.get(k)), None) for x in items]
+        texts = doc.get("text") or []
+        texts = texts if isinstance(texts, list) else texts.get("files") or [texts] if isinstance(texts, dict) else [texts]
+        out["text"] = [x if isinstance(x, str) else x.get("file") or x.get("path") for x in texts]
         out["tokens"] = sorted(doc.get("tokens") or {})
         p = doc.get("print")
         out["print"] = [p.get("width"), p.get("height"), p.get("unit") or "mm", p.get("bleed") or 0] if p else None
@@ -350,6 +355,9 @@ def summary(raw):
                           for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("element"), dict)}
         out["words"] = {"%s#%s" % (oid, m["n"]): [m["words"].get("from"), m["words"].get("to")]
                         for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("words"), dict)}
+        out["text"] = [x["file"] for x in (doc.get("text") or {}).get("files") or []]
+        out["passages"] = {"%s#%s" % (oid, m["n"]): [m["passage"]["file"], m["passage"]["line"][0], m["passage"]["quote"], m["passage"].get("to")]
+                           for oid, f in doc["options"].items() for m in f.get("marks") or [] if isinstance(m.get("passage"), dict)}
         out["retime"] = {oid: [e["do"] for e in f["retime"]["edits"]] for oid, f in doc["options"].items() if isinstance(f.get("retime"), dict) and f["retime"].get("edits")}
         out["set"] = {x["id"]: x.get("verdict") for x in (doc.get("set") or {}).get("items") or []}
         out["checklist"] = {x["id"]: x.get("verdict") for x in (doc.get("checklist") or {}).get("items") or []}

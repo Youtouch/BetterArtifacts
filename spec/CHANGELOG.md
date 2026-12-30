@@ -55,6 +55,9 @@
   of `panels`, and `options` can be left out. Feedback answers in `set.items`, a verdict and a note per picture, and
   marks on one carry its id in `screen` and the spot in its own pixels in `px`. Where two versions of a picture differ is `changed` on an item,
   in `review.json` when a tool worked it out, and in feedback on the ones that were rejected.
+- Texts: `review.json` `text` names Markdown or text files to read and mark, in place of `panels` and `options`. Four new mark kinds, `comment`,
+  `strike`, `replace` and `insert`, carry `passage: { file, line, quote, to, before, after }`: the exact source they are on and what it becomes. Feedback says in
+  `text.files` which version of each file was read. A merged document lists two people's different edits of the same words in `conflicts`.
 - The kit writes `betterartifacts.feedback/1.3`; `node tools/review.mjs merge` does too.
 
 ## 1.2 (2026-12-19)

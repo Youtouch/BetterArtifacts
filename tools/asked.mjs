@@ -4,7 +4,7 @@ import { dirname, join, resolve, relative } from 'node:path';
 import { tokenParts } from './rounds.mjs';
 
 const SKIP = new Set(['node_modules', 'Library', 'Temp', 'obj', 'Intermediate', 'DerivedDataCache', 'Saved', 'site', 'captures']);
-const isSpec = (d, id) => d && typeof d === 'object' && !Array.isArray(d) && String(d.review) === id && d.tokens && typeof d.tokens === 'object' && Array.isArray(d.options);
+const isSpec = (d, id) => d && typeof d === 'object' && !Array.isArray(d) && String(d.review) === id && (d.text != null || (d.tokens && typeof d.tokens === 'object' && Array.isArray(d.options)));
 
 /** The review.json that a feedback document answers: beside it, or anywhere in this project. The same round first (review.r1.json). */
 export function reviewFor(doc, { near = '', cwd = process.cwd(), max = 4000 } = {}) {

@@ -1,0 +1,94 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "review": "dash-spec",
+ "round": 1,
+ "status": "sent",
+ "reviewer": "Sam",
+ "pick": null,
+ "approval": "changes-required",
+ "text": {
+  "files": [
+   {
+    "file": "docs/dash.md",
+    "hash": "1k2j3h4g5f",
+    "lines": 43,
+    "edits": 3,
+    "notes": 1
+   }
+  ]
+ },
+ "options": {
+  "text": {
+   "label": "dash.md",
+   "marks": [
+    {
+     "n": 1,
+     "kind": "replace",
+     "meaning": "change",
+     "on": [],
+     "label": "25 was too much in the last test",
+     "passage": {
+      "file": "docs/dash.md",
+      "line": [
+       7,
+       7
+      ],
+      "to": "20 stamina",
+      "before": "It costs ",
+      "after": " and can be used"
+     }
+    },
+    {
+     "n": 2,
+     "kind": "strike",
+     "meaning": "change",
+     "on": [],
+     "passage": {
+      "file": "docs/dash.md",
+      "line": [
+       10,
+       11
+      ],
+      "quote": "- Does not cancel heavy attacks\n",
+      "to": "",
+      "before": "light attacks\n",
+      "after": "- Leaves a short trail"
+     }
+    },
+    {
+     "n": 3,
+     "kind": "insert",
+     "meaning": "change",
+     "on": [],
+     "passage": {
+      "file": "docs/dash.md",
+      "line": [
+       13,
+       13
+      ],
+      "quote": "a short trail",
+      "to": " of light",
+      "before": "- Leaves ",
+      "after": ", see"
+     }
+    },
+    {
+     "n": 4,
+     "kind": "comment",
+     "meaning": "like",
+     "on": [],
+     "passage": {
+      "file": "docs/dash.md",
+      "line": [
+       23,
+       23
+      ],
+      "quote": "Playtesters asked",
+      "before": "> ",
+      "after": " for a shorter cooldown"
+     }
+    }
+   ]
+  }
+ }
+}

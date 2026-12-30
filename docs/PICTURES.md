@@ -98,6 +98,8 @@ node tools/set.mjs document brochure.pdf --out reviews/brochure
 node tools/set.mjs document "Brochure v1.pdf" "Brochure v2.pdf" --out reviews/brochure
 ```
 
+(For a Markdown or text file, to mark the words themselves: [TEXT.md](TEXT.md).)
+
 A brochure, a deck, a comic: every page on one sheet, then one at a time, to mark and write on. Each document is a `.pdf`, or a folder
 with a picture of each page, in order. Notes come back with the page they are on:
 

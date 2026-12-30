@@ -1,0 +1,9 @@
+{
+  "format": "betterartifacts.review/1.3",
+  "review": "design-doc",
+  "round": 2,
+  "title": "Dash: design",
+  "question": "Is this ready to build? Mark what should change.",
+  "search": "A game design document in Markdown to read and mark: comment, strike, replace or add on the words themselves.",
+  "text": "dash.md"
+}

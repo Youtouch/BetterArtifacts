@@ -8,6 +8,8 @@ You need none of this to review: look, pick one, say why, press Send. This is th
   each, up to the number you ask for, and two to four beside each other when they are nearly the same; or the screens a change touched, before and after, to accept or reject one by
   one, with a line around each place that changed (Shift and → goes to the next) and one press for the same change on many. Each has its own
   note and marks, given in its own pixels, and the file names come back ([how](PICTURES.md)).
+- **Review a text:** a Markdown or text file to read, with comments, strikes, replacements and additions on the words themselves. The edits go back into the
+  file letter for letter, and the next round shows what changed ([how](TEXT.md)).
 - **Read a document:** a `.pdf` or a folder of pages, page by page or one version beside another, with only the changed pages if you like, and
   facing pages as in print ([how](PICTURES.md#read-a-document-page-by-page)).
 - **In the reviewer's language:** the buttons, hints and questions in French, Spanish, German, Portuguese, Japanese or Chinese

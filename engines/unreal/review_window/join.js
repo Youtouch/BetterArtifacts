@@ -128,7 +128,7 @@
     const alive = setInterval(() => line.send({ k: 'here' }), 5000);
     function end(why) { if (ended) return; ended = true; clearInterval(beat); clearInterval(alive); line.close(); if (up) { ui.say({ is: 'live', do: 'gone', id: 0 }); ui.say({ is: 'people', names: [], open: false }); } ui.over(why, up); }
     const picture = (bytes) => URL.createObjectURL(new Blob([bytes], { type: bytes[0] === 0xff ? 'image/jpeg' : 'image/png' }));
-    const here = new Map(); // pictures of shots that came: a page that is made anew gets them again
+    const sounds = new Map(), here = new Map(); // recordings for other values, and pictures of shots that came: a page that is made anew gets them again
     return {
       up() { line.send({ k: 'hi', name, web: true }); },
       message(m) {
@@ -147,13 +147,16 @@
         } else if (what.indexOf('shot:') === 0) {
           const x = due.get(+what.slice(5)); if (!x) return;
           due.delete(+what.slice(5)); ui.say({ is: 'shot', option: x.option, vals: x.vals, camera: x.camera, frame: x.frame, src: picture(all) });
+        } else if (what.indexOf('heard:') === 0) { // a sound with values that somebody tries, as an address with all of it inside
+          let text = ''; for (let i = 0; i < all.length; i += 8192) text += String.fromCharCode.apply(null, all.subarray(i, i + 8192));
+          const m = { is: 'heard', key: what.slice(6), name: 'values-' + (sounds.size + 1), data: 'data:audio/wav;base64,' + btoa(text) }; sounds.set(m.key, m); if (up) ui.say(m);
         } else if (what.indexOf('game:') === 0) { const src = what.slice(5), url = picture(all); if (here.has(src)) URL.revokeObjectURL(here.get(src)); here.set(src, url); if (up) ui.say({ is: 'arrived', src, url }); }
       },
       down() { end(host ? 'The connection to ' + host + ' was lost.' : 'Nobody answered. Is the review still open in Unreal, and is this the newest link?'); },
       page(m) {
         if (m.is === 'hello') {
           up = true; ui.say({ is: 'ready', text: 'Pictures from ' + host + '\'s Unreal' });
-          here.forEach((url, src) => ui.say({ is: 'arrived', src, url }));
+          here.forEach((url, src) => ui.say({ is: 'arrived', src, url })); sounds.forEach((m) => ui.say(m));
           if (ended) return; greet(); ui.say({ is: 'people', names: [host], open: false });
         } else if (m.is === 'live') line.send({ k: 'page', s: m.s });
         else if (m.is === 'shoot') {

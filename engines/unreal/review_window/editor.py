@@ -385,8 +385,8 @@ class Stage:
             self.source = make(s["asset"])
             self.source.spawn()
         self.turn_to(next(iter(self.each), None))
-        level = subsystem("LevelEditorSubsystem")
-        quiet(level.editor_set_viewport_realtime, True)
+        if s["source"] not in S.FLAT:
+            quiet(subsystem("LevelEditorSubsystem").editor_set_viewport_realtime, True)
 
     def turn_to(self, version):
         """The asset of this version in sight, and the others not."""
@@ -490,7 +490,7 @@ class Stage:
             lens.remove()
 
     def close(self):
-        if not self.source:  # nothing was put in the level
+        if not self.source or self.setup["source"] in S.FLAT:  # nothing was put in the level
             quiet(self.restore_properties)
             return
         self.look(None)
@@ -581,9 +581,13 @@ def selection():
             d = forward(rotator(v["turn"][0], v["turn"][1]))
             return "effect", _asset_path(asset), asset.get_name(), [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], beside(assets, asset, "effect")
         source = things.of_asset(asset)
+        if source in S.FLAT:  # not in the level: a sound, or textures. More of them than fit side by side go on one sheet
+            many = [a for a in assets if things.of_asset(a) == source]
+            more = {"sheet": [_asset_path(a) for a in many[:S.MOST_ON_SHEET]]} if source == "picture" and len(many) > S.MOST_COMPARED else beside(assets, asset, source)
+            return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], more
         if source:  # its place in front of the person comes once its size is known
             return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, things.facing(source, asset, viewport_view()["turn"][1]), 0.0], dict(beside(assets, asset, source), new=True)
-    raise Problem("Select something to review first: an effect, animation, model, material or level sequence in the Content Browser, or an effect or model in the level.")
+    raise Problem("Select something to review first: an effect, animation, model, material, sound, texture or level sequence in the Content Browser, or an effect or model in the level.")
 
 
 def beside(assets, first, source):
@@ -605,6 +609,8 @@ def beside(assets, first, source):
 
 def name_of(got):
     """What to call a selection: "A", "A and B", "A and 2 more"."""
+    if got[5].get("sheet"):
+        return "%d textures" % len(got[5]["sheet"])
     both = got[5].get("compare") or []
     return got[2] if not both else "%s and %s" % (got[2], both[1]["label"] if len(both) == 2 else "%d more" % (len(both) - 1))
 

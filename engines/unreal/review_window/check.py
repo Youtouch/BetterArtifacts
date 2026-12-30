@@ -15,12 +15,14 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from . import things, toolset
+from . import flats, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .live import Guest, Host, write_code
 
 WALK = "/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd"
 STOCK = ("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion", "/Niagara/DefaultAssets/Templates/Systems/FountainLightweight", "/Niagara/DefaultAssets/DefaultSystem")
+FILES = (("picture", "a texture written out as a picture", "/Engine/EngineResources/DefaultTexture"), ("sound", "a sound wave written out", "/Engine/EditorSounds/Notifications/CompileSuccess"),
+         ("sound", "a Sound Cue or MetaSound, played once and recorded", "/Engine/EditorSounds/Notifications/CompileSuccess_Cue"))
 SIZE = (640, 360)
 
 
@@ -133,6 +135,7 @@ class Check:
         yield
         yield from self.effect()
         yield from self.others()
+        yield from self.files()
         yield from self.together()
         yield from self.game()
 
@@ -235,6 +238,34 @@ class Check:
             if self.stage:
                 self.stage.close()
                 self.stage = None
+            yield
+
+    def files(self):
+        """What the page shows by itself: a texture, a sound, and a sound that has to be played to be heard."""
+        try:
+            picked = E.selection()[:2]
+        except S.Problem:
+            picked = (None, None)
+        for source, words, stock in FILES:
+            path, recorder = stock, None
+            if picked[0] == source and (source == "picture" or things.KINDS["sound"].needs_playing(picked[1]) == ("played" in words)):
+                path = picked[1]
+            if not E.quiet(unreal.EditorAssetLibrary.does_asset_exist, path):
+                self.add(None, words, "select one and check again")
+                continue
+            try:
+                thing = things.KINDS[source](path, [0, 0, 0], [0, 0, 0], {})
+                thing.spawn()
+                raw = thing.media(os.path.join(self.folder, "file" + thing.ending))
+                if raw is None:
+                    recorder = flats.Recorder(thing, {}, {}, self.folder, 6)
+                    while not recorder.done:
+                        yield
+                        recorder.tick()
+                    raw = recorder.raw
+                self.add(True, words, "%d by %d" % flats.png_size(raw) if source == "picture" else flats.words_of(raw))
+            except Exception as error:
+                self.add(False, words, hidden(error).replace(path.rsplit("/", 1)[-1], "it"))
             yield
 
     def animation(self, thing):

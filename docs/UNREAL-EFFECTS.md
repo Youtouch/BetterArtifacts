@@ -1,8 +1,8 @@
 # Review effects inside Unreal
 
 A bullet trail lives for a few frames. Reviewing one used to mean standing at the desk of the person who makes it. The
-review window does it inside the editor: frame by frame, from several cameras, with the values at hand. Animations, models
-and materials are reviewed in the same window.
+review window does it inside the editor: frame by frame, from several cameras, with the values at hand. Animations, models,
+materials, sounds and textures are reviewed in the same window.
 
 **[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
 
@@ -47,6 +47,18 @@ difference shows. Each has its own values, and **Apply** writes into the asset o
 
 Four cameras are placed around it. The level's own cameras wait under **Set up**. Notes, **Share**, **Send** and
 **Look at it together** work as they do for an effect.
+
+## Review a sound or a texture
+
+These are not in the level, so the page has the sound or the picture itself.
+
+- **A sound wave** is a waveform to play, loop and mark, with its length, loudness and peak. **Volume** and **Pitch** start where the asset has them, and **Apply** writes them.
+- **A Sound Cue or a MetaSound** has no recording of its own. Unreal plays it once, you hear it, and the window records what comes out. **Tweak** also has the inputs of a MetaSound that are numbers or switches. When you change one, it is played and recorded again with that value. One without an end is recorded for 30 seconds, or as long as you say under **Set up**.
+- **A texture** is the picture that was brought in, to zoom into, with its size and compression.
+
+Select two to six sounds, or textures, to compare them. **Match loudness** plays every sound as loud as the quietest, so the louder one doesn't win by being
+louder. More than six textures come on one sheet: keep, maybe or no on each, and their asset paths come back with the feedback.
+When someone brings in and saves a new version of what you are looking at, the page takes it by itself.
 
 ## Catch a shot from the game
 

@@ -144,7 +144,9 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
     const mine = [['__init__.py', 'engines/unreal/review_kit_panel/__init__.py'], ['review_notes.py', 'connect/apps/review_notes.py'], ['review_page.py', 'connect/apps/review_page.py']];
     const stale = mine.some(([f, from]) => !same(join(menu, f), join(KIT, from)));
     if (fixIt) {
-      const { addUnrealPanel } = await import('./engines.mjs');
+      const { addUnrealPanel, addUnrealWindow } = await import('./engines.mjs');
+      const windowAt = join(python, 'review_window'), files = readdirSync(join(KIT, 'engines/unreal/review_window')).filter((f) => /\.(py|js|css|html)$/.test(f));
+      if (files.some((f) => !same(join(windowAt, f), join(KIT, 'engines/unreal/review_window', f)))) { addUnrealWindow(python); ok(`installed the review window for effects (${at(windowAt)})${plugins.length ? '' : '; add  import review_window; review_window.start()  to Content/Python/init_unreal.py'}`); }
       if (stale) { addUnrealPanel(python); ok(`installed the Review menu (${at(menu)})${plugins.length ? '' : '; add  import review_kit_panel; review_kit_panel.start()  to Content/Python/init_unreal.py'}`); }
       else if (await putTemplate(join(menu, 'template.html'))) ok(`updated ${at(menu)}/template.html`);
     } else if (existsSync(menu) && stale) fix(`the Review menu at ${at(menu)} is an older copy: run doctor --fix`);

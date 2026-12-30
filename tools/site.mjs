@@ -17,6 +17,7 @@ import { connectPage, pageTemplate } from './connect.mjs';
 import { buildBlender } from './blender-addon.mjs';
 import { buildArtAddons } from './art-addons.mjs';
 import { buildEngines, buildEditorAddons } from './engines.mjs';
+import { tryPage } from './unreal-try.mjs';
 import { favicon } from './brand.mjs';
 import { cardTags, frontPage, lostPage, siteBar } from './front.mjs';
 import { SHORT, TRY } from './gallery.mjs';
@@ -106,6 +107,11 @@ try {
   const to = { out: join(out, 'add-ons') }, godot = buildEngines({ ...to, unreal: [] }).filter((f) => f.endsWith('.zip'));
   for (const file of [buildBlender(to), ...buildArtAddons(to), ...godot, ...buildEditorAddons(to)]) renameSync(file, file.replace(/-\d+\.\d+\.\d+(?=\.)/, ''));
 } catch (e) { if (e.code !== 'ENOENT') throw e; console.log('note: no zip program here, so the add-ons are left out'); }
+// The review window for Unreal, to try without Unreal (tools/unreal-try/)
+try {
+  mkdirSync(join(out, 'unreal'), { recursive: true });
+  writeFileSync(join(out, 'unreal', 'index.html'), tryPage().replace('</title>', () => `</title>\n${cardTags({ title: 'Try the Unreal review window', line: 'Step an effect frame by frame, catch a shot from the game, change values and leave notes.', path: 'unreal/' })}`));
+} catch (e) { if (e.code !== 'NO_PYTHON') throw e; console.log('note: no Python here, so the page to try the Unreal review window is left out'); }
 mkdirSync(join(out, 'add-ons'), { recursive: true });
 writeFileSync(join(out, 'add-ons', 'template.html'), pageTemplate()); // for the Unity package installed from git, which can't have it
 for (const dir of ['blender', 'engines']) rmSync(join(out, 'add-ons', dir), { recursive: true, force: true });

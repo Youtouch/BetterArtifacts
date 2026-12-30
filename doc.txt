@@ -1,0 +1,148 @@
+chrome desk: open after 899
+ok   chrome desk: no wider than the screen 
+ok   chrome desk: the text shows 
+chrome desk: marks of what changed [11,10]
+ok   chrome desk: nothing cut off or covered 
+chrome desk: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   chrome desk: the bar of actions is on the screen 
+ok   chrome desk: the box to type in is on the screen 
+ok   chrome desk: strike is in the feedback 
+ok   chrome desk: replace is in the feedback 
+ok   chrome desk: comment is in the feedback 
+ok   chrome desk: reads with the edits in 
+chrome desk: files saved ["design-doc-r2.feedback.json"]
+ok   chrome desk: Send hands it over 
+ok   chrome desk: kept after a reload 
+ok   chrome desk: by keyboard alone: next paragraph, comment 
+ok   chrome desk: no errors 
+chrome phone: open after 310
+ok   chrome phone: no wider than the screen 
+ok   chrome phone: the text shows 
+chrome phone: marks of what changed [11,10]
+ok   chrome phone: nothing cut off or covered 
+chrome phone: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   chrome phone: the bar of actions is on the screen 
+ok   chrome phone: the box to type in is on the screen 
+ok   chrome phone: strike is in the feedback 
+ok   chrome phone: replace is in the feedback 
+ok   chrome phone: comment is in the feedback 
+ok   chrome phone: reads with the edits in 
+chrome phone: files saved ["design-doc-r2.feedback.json"]
+ok   chrome phone: Send hands it over 
+ok   chrome phone: kept after a reload 
+ok   chrome phone: no errors 
+chrome small: open after 186
+ok   chrome small: no wider than the screen 
+ok   chrome small: the text shows 
+chrome small: marks of what changed [11,10]
+ok   chrome small: nothing cut off or covered 
+chrome small: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   chrome small: the bar of actions is on the screen 
+ok   chrome small: the box to type in is on the screen 
+ok   chrome small: strike is in the feedback 
+ok   chrome small: replace is in the feedback 
+ok   chrome small: comment is in the feedback 
+ok   chrome small: reads with the edits in 
+chrome small: files saved ["design-doc-r2.feedback.json"]
+ok   chrome small: Send hands it over 
+ok   chrome small: kept after a reload 
+ok   chrome small: no errors 
+firefox desk: open after 908
+ok   firefox desk: no wider than the screen 
+ok   firefox desk: the text shows 
+firefox desk: marks of what changed [11,10]
+ok   firefox desk: nothing cut off or covered 
+firefox desk: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   firefox desk: the bar of actions is on the screen 
+ok   firefox desk: the box to type in is on the screen 
+ok   firefox desk: strike is in the feedback 
+ok   firefox desk: replace is in the feedback 
+ok   firefox desk: comment is in the feedback 
+ok   firefox desk: reads with the edits in 
+firefox desk: files saved ["design-doc-r2.feedback.json"]
+ok   firefox desk: Send hands it over 
+ok   firefox desk: kept after a reload 
+ok   firefox desk: by keyboard alone: next paragraph, comment 
+ok   firefox desk: no errors 
+firefox phone: open after 283
+ok   firefox phone: no wider than the screen 
+ok   firefox phone: the text shows 
+firefox phone: marks of what changed [11,10]
+ok   firefox phone: nothing cut off or covered 
+firefox phone: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   firefox phone: the bar of actions is on the screen 
+ok   firefox phone: the box to type in is on the screen 
+ok   firefox phone: strike is in the feedback 
+ok   firefox phone: replace is in the feedback 
+ok   firefox phone: comment is in the feedback 
+ok   firefox phone: reads with the edits in 
+firefox phone: files saved ["design-doc-r2.feedback.json"]
+ok   firefox phone: Send hands it over 
+ok   firefox phone: kept after a reload 
+ok   firefox phone: no errors 
+firefox small: open after 203
+ok   firefox small: no wider than the screen 
+ok   firefox small: the text shows 
+firefox small: marks of what changed [11,10]
+ok   firefox small: nothing cut off or covered 
+firefox small: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   firefox small: the bar of actions is on the screen 
+ok   firefox small: the box to type in is on the screen 
+ok   firefox small: strike is in the feedback 
+ok   firefox small: replace is in the feedback 
+ok   firefox small: comment is in the feedback 
+ok   firefox small: reads with the edits in 
+firefox small: files saved ["design-doc-r2.feedback.json"]
+ok   firefox small: Send hands it over 
+ok   firefox small: kept after a reload 
+ok   firefox small: no errors 
+webkit desk: open after 233
+ok   webkit desk: no wider than the screen 
+ok   webkit desk: the text shows 
+webkit desk: marks of what changed [11,10]
+ok   webkit desk: nothing cut off or covered 
+webkit desk: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   webkit desk: the bar of actions is on the screen 
+ok   webkit desk: the box to type in is on the screen 
+ok   webkit desk: strike is in the feedback 
+ok   webkit desk: replace is in the feedback 
+ok   webkit desk: comment is in the feedback 
+ok   webkit desk: reads with the edits in 
+webkit desk: files saved ["design-doc-r2.feedback.json"]
+ok   webkit desk: Send hands it over 
+ok   webkit desk: kept after a reload 
+ok   webkit desk: by keyboard alone: next paragraph, comment 
+ok   webkit desk: no errors 
+webkit phone: open after 783
+ok   webkit phone: no wider than the screen 
+ok   webkit phone: the text shows 
+webkit phone: marks of what changed [11,10]
+ok   webkit phone: nothing cut off or covered 
+webkit phone: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   webkit phone: the bar of actions is on the screen 
+ok   webkit phone: the box to type in is on the screen 
+ok   webkit phone: strike is in the feedback 
+ok   webkit phone: replace is in the feedback 
+ok   webkit phone: comment is in the feedback 
+ok   webkit phone: reads with the edits in 
+webkit phone: files saved ["design-doc-r2.feedback.json"]
+ok   webkit phone: Send hands it over 
+ok   webkit phone: kept after a reload 
+ok   webkit phone: no errors 
+webkit small: open after 190
+ok   webkit small: no wider than the screen 
+ok   webkit small: the text shows 
+webkit small: marks of what changed [11,10]
+ok   webkit small: nothing cut off or covered 
+webkit small: words ["numbers are first","keep the momentum","Goes through anything"]
+ok   webkit small: the bar of actions is on the screen 
+ok   webkit small: the box to type in is on the screen 
+ok   webkit small: strike is in the feedback 
+ok   webkit small: replace is in the feedback 
+ok   webkit small: comment is in the feedback 
+ok   webkit small: reads with the edits in 
+webkit small: files saved ["design-doc-r2.feedback.json"]
+ok   webkit small: Send hands it over 
+ok   webkit small: kept after a reload 
+ok   webkit small: no errors 
+exit 0

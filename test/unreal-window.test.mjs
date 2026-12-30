@@ -2,8 +2,10 @@
 // the other, and a stand-in for the `unreal` module under it (test/py/window/unreal.py). What it can't show is Unreal itself.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { skip, EFFECT, key, Editor, openEffect, slide, stopAt } from './py/window/editor.mjs';
 
 test('an effect by itself: every frame, camera and value on the page is the one in the level', { skip, timeout: 60000 }, async () => {
@@ -167,12 +169,18 @@ test('Check this Unreal: a line for each thing the window needs, with no name fr
   await e.py(GAME(['server', 'client', 'client']));
   const report = await e.until(() => e.files().includes('unreal-check.txt') && readFileSync(join(e.project, 'ReviewKit/unreal-check.txt'), 'utf8'), 'the report', 20000);
   assert.doesNotMatch(report, /^NO/m, report);
-  for (const line of [/^ok +Unreal: 5\.8\.1/m, /^ok +values read: 4 of 4/m, /^ok +the same frame looks the same twice/m, /^ok +every game moves on by one frame: 0\.0167, 0\.0167, 0\.0167 s/m, /^ok +a picture from a player's screen/m, /^ok +two editors can connect/m, /^ok +an animation stands in the level: 33 frames/m, /^ok +an animation steps to a frame/m, /^ok +and back to the same pose/m, /^ok +a model turns/m, /^ok +and can be out of sight/m, /^ok +a material's values read: 1/m, /^ok +a material's value changes the picture/m,
+  for (const line of [/^ok +Unreal: 5\.8\.1/m, /^ok +the names it uses of Unreal's Python: all \d{3}/m, /^ok +values read: 4 of 4/m, /^ok +the same frame looks the same twice/m, /^ok +every game moves on by one frame: 0\.0167, 0\.0167, 0\.0167 s/m, /^ok +a picture from a player's screen/m, /^ok +two editors can connect/m, /^ok +an animation stands in the level: 33 frames/m, /^ok +an animation steps to a frame/m, /^ok +and back to the same pose/m, /^ok +a model turns/m, /^ok +and can be out of sight/m, /^ok +a material's values read: 1/m, /^ok +a material's value changes the picture/m,
     /^ok +a texture written out as a picture: 64 by 32/m, /^ok +a sound wave written out: 0\.50 s, mono/m, /^ok +a Sound Cue or MetaSound, played once and recorded: 0\.\d+ s, stereo/m, /^ok +an interface screen drawn: 1 parts/m, /^ok +and a value changes it/m, /^skipped +a screen's animation steps/m, /^ok +a text read, and written back letter for letter/m]) assert.match(report, line);
   assert.doesNotMatch(report, /Trail|\/Game|Weapons/);
   assert.equal(await e.py('out = len(unreal.WORLDS)'), 0, 'the game it started is stopped again');
   assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors]'), []);
   await e.end();
+});
+
+test('every name and argument of ours is one that Unreal has, and the stand-in of these tests takes no others', { skip }, () => {
+  // names.json is made from the listing that Unreal writes itself; tools/unreal-names.py says how
+  const r = spawnSync('python3', [fileURLToPath(new URL('../tools/unreal-names.py', import.meta.url))], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /^ok: \d{3} names of Unreal/);
 });
 
 test('the game can be stopped at any moment: nothing of the window holds on to it, which would crash Unreal', { skip, timeout: 60000 }, async () => {

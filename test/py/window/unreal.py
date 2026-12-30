@@ -86,7 +86,7 @@ class MovieSceneSequencePlaybackParams:
 
 
 class Object:
-    count = 0
+    count, can = 0, ()  # can: properties it has besides the ones in props
 
     def __init__(self, outer=None, name=None):
         Object.count += 1
@@ -117,9 +117,14 @@ class Object:
         return self.props[name]
 
     def set_editor_property(self, name, value, notify_mode=None):
+        if name not in self.props and name not in self.can:
+            raise Exception("%s: Failed to find property '%s'" % (type(self).__name__, name))
         self.props[name] = value
         if notify_mode is not PropertyAccessChangeNotifyMode.NEVER and isinstance(self, Asset):
             STATE["dirty"].add(self.path)
+
+    def call_method(self, name, args=(), kwargs=None):
+        raise Exception("no such function")
 
     def modify(self, always_mark_dirty=True):
         STATE["modified"].append(self.get_name())
@@ -173,8 +178,8 @@ class WorldSettings(Object):
 # ---------- assets ----------
 
 class SubobjectDataSubsystem:
-    def k2_gather_subobject_data_for_instance(self, actor):
-        return [actor]
+    def k2_gather_subobject_data_for_instance(self, context):
+        return [context]
 
     def add_new_subobject(self, params):
         params.parent_handle.parts.append(params.new_class(params.parent_handle))
@@ -221,16 +226,14 @@ class SkeletalMesh(StaticMesh):
 
 
 class AnimationAsset(Asset):
-    pass
+    def get_play_length(self):
+        return self.seconds
 
 
 class AnimSequenceBase(AnimationAsset):
     def __init__(self, path, mesh, frames=30, seconds=1.0):
         super().__init__(path)
         self.mesh, self.frames, self.seconds = mesh, frames, seconds
-
-    def get_play_length(self):
-        return self.seconds
 
 
 class AnimSequence(AnimSequenceBase):
@@ -239,12 +242,12 @@ class AnimSequence(AnimSequenceBase):
 
 class AnimationLibrary:
     @staticmethod
-    def get_num_frames(a):
-        return a.frames
+    def get_num_frames(animation_sequence_base):
+        return animation_sequence_base.frames
 
     @staticmethod
-    def get_num_keys(a):
-        return a.frames + 1
+    def get_num_keys(animation_sequence_base):
+        return animation_sequence_base.frames + 1
 
 
 class MaterialInterface(Asset):
@@ -281,13 +284,13 @@ class MaterialInstanceDynamic(Object):
         super().__init__(outer)
         self.parent, self.users = parent, {}
 
-    def set_scalar_parameter_value(self, name, value):
+    def set_scalar_parameter_value(self, parameter_name, value):
         assert isinstance(value, float)
-        self.users[name] = value
+        self.users[parameter_name] = value
 
-    def set_vector_parameter_value(self, name, value):
+    def set_vector_parameter_value(self, parameter_name, value):
         assert isinstance(value, LinearColor)
-        self.users[name] = value
+        self.users[parameter_name] = value
 
 
 class MaterialEditingLibrary:
@@ -300,39 +303,39 @@ class MaterialEditingLibrary:
         return out
 
     @classmethod
-    def get_scalar_parameter_names(cls, m):
-        return [Name(n) for n, v in cls._all(m).items() if isinstance(v, float)]
+    def get_scalar_parameter_names(cls, material):
+        return [Name(n) for n, v in cls._all(material).items() if isinstance(v, float)]
 
     @classmethod
-    def get_vector_parameter_names(cls, m):
-        return [Name(n) for n, v in cls._all(m).items() if isinstance(v, LinearColor)]
+    def get_vector_parameter_names(cls, material):
+        return [Name(n) for n, v in cls._all(material).items() if isinstance(v, LinearColor)]
 
     @classmethod
-    def get_material_default_scalar_parameter_value(cls, m, name):
-        assert isinstance(m, Material)
-        return m.users[name]
+    def get_material_default_scalar_parameter_value(cls, material, parameter_name):
+        assert isinstance(material, Material)
+        return material.users[parameter_name]
 
     get_material_default_vector_parameter_value = get_material_default_scalar_parameter_value
 
     @classmethod
-    def get_material_instance_scalar_parameter_value(cls, m, name):
-        assert isinstance(m, MaterialInstanceConstant)
-        return cls._all(m)[name]
+    def get_material_instance_scalar_parameter_value(cls, instance, parameter_name):
+        assert isinstance(instance, MaterialInstanceConstant)
+        return cls._all(instance)[parameter_name]
 
     get_material_instance_vector_parameter_value = get_material_instance_scalar_parameter_value
 
     @classmethod
-    def set_material_instance_scalar_parameter_value(cls, m, name, value):
-        if name not in STATE["refused"]:
-            m.users[name] = value
-            STATE["dirty"].add(m.path)
+    def set_material_instance_scalar_parameter_value(cls, instance, parameter_name, value):
+        if parameter_name not in STATE["refused"]:
+            instance.users[parameter_name] = value
+            STATE["dirty"].add(instance.path)
         return False  # whatever happened, as in some versions of Unreal
 
     set_material_instance_vector_parameter_value = set_material_instance_scalar_parameter_value
 
     @staticmethod
-    def update_material_instance(m):
-        STATE["updated"] = m.get_name()
+    def update_material_instance(instance):
+        STATE["updated"] = instance.get_name()
 
 
 class SoundBase(Asset):
@@ -409,41 +412,43 @@ MetasoundFrontendLiteralType = enum("MetasoundFrontendLiteralType", "NONE", "BOO
 
 class MetasoundFrontendLiteralBlueprintAccess:
     @staticmethod
-    def get_type(x):
+    def get_type(literal):
         t = MetasoundFrontendLiteralType
-        return t.NONE if x.value is None else t.BOOLEAN if isinstance(x.value, bool) else t.INTEGER if isinstance(x.value, int) else t.FLOAT
+        return t.NONE if literal.value is None else t.BOOLEAN if isinstance(literal.value, bool) else t.INTEGER if isinstance(literal.value, int) else t.FLOAT
 
+    get_float_value_from_literal = get_int_value_from_literal = staticmethod(lambda x: (x.value, "Succeeded"))
+    get_bool_value_from_literal = staticmethod(lambda x: "Succeeded" if x.value else None)  # what a yes or no with one more result becomes in Python
     get_meta_sound_literal_as_float = get_meta_sound_literal_as_integer = get_meta_sound_literal_as_bool = staticmethod(lambda x: x.value)
     create_float_meta_sound_literal = create_int_meta_sound_literal = create_bool_meta_sound_literal = staticmethod(Literal)
 
 
-class MetaSoundBuilder:
+class MetaSoundBuilderBase:
     def __init__(self, sound):
         self.sound = sound
 
     def get_graph_input_names(self):
         return ["UE.Source.OnPlay"] + list(self.sound.inputs), "Succeeded"
 
-    def get_graph_input_default(self, name, page_name="None"):
-        return Literal(self.sound.inputs.get(name)), "Succeeded"
+    def get_graph_input_default(self, input_name):
+        return Literal(self.sound.inputs.get(input_name)), "Succeeded"
 
-    def set_graph_input_default(self, name, literal, page_name="None"):
-        self.sound.inputs[name] = literal.value
+    def set_graph_input_default(self, input_name, literal):
+        self.sound.inputs[input_name] = literal.value
         STATE["dirty"].add(self.sound.path)
         return "Succeeded"
 
 
 class MetaSoundEditorSubsystem:
-    def find_or_begin_building(self, sound):
-        return MetaSoundBuilder(sound), "Succeeded"
+    def find_or_begin_building(self, meta_sound):
+        return MetaSoundBuilderBase(meta_sound), "Succeeded"
 
 
-class LevelEditorMiscSettings(Object):
-    pass
+class _MiscSettings(Object):
+    """Not a name in Unreal's Python: it is found by its path."""
 
 
-MISC = LevelEditorMiscSettings()
-MISC.props["enable_real_time_audio"] = False
+MISC = _MiscSettings()
+MISC.props["bEnableRealTimeAudio"] = False
 
 
 class AudioRecordingExportType:
@@ -457,8 +462,8 @@ class AudioComponent(Object):
         super().__init__(None, "audio")
         self.sound, self.inputs, self.left, self.ui = sound, dict(getattr(sound, "inputs", {})), None, False
 
-    def set_ui_sound(self, on):
-        self.ui = on
+    def set_ui_sound(self, ui_sound):
+        self.ui = ui_sound
 
     def put(self, name, value):
         assert name in self.inputs, name
@@ -466,10 +471,10 @@ class AudioComponent(Object):
 
     set_float_parameter = set_int_parameter = set_bool_parameter = put
 
-    def play(self, start=0.0):
+    def play(self, start_time=0.0):
         self.left = self.sound.seconds
         loud = self.sound.props.get("volume", self.sound.props.get("volume_multiplier"))
-        on = self.ui and get_default_object(LevelEditorMiscSettings).props.get("enable_real_time_audio")
+        on = self.ui and MISC.props["bEnableRealTimeAudio"]
         STATE["heard"] = (self.sound, dict(self.inputs), self.sound.tone * loud * (self.inputs.get("Level") if isinstance(self.inputs.get("Level"), float) else 1.0) if on else 0.0)
         STATE["sounding"] = self
 
@@ -482,12 +487,12 @@ class AudioComponent(Object):
 
 class AudioMixerLibrary:
     @staticmethod
-    def start_recording_output(world, expected_duration, submix_to_record=None):
+    def start_recording_output(world_context_object, expected_duration, submix_to_record=None):
         assert STATE.get("recording") is None, "one recording at a time"
         STATE["recording"], STATE["heard"] = True, None
 
     @staticmethod
-    def stop_recording_output(world, kind, name, path, submix_to_record=None, existing_sound_wave_to_overwrite=None):
+    def stop_recording_output(world_context_object, export_type, name, path, submix_to_record=None, existing_sound_wave_to_overwrite=None):
         STATE["recording"] = None
         sound, inputs, tone = STATE["heard"] or (None, {}, 0.0)
         with open(os.path.join(path, name + ".wav"), "wb") as f:
@@ -504,12 +509,17 @@ class DataAsset(Asset):
 
 class EditorAssetLibrary:
     @staticmethod
-    def does_asset_exist(path):
-        return path in ASSETS
+    def does_asset_exist(asset_path):
+        return asset_path in ASSETS
 
     @staticmethod
-    def load_asset(path):
-        return ASSETS.get(path.split(".")[0])
+    def load_asset(asset_path):
+        return ASSETS.get(asset_path.split(".")[0])
+
+    @staticmethod
+    def save_asset(asset_to_save, only_if_is_dirty=True):
+        STATE["dirty"].discard(asset_to_save.split(".")[0])
+        return True
 
 
 def find_asset(path):
@@ -520,11 +530,11 @@ def find_object(outer, name):
     return next((o for o in OBJECTS if not o.dead and o.get_path_name() == name), None)
 
 
-class LevelEditorPlaySettings(Object):
+class _PlaySettings(Object):
     """Not a name in Unreal's Python: it is found by its path."""
 
 
-PLAY = LevelEditorPlaySettings()
+PLAY = _PlaySettings()
 PLAY.props = {"RunUnderOneProcess": True}
 
 
@@ -532,13 +542,13 @@ CDOS = {}
 
 
 def load_class(outer, name):
-    return LevelEditorPlaySettings if name == "/Script/UnrealEd.LevelEditorPlaySettings" else None
+    return {"/Script/UnrealEd.LevelEditorPlaySettings": _PlaySettings, "/Script/UnrealEd.LevelEditorMiscSettings": _MiscSettings}.get(name)
 
 
 def get_default_object(cls):
     if isinstance(cls, WidgetClass):
         return CDOS.setdefault(cls, Defaults(cls))
-    return MISC if cls is LevelEditorMiscSettings else PLAY
+    return MISC if cls is _MiscSettings else PLAY
 
 
 def new_object(type, outer=None, name=""):
@@ -606,32 +616,32 @@ class TextBlock(Widget):
     def get_text(self):
         return self.props["text"]
 
-    def set_text(self, t):
-        self.props["text"] = t
+    def set_text(self, text):
+        self.props["text"] = text
 
-    def set_font(self, f):
-        self.props["font"] = f
+    def set_font(self, font_info):
+        self.props["font"] = font_info
 
-    def set_color_and_opacity(self, c):
-        assert isinstance(c, SlateColor)
-        self.props["color_and_opacity"] = c
+    def set_color_and_opacity(self, color_and_opacity):
+        assert isinstance(color_and_opacity, SlateColor)
+        self.props["color_and_opacity"] = color_and_opacity
 
 
 class ProgressBar(Widget):
     own = {"percent": float, "fill_color_and_opacity": LinearColor}
 
-    def set_percent(self, x):
-        self.props["percent"] = x
+    def set_percent(self, percent):
+        self.props["percent"] = percent
 
-    def set_fill_color_and_opacity(self, c):
-        self.props["fill_color_and_opacity"] = c
+    def set_fill_color_and_opacity(self, color):
+        self.props["fill_color_and_opacity"] = color
 
 
 class Image(Widget):
     own = {"color_and_opacity": LinearColor}
 
-    def set_color_and_opacity(self, c):
-        self.props["color_and_opacity"] = c
+    def set_color_and_opacity(self, color_and_opacity):
+        self.props["color_and_opacity"] = color_and_opacity
 
 
 class CanvasPanel(Widget):
@@ -672,6 +682,8 @@ class Defaults(Object):
         self.cls, self.props = cls, cls.blueprint.variables
 
     def set_editor_property(self, name, value, notify_mode=None):
+        if name not in self.props and name not in self.can:
+            raise Exception("%s: Failed to find property '%s'" % (type(self).__name__, name))
         self.props[name] = value
         STATE["dirty"].add(self.cls.blueprint.path)
 
@@ -714,17 +726,20 @@ class UserWidget(Widget):
     def flush_animations(self):
         pass
 
-    def pause_animation(self, a):
-        assert self.playing[0] is a
-        self.moment = [a.name_.replace("_INST", ""), round(self.playing[1], 4)]
+    def pause_animation(self, animation):
+        assert self.playing[0] is animation
+        self.moment = [animation.name_.replace("_INST", ""), round(self.playing[1], 4)]
 
 
 class WidgetComponent(Object):
+    can = ("widget_class", "manually_redraw", "tick_when_offscreen")
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
         self.widget, self.target, self.size, self.behind, self.asked = None, None, Vector2D(500, 500), None, False
 
     def set_editor_property(self, name, value, notify_mode=None):
+        if name not in self.props and name not in self.can:
+            raise Exception("%s: Failed to find property '%s'" % (type(self).__name__, name))
         self.props[name] = value
         if name == "widget_class":
             self.widget = UserWidget(self, value)
@@ -732,14 +747,14 @@ class WidgetComponent(Object):
     def get_user_widget_object(self):
         return self.widget
 
-    def set_widget(self, w):
-        self.widget = w
+    def set_widget(self, widget):
+        self.widget = widget
 
-    def set_draw_size(self, v):
-        self.size = v
+    def set_draw_size(self, size):
+        self.size = size
 
-    def set_background_color(self, c):
-        self.behind = c
+    def set_background_color(self, new_background_color):
+        self.behind = new_background_color
 
     def request_render_update(self):
         self.asked = True
@@ -769,17 +784,23 @@ class Component(Object):
     def get_world_rotation(self):
         return self.outer.turn if isinstance(self.outer, Actor) else self.turn
 
-    def set_world_location_and_rotation(self, at, turn, sweep, teleport):
-        self.at, self.turn = at, turn
+    def set_world_location_and_rotation(self, new_location, new_rotation, sweep, teleport):
+        self.at, self.turn = new_location, new_rotation
+
+    def is_active(self):
+        return True
+
+    def get_socket_location(self, socket_name):
+        return self.get_world_location()
 
 
 class CameraComponent(Component):
     field_of_view = 90.0
 
-    def set_field_of_view(self, value):
-        self.field_of_view = value
+    def set_field_of_view(self, field_of_view):
+        self.field_of_view = field_of_view
 
-    def set_constraint_aspect_ratio(self, value):
+    def set_constraint_aspect_ratio(self, constrain_aspect_ratio):
         pass
 
 
@@ -788,8 +809,21 @@ class PrimitiveComponent(Component):
         super().__init__(outer, name)
         self.props = {"only_owner_see": False, "owner_no_see": False, "first_person_primitive_type": 0, **props}
 
-    def set_only_owner_see(self, on):
-        self.props["only_owner_see"] = on
+    def set_only_owner_see(self, new_only_owner_see):
+        self.props["only_owner_see"] = new_only_owner_see
+
+    def get_num_materials(self):
+        return len(self.materials)
+
+    def get_material(self, element_index):
+        return self.materials[element_index]
+
+    def set_material(self, element_index, material):
+        self.materials[element_index] = material
+
+    def create_dynamic_material_instance(self, element_index, source_material=None, optional_name="None"):
+        self.materials[element_index] = MaterialInstanceDynamic(self, source_material)
+        return self.materials[element_index]
 
 
 class MeshComponent(PrimitiveComponent):
@@ -798,19 +832,6 @@ class MeshComponent(PrimitiveComponent):
         self.mesh, self.lod, self.materials = mesh, 0, [None]
         self.props["static_mesh"] = mesh
 
-    def get_num_materials(self):
-        return len(self.materials)
-
-    def get_material(self, i):
-        return self.materials[i]
-
-    def set_material(self, i, m):
-        self.materials[i] = m
-
-    def create_dynamic_material_instance(self, i, source_material=None, optional_name="None"):
-        self.materials[i] = MaterialInstanceDynamic(self, source_material)
-        return self.materials[i]
-
     def seen(self):
         m = self.materials[0]
         worn = {k: v if isinstance(v, float) else [round(v.r, 3), round(v.g, 3), round(v.b, 3), v.a] for k, v in m.users.items()} if isinstance(m, MaterialInstanceDynamic) else m.get_name() if m else None
@@ -818,19 +839,20 @@ class MeshComponent(PrimitiveComponent):
 
 
 class StaticMeshComponent(MeshComponent):
-    def set_forced_lod_model(self, n):
-        assert 0 <= n <= self.mesh.lods
-        self.lod = n
+    def set_forced_lod_model(self, new_forced_lod_model):
+        assert 0 <= new_forced_lod_model <= self.mesh.lods
+        self.lod = new_forced_lod_model
 
 
 class SkeletalMeshComponent(MeshComponent):
+    can = ("visibility_based_anim_tick_option",)
     """Moves only when it is told to in the editor, and shows a new pose one turn after it was asked for."""
     asked = posed = 0.0
     lives = False
     anim = None
 
-    def set_forced_lod(self, n):
-        self.lod = n
+    def set_forced_lod(self, new_forced_lod):
+        self.lod = new_forced_lod
 
     def get_num_lo_ds(self):
         return self.mesh.lods
@@ -838,19 +860,19 @@ class SkeletalMeshComponent(MeshComponent):
     def get_skeletal_mesh_asset(self):
         return self.mesh
 
-    def set_skinned_asset_and_update(self, mesh, reinit_pose=True):
-        self.mesh = mesh
+    def set_skinned_asset_and_update(self, new_mesh, reinit_pose=True):
+        self.mesh = new_mesh
 
-    def set_update_animation_in_editor(self, on):
-        self.lives = on
+    def set_update_animation_in_editor(self, new_update_state):
+        self.lives = new_update_state
 
     def override_animation_data(self, anim_to_play, is_looping=True, is_playing=True, position=0.0, play_rate=1.0):
         assert not is_playing
         self.anim, self.asked = anim_to_play, position
 
-    def set_position(self, in_pos, fire_notifies=True):
-        assert not fire_notifies and 0 <= in_pos <= self.anim.seconds
-        self.asked = in_pos
+    def set_position(self, pos, fire_notifies=True):
+        assert not fire_notifies and 0 <= pos <= self.anim.seconds
+        self.asked = pos
 
     def world_tick(self, step):
         if self.lives:
@@ -859,10 +881,10 @@ class SkeletalMeshComponent(MeshComponent):
     def get_num_bones(self):
         return 12
 
-    def get_bone_name(self, i):
-        return Name("bone_%d" % i)
+    def get_bone_name(self, bone_index):
+        return Name("bone_%d" % bone_index)
 
-    def get_socket_location(self, name):
+    def get_socket_location(self, socket_name):
         return Vector(self.posed * 10, 0, 0)
 
     def seen(self):
@@ -887,26 +909,26 @@ class NiagaraComponent(Component):
     def is_active(self):
         return self.active
 
-    def set_paused(self, on):
-        self.paused = on
+    def set_paused(self, paused):
+        self.paused = paused
 
-    def set_force_solo(self, on):
+    def set_force_solo(self, force_solo):
         pass
 
-    def set_auto_destroy(self, on):
+    def set_auto_destroy(self, auto_destroy):
         pass
 
-    def set_random_seed_offset(self, n):
+    def set_random_seed_offset(self, new_random_seed_offset):
         pass
 
     def reinitialize_system(self):
         self.age, self.trail = 0.0, []
 
-    def advance_simulation(self, ticks, seconds):
+    def advance_simulation(self, tick_count, tick_delta_seconds):
         if self.paused:
             return  # as in Unreal: a paused effect does not move
-        for _ in range(ticks):
-            self.age += seconds
+        for _ in range(tick_count):
+            self.age += tick_delta_seconds
             self.trail.append(self.get_world_location().list())
 
     def world_tick(self, step):
@@ -924,20 +946,23 @@ class NiagaraComponent(Component):
         ok = isinstance(v, kinds) and not (isinstance(v, bool) and bool not in (kinds if isinstance(kinds, tuple) else (kinds,)))
         return (v if ok else None, ok)
 
-    def set_variable_float(self, name, value):
-        self._set("float", name, value)
+    def set_variable_float(self, variable_name, value):
+        self._set("float", variable_name, value)
 
-    def set_variable_int(self, name, value):
-        self._set("int", name, value)
+    def set_variable_int(self, variable_name, value):
+        self._set("int", variable_name, value)
 
-    def set_variable_bool(self, name, value):
-        self._set("bool", name, value)
+    def set_variable_bool(self, variable_name, value):
+        self._set("bool", variable_name, value)
 
-    def set_variable_linear_color(self, name, value):
-        self._set("color", name, value)
+    def set_variable_linear_color(self, variable_name, value):
+        self._set("color", variable_name, value)
 
-    def set_variable_vec3(self, name, value):
-        self._set("vec3", name, value)
+    def set_variable_position(self, variable_name, value):
+        self._set("vec3", variable_name, value)
+
+    def set_variable_vec3(self, variable_name, value):
+        self._set("vec3", variable_name, value)
 
     def get_variable_float(self, name):
         return self._get(float, name)
@@ -965,14 +990,17 @@ class Actor(Object):
     def get_actor_scale3d(self):
         return self.scale
 
-    def set_actor_scale3d(self, scale):
-        self.scale = scale
+    def get_attached_actors(self, reset_array=True, recursively_include_attached_actors=False):
+        return [self.gun] if hasattr(self, "gun") else []
+
+    def set_actor_scale3d(self, new_scale3d):
+        self.scale = new_scale3d
 
     def is_temporarily_hidden_in_editor(self, include_parent=False):
         return self.hidden
 
-    def set_is_temporarily_hidden_in_editor(self, on):
-        self.hidden = on
+    def set_is_temporarily_hidden_in_editor(self, is_hidden):
+        self.hidden = is_hidden
 
     def get_actor_bounds(self, only_colliding_components, include_from_child_actors=False):
         import math
@@ -983,8 +1011,8 @@ class Actor(Object):
     def get_actor_label(self):
         return self.label
 
-    def set_actor_label(self, label, mark_dirty=True):
-        self.label = label
+    def set_actor_label(self, new_actor_label, mark_dirty=True):
+        self.label = new_actor_label
 
     def get_actor_location(self):
         return self.at
@@ -992,11 +1020,11 @@ class Actor(Object):
     def get_actor_rotation(self):
         return self.turn
 
-    def set_actor_location(self, at, sweep, teleport):
-        self.at = at
+    def set_actor_location(self, new_location, sweep, teleport):
+        self.at = new_location
 
-    def set_actor_location_and_rotation(self, at, turn, sweep, teleport):
-        self.at, self.turn = at, turn
+    def set_actor_location_and_rotation(self, new_location, new_rotation, sweep, teleport):
+        self.at, self.turn = new_location, new_rotation
 
     def call_method(self, name, args=(), kwargs={}):
         assert name == "AddComponentByClass" and args[0] is WidgetComponent
@@ -1004,11 +1032,11 @@ class Actor(Object):
             raise Exception("no such function")
         self.parts.append(WidgetComponent(self))
 
-    def get_components_by_class(self, cls):
-        return [c for c in self.parts if isinstance(c, cls)]
+    def get_components_by_class(self, component_class=object):
+        return [c for c in self.parts if isinstance(c, component_class)]
 
-    def get_component_by_class(self, cls):
-        return next(iter(self.get_components_by_class(cls)), None)
+    def get_component_by_class(self, component_class=object):
+        return next(iter(self.get_components_by_class(component_class)), None)
 
 
 class NiagaraActor(Actor):
@@ -1032,8 +1060,6 @@ class Pawn(Actor):
         self.gun = Actor(world)
         self.gun.parts = [PrimitiveComponent(self.gun, "gun", only_owner_see=True), PrimitiveComponent(self.gun, "gun for others", first_person_primitive_type=2)]
 
-    def get_attached_actors(self, reset=True, deep=False):
-        return [self.gun]
 
 
 class PlayerController(Object):
@@ -1123,12 +1149,15 @@ class AutomationLibrary:
 
 
 class RenderTarget(Object):
+    can = ("target_gamma",)
     seen = None
 
 
 class SceneCaptureComponent2D(Component):
-    def hide_component(self, c):
-        self.props.setdefault("hidden", []).append(c)
+    can = ("fov_angle", "texture_target", "capture_source", "capture_every_frame", "capture_on_movement", "always_persist_rendering_state", "post_process_settings", "post_process_blend_weight",
+           "first_person_field_of_view", "enable_first_person_field_of_view", "first_person_scale", "enable_first_person_scale")
+    def hide_component(self, component):
+        self.props.setdefault("hidden", []).append(component)
 
     def clear_hidden_components(self):
         self.props["hidden"] = []
@@ -1151,16 +1180,16 @@ class ImageWriteBlueprintLibrary:
 
 class RenderingLibrary:
     @staticmethod
-    def create_render_target2d(world, width=256, height=256, format=None):
-        return RenderTarget(world)
+    def create_render_target2d(world_context_object, width=256, height=256, format=None):
+        return RenderTarget(world_context_object)
 
     @staticmethod
-    def release_render_target2d(target):
-        target.dead = True
+    def release_render_target2d(texture_render_target):
+        texture_render_target.dead = True
 
     @staticmethod
-    def import_file_as_texture2d(world, filename):
-        t = RenderTarget(world)
+    def import_file_as_texture2d(world_context_object, filename):
+        t = RenderTarget(world_context_object)
         with open(filename, "rb") as f:
             raw = f.read()
             t.seen = json.loads(raw[raw.index(b'{"'):].decode())
@@ -1170,32 +1199,32 @@ class RenderingLibrary:
 # ---------- the editor ----------
 
 class EditorActorSubsystem:
-    def spawn_actor_from_object(self, asset, at, turn=None, transient=False):
+    def spawn_actor_from_object(self, object_to_use, location, rotation=None, transient=False):
         assert transient, "a review must never leave an actor in the level"
-        a = {StaticMesh: StaticMeshActor, SkeletalMesh: SkeletalMeshActor, AnimSequence: SkeletalMeshActor}.get(type(asset), NiagaraActor)(EDITOR)
-        a.at, a.turn = at, turn
-        if isinstance(asset, SkeletalMesh):
-            a.parts.append(SkeletalMeshComponent(a, asset))
-        elif isinstance(asset, StaticMesh):
-            a.parts.append(StaticMeshComponent(a, asset))
-        elif isinstance(asset, AnimSequenceBase) and asset.mesh:
-            a.parts.append(SkeletalMeshComponent(a, asset.mesh))
-        elif isinstance(asset, Blueprint) and getattr(asset, "mesh", None):
-            a.parts.append(StaticMeshComponent(a, asset.mesh))
-        if isinstance(asset, NiagaraSystem):
-            a.parts.append(NiagaraComponent(a, asset, EDITOR))
+        a = {StaticMesh: StaticMeshActor, SkeletalMesh: SkeletalMeshActor, AnimSequence: SkeletalMeshActor}.get(type(object_to_use), NiagaraActor)(EDITOR)
+        a.at, a.turn = location, rotation
+        if isinstance(object_to_use, SkeletalMesh):
+            a.parts.append(SkeletalMeshComponent(a, object_to_use))
+        elif isinstance(object_to_use, StaticMesh):
+            a.parts.append(StaticMeshComponent(a, object_to_use))
+        elif isinstance(object_to_use, AnimSequenceBase) and object_to_use.mesh:
+            a.parts.append(SkeletalMeshComponent(a, object_to_use.mesh))
+        elif isinstance(object_to_use, Blueprint) and getattr(object_to_use, "mesh", None):
+            a.parts.append(StaticMeshComponent(a, object_to_use.mesh))
+        if isinstance(object_to_use, NiagaraSystem):
+            a.parts.append(NiagaraComponent(a, object_to_use, EDITOR))
         return a
 
-    def spawn_actor_from_class(self, cls, at, turn=None, transient=False):
+    def spawn_actor_from_class(self, actor_class, location, rotation=None, transient=False):
         assert transient
-        a = cls(EDITOR)
-        a.at, a.turn = at, turn
+        a = actor_class(EDITOR)
+        a.at, a.turn = location, rotation
         return a
 
-    def destroy_actor(self, a):
-        a.dead = True
-        EDITOR.actors.remove(a)
-        for c in a.parts:
+    def destroy_actor(self, actor_to_destroy):
+        actor_to_destroy.dead = True
+        EDITOR.actors.remove(actor_to_destroy)
+        for c in actor_to_destroy.parts:
             c.dead = True
             if c in EDITOR.effects:
                 EDITOR.effects.remove(c)
@@ -1214,43 +1243,43 @@ class UnrealEditorSubsystem:
     def get_level_viewport_camera_info(self):
         return UnrealEditorSubsystem.view
 
-    def set_level_viewport_camera_info(self, at, turn):
-        UnrealEditorSubsystem.view = (at, turn)
+    def set_level_viewport_camera_info(self, camera_location, camera_rotation):
+        UnrealEditorSubsystem.view = (camera_location, camera_rotation)
 
     def get_editor_world(self):
         return EDITOR
 
 
 class StaticMeshEditorSubsystem:
-    def get_lod_count(self, mesh):
-        return mesh.lods
+    def get_lod_count(self, static_mesh):
+        return static_mesh.lods
 
-    def get_number_verts(self, mesh, lod):
-        return mesh.verts
+    def get_number_verts(self, static_mesh, lod_index):
+        return static_mesh.verts
 
-    def get_nanite_settings(self, mesh):
+    def get_nanite_settings(self, static_mesh):
         o = Object()
-        o.props["enabled"] = mesh.nanite
+        o.props["enabled"] = static_mesh.nanite
         return o
 
 
 class LevelEditorSubsystem:
-    def pilot_level_actor(self, actor, key="None"):
-        STATE["pilot"] = actor
+    def pilot_level_actor(self, actor_to_pilot, viewport_config_key="None"):
+        STATE["pilot"] = actor_to_pilot
 
-    def eject_pilot_level_actor(self, key="None"):
+    def eject_pilot_level_actor(self, viewport_config_key="None"):
         STATE["pilot"] = None
 
-    def set_exact_camera_view(self, on, key="None"):
+    def set_exact_camera_view(self, exact_camera_view, viewport_config_key="None"):
         pass
 
-    def editor_set_viewport_realtime(self, on, key="None"):
+    def editor_set_viewport_realtime(self, realtime, viewport_config_key="None"):
         pass
 
     def editor_invalidate_viewports(self):
         pass
 
-    def get_pilot_level_actor(self, key="None"):
+    def get_pilot_level_actor(self, viewport_config_key="None"):
         return STATE["pilot"]
 
     def __init__(self):
@@ -1277,10 +1306,10 @@ class EditorUtilitySubsystem:
     def find_utility_widget_from_blueprint(self, blueprint):
         return STATE.get("widget")
 
-    def does_tab_exist(self, tab):
-        return STATE.get("tab") == tab
+    def does_tab_exist(self, new_tab_id):
+        return STATE.get("tab") == new_tab_id
 
-    def close_tab_by_id(self, tab):
+    def close_tab_by_id(self, new_tab_id):
         STATE["tab"] = None
         return True
 
@@ -1304,20 +1333,20 @@ class SystemLibrary:
         return "5.8.1-12345678+++UE5+Release-5.8"
 
     @staticmethod
-    def is_valid(o):
-        return bool(o) and not o.dead
+    def is_valid(object):
+        return bool(object) and not object.dead
 
     @staticmethod
-    def is_dedicated_server(w):
-        return w.kind == "server"
+    def is_dedicated_server(world_context_object):
+        return world_context_object.kind == "server"
 
     @staticmethod
-    def is_server(w):
-        return w.kind in ("server", "host", "alone")
+    def is_server(world_context_object):
+        return world_context_object.kind in ("server", "host", "alone")
 
     @staticmethod
-    def is_standalone(w):
-        return w.kind == "alone"
+    def is_standalone(world_context_object):
+        return world_context_object.kind == "alone"
 
     @staticmethod
     def launch_url(url):
@@ -1328,11 +1357,11 @@ class SystemLibrary:
         return "sam.rivera"
 
     @staticmethod
-    def get_system_path(o):
+    def get_system_path(object):
         """The asset's file on disk; it is there from the moment someone asks, as saved the last time."""
-        path = os.path.join(PROJECT, "Content", *o.path.split("/")[2:]) + ".uasset"
+        path = os.path.join(PROJECT, "Content", *object.path.split("/")[2:]) + ".uasset"
         if not os.path.exists(path):
-            save(o)
+            save(object)
         return path
 
 
@@ -1363,45 +1392,46 @@ class AssetRegistryDependencyOptions:
         self.hard = include_hard_package_references
 
 
+class AssetRegistry:
+    def get_dependencies(self, package_name, dependency_options):
+        assert dependency_options.hard
+        return STATE.get("uses", {}).get(package_name)
+
+
 class AssetRegistryHelpers:
     @staticmethod
     def get_asset_registry():
-        return AssetRegistryHelpers
-
-    @staticmethod
-    def get_dependencies(name, options):
-        assert options.hard
-        return STATE.get("uses", {}).get(name)
+        return AssetRegistry()
 
 
 class GameplayStatics:
     @staticmethod
-    def get_time_seconds(w):
-        return w.time
+    def get_time_seconds(world_context_object):
+        return world_context_object.time
 
     @staticmethod
-    def get_global_time_dilation(w):
-        return w.dilation
+    def get_global_time_dilation(world_context_object):
+        return world_context_object.dilation
 
     @staticmethod
-    def set_global_time_dilation(w, by):
-        w.dilation = max(0.0001, min(20.0, by))
+    def set_global_time_dilation(world_context_object, time_dilation):
+        world_context_object.dilation = max(0.0001, min(20.0, time_dilation))
 
     @staticmethod
-    def get_player_controller(w, index):
-        return getattr(w, "player", None)
+    def get_player_controller(world_context_object, player_index):
+        return getattr(world_context_object, "player", None)
 
     @staticmethod
-    def get_player_camera_manager(w, index):
-        return w.camera
+    def get_player_camera_manager(world_context_object, player_index):
+        return world_context_object.camera
 
     @staticmethod
-    def create_sound2d(world, sound, volume_multiplier=1.0, pitch_multiplier=1.0, start_time=0.0, concurrency_settings=None, persist_across_level_transition=False, auto_destroy=True):
+    def create_sound2d(world_context_object, sound, volume_multiplier=1.0, pitch_multiplier=1.0, start_time=0.0, concurrency_settings=None, persist_across_level_transition=False, auto_destroy=True):
         return AudioComponent(sound)
 
     @staticmethod
-    def get_all_actors_of_class(w, cls):
-        return [a for a in w.actors if isinstance(a, cls)]
+    def get_all_actors_of_class(world_context_object, actor_class):
+        return [a for a in world_context_object.actors if isinstance(a, actor_class)]
 
 
 class LevelSequenceEditorBlueprintLibrary:
@@ -1412,8 +1442,8 @@ class LevelSequenceEditorBlueprintLibrary:
         return cls.current
 
     @classmethod
-    def open_level_sequence(cls, s):
-        cls.current = s
+    def open_level_sequence(cls, level_sequence):
+        cls.current = level_sequence
         return True
 
     @classmethod
@@ -1421,31 +1451,35 @@ class LevelSequenceEditorBlueprintLibrary:
         pass
 
     @classmethod
-    def set_global_position(cls, p):
-        cls.frame = p.frame.frame_number.value
+    def set_current_time(cls, new_frame):
+        cls.frame = new_frame
+
+    @classmethod
+    def set_global_position(cls, playback_params, time_unit=None):
+        cls.frame = playback_params.frame.frame_number.value
 
 
 class MovieSceneSequenceExtensions:
     @staticmethod
-    def get_playback_start(s):
-        return s.first
+    def get_playback_start(sequence):
+        return sequence.first
 
     @staticmethod
-    def get_playback_end(s):
-        return s.last
+    def get_playback_end(sequence):
+        return sequence.last
 
     @staticmethod
-    def get_display_rate(s):
+    def get_display_rate(sequence):
         r = Object()
-        r.numerator, r.denominator = s.rate, 1
+        r.numerator, r.denominator = sequence.rate, 1
         return r
 
 
 class EditorDialog:
     @staticmethod
-    def show_message(title, text, kind, default=None):
-        STATE["asked"].append(str(text))
-        return STATE["answers"].pop(0) if STATE["answers"] else (AppReturnType.OK if kind is AppMsgType.OK else AppReturnType.NO)
+    def show_message(title, message, message_type, default_value=None):
+        STATE["asked"].append(str(message))
+        return STATE["answers"].pop(0) if STATE["answers"] else (AppReturnType.OK if message_type is AppMsgType.OK else AppReturnType.NO)
 
 
 class SourceControlState:
@@ -1489,7 +1523,7 @@ class ObjectExporterT3D:
 
 
 class AssetExportTask(Object):
-    pass
+    can = ("object", "exporter", "filename", "automated", "prompt", "replace_identical")
 
 
 class Exporter:
@@ -1524,8 +1558,8 @@ class Paths:
         return PROJECT + "/Saved"
 
     @staticmethod
-    def convert_relative_path_to_full(p):
-        return p
+    def convert_relative_path_to_full(path):
+        return path
 
 
 # ---------- the window ----------
@@ -1554,17 +1588,17 @@ class WebBrowser(Component):
         super().__init__(outer, name)
         self.on_console_message, self.on_url_changed, self.url, self.out = Delegate(), Delegate(), "", []
 
-    def load_url(self, url):
+    def load_url(self, new_url):
         assert not self.dead, "a browser that is gone"
-        self.url = url
-        self.out.append({"load": url})
+        self.url = new_url
+        self.out.append({"load": new_url})
 
     def get_url(self):
         return self.url
 
-    def execute_javascript(self, script):
+    def execute_javascript(self, script_text):
         assert not self.dead, "a browser that is gone"
-        self.out.append({"run": script})
+        self.out.append({"run": script_text})
 
 
 class EditorUtilityWidgetBlueprint(Asset):
@@ -1578,8 +1612,8 @@ class EditorUtilityWidgetBlueprintFactory:
 
 
 class AssetTools:
-    def create_asset(self, name, place, cls, factory):
-        return cls("%s/%s" % (place, name))
+    def create_asset(self, asset_name, package_path, asset_class, factory):
+        return asset_class("%s/%s" % (package_path, asset_name))
 
 
 class AssetToolsHelpers:
@@ -1590,16 +1624,16 @@ class AssetToolsHelpers:
 
 class EditorUtilityLibrary:
     @staticmethod
-    def find_source_widget_by_name(blueprint, name):
-        return blueprint.tree.get(name) if isinstance(blueprint, WidgetBlueprint) else blueprint.widgets.get(name)
+    def find_source_widget_by_name(widget_blueprint, widget_name):
+        return widget_blueprint.tree.get(widget_name) if isinstance(widget_blueprint, WidgetBlueprint) else widget_blueprint.widgets.get(widget_name)
 
     @staticmethod
-    def add_source_widget(blueprint, cls, name, parent):
-        if isinstance(blueprint, WidgetBlueprint):
-            blueprint.tree[name] = cls(blueprint, name)
-            return blueprint.tree[name]
-        blueprint.widgets[name] = cls
-        return cls
+    def add_source_widget(widget_blueprint, widget_class, widget_name, widget_parent_name):
+        if isinstance(widget_blueprint, WidgetBlueprint):
+            widget_blueprint.tree[widget_name] = widget_class(widget_blueprint, widget_name)
+            return widget_blueprint.tree[widget_name]
+        widget_blueprint.widgets[widget_name] = widget_class
+        return widget_class
 
     @staticmethod
     def get_selected_assets():
@@ -1608,37 +1642,37 @@ class EditorUtilityLibrary:
 
 class BlueprintEditorLibrary:
     @staticmethod
-    def generated_class(b):
-        return b.cls
+    def generated_class(blueprint_obj):
+        return blueprint_obj.cls
 
     @staticmethod
-    def compile_blueprint(b):
-        STATE["compiled"] = STATE.get("compiled", []) + [b.get_name()]
+    def compile_blueprint(blueprint):
+        STATE["compiled"] = STATE.get("compiled", []) + [blueprint.get_name()]
 
 
 class ToolMenuEntry:
     def __init__(self, name="", type=None):
         self.name = name
 
-    def set_label(self, t):
-        self.label = t
+    def set_label(self, label):
+        self.label = label
 
-    def set_tool_tip(self, t):
+    def set_tool_tip(self, tool_tip):
         pass
 
-    def set_string_command(self, kind, custom, text):
-        self.command = text
+    def set_string_command(self, type, custom_type, string):
+        self.command = string
 
 
 class ToolMenu:
     def __init__(self):
         self.entries = []
 
-    def add_section(self, name, label=""):
+    def add_section(self, section_name, label=""):
         pass
 
-    def add_menu_entry(self, section, entry):
-        self.entries.append(entry)
+    def add_menu_entry(self, section_name, args):
+        self.entries.append(args)
 
 
 class ToolMenus:
@@ -1791,3 +1825,9 @@ SoundCue("/Engine/EditorSounds/Notifications/CompileSuccess_Cue", seconds=0.3)
 
 
 EDITOR = World("Level")
+
+# the classes Unreal has these methods from
+_ObjectBase = StructBase = Object
+SceneComponent = ActorComponent = Component
+SkinnedMeshComponent, SceneCaptureComponent = SkeletalMeshComponent, SceneCaptureComponent2D
+MulticastDelegateBase, Controller = Delegate, PlayerController

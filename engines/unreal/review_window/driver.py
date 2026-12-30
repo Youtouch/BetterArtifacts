@@ -1,0 +1,189 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""Unreal's side of the contract (review_kit_core/engine.py): everything the review process asks of the editor."""
+import math
+import os
+
+import unreal
+
+import review_kit_bridge as rk
+
+from review_kit_core import engine
+from review_kit_core import setup as S
+from review_kit_core.files import quiet
+
+from . import editor, game
+from .editor import M, forward, open_level, rotator, subsystem, viewport_view
+from .stage import Stage, check_out
+
+MOST_ASKED = 300  # files that source control is asked about before a review goes out
+HINTS = {"screen": "Texts, bars and variables come from the screen by themselves. ", "material": "Values come from the material by themselves. ", "sound": "Volume and pitch are always here, and the inputs of a MetaSound come by themselves. ",
+         "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}
+
+
+class SourceControl(engine.Control):
+    def __init__(self, it):
+        self.it, self.name = it, str(quiet(it.current_provider) or "source control")
+        self.pushes = self.name.startswith("Git")
+        self.in_parts = self.name in ("Perforce", "Subversion")  # Git can only get everything at once: that is not ours to start
+
+    def not_submitted(self, assets):
+        packages = []
+        for a in assets:
+            packages += [p for p in editor.uses(a) if p not in packages]
+        states = quiet(self.it.query_file_states, packages[:MOST_ASKED], True) or []
+        return [p.rsplit("/", 1)[-1] for p, s in zip(packages, states) if s.is_valid and (s.is_added or s.is_modified or s.is_checked_out or not s.is_source_controlled)]
+
+    def wrong(self, went_well):
+        return "" if went_well else str(self.it.last_error_msg()) or "it gave no reason"
+
+    def add(self, files):
+        return self.wrong(self.it.mark_files_for_add(files, True))
+
+    def submit(self, files, words):
+        return self.wrong(self.it.check_in_files(files, words, True))
+
+    def latest(self, folder):
+        return self.wrong(self.it.sync_file(folder, True))
+
+
+class Unreal(engine.Engine):
+    name = "Unreal"
+    sources = S.SOURCES
+
+    # ---------- the editor ----------
+    def project(self):
+        full = unreal.Paths.convert_relative_path_to_full
+        return {"name": os.path.splitext(os.path.basename(str(unreal.Paths.get_project_file_path())))[0], "folder": full(unreal.Paths.project_dir()), "saved": full(unreal.Paths.project_saved_dir())}
+
+    def user(self):
+        return str(unreal.SystemLibrary.get_platform_user_name())
+
+    def log(self, text, bad=False):
+        (unreal.log_error if bad else unreal.log)("Review: %s" % text)
+
+    def ask(self, title, text, then):
+        then(unreal.EditorDialog.show_message(title, text, unreal.AppMsgType.YES_NO) == unreal.AppReturnType.YES)
+
+    def show(self, address):
+        unreal.SystemLibrary.launch_url(address)
+
+    # ---------- what there is ----------
+    def selected(self):
+        return editor.selection()
+
+    def chosen(self):
+        return editor.chosen()
+
+    def exists(self, asset):
+        return unreal.EditorAssetLibrary.does_asset_exist(asset)
+
+    def level(self):
+        return dict(zip(("asset", "name"), open_level()))
+
+    def view(self):
+        return viewport_view()
+
+    def cameras(self):
+        return editor.level_cameras()
+
+    def bring_here(self, setup):
+        v, was, turn = viewport_view(), setup["at"], setup["turn"]
+        d = forward(rotator(*v["turn"]))
+        by = v["turn"][1] - turn[1] if setup["source"] == "effect" else 0.0
+        at, cameras = [v["at"][i] + d[i] * 3 * M for i in range(3)], []
+        for c in setup["cameras"]:
+            x, y, z = (c["view"]["at"][i] - was[i] for i in range(3))
+            a, t = math.radians(by), c["view"]["turn"]  # what was ahead is now there
+            view = dict(c["view"], at=[at[0] + x * math.cos(a) - y * math.sin(a), at[1] + x * math.sin(a) + y * math.cos(a), at[2] + z], turn=[t[0], t[1] + by, t[2]])
+            cameras.append(dict({k: x for k, x in c.items() if k != "actor"}, view=view))
+        return {"at": at, "turn": [turn[0], turn[1] + by, turn[2]], "cameras": cameras}
+
+    def mark(self, asset, here=False):
+        return editor.fingerprint(asset, level=None if here else "")
+
+    def uses(self, asset):
+        return editor.uses(asset)
+
+    def not_saved(self, asset):
+        dirty = editor.unsaved()
+        return [p.rsplit("/", 1)[-1] for p in editor.uses(asset) if p in dirty]
+
+    # ---------- a review ----------
+    def stage(self, setup):
+        return Stage(setup)
+
+    def hint(self, source):
+        return HINTS.get(source, "")
+
+    def smaller(self, png, keep=False):
+        """A tenth of the size."""
+        jpg = png[:-4] + ".jpg"
+
+        def make():
+            world = subsystem("UnrealEditorSubsystem").get_editor_world()
+            texture = unreal.RenderingLibrary.import_file_as_texture2d(world, png)
+            options = unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=82, overwrite_file=True, async_=False)
+            unreal.ImageWriteBlueprintLibrary.export_to_disk(texture, jpg, options)
+        quiet(make)
+        if os.path.exists(jpg) and os.path.getsize(jpg) > 0:
+            if not keep:
+                quiet(os.remove, png)
+            return jpg
+        return png
+
+    # ---------- the running game ----------
+    def game(self):
+        running = game.worlds()
+        return {"running": [w["world"].get_path_name() for w in running], "words": game.describe(running), "warn": game.APART if game.apart() else ""}
+
+    def start_game(self):
+        subsystem("LevelEditorSubsystem").editor_request_begin_play()
+
+    def watch(self):
+        return game.Heard(game.worlds())
+
+    def catch(self, asset, folder, frames, fps, size, values=None, kinds=None):
+        return game.Catch(game.worlds(), asset, folder, frames, fps, size, values, kinds)
+
+    # ---------- the project ----------
+    def write(self, values, title):
+        old = rk.apply_values(values, save=False, transaction=title)
+        return [n for n in values if n not in old]
+
+    def page_values(self, doc):
+        return rk._feedback_values(doc)[1:]
+
+    def check_out(self, files):
+        check_out(files)
+
+    def control(self):
+        it = getattr(unreal, "SourceControl", None)
+        return SourceControl(it) if it and quiet(it.is_enabled) and quiet(it.is_available) else None
+
+    def measured(self, path):
+        asset = unreal.EditorAssetLibrary.load_asset(path)
+        if isinstance(asset, unreal.StaticMesh):
+            lib = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+            return {"triangles": quiet(asset.get_num_triangles, 0), "vertices": quiet(lib.get_number_verts, asset, 0), "materials": quiet(lib.get_number_materials, asset)}
+        if isinstance(asset, unreal.Texture2D):
+            return {"texture": max(quiet(asset.blueprint_get_size_x) or 0, quiet(asset.blueprint_get_size_y) or 0)}
+        if isinstance(asset, unreal.SoundBase):
+            return {"seconds": quiet(asset.get_editor_property, "duration")}
+        return {}
+
+    def validate(self, path):
+        """Unreal's own Data Validation, with the rules a studio wrote for it."""
+        asset = unreal.EditorAssetLibrary.load_asset(path)
+        if not asset:
+            return None
+        validator = quiet(unreal.get_editor_subsystem, unreal.EditorValidatorSubsystem) if hasattr(unreal, "EditorValidatorSubsystem") else None
+        got = quiet(validator.is_object_valid, asset, unreal.DataValidationUsecase.MANUAL) if validator else None
+        if not got:
+            return {"looked": False, "bad": [], "warn": []}
+        result, errors, warnings = got
+        bad = [str(e) for e in errors] or (["Data Validation says it is not valid"] if result == unreal.DataValidationResult.INVALID else [])
+        return {"looked": result != unreal.DataValidationResult.NOT_VALIDATED, "bad": bad, "warn": [str(w) for w in warnings]}
+
+    def check(self, folder, report, agent, say):
+        from .check import Check
+        return Check(folder, report, agent, say)

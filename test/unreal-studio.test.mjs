@@ -54,7 +54,7 @@ test('switched off for everybody: no live review, no web page, and the window sa
   assert.equal(e.d.querySelector('[data-ue="share"]'), null); assert.ok(e.d.querySelector('[data-ue="live"]').hidden);
   await e.py('W.session.got({"is": "invite", "name": "Alex"}); W.session.got({"is": "share"})');
   await e.until(() => said(e, /Review together is switched off in this project/) && said(e, /Saving a web page is switched off/), 'why not');
-  assert.equal(await e.py('from review_window.together import LIVE; out = LIVE.on'), false);
+  assert.equal(await e.py('from review_kit_core.together import LIVE; out = LIVE.on'), false);
   await e.end();
 });
 
@@ -72,7 +72,7 @@ test('a mistake in the file is said where people see it, and what is right in it
   assert.ok(Object.values(e.w.ReviewKit.config.tokens).some((t) => t.default === 400), 'a value that always belongs to this folder');
   assert.equal(e.d.querySelector('[data-ue="share"]'), null);
   for (const [at, want] of [['https://discord.com/api/webhooks/1/x', 'content'], ['https://hooks.slack.com/services/x', 'text'], ['https://prod-1.westus.logic.azure.com:443/x', 'attachments']])
-    assert.ok(want in JSON.parse(await e.py(`from review_window import studio; import json; out = json.dumps(studio.message("${at}", "a < b"))`)), at);
+    assert.ok(want in JSON.parse(await e.py(`from review_kit_core import studio; import json; out = json.dumps(studio.message("${at}", "a < b"))`)), at);
   assert.equal(await e.py('out = [studio.task(x) for x in ("ABC-1", "https://jira.example.com/browse/ABC-2/", "a b", "../../x", "")]') + '', 'ABC-1,ABC-2,,,');
   await e.end();
 });

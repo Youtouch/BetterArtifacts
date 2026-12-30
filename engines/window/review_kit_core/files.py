@@ -1,0 +1,66 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""Where a review keeps its files, and reading and writing them."""
+import json
+import os
+import re
+
+from .engine import ENGINE as E
+
+
+def quiet(f, *args, **kw):
+    """f(...), or None where that can't be done: for what is nice to have."""
+    try:
+        return f(*args, **kw)
+    except Exception as error:  # an engine's own errors have no kind in common
+        E.log("%s: %s" % (getattr(f, "__name__", f), error))
+        return None
+
+
+def folder(*parts):
+    """This computer's own reviews."""
+    return os.path.join(E.project()["saved"], "ReviewKit", "window", *parts)
+
+
+def results_folder():
+    """What goes with the project: feedback, pages, and what was handed over."""
+    return os.path.join(E.project()["folder"], "ReviewKit")
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    part = path + ".part"
+    with open(part, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(part, path)
+
+
+def put(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".part", "wb") as f:
+        f.write(data)
+    os.replace(path + ".part", path)
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            out = json.load(f)
+        return out if isinstance(out, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def file_url(path):
+    from urllib.parse import quote
+    path = path.replace("\\", "/")
+    return "file:///" + quote(path.lstrip("/"), safe="/:")
+
+
+def safe_name(name, otherwise="review.txt"):
+    name = re.sub(r"[^\w.\- ]+", "-", os.path.basename(str(name))).strip(". ")
+    return name[:120] or otherwise
+
+
+def hash_of(data):
+    import zlib
+    return zlib.crc32(data if isinstance(data, bytes) else str(data).encode("utf-8")) & 0xffffffff

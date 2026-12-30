@@ -105,9 +105,9 @@ test('a page an agent made is handed over, and answered in another project', { s
     writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ team: shared }));
     writeFileSync(join(e.project, 'review.json'), JSON.stringify({ review: 'hud', title: 'HUD', options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'Wide' }], tokens: { width: { type: 'number', min: 0, max: 10, default: 3 } }, panels: [{ text: '{width} wide' }] }));
     execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(e.project, 'review.json'), join(e.project, 'ReviewKit/hud')], { cwd: e.project, stdio: 'pipe' });
-    await e.py('from review_window import team\nteam.EVERY = 0.2');
+    await e.py('from review_kit_core import team\nteam.EVERY = 0.2');
   }
-  await b.py('from review_window.together import LIVE; LIVE.called("Kim")');
+  await b.py('from review_kit_core.together import LIVE; LIVE.called("Kim")');
   await first(a); await a.until(() => a.d.querySelector('#pages button'), 'the page in the list'); a.d.querySelector('#pages button').click();
   await a.until(() => /From the project/.test(a.bar), 'the page in the window');
   a.click('[data-ue="hand"]'); await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');

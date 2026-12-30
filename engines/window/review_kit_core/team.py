@@ -20,31 +20,27 @@ import secrets
 import shutil
 import time
 
-import unreal
-
-from review_kit_core import setup as S
+from . import setup as S
 from . import studio
-from .editor import fingerprint, open_level, quiet, unsaved, uses, viewport_view
-from review_kit_core.live import clean_name
-from review_kit_core.rounds import EVENT, VERDICTS, and_, clean_event, newer, same, state_of, todo, when
+from .engine import ENGINE as E
+from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, write
+from .live import clean_name
+from .rounds import EVENT, VERDICTS, and_, clean_event, newer, same, state_of, todo, when
 from .studio import settings
 from .together import LIVE
 
 EVERY = 4.0        # seconds between two looks through the folder
 AT_ONCE = 0.004    # seconds of a turn of the editor that a look may take
-MOST_ASKED = 300   # files that source control is asked about before a review goes out
 MOST_FILE = 64 * 1024 * 1024
-SYNCS = ("Perforce", "Subversion")  # Git can only get everything at once: that is not ours to start
 SPOT = {"pin": "pin", "pen": "stroke", "loop": "loop around", "cross": "cross out", "arrow": "arrow", "span": "note on a stretch", "box": "box around", "text": "text written on", "measure": "measurement", "words": "words"}
 
 
 def place():
     """Where the reviews of this project's people are."""
-    from .session import results_folder
     kept = settings().get("team")
     if isinstance(kept, str) and kept.strip():
         project = os.path.dirname(results_folder())
-        name = os.path.splitext(os.path.basename(str(unreal.Paths.get_project_file_path())))[0] or "project"
+        name = E.project()["name"] or "project"
         return os.path.join(os.path.normpath(os.path.join(project, os.path.expanduser(kept.strip()))), S.slug(name))
     return os.path.join(results_folder(), "team")
 
@@ -52,16 +48,15 @@ def place():
 # ---------- source control ----------
 
 def control():
-    """Unreal's source control, where the team's folder is a part of it. None where people share a folder, or use none."""
-    from .session import results_folder
-    it = getattr(unreal, "SourceControl", None)
+    """The engine's source control, where the team's folder is a part of it. None where people share a folder, or use none."""
+    it = quiet(E.control)
     inside = os.path.normcase(os.path.abspath(place())).startswith(os.path.normcase(os.path.abspath(results_folder())))
-    return it if it and inside and quiet(it.is_enabled) and quiet(it.is_available) else None
+    return it if it and inside else None
 
 
 def provider():
     it = control()
-    return str(quiet(it.current_provider) or "source control") if it else ""
+    return it.name if it else ""
 
 
 def deliver(files, words, submit):
@@ -71,23 +66,26 @@ def deliver(files, words, submit):
         shared = bool(settings().get("team"))
         return "It's in the shared folder." if shared else "It's in the project's ReviewKit/team folder: it reaches them with the project's files."
     files = [f.replace("\\", "/") for f in files]
-    if not it.mark_files_for_add(files, True):
-        return "%s did not take the new files (%s), so submit ReviewKit/team yourself." % (name, it.last_error_msg())
+    wrong = it.add(files)
+    if wrong:
+        return "%s did not take the new files (%s), so submit ReviewKit/team yourself." % (name, wrong)
     if not submit:
         return "The new files are marked for add in %s: they reach the others when you submit them." % name
-    if not it.check_in_files(files, words, True):
-        return "%s did not submit it: %s. The files are marked for add, so submit ReviewKit/team yourself." % (name, it.last_error_msg())
-    return "It's committed. Push, and they have it." if name.startswith("Git") else "It's submitted to %s." % name
+    wrong = it.submit(files, words)
+    if wrong:
+        return "%s did not submit it: %s. The files are marked for add, so submit ReviewKit/team yourself." % (name, wrong)
+    return "It's committed. Push, and they have it." if it.pushes else "It's submitted to %s." % name
 
 
 def get_latest():
     """Only the reviews: nothing else of the project is touched."""
     it = control()
-    if not it or provider() not in SYNCS:
+    if not it or not it.in_parts:
         raise S.Problem("Get the project's latest the way you always do, and new reviews appear here.")
     os.makedirs(place(), exist_ok=True)
-    if not it.sync_file(place().replace("\\", "/"), True):
-        raise S.Problem("%s could not get them: %s" % (provider(), it.last_error_msg()))
+    wrong = it.latest(place().replace("\\", "/"))
+    if wrong:
+        raise S.Problem("%s could not get them: %s" % (provider(), wrong))
 
 
 # ---------- the version somebody looked at ----------
@@ -100,13 +98,12 @@ def mark_of(setup):
     """The same letters for the same files, in whatever level. None where that can't be told."""
     from .pages import project
     if setup["source"] in ("page", "text"):
-        from .session import hash_of
         path = os.path.join(project(), setup["asset"])
         with open(path, "rb") as f:
             return "%08x" % hash_of(f.read().replace(b"\r\n", b"\n"))
     if setup["source"] == "level":
         return None
-    marks = [fingerprint(a, level="") for a in shown(setup)]
+    marks = [E.mark(a) for a in shown(setup)]
     return "+".join(marks) if all(marks) else None
 
 
@@ -114,14 +111,10 @@ def not_there_yet(setup):
     """What of this review the others would not have: (not saved, saved but not submitted), as names."""
     if setup["source"] in ("page", "text", "level", "game"):
         return [], []
-    packages, short = [], lambda p: p.rsplit("/", 1)[-1]
+    dirty, it = [], control()
     for a in shown(setup):
-        packages += [p for p in uses(a) if p not in packages]
-    dirty = unsaved()
-    it = control()
-    states = (quiet(it.query_file_states, packages[:MOST_ASKED], True) or []) if it else []
-    mine = [p for p, s in zip(packages, states) if s.is_valid and (s.is_added or s.is_modified or s.is_checked_out or not s.is_source_controlled)]
-    return [short(p) for p in packages if p in dirty], [short(p) for p in mine]
+        dirty += [n for n in E.not_saved(a) if n not in dirty]
+    return dirty, (quiet(it.not_submitted, shown(setup)) or []) if it else []
 
 
 def changed_since(item):
@@ -194,15 +187,14 @@ class Shelf:
         self.items = {k: v for k, v in self.items.items() if k in there}
 
     def read(self, id_, there=None):
-        from .session import read_json
-        folder, new = os.path.join(place(), id_), False
-        names = sorted(n for n in (os.listdir(folder) if os.path.isdir(folder) else []) if EVENT.fullmatch(n))
+        at, new = os.path.join(place(), id_), False
+        names = sorted(n for n in (os.listdir(at) if os.path.isdir(at) else []) if EVENT.fullmatch(n))
         for name in names:
             path = "%s/%s" % (id_, name)
             if there is not None:
                 there.add(path)
             if path not in self.heads:
-                raw = read_json(os.path.join(folder, name))
+                raw = read_json(os.path.join(at, name))
                 e = clean_event(raw, name)
                 if newer(raw):
                     self.later.add(path)
@@ -219,15 +211,14 @@ class Shelf:
 
     def add(self, id_, kind, who, files=None, **more):
         """Writes down one thing somebody did. files: { ending: text or bytes }. Returns the paths of the new files."""
-        from .session import put, write
-        folder, item = os.path.join(place(), id_), self.items.get(id_)
+        to, item = os.path.join(place(), id_), self.items.get(id_)
         at = datetime.datetime.now(datetime.timezone.utc)
         if item:  # after everything that is there, also when this computer's clock is behind
             at = max(at, when(item["last"]) + datetime.timedelta(milliseconds=1))
         stamp = at.strftime("%Y%m%dT%H%M%S") + "%03dZ" % (at.microsecond // 1000)
-        base, paths = os.path.join(folder, "%s-%s-%s" % (stamp, S.slug(who, 40), kind)), []
+        base, paths = os.path.join(to, "%s-%s-%s" % (stamp, S.slug(who, 40), kind)), []
         for ending, data in (files or {}).items():
-            path = os.path.join(folder, ending) if "/" in ending else base + ending
+            path = os.path.join(to, ending) if "/" in ending else base + ending
             put(path, data.encode("utf-8") if isinstance(data, str) else data)
             paths.append(path)
         write(base + ".json", json.dumps(dict(more, v=1, plugin=plugin(), kind=kind, who=who, at=at.strftime("%Y-%m-%dT%H:%M:%SZ")), indent=1, ensure_ascii=False))  # last: who sees it finds the rest there
@@ -344,33 +335,22 @@ def extra(item, me, author):
 def here(setup, level):
     """The review in the level that is open. In another one than it was made in, it stands in front of the person, and its
     cameras with it."""
-    if not level or level == open_level()[0] or setup["source"] in S.FLAT + ("screen", "game", "level", "sequence"):
+    if not level or level == E.level()["asset"] or setup["source"] in S.FLAT + ("screen", "game", "level", "sequence"):
         return False
-    from .editor import M, forward, rotator
-    v, was, turn = viewport_view(), setup["at"], setup["turn"]
-    d = forward(rotator(*v["turn"]))
-    by = v["turn"][1] - turn[1] if setup["source"] == "effect" else 0.0
-    at = [v["at"][i] + d[i] * 3 * M for i in range(3)]
-    setup.update(at=at, turn=[turn[0], turn[1] + by, turn[2]])
-    for c in setup["cameras"]:
-        c.pop("actor", None)
-        x, y, z = (c["view"]["at"][i] - was[i] for i in range(3))
-        r = forward(rotator(0.0, by))  # what was ahead is now there
-        c["view"] = dict(c["view"], at=[at[0] + x * r[0] - y * r[1], at[1] + x * r[1] + y * r[0], at[2] + z], turn=[c["view"]["turn"][0], c["view"]["turn"][1] + by, c["view"]["turn"][2]])
+    setup.update(E.bring_here(setup))
     return True
 
 
 def local_of(id_):
     """The author's own copy of a review that was handed over, by the folder it is in. None on another computer."""
     import glob
-    from .session import folder, read_json
     return next((k for k in (dict(read_json(p) or {}, dir=os.path.dirname(p)) for p in glob.glob(folder("*", "setup.json"))) if k.get("team") == id_ and k.get("part") != "reviewer"), None)
 
 
 def open_item(id_, say, reopen):
     """reopen(kept): a review of this computer."""
     from . import pages
-    from .session import Session, folder
+    from .session import Session
     item = SHELF.read(id_) if re.fullmatch(S.NAME, id_) else None
     if not item:
         raise S.Problem("That review is not in the project any more.")
@@ -387,10 +367,10 @@ def open_item(id_, say, reopen):
             s = pages.open_given(raw, [SHELF.beside(id_, e, ".text.txt") for e in item["all"]], item, say)
         else:
             setup = S.from_other(raw)
-            gone = [a.rsplit("/", 1)[-1] for a in shown(setup) if setup["source"] not in ("game", "level") and not unreal.EditorAssetLibrary.does_asset_exist(a)]
+            gone = [a.rsplit("/", 1)[-1] for a in shown(setup) if setup["source"] not in ("game", "level") and not E.exists(a)]
             if gone:
                 raise S.Problem("%s %s in your project yet. Get the project's latest, then open the review again." % (and_(gone[:4]), "isn't" if len(gone) == 1 else "aren't"))
-            if setup["source"] == "level" and setup["asset"] != open_level()[0]:
+            if setup["source"] == "level" and setup["asset"] != E.level()["asset"]:
                 raise S.Problem("This review is about the level %s. Open that level first." % setup["asset"].rsplit("/", 1)[-1])
             moved = here(setup, item["level"])
             s = Session(setup["source"], setup["asset"], setup["name"], setup["at"], setup["turn"], say=say, setup=setup)
@@ -450,7 +430,7 @@ class Handed:
     def on_task(self, m):
         page = studio.task_page(self.item["handed"]["task"]) if self.item else ""
         if page:
-            unreal.SystemLibrary.launch_url(page)
+            E.show(page)
 
     def checks(self):
         """What the project itself says about what is under review, for things that are assets."""
@@ -467,7 +447,7 @@ class Handed:
         if not item:
             return
         if ahead(item["handed"]["plugin"]):
-            self.tell("%s has a later version of BetterArtifacts (%s, yours is %s). If something is missing here, get the project's latest and restart Unreal." % (item["from"], item["handed"]["plugin"], plugin()), 15000)
+            self.tell("%s has a later version of BetterArtifacts (%s, yours is %s). If something is missing here, get the project's latest and restart %s." % (item["from"], item["handed"]["plugin"], plugin(), E.name), 15000)
         if self.reviewing:
             mark, theirs = quiet(mark_of, self.setup), item["handed"]["mark"]
             if mark and theirs and mark != theirs and self.setup["source"] != "game":
@@ -548,7 +528,7 @@ class Handed:
         if doc:
             files[".feedback.json"] = json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False)
         words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(to))
-        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=open_level()[0] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks))
+        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks))
         remember_submit(m.get("submit"))
         told = deliver(paths, words, bool(m.get("submit")))
         studio.notify("%s would like %s to review %s%s%s" % (name, and_(to), s["name"], ", round %d" % round_ if round_ > 1 else "", " (%s)" % task if task else ""))
@@ -587,7 +567,6 @@ class Handed:
         """[(path, feedback)] of files that people without Unreal sent back for this review: from where a browser or a mail puts
         them, and from the project's ReviewKit folder. The newest first."""
         import glob
-        from .session import read_json, results_folder
         out = []
         for place_ in (results_folder(), os.path.expanduser("~/Downloads")):
             for path in glob.glob(os.path.join(glob.escape(place_), "*feedback*.json")):
@@ -630,12 +609,10 @@ class Handed:
 
 def submits():
     """Whether new files are submitted at once. The person says so when they hand over the first one, and it stays."""
-    from .session import read_json
     return (read_json(LIVE.file()) or {}).get("submit") is not False
 
 
 def remember_submit(on):
-    from .session import read_json, write
     write(LIVE.file(), json.dumps(dict(read_json(LIVE.file()) or {}, submit=bool(on))))
 
 
@@ -651,9 +628,8 @@ def rows(me):
 
 def save_overview():
     """One page about all of them, for people without Unreal."""
-    from review_kit_core import overview
-    from .session import file_url, results_folder, write
+    from . import overview
     SHELF.all()
     out = os.path.join(results_folder(), "reviews.html")
     write(out, overview.page(list(SHELF.items.values()), settings().get("tracker") or "", old=[id_ for id_, x in SHELF.old.items() if x[1]]))
-    unreal.SystemLibrary.launch_url(file_url(out))
+    E.show(file_url(out))

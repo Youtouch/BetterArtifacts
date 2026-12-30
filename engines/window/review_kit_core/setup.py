@@ -27,6 +27,7 @@ OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen."}  # what 
 FLAT = ("sound", "picture")  # what is not in the level: the page has the sound or the picture itself
 SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen", "level") + FLAT
 GROUPS = {"material": "Material", "sound": "Sound", "screen": "Screen"}  # what the page calls its values
+PLACED = "placed for you"  # what a camera is from that nobody put there
 VOLUME, PITCH, WAVE = "Sound.Volume", "Sound.Pitch", "snd"
 ASKS = {
     "effect": ("Does this effect read well? Step through it, change the camera, try other values, and mark what feels wrong.", "The effect as it is in the project now."),
@@ -110,6 +111,14 @@ def full_name(name, own=None):
         return name
     own = own or "User."
     return name if name.lower().startswith(own.lower()) else own + name
+
+
+def file_of(address):
+    """The asset in the address of a value: /Game/FX/DA_Trail.Width -> /Game/FX/DA_Trail, Assets/Trail.asset#width -> Assets/Trail.asset"""
+    if "#" in address:
+        return address.split("#")[0]
+    head, _, last = address.rpartition("/")
+    return "%s/%s" % (head, last.split(".")[0])
 
 
 def usual_range(kind, value):

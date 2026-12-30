@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BetterArtifacts 0.36.0 (https://github.com/Youtouch/BetterArtifacts)">
+<meta name="generator" content="BetterArtifacts 0.37.0 (https://github.com/Youtouch/BetterArtifacts)">
 <title>RK-TITLE</title>
 <meta name="claude:search" content="A review page made from inside another app.">
 </head>
@@ -35,7 +35,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.36.0';
+const VERSION = '0.37.0';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -6135,7 +6135,7 @@ function setPlaying(on) {
   if (at != null) { const r = rtNow(); clockSet(r ? r.play(at) : at); } // stop on the frame that was showing
   for (const m of $$('video,audio', els.stages)) on && S.speed > 0 ? m.play().catch(() => {}) : m.pause();
   for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
-  if (!on) syncMedia(loopTime());
+  if (!on) tick(true); // the clock stopped a little after the last drawing: say the frame it stopped on, not the one before
 }
 function seek(t) {
   const L = loopLen();
@@ -6250,7 +6250,7 @@ let scrubbing = false, scrubWasPlaying = false;
 function bindTransport() {
   const sc = els.scrub;
   sc.addEventListener('pointerdown', () => { scrubbing = true; scrubWasPlaying = S.playing; if (S.playing) setPlaying(false); renderTop(); });
-  sc.addEventListener('input', () => { if (!scrubbing && S.playing) { setPlaying(false); renderTop(); } seek(+sc.value); });
+  sc.addEventListener('input', () => { const to = +sc.value; if (!scrubbing && S.playing) { setPlaying(false); renderTop(); } seek(to); }); // pausing puts the bar on the clock
   const done = () => { if (!scrubbing) return; scrubbing = false; if (scrubWasPlaying) { setPlaying(true); renderTop(); } };
   sc.addEventListener('pointerup', done);
   sc.addEventListener('pointercancel', done);
@@ -8561,7 +8561,7 @@ function coach() {
   els.coach.innerHTML = narrow() ? shortTips(`<b>First time here?</b> ${S.opts.length < 2 ? 'Tap Note to point at something,' : 'Swipe to compare, tap Note to point at something,'} ${S.opts.length < 2 ? 'say what you think' : 'pick one'}, then Send.`) : `<header><b>First time here?</b><button class="rk-btn" data-act="coach-ok" title="Close this and start">Got it</button></header><ol class="rk-first">
       ${S.opts.length < 2 ? '' : `<li>${ico('grid')}<span><b>Compare.</b> ${touch ? `Swipe the picture or tap the names above it. Press and hold to see ${base}.` : `Press <kbd>1</kbd> to <kbd>${n}</kbd>, or click a picture. Hold <kbd>Space</kbd> to see ${base}.`}</span></li>`}
       <li>${ico('pin')}<span><b>Point at things.</b> Note pins a comment on the picture, Draw circles it.</span></li>
-      <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
+      <li>${ico('send')}<span><b>${S.opts.length < 2 ? 'Say what you think, send.' : 'Pick one, say why, send.'}</b> ${caps.db || RK.host?.sent ? 'It goes back to whoever made this page.' : byPerson() ? `Nothing is uploaded: you get a small file to give to ${esc(toWhom())}.` : 'Nothing is uploaded: you get a text and a file to hand over.'}</span></li>
     </ol><button class="rk-link" data-act="help" title="Every tool, gesture and shortcut">All tools and shortcuts</button>`;
   els.coach.hidden = false;
 }
@@ -11890,6 +11890,13 @@ async function liveAccept(code) {
     LV.busy = ''; liveRender();
   }, 20000);
 }
+// A code from the review window in Unreal, pasted here: that review is not this page, and Unreal hands out the page for it.
+function unrealLinks(code) {
+  const m = /(?:^|#)(RKU-([\w-]{34,200}))$/.exec(String(code || '').replace(/\s+/g, ''));
+  let b;
+  try { b = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); } catch { return []; }
+  return b[0] === 1 && (b.length - 21) % 4 === 0 ? Array.from({ length: (b.length - 21) / 4 }, (_, i) => `http://${b.slice(19 + i * 4, 23 + i * 4).join('.')}:${b[1] * 256 + b[2]}/#${m[1]}`) : [];
+}
 async function liveJoin(code) {
   const o = await liveDecode(code);
   if (o.k !== 'offer') throw new Error(o.k === 'answer' ? 'That’s an answer code. Paste the invite they sent you.' : 'That isn’t an invite code.');
@@ -12104,7 +12111,7 @@ const liveModel = () => { // the angle the presenter turned a model to, while it
   const M = (!S.playing || modelHeld()) && modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0], v = M && M.view();
   return v ? { m3: [r2(deg(v.yaw)), r2(v.pitch), r2(v.zoom)] } : {};
 };
-const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set || S.screens.length > 1 ? { screen: S.screen } : {}), ...(cfg.widths ? { width: S.width } : {}), ...(cfg.text ? { line: textTop() } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1000) / 1000 : null, ...liveModel() });
+const liveViewNow = () => ({ ...(S.rtOff ? { asBuilt: true } : {}), cur: S.cur, view: S.view, ...(cfg.set || S.screens.length > 1 ? { screen: S.screen } : {}), ...(cfg.widths ? { width: S.width } : {}), ...(cfg.text ? { line: textTop() } : {}), playing: !!S.playing, time: hasClock() ? Math.round(loopTime() * 1e6) / 1e6 : null, ...liveModel() });
 function liveTick() {
   if (!liveOn() || LV.presenter !== liveMe()) return;
   const v = liveViewNow(), k = JSON.stringify({ ...v, time: v.playing ? null : v.time }), now = Date.now();
@@ -12134,7 +12141,7 @@ function liveFollow(m) {
   if (cfg.set && S.screens.includes(m.screen) && (m.screen !== S.screen || m.view === 'grid')) { S.screen = m.screen; renderScreens(); renderStages(); renderPanel(); }
   if (hasClock() && Number.isFinite(m.time)) {
     if (!!S.playing !== !!m.playing) { setPlaying(!!m.playing); renderTop(); }
-    if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.02)) seek(m.time);
+    if (Math.abs(loopTime() - m.time) > (m.playing ? 0.3 : 0.0001)) seek(m.time); // stopped: the same frame, also at 240 a second
   }
   if (Array.isArray(m.m3) && m.m3.length === 3 && m.m3.every(Number.isFinite)) modelEls($(`.rk-frame[data-opt="${cssEsc(S.cur)}"]`, els.stages) || els.stages)[0]?.turnTo({ yaw: m.m3[0], pitch: clamp(m.m3[1], -90, 90), zoom: clamp(m.m3[2], 0.05, 10) });
 }
@@ -12201,6 +12208,8 @@ function liveBox() {
   } else if (LV.step === 'join') {
     h += `${nameRow}<p>Paste the code you were sent.</p>${codeIn('The invite')}${err}${busy}`
       + `<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="answer" ${wait}>Make my answer</button><button class="rk-btn" data-live="back">Cancel</button></div>${how}`;
+  } else if (LV.step === 'unreal') {
+    h += `<p>This code is for a review in someone’s Unreal. It opens on a page of its own. You need to be on their network or VPN.</p><div class="rk-lacts">${LV.links.map((x, i) => `<a class="rk-btn${i ? '' : ' rk-primary'}" href="${esc(x)}" target="_blank" rel="noopener noreferrer">${i ? `Or try ${esc(x.split('/')[2])}` : 'Open the review'}</a>`).join('')}<button class="rk-btn" data-live="back">Cancel</button></div>`;
   } else if (LV.step === 'answer') {
     h += `<p>Send this code back to ${esc(LV.hostName || 'them')}. You’re connected as soon as they paste it.</p>${codeBox('Your answer')}${err}<div class="rk-lacts"><button class="rk-btn" data-live="leave">Cancel</button></div>`;
   } else {
@@ -12253,7 +12262,7 @@ async function liveDo(act) {
   if (act === 'back') { LV.step = liveOn() ? 'on' : 'idle'; LV.err = ''; if (!liveOn()) { for (const pc of Object.values(LV.pending)) try { pc.close(); } catch {} LV.pending = {}; } return liveRender(); }
   if (act === 'invite') { if (RK.host?.live) { liveToggle(false); return RK.host.live.open(); } if (needName()) return; return run('Making your invite (a few seconds)…', async () => { LV.code = await liveInvite(); LV.step = 'invite'; }); }
   if (act === 'accept') { const v = $('[data-livein]', els.live)?.value; return run('Connecting…', async () => { await liveAccept(v); LV.busy = 'Connecting…'; }); }
-  if (act === 'answer') { if (needName()) return; const v = $('[data-livein]', els.live)?.value; return run('Making your answer (a few seconds)…', async () => { LV.code = await liveJoin(v); LV.step = 'answer'; }); }
+  if (act === 'answer') { if (needName()) return; const v = $('[data-livein]', els.live)?.value; LV.links = unrealLinks(v); if (LV.links.length) { LV.step = 'unreal'; LV.err = ''; return liveRender(); } return run('Making your answer (a few seconds)…', async () => { LV.code = await liveJoin(v); LV.step = 'answer'; }); }
   if (act === 'present') return livePresent(true);
   if (act === 'unpresent') return livePresent(false);
   if (act === 'leave') return liveLeave();

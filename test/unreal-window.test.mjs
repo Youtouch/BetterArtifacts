@@ -254,3 +254,19 @@ test('notes are kept: Send writes the file, and a computer with no notes in its 
   await e.until(() => /Live/.test(e.bar) && /too thin at the end/.test(JSON.stringify(e.w.ReviewKit.feedback())), 'the notes back on the page');
   await e.end();
 });
+
+test('Check this Unreal: a line for each thing the window needs, with no name from the project in it', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('check');
+  await e.py(EFFECT + 'review_window.open_window()');
+  await e.until(() => /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the first page');
+  e.click('#check');
+  await e.until(async () => (await e.py('out = S["play"]')) === 'asked', 'the game asked to start', 20000);
+  await e.py(GAME(['server', 'client', 'client']));
+  const report = await e.until(() => e.files().includes('unreal-check.txt') && readFileSync(join(e.project, 'ReviewKit/unreal-check.txt'), 'utf8'), 'the report', 20000);
+  assert.doesNotMatch(report, /^NO/m, report);
+  for (const line of [/^ok +Unreal: 5\.8\.1/m, /^ok +values read: 4 of 4/m, /^ok +the same frame looks the same twice/m, /^ok +every game moves on by one frame: 0\.0167, 0\.0167, 0\.0167 s/m, /^ok +a picture from a player's screen/m]) assert.match(report, line);
+  assert.doesNotMatch(report, /Trail|\/Game|Weapons/);
+  assert.equal(await e.py('out = len(unreal.WORLDS)'), 0, 'the game it started is stopped again');
+  assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors]'), []);
+  await e.end();
+});

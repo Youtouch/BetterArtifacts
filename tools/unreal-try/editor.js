@@ -108,6 +108,7 @@
     'home:selected': () => { kept('effect'); show('effect', P.effect); },
     'home:open': (m) => (m.id === 'game' ? openGame() : show('effect', P.effect)),
     'home:catch': () => { waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },
+    'home:check': () => say2('In Unreal this tries everything the window needs, for about a minute, and writes a short report.'),
     'home:stop': () => { waiting = null; look(); homeState(); },
     hello: () => say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : 'Live in the viewport'}. Nothing in your project has changed` }),
     restore: () => { if (doc[at]) say({ is: 'open', doc: doc[at], name: 'the editor' }); },

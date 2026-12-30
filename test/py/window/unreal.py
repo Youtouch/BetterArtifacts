@@ -180,6 +180,10 @@ class DataAsset(Asset):
 
 class EditorAssetLibrary:
     @staticmethod
+    def does_asset_exist(path):
+        return path in ASSETS
+
+    @staticmethod
     def load_asset(path):
         return ASSETS.get(path.split(".")[0])
 
@@ -372,7 +376,7 @@ EDITOR = None  # the level that is open
 
 def see(world, at, fov, camera):
     """What a camera sees, in words."""
-    return {"world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5),
+    return {"world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5) if world.kind != "editor" else 0,
             "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "at": c.get_world_location().list(),
                          "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}} for c in world.effects if not c.dead and c.active]}
 
@@ -425,7 +429,7 @@ class ImageWriteBlueprintLibrary:
     @staticmethod
     def export_to_disk(texture, filename, options):
         with open(filename, "wb") as f:
-            f.write(b"\xff\xd8" + json.dumps(texture.seen).encode())
+            f.write(b"\xff\xd8" + json.dumps(texture.seen).encode() + b" " * 5000)
 
 
 class RenderingLibrary:
@@ -507,6 +511,12 @@ class LevelEditorSubsystem:
     def editor_invalidate_viewports(self):
         pass
 
+    def get_pilot_level_actor(self, key="None"):
+        return STATE["pilot"]
+
+    def editor_request_end_play(self):
+        WORLDS[:] = []
+
     def editor_request_begin_play(self):
         STATE["play"] = "asked"
 
@@ -542,6 +552,10 @@ class EditorLevelLibrary:
 
 class SystemLibrary:
     @staticmethod
+    def get_engine_version():
+        return "5.8.1-12345678+++UE5+Release-5.8"
+
+    @staticmethod
     def is_valid(o):
         return bool(o) and not o.dead
 
@@ -563,6 +577,10 @@ class SystemLibrary:
 
 
 class GameplayStatics:
+    @staticmethod
+    def get_time_seconds(w):
+        return w.time
+
     @staticmethod
     def get_global_time_dilation(w):
         return w.dilation

@@ -6,8 +6,9 @@ review window does it inside the editor: frame by frame, from several cameras, w
 **[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
 
 > **Not tried in a real editor yet.** It is written from Epic's Python reference for 5.8 and tested against a stand-in for
-> the `unreal` module. If you try it, please [open an issue](https://github.com/Youtouch/BetterArtifacts/issues) with what
-> the Output Log says.
+> the `unreal` module. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
+> needs, takes about a minute, and writes `ReviewKit/unreal-check.txt`, which names nothing of your project.
+> [An issue](https://github.com/Youtouch/BetterArtifacts/issues) with that text helps a lot.
 
 ## Put it in a project
 
@@ -69,7 +70,7 @@ Reviews are kept in `Saved/ReviewKit`, and nothing is sent anywhere.
 | "Unreal took no picture" | Keep a level viewport open, and don't minimize the editor |
 | Only one player's screen in a caught shot | Turn on **Run Under One Process** in Unreal's Play settings: games in other processes can't be held |
 | The effect has no values | Give it User Parameters, or add a value of another asset under Set up |
-| Anything else | The Output Log has a line that starts with `Review` |
+| Anything else | Press **Check this Unreal** at the bottom of the window's first page. The Output Log also has lines that start with `Review` |
 
 In Python: `import review_window; review_window.open_window()`, `open_review()` for the selected effect, `catch_shot()` for the
 running game, `close_review()`.

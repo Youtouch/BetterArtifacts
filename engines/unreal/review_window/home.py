@@ -8,6 +8,7 @@ import time
 import unreal
 
 from . import setup as S
+from .check import Check
 from .editor import quiet, selection
 from .game import Catch, Watch, describe, path_of, worlds
 from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
@@ -19,7 +20,8 @@ class Home:
     def __init__(self, say):
         self.say_to_page = say
         self.home = self.reload = False
-        self.next = self.catcher = self.watch = None
+        self.next = self.catcher = self.watch = self.check = None
+        self.agent = ""
         self.heard, self.last, self.looked, self.running, self.wants = {}, None, 0.0, [], None
 
     def page_file(self):
@@ -31,7 +33,9 @@ class Home:
     def close(self):
         if self.catcher:
             self.catcher.stop()
-        self.catcher = None
+        if self.check:
+            self.check.close()
+        self.catcher = self.check = None
 
     def tell(self, text):
         self.say_to_page({"is": "say", "text": text})
@@ -50,6 +54,7 @@ class Home:
 
     # ---------- what the page asks ----------
     def on_hello(self, m):
+        self.agent = str(m.get("agent") or "")
         self.last, self.looked = None, 0.0
 
     def on_selected(self, m):
@@ -83,8 +88,21 @@ class Home:
         self.wants = None
         self.close()
 
+    def on_check(self, m):
+        """Does everything the window counts on work in this Unreal? For people who set it up, and for bug reports."""
+        if not self.check:
+            self.wants = None
+            self.check = Check(folder("check"), os.path.join(results_folder(), "unreal-check.txt"), self.agent, lambda text: self.say_to_page({"is": "say", "text": "Checking: %s" % text}))
+
     # ---------- every tick ----------
     def tick(self):
+        if self.check:
+            self.check.tick()
+            if self.check.done:
+                bad = sum(1 for x in self.check.lines if x.startswith("NO"))
+                self.check = None
+                self.tell("%s The report is in the project's ReviewKit folder as unreal-check.txt. It names nothing of your project." % ("Everything the review window needs works here." if not bad else "%d thing%s didn't work." % (bad, "" if bad == 1 else "s")))
+            return
         if self.catcher:
             return self.catch_tick()
         if self.wants and self.running:

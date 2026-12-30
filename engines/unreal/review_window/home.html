@@ -26,6 +26,9 @@ li b{flex:none}
 li span{color:#bdbdbd;flex:1}
 progress{width:100%}
 #say{min-height:22px;margin:12px 0 0;color:#ffd38a}
+.foot{margin:26px 0 0}
+.quiet{border-color:transparent;background:none;color:#bdbdbd;padding:5px 0;font-weight:400;text-decoration:underline}
+.quiet:hover{background:none;color:#fff}
 .none{color:#bdbdbd;margin:0}
 </style>
 </head>
@@ -39,6 +42,7 @@ progress{width:100%}
 <p id="say" role="status"></p>
 <h2>Your reviews</h2>
 <ul id="list"></ul>
+<p class="foot"><button id="check" class="quiet" title="Tries everything this window needs, for about a minute, and writes a short report">Check this Unreal</button></p>
 </main>
 <script>
 /*RK-LINK*/
@@ -75,6 +79,7 @@ progress{width:100%}
     $('list').replaceChildren(...rows);
   }
   $('sel').onclick = () => L.tell('selected');
+  $('check').onclick = () => { say('Checking'); L.tell('check'); };
   $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');
   L.on({ home: show, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); } });
   show({ reviews: [], heard: [], game: '', selected: null, waiting: false });

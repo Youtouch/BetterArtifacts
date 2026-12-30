@@ -81,7 +81,7 @@ progress{width:100%}
   $('sel').onclick = () => L.tell('selected');
   $('check').onclick = () => { say('Checking'); L.tell('check'); };
   $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');
-  L.on({ home: show, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); } });
+  L.on({ home: show, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });
   show({ reviews: [], heard: [], game: '', selected: null, waiting: false });
   L.start({ page: 'home' }, () => say('Unreal is not answering. Close this tab and press Review again.'));
 })();

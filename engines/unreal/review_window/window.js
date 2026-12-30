@@ -5,7 +5,7 @@
    Written for the browser built into Unreal, which was Chromium 90 for years: no newer syntax here. */
 (function () {
   'use strict';
-  const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, FPS = U.fps || 60, FRAMES = U.frames || 1;
+  const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, FPS = U.fps || 60, FRAMES = U.frames || 1;
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const two = (n) => String(n).padStart(3, '0');
@@ -73,8 +73,28 @@
   });
   const camName = (id) => ((U.cameras || []).find((c) => c.id === id) || { name: id }).name;
 
+  /* ---------- sounds: a MetaSound sounds different with other values, so it is played and recorded again for them ---------- */
+  const recs = new Map(), SND = 'snd-sound';
+  let since = 0, asking = '', wanted = '', first = null;
+  const shown = () => { const all = window.ReviewKit.versions(); return all.find((x) => x.shown) || all[0]; };
+  const inputsOf = (tokens) => valuesKey(Object.keys(tokens).filter((k) => k.indexOf('snd-') !== 0).reduce((o, k) => { o[k] = tokens[k]; return o; }, {}));
+  const recKey = (tokens) => tokens[SND] + '|' + inputsOf(tokens);
+  function asRecorded(tokens) { // whether these are the values that the sound came with
+    if (!first) { first = new Map(); for (const v of window.ReviewKit.versions()) if (!first.has(v.base[SND])) first.set(v.base[SND], inputsOf(v.base)); }
+    return !first.has(tokens[SND]) || first.get(tokens[SND]) === inputsOf(tokens);
+  }
+  function listen() { // the version on screen: once its values rest, ask for a recording with them
+    const v = shown(), key = v && recKey(v.tokens), now = performance.now();
+    if (!v || asRecorded(v.tokens) || recs.has(key)) { if (wanted) { wanted = asking = ''; status(fine, 'on'); } return; }
+    if (key !== wanted) { wanted = key; since = now; status('Not recorded with these values yet', ''); }
+    if (LIVE && asking !== key && now - since > 500) { asking = key; tell('record', { of: v.tokens[SND], values: v.tokens, key }); }
+  }
+  window.RKHeard = (name, src) => window.ReviewKit.sound(name, src);
+  if (U.source === 'sound') { window.ReviewKit.soundFor = (tokens) => (asRecorded(tokens) ? null : recs.get(recKey(tokens))); setInterval(listen, 200); }
+
   /* ---------- live ---------- */
   function follow() {
+    if (FLAT) return;
     requestAnimationFrame(follow);
     const on = Array.from(views).filter((v) => v.ctx.active() && v.host.offsetParent);
     if (!on.length) return;
@@ -133,8 +153,13 @@
   }
 
   const answers = {
+    heard(m) { // from the disk, or with a browser's connection the recording itself
+      const here = () => { recs.set(m.key, m.name); window.ReviewKit.sound(m.name); if (wanted === m.key) { wanted = asking = ''; status(fine, 'on'); } };
+      if (m.data) { window.RKHeard(m.name, m.data); return here(); }
+      const s = el('script'); s.src = m.src; s.onload = here; document.head.append(s);
+    },
     caught(m) { status(m.text, m.kind); },
-    ready(m) { lost = false; lastBeat = performance.now(); fine = m.text || fine; status(fine, 'on'); },
+    ready(m) { lost = false; lastBeat = performance.now(); fine = WEB && FLAT ? 'From ' + HOST + '\'s project' : m.text || fine; status(fine, 'on'); },
     beat() { lastBeat = performance.now(); if (lost) { lost = false; status(fine, 'on'); } },
     shot(m) { pics.set(shotKey(m.option, m.vals, m.camera, m.frame), m.src); },
     arrived(m) { if (m.url) { U.pictures = U.pictures || {}; U.pictures[m.src] = m.url; } else loaded.delete(m.src); }, // a picture of a shot that was still on its way
@@ -161,17 +186,17 @@
 
   /* ---------- the bar over the review: what is under review, and what only the editor can do ---------- */
   let bar = null, statusEl = null;
-  let fine = 'In the viewport'; // what the bar says when all is well
+  let fine = FLAT ? 'From the project' : 'In the viewport'; // what the bar says when all is well
   function status(text, kind) { if (statusEl) { statusEl.textContent = text; statusEl.dataset.kind = kind || ''; } }
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
       + (GAME && !HOST ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
-      + (REMOTE && !GAME ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other Unreal') + ', so that it can play here') : '')
+      + (REMOTE && !GAME && !FLAT ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other Unreal') + ', so that it can play here') : '')
       + button('live', '', '')
-      + (HOST ? '' : button('settings', 'Set up', 'Frames, cameras and the values that may change')
-        + button('share', 'Share', 'One web page with every frame from every camera, for people without Unreal')
-        + button('apply', 'Apply', 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main')));
+      + (HOST ? '' : (U.source === 'picture' ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : 'Frames, cameras and the values that may change'))
+        + button('share', 'Share', FLAT ? 'One web page with all of it, for people without Unreal' : 'One web page with every frame from every camera, for people without Unreal')
+        + (U.source === 'picture' ? '' : button('apply', 'Apply', 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'))));
     statusEl = bar.querySelector('.ue-status');
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
@@ -187,8 +212,8 @@
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
       if (id === 'live') return window.ReviewKit.live().on ? document.querySelector('[data-act="live"]').click() : invite(U.me);
-      if (id === 'apply') return tell('apply', { versions: versions(), pick: (versions().find((v) => v.picked) || { id: (Array.from(views).find((x) => x.ctx.active()) || {}).opt }).id }); // the pick, or without one the version on screen
-      if (id === 'share') return tell('share', { versions: versions() });
+      if (id === 'apply') return tell('apply', { versions: versions(), pick: (versions().find((v) => v.picked) || shown() || {}).id }); // the pick, or without one the version on screen
+      if (id === 'share') return tell('share', { versions: versions(), sounds: U.source === 'sound' ? versions().reduce((o, v) => { const n = !asRecorded(v.tokens) && recs.get(recKey(v.tokens)); if (n) o[v.id] = n; return o; }, {}) : {} });
       if (id === 'catch') { // the shot you changed goes back to what was caught: the new values get a shot of their own
         const v = Array.from(views).find((x) => x.ctx.active()), mine = v && versions().find((x) => x.id === v.opt), values = v && Object.assign({}, v.tokens);
         if (!v) return;
@@ -278,11 +303,12 @@
   }
   const KINDS = { float: 'number', int: 'whole number', bool: 'on or off', color: 'color', vec3: 'direction' };
   function settings(m) {
-    const body = el('div', '', '<fieldset><legend>Length</legend><label>Frames <input name="frames" type="number" min="1" max="600" required></label>'
+    const body = el('div', '', '<fieldset class="ue-long"><legend>Length</legend><label>Record at most <input name="longest" type="number" min="1" max="120"> seconds of a sound that has no end</label></fieldset>'
+      + '<fieldset class="ue-level"><legend>Length</legend><label>Frames <input name="frames" type="number" min="1" max="600" required></label>'
       + '<label>Frames a second <input name="fps" type="number" min="1" max="240" required></label></fieldset>'
       + '<fieldset class="ue-path"><legend>Movement</legend><label class="ue-check"><input name="flies" type="checkbox"> The effect flies along a line, like a bullet</label>'
       + '<label>Speed (m/s) <input name="speed" type="number" min="1" max="5000" step="any"></label><label>Distance (m) <input name="distance" type="number" min="0.5" max="5000" step="any"></label></fieldset>'
-      + '<fieldset><legend>Cameras</legend><div class="ue-cams"></div><button type="button" class="ue-addcam">Add the viewport\'s view</button></fieldset>'
+      + '<fieldset class="ue-level"><legend>Cameras</legend><div class="ue-cams"></div><button type="button" class="ue-addcam">Add the viewport\'s view</button></fieldset>'
       + '<fieldset><legend>Values that may change</legend><div class="ue-vals"></div><button type="button" class="ue-addval">Add a value</button><p class="ue-hint"></p></fieldset>'
       + '<p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Save</button></p>');
     const form = open('Set up this review', body), q = (s) => form.querySelector(s), named = (n) => form.elements[n];
@@ -290,6 +316,7 @@
     named('speed').value = m.path ? m.path.speed : 400; named('distance').value = m.path ? m.path.distance : 40;
     const paths = () => { named('speed').disabled = named('distance').disabled = !named('flies').checked; };
     named('flies').onchange = paths; paths(); q('.ue-path').hidden = m.source !== 'effect';
+    q('.ue-long').hidden = !m.flat; form.querySelectorAll('.ue-level').forEach((f) => { f.hidden = !!m.flat; }); named('longest').value = m.longest || 30;
     q('.ue-hint').textContent = m.hint || '';
     const cams = q('.ue-cams'), vals = q('.ue-vals');
     const addCam = (c) => { const r = el('div', 'ue-item', '<input type="checkbox" aria-label="Use this camera"><input type="text" aria-label="Name" maxlength="24"><small></small>'); r._cam = c; r.children[0].checked = c.on !== false; r.children[1].value = c.name; r.children[2].textContent = c.from || ''; cams.append(r); };
@@ -311,6 +338,7 @@
       e.preventDefault();
       const num = (x) => (x.value === '' ? null : +x.value);
       tell('setup', {
+        longest: m.flat ? +named('longest').value : null,
         frames: +named('frames').value, fps: +named('fps').value,
         path: named('flies').checked && m.source === 'effect' ? { speed: +named('speed').value, distance: +named('distance').value } : null,
         cameras: Array.from(cams.children).map((r) => Object.assign({}, r._cam, { on: r.children[0].checked, name: r.children[1].value.trim() || r._cam.name })),

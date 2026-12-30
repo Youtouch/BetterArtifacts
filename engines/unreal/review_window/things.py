@@ -12,7 +12,7 @@ import unreal
 import review_kit_bridge as rk
 
 from .editor import M, forward, look_at, quiet, rotator, subsystem, vector
-from .setup import OWN, Problem
+from .setup import FLAT, OWN, Problem
 
 TURN = (36, 12)          # a model turns once in 36 frames, ten degrees each
 MOST_SHOWN = 24          # parameters of a material that are ready to change; the others wait under Set up
@@ -351,7 +351,7 @@ class Material(Thing):
         return out + [camera("close", "Close", view_from(self.at, 1.1 * M, 30, 12, self.turn[1], 40.0))]
 
 
-KINDS = {"model": Model, "animation": Animation, "material": Material}
+KINDS = {"model": Model, "animation": Animation, "material": Material}  # and the two in flats.py, which adds them
 
 
 # ---------- what is selected ----------
@@ -386,11 +386,17 @@ def of_asset(asset):
         return "animation"
     if isinstance(asset, unreal.MaterialInterface):
         return "material"
+    if isinstance(asset, unreal.SoundBase):
+        return "sound"
+    if isinstance(asset, unreal.Texture2D):
+        return "picture"
     return None
 
 
 def facing(source, asset, yaw):
     """How it has to be turned to look at a person who looks along `yaw`."""
+    if source in FLAT:
+        return 0.0
     towards = yaw + 180
     return towards - 90 if source == "animation" or isinstance(asset, unreal.SkeletalMesh) else towards
 

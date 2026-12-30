@@ -1,5 +1,5 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""What one review is about: the effect, animation, model or material, its frames, cameras and values, and the page made from them.
+"""What one review is about: the effect, animation, model, material, sound or texture, its frames, cameras and values, and the page made from them.
 
 Plain Python with nothing from Unreal in it, so it can be tested anywhere.
 """
@@ -18,15 +18,22 @@ WHICH = {
     "animation": "Which of these animations reads best? Step through them frame by frame, change the camera, and mark what feels wrong.",
     "model": "Which of these models looks right? Turn them, change the camera, and mark what feels wrong.",
     "material": "Which of these materials looks right? Turn them, try other values, and mark what feels wrong.",
+    "sound": "Which of these sounds fits best? Press Match loudness before you compare, and mark on the waveform what bothers you.",
+    "picture": "Which of these textures is right? Zoom in, lay one over the other, and mark what should change.",
 }
-OWN = {"material": "Material."}  # what the names of its own values start with; for the rest that is Unreal's own "User."
-SOURCES = ("effect", "sequence", "game", "animation", "model", "material")
+OWN = {"material": "Material.", "sound": "Sound."}  # what the names of its own values start with; for the rest that is Unreal's own "User."
+FLAT = ("sound", "picture")  # what is not in the level: the page has the sound or the picture itself
+SOURCES = ("effect", "sequence", "game", "animation", "model", "material") + FLAT
+GROUPS = {"material": "Material", "sound": "Sound"}  # what the page calls its values
+VOLUME, PITCH, WAVE = "Sound.Volume", "Sound.Pitch", "snd"
 ASKS = {
     "effect": ("Does this effect read well? Step through it, change the camera, try other values, and mark what feels wrong.", "The effect as it is in the project now."),
     "sequence": ("Does this sequence read well? Step through it, change the camera, and mark what feels wrong.", "The sequence as it is in the project now."),
     "animation": ("Does this animation read well? Step through it frame by frame, change the camera, and mark what feels wrong.", "The animation as it is in the project now."),
     "model": ("Does this model look right? Turn it, change the camera, and mark what feels wrong.", "The model as it is in the project now."),
     "material": ("Does this material look right? Turn it, try other values, and mark what feels wrong.", "The material as it is in the project now."),
+    "sound": ("Does this sound fit? Play it, try it louder or higher, and mark on the waveform what bothers you.", "The sound as it is in the project now."),
+    "picture": ("Is this texture right? Zoom in, and mark what should change.", "The texture as it is in the project now."),
 }
 
 
@@ -41,7 +48,7 @@ def slug(text, most=40):
 
 def short(name):
     """User.TrailWidth -> TrailWidth; Material.Tint -> Tint; /Game/FX/DA_Trail.Speed -> Speed"""
-    return re.sub(r"^(User|Material)\.", "", name, flags=re.I) if not name.startswith("/") else name.rsplit("/", 1)[-1].split(".", 1)[-1]
+    return re.sub(r"^(User|Material|Sound)\.", "", name, flags=re.I) if not name.startswith("/") else name.rsplit("/", 1)[-1].split(".", 1)[-1]
 
 
 def words(name):
@@ -95,7 +102,7 @@ def full_name(name, own=None):
     name = re.sub(r"\s+", " ", name)
     if not re.fullmatch(r"[\w. \-]+", name):
         raise Problem("%s is not a value's name. Copy it from the parameters in Unreal" % (name or "An empty name"))
-    if not own and re.match(r"(user|material)\.", name, flags=re.I):
+    if not own and re.match(r"(user|material|sound)\.", name, flags=re.I):
         return name
     own = own or "User."
     return name if name.lower().startswith(own.lower()) else own + name
@@ -178,7 +185,7 @@ def clean_setup(s, changes, read):
         ids.add(c["id"])
         c["name"] = str(c.get("name") or c["id"])[:24]
         cams.append(c)
-    if not any(c.get("on", True) for c in cams):
+    if s["source"] not in FLAT and not any(c.get("on", True) for c in cams):
         raise Problem("Keep at least one camera")
     out["cameras"] = cams
     return out
@@ -189,6 +196,7 @@ def clean_setup(s, changes, read):
 NAME = r"[^\W_][\w\-]{0,60}"
 ASSET = r"(/[\w\-. ]+){2,20}"
 MOST_COMPARED = 6
+MOST_ON_SHEET = 400
 ACTOR = r"/[\w\-./: ]{1,300}"
 
 
@@ -207,7 +215,7 @@ def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
-    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare")), cameras=cams, values=s["values"],
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames")) for x in s["shots"]])
 
 
@@ -245,6 +253,15 @@ def from_other(raw):
             both.append({"id": x["id"], "label": text(x.get("label"), 40) or x["id"], "asset": x["asset"], "about": text(x.get("about"), 200), "values": kept})
         if both:
             s["compare"] = both
+        if raw.get("sheet"):
+            s["sheet"] = [str(a) for a in raw["sheet"][:MOST_ON_SHEET] if re.fullmatch(ASSET, str(a)) and ".." not in str(a)]
+        media = {}
+        for k, x in dict(raw.get("media") or {}).items():
+            if not is_name(k) or not re.fullmatch(NAME + r"\.(wav|png|jpg)", str(x.get("file"))):
+                raise bad
+            media[k] = {"file": x["file"], "about": text(x.get("about"), 200), "size": [max(1, min(16384, int(number(n, 1)))) for n in (x.get("size") or [])[:2]]}
+        if media:
+            s["media"] = media
         s["values"] = [clean_value(dict(v)) for v in raw.get("values") or []][:200]
         for c in (raw.get("cameras") or [])[:24]:
             if not is_name(c.get("id")) or c["id"] == "all":
@@ -263,7 +280,7 @@ def from_other(raw):
             s["shots"].append({"id": x["id"], "label": text(x.get("label"), 60) or x["id"], "summary": text(x.get("summary"), 200), "tokens": tokens, "files": files, "frames": max(1, min(600, int(number(x.get("frames"), 1))))})
     except (TypeError, AttributeError, KeyError, ValueError):
         raise bad from None
-    if not s["cameras"]:
+    if not s["cameras"] and s["source"] not in FLAT:
         raise bad
     return s
 
@@ -280,6 +297,12 @@ def values_on(s):
 def tokens_of(s):
     """{ token: spec } for the page, and { token: (value name, axis or None, kind) } for the way back."""
     specs, back, used = {}, {}, set()
+    if s["source"] == "sound":  # which recording plays, and the player's own two values
+        specs[WAVE] = "sound @Sound"
+        used.update((WAVE, WAVE + "-sound"))
+    elif s["source"] == "picture":
+        specs["shot"] = "image =%s" % media_names(s)[0]
+        used.add("shot")
 
     def put(key, spec, to):
         base, n = key, 2
@@ -300,7 +323,13 @@ def tokens_of(s):
     for v in values_on(s):
         name, kind = v["name"], v["kind"]
         src = re.sub(r"\s", "_", name if name.startswith("/") else "%s.%s" % (s["asset"], name))
-        group = ("Material" if s["source"] == "material" else "Effect") if effect_name(name) else name.rsplit("/", 1)[-1].split(".")[0]
+        if name in (VOLUME, PITCH):  # the page's own sound player has these two
+            if name == VOLUME:
+                put(WAVE + "-gain", "db %s..%s/0.1 =%s @Sound :Volume ~%s" % (plain(math.floor(gain(max(min(0.03, v["value"]), v["min"])))), plain(math.ceil(gain(v["max"]))), gain(v["value"]), src), (name, None, "gain"))
+            else:
+                put(WAVE + "-rate", "%s..%s/0.01 =%s @Sound :Pitch_and_speed ~%s" % (plain(max(min(0.1, v["value"]), v["min"])), plain(v["max"]), plain(v["value"]), src), (name, None, kind))
+            continue
+        group = GROUPS.get(s["source"], "Effect") if effect_name(name) else name.rsplit("/", 1)[-1].split(".")[0]
         key, label = slug(short(name), 32), re.sub(r"\s", "_", words(short(name)))
         tail = "@%s :%s ~%s" % (re.sub(r"\s", "_", group), label, src)
         if kind == "color":
@@ -316,6 +345,21 @@ def tokens_of(s):
     return specs, back
 
 
+def gain(volume):
+    """How loud in decibels, as the page has it: 1 -> 0, 0.5 -> -6"""
+    return round(20 * math.log10(max(1e-3, number(volume, 1.0))), 1) + 0.0
+
+
+def same(name, a, b):
+    """Whether two values are one: a volume that went to the page in decibels comes back a hair off."""
+    return gain(a) == gain(b) if name == VOLUME else a == b
+
+
+def media_names(s):
+    """The versions that have a recording or a picture of their own, in order."""
+    return [x["id"] for x in compared(s)] or ["today"]
+
+
 def tokens_with(s, values):
     """{ value name: value } -> the page's { token: value }, for a shot that came with values of its own."""
     _, back = tokens_of(s)
@@ -323,7 +367,7 @@ def tokens_with(s, values):
     for key, (name, axis, kind) in back.items():
         if name in values:
             v = values[name][axis] if axis is not None else values[name]
-            out[key] = v if kind in ("color", "bool") else number(plain(v))
+            out[key] = gain(v) if kind == "gain" else v if kind in ("color", "bool") else number(plain(v))
     return out
 
 
@@ -341,6 +385,8 @@ def values_from(s, tokens):
             out[name] = raw is True or str(raw).lower() in ("true", "1")
         elif kind == "vec3":
             out[name][axis] = number(raw, out[name][axis])
+        elif kind == "gain":
+            out[name] = round(10 ** (number(raw, gain(out[name])) / 20), 4)
         elif kind == "int":
             out[name] = int(round(number(raw, out[name])))
         else:
@@ -381,10 +427,13 @@ def cameras_on(s):
     return [c for c in s["cameras"] if c.get("on", True)]
 
 
-def config_of(s, options=None):
+def config_of(s, options=None, media=None):
+    """media: { version: address } of the recordings or pictures, for a review that isn't in the level."""
     specs, _ = tokens_of(s)
     if not options and compared(s):
         options = [{"id": x["id"], "label": x["label"], "summary": x.get("about") or "", "tokens": tokens_with(s, x["values"])} for x in compared(s)]
+    if s["source"] in FLAT:
+        return flat_config(s, specs, options, media or {})
     if not options and s["shots"]:
         options = [{k: x[k] for k in ("id", "label", "summary", "tokens") if x.get(k)} for x in s["shots"]]
     question, today = ASKS.get(s["source"], ASKS["effect"])
@@ -400,7 +449,33 @@ def config_of(s, options=None):
     }
 
 
+def flat_config(s, specs, options, media):
+    """The page of a sound or of textures: made by the page's own panels, with nothing from the level."""
+    question, today = ASKS[s["source"]]
+    of = lambda id_: (s.get("media") or {}).get(id_) or {}
+    out = {"format": FORMAT, "review": s["review"], "round": s["round"], "title": s["name"], "question": s.get("question") or (WHICH[s["source"]] if compared(s) else question),
+           "theme": {"accent": "#58a6ff", "mode": "dark", "stage": "#0b0d12"}}
+    if s.get("sheet"):
+        return dict(out, title="%d textures" % len(s["sheet"]), question=s.get("question") or "Which of these are right? Keep, maybe or no on each, and mark what should change.",
+                    set={"ask": "choose", "items": [dict({"image": media.get(k, ""), "file": x.get("asset") or k, "label": x.get("label") or k}, **({"size": x["size"]} if x.get("size") else {})) for k, x in (s.get("media") or {}).items()]})
+    options = options or [{"id": "today", "label": "Today", "tokens": {}}]
+    key = WAVE + "-sound" if s["source"] == "sound" else "shot"
+    for o in options:
+        first = o.get("from") or o["id"]
+        o["tokens"] = dict({key: first if s["source"] == "sound" else media.get(first, "")}, **(o.get("tokens") or {}))
+        about = ", ".join(t for t in (of(first).get("about"), s.get("about") if not compared(s) else "") if t)
+        o["summary"] = o.get("summary") or (about + "." if about else today)
+    out.update(tokens=specs, options=[{k: v for k, v in o.items() if k in ("id", "label", "summary", "tokens")} for o in options], columns=1)
+    if s["source"] == "sound":
+        return dict(out, view="single", loop="auto", stage={"width": 1280, "height": 720}, panels=[{"sound": WAVE, "part": "wave", "title": s["name"]}], data={"sounds": media}, controls={"move": False})
+    wide, high = (of(media_names(s)[0]).get("size") or [1024, 1024])[:2]
+    k = 1600.0 / max(wide, high)
+    return dict(out, view="single", stage={"width": max(200, round(wide * k)), "height": max(200, round(high * k))}, panels=[{"image": "{shot}", "part": "picture"}], controls={"sound": False, "move": False})
+
+
 def views_html(s):
+    if s["source"] in FLAT:
+        return ""
     cams = cameras_on(s)
     one = lambda c: '<div class="ue-cam" data-part="%s" data-mount="unreal" data-cam="%s"></div>' % (c["id"], c["id"])
     out = ['<section data-screen="%s">%s</section>' % (c["id"], one(c)) for c in cams]
@@ -420,15 +495,16 @@ def page(s, data, options=None):
     template = _read("template.html")
     if "/*RK-CONFIG*/" not in template or "/*RK-FILES*/" not in template:
         raise Problem("template.html in the plugin's folder is not the empty review page: download the plugin again")
-    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"],
+    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT,
                  "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
     # the older browser first, so it is ready when the kit adds its styles; the picture drawing right after the kit
     link = "<script>\n%s\n</script>\n" % _read("link.js") if data.get("live") else ""
     head = "<script>\n%s\n</script>\n%s<style>\n%s\n</style>\n</head>" % (_read("older-browser.js"), link, _read("window.css"))
+    info.pop("media", None)  # the page's config has them
     body = "%s\n<script>window.RK_UNREAL=%s;</script>\n" % (views_html(s), _script(info))
     tail = "<script>\n%s\n</script>\n</body>" % _read("window.js")
     html = template.replace("RK-TITLE", _html(s["name"]), 1).replace("</head>", head, 1)
-    html = html.replace("/*RK-CONFIG*/", _script(config_of(s, options)), 1).replace("/*RK-FILES*/", "{}", 1)
+    html = html.replace("/*RK-CONFIG*/", _script(config_of(s, options, data.get("media"))), 1).replace("/*RK-FILES*/", "{}", 1)
     at = html.rfind("</body>")
     html = html[:at] + body + tail + html[at + len("</body>"):]
     return html

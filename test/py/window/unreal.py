@@ -317,6 +317,165 @@ class MaterialEditingLibrary:
         STATE["updated"] = m.get_name()
 
 
+class SoundBase(Asset):
+    """props hold what the details panel shows. tone: how loud it is made, 0 to 1."""
+
+    def __init__(self, path, props=None, seconds=0.5, tone=0.5, channels=1):
+        super().__init__(path)
+        self.props.update(props or {})
+        self.seconds, self.tone, self.channels = seconds, tone, channels
+
+
+class SoundWave(SoundBase):
+    def __init__(self, path, volume=1.0, pitch=1.0, **kw):
+        super().__init__(path, {"volume": volume, "pitch": pitch}, **kw)
+
+
+class SoundCue(SoundBase):
+    def __init__(self, path, volume=0.75, pitch=1.0, **kw):
+        super().__init__(path, {"volume_multiplier": volume, "pitch_multiplier": pitch}, **kw)
+
+
+class MetaSoundSource(SoundWave):
+    def __init__(self, path, inputs, **kw):
+        super().__init__(path, **kw)
+        self.inputs = inputs  # { "Cutoff": 0.5 }; None for a trigger
+
+
+def wave(seconds, tone, channels=1, rate=8000, before=0.0):
+    import math
+    import struct
+    n = [0] * int(before * rate) + [int(32767 * tone * math.sin(i * 0.5)) for i in range(int(seconds * rate))] + [0] * int(before * rate)
+    data = struct.pack("<%dh" % (len(n) * channels), *[x for x in n for _ in range(channels)])
+    return b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, channels, rate, rate * channels * 2, channels * 2, 16) + b"data" + struct.pack("<I", len(data)) + data
+
+
+class SoundExporterWAV:
+    pass
+
+
+class TextureExporterPNG:
+    pass
+
+
+TextureCompressionSettings = enum("TextureCompressionSettings", "TC_DEFAULT", "TC_NORMALMAP", "TC_HDR")
+
+
+class Texture2D(Asset):
+    def __init__(self, path, width=64, height=32, color=(200, 80, 20), compression_settings=None):
+        super().__init__(path)
+        self.size, self.color = (width, height), color
+        self.props.update(srgb=True, compression_settings=compression_settings or TextureCompressionSettings.TC_DEFAULT)
+
+    def blueprint_get_size_x(self):
+        return self.size[0]
+
+    def blueprint_get_size_y(self):
+        return self.size[1]
+
+    def png(self):
+        import struct
+        import zlib
+        w, h = self.size
+        part = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+        return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + bytes(self.color) * w) * h)) + part(b"IEND", b"")
+
+
+class Literal:
+    def __init__(self, value):
+        self.value = value
+
+
+MetasoundFrontendLiteralType = enum("MetasoundFrontendLiteralType", "NONE", "BOOLEAN", "INTEGER", "FLOAT")
+
+
+class MetasoundFrontendLiteralBlueprintAccess:
+    @staticmethod
+    def get_type(x):
+        t = MetasoundFrontendLiteralType
+        return t.NONE if x.value is None else t.BOOLEAN if isinstance(x.value, bool) else t.INTEGER if isinstance(x.value, int) else t.FLOAT
+
+    get_meta_sound_literal_as_float = get_meta_sound_literal_as_integer = get_meta_sound_literal_as_bool = staticmethod(lambda x: x.value)
+    create_float_meta_sound_literal = create_int_meta_sound_literal = create_bool_meta_sound_literal = staticmethod(Literal)
+
+
+class MetaSoundBuilder:
+    def __init__(self, sound):
+        self.sound = sound
+
+    def get_graph_input_names(self):
+        return ["UE.Source.OnPlay"] + list(self.sound.inputs), "Succeeded"
+
+    def get_graph_input_default(self, name, page_name="None"):
+        return Literal(self.sound.inputs.get(name)), "Succeeded"
+
+    def set_graph_input_default(self, name, literal, page_name="None"):
+        self.sound.inputs[name] = literal.value
+        STATE["dirty"].add(self.sound.path)
+        return "Succeeded"
+
+
+class MetaSoundEditorSubsystem:
+    def find_or_begin_building(self, sound):
+        return MetaSoundBuilder(sound), "Succeeded"
+
+
+class LevelEditorMiscSettings(Object):
+    pass
+
+
+MISC = LevelEditorMiscSettings()
+MISC.props["enable_real_time_audio"] = False
+
+
+class AudioRecordingExportType:
+    WAV_FILE = "wav"
+
+
+class AudioComponent(Object):
+    """Heard only with real time audio on, and as loud as the sound's own volume makes it."""
+
+    def __init__(self, sound):
+        super().__init__(None, "audio")
+        self.sound, self.inputs, self.left, self.ui = sound, dict(getattr(sound, "inputs", {})), None, False
+
+    def set_ui_sound(self, on):
+        self.ui = on
+
+    def put(self, name, value):
+        assert name in self.inputs, name
+        self.inputs[name] = value
+
+    set_float_parameter = set_int_parameter = set_bool_parameter = put
+
+    def play(self, start=0.0):
+        self.left = self.sound.seconds
+        loud = self.sound.props.get("volume", self.sound.props.get("volume_multiplier"))
+        on = self.ui and get_default_object(LevelEditorMiscSettings).props.get("enable_real_time_audio")
+        STATE["heard"] = (self.sound, dict(self.inputs), self.sound.tone * loud * (self.inputs.get("Level") if isinstance(self.inputs.get("Level"), float) else 1.0) if on else 0.0)
+        STATE["sounding"] = self
+
+    def stop(self):
+        self.left = None
+
+    def is_playing(self):
+        return self.left is not None
+
+
+class AudioMixerLibrary:
+    @staticmethod
+    def start_recording_output(world, expected_duration, submix_to_record=None):
+        assert STATE.get("recording") is None, "one recording at a time"
+        STATE["recording"], STATE["heard"] = True, None
+
+    @staticmethod
+    def stop_recording_output(world, kind, name, path, submix_to_record=None, existing_sound_wave_to_overwrite=None):
+        STATE["recording"] = None
+        sound, inputs, tone = STATE["heard"] or (None, {}, 0.0)
+        with open(os.path.join(path, name + ".wav"), "wb") as f:
+            f.write(wave(sound.seconds if sound else 0.1, tone, 2, before=0.1))
+
+
 class LevelSequence(Asset):
     first, last, rate = 100, 220, 60
 
@@ -356,7 +515,7 @@ def load_class(outer, name):
 
 
 def get_default_object(cls):
-    return PLAY
+    return MISC if cls is LevelEditorMiscSettings else PLAY
 
 
 def new_object(type, outer=None, name=""):
@@ -1001,6 +1160,10 @@ class GameplayStatics:
         return w.camera
 
     @staticmethod
+    def create_sound2d(world, sound, volume_multiplier=1.0, pitch_multiplier=1.0, start_time=0.0, concurrency_settings=None, persist_across_level_transition=False, auto_destroy=True):
+        return AudioComponent(sound)
+
+    @staticmethod
     def get_all_actors_of_class(w, cls):
         return [a for a in w.actors if isinstance(a, cls)]
 
@@ -1096,6 +1259,13 @@ class AssetExportTask(Object):
 class Exporter:
     @staticmethod
     def run_asset_export_task(task):
+        asset, how = task.props["object"], task.props["exporter"]
+        if isinstance(how, (SoundExporterWAV, TextureExporterPNG)):
+            if type(asset) not in (SoundWave, Texture2D) or getattr(asset, "channels", 1) > 2 or asset.props.get("compression_settings") == TextureCompressionSettings.TC_HDR:
+                return False
+            with open(task.props["filename"], "wb") as f:
+                f.write(wave(asset.seconds, asset.tone, asset.channels) if isinstance(asset, SoundWave) else asset.png())
+            return True
         if not STATE["t3d"]:
             return False
         names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
@@ -1264,6 +1434,10 @@ def engine_tick(real=1 / 30.0):
     """One turn of the engine: every game moves on, the level draws, pictures land, then the callbacks."""
     for w in [EDITOR] + WORLDS:
         w.tick(real)
+    if STATE.get("sounding") and STATE["sounding"].left is not None:
+        STATE["sounding"].left -= real
+        if STATE["sounding"].left <= 0:
+            STATE["sounding"].left = None
     for t in TASKS:
         t.tick()
     TASKS[:] = [t for t in TASKS if not t.over]
@@ -1360,6 +1534,9 @@ for shape in ("Sphere", "Cube", "Plane"):
     StaticMesh("/Engine/BasicShapes/" + shape, middle=(0, 0, 0))
 Material("/Engine/BasicShapes/BasicShapeMaterial", {"Color": LinearColor(1, 1, 1, 1)})
 AnimSequence("/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd", SkeletalMesh("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP"), 32, 1.0667)
+Texture2D("/Engine/EngineResources/DefaultTexture")
+SoundWave("/Engine/EditorSounds/Notifications/CompileSuccess")
+SoundCue("/Engine/EditorSounds/Notifications/CompileSuccess_Cue", seconds=0.3)
 
 
 EDITOR = World("Level")

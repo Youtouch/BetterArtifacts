@@ -19,7 +19,7 @@ import review_kit_bridge as rk
 from . import setup as S
 from . import toolset
 from .editor import Stage, as_text, fingerprint_of, level_cameras, quiet, subsystem, usual_cameras, viewport_view
-from . import things
+from . import flats, things
 from .game import APART, Catch, apart, worlds
 from .together import LIVE
 
@@ -28,6 +28,7 @@ SETTLE = 2      # editor ticks between moving the effect and taking its picture
 WAIT = 8.0      # seconds for one picture before it is taken another way
 KEEP_SHOTS = 400
 MOST_PICTURES = 4000
+MOST_PICTURE = 12 * 1024 * 1024  # a larger PNG goes into the page as a JPEG
 SAME_EVERY = 3.0  # seconds between looks at whether the effect was changed or saved
 
 
@@ -82,19 +83,20 @@ class Session:
     """source: "effect", "animation", "model" or "material" (by itself in the level), "sequence", or "game" (shots caught
     while someone played)."""
 
-    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None):
+    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None, sheet=None):
         """more: what else is known of what was selected. say(message) hands a message to the page. host: whose review this is, if it isn't yours, with the setup that came
         from there. remote: the effect plays in their Unreal only, because yours has another one."""
         self.say_to_page, self.host, self.remote = say, host, remote
         compare = (more or {}).get("compare") or compare or S.compared(setup or {})
-        self.dir = review_folder(source, "+".join(x["asset"] for x in compare) or asset, name) + ("-with-" + S.slug(host, 24) if host else "")
+        sheet = (more or {}).get("sheet") or sheet or (setup or {}).get("sheet") or []
+        self.dir = review_folder(source, "+".join([x["asset"] for x in compare] or sheet) or asset, name) + ("-with-" + S.slug(host, 24) if host else "")
         kept = setup or read_json(os.path.join(self.dir, "setup.json"))
         self.fresh = not (kept and kept.get("v") == 1 and kept.get("asset") == asset)
         self.setup = S.new_setup(source, asset, name) if self.fresh else kept
         if host:
             self.setup["with"] = host
         self.moved = not self.fresh and not host and (self.setup.get("at"), self.setup.get("turn")) != (at, turn)
-        for k in ("instead", "scale", "mesh"):  # another one of it may be selected this time
+        for k in ("instead", "scale", "mesh", "sheet"):  # another one of it may be selected this time
             if more is not None:
                 self.setup.pop(k, None)
         if S.compared(self.setup):  # what was found out about them the last time is still there
@@ -105,6 +107,8 @@ class Session:
         self.stage = Stage(self.setup)
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
         self.beat, self.reload, self.home, self.n, self.new, self.plain = 0.0, False, False, 0, None, False
+        self.tried = {}  # the recordings for other values, for someone who joins later
+        self.recorder, self.playing, self.toplay, self.note = None, None, [], None  # a sound that is being recorded, and the ones to come
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
 
     @property
@@ -113,14 +117,21 @@ class Session:
 
     @property
     def in_level(self):
-        return not self.game and not self.remote
+        return not self.game and not self.remote and not self.flat
+
+    @property
+    def flat(self):
+        """A sound or textures: the page has all of it, and nothing stands in the level."""
+        return self.setup["source"] in S.FLAT
 
     # ---------- open and close ----------
     def open(self):
         s = self.setup
-        if self.in_level:
+        if self.in_level or (self.flat and not self.remote):
             self.stage.open()
             self.settle()
+        if self.flat and not self.remote:
+            self.get_media()
         if self.fresh and not self.game:
             if s["source"] == "sequence":
                 s["frames"], s["fps"] = self.stage.source.length()
@@ -136,7 +147,7 @@ class Session:
         elif self.moved and self.in_level:  # where it stands now is another place than the last time
             usual = {c["id"]: c for c in self.usual()}
             s["cameras"] = [dict(c, view=usual[c["id"]]["view"]) if c.get("from") == things.FROM and c["id"] in usual else c for c in s["cameras"]]
-        if not s["cameras"]:
+        if not s["cameras"] and not self.flat:
             s["cameras"] = level_cameras()
             if s["source"] in things.KINDS:  # the level's cameras look at the level: they wait under Set up
                 s["cameras"] = self.usual() + [dict(c, on=False) for c in s["cameras"]]
@@ -153,17 +164,134 @@ class Session:
         s = self.setup
         return self.stage.source.cameras() if s["source"] in things.KINDS else usual_cameras(s["at"], s["turn"], (s.get("path") or {}).get("distance", 6.0))
 
+    # ---------- a sound or textures ----------
+    def media_file(self, name):
+        return os.path.join(self.dir, "media", name)
+
+    def flats(self):
+        """[(version, the sound or texture it shows)]"""
+        if self.setup.get("sheet"):
+            out, used = [], set()
+            for path in self.setup["sheet"]:
+                id_ = S.slug(path.rsplit("/", 1)[-1], 40)
+                while id_ in used:
+                    id_ += "-2"
+                used.add(id_)
+                out.append((id_, flats.Picture(path, [0, 0, 0], [0, 0, 0], self.setup)))
+            return out
+        return list(self.stage.each.items()) or [("today", self.stage.source)]
+
+    def get_media(self):
+        """Writes out the recordings or pictures of this review. A sound that has to be played first waits in self.toplay."""
+        shutil.rmtree(os.path.join(self.dir, "media"), ignore_errors=True)
+        self.setup["media"], self.toplay, self.tried = {}, [], {}
+        for id_, thing in self.flats():
+            if self.setup.get("sheet"):
+                thing.spawn()
+            raw = thing.media(self.media_file(id_ + thing.ending))
+            if raw is None:
+                self.toplay.append({"version": id_, "values": {}})
+            else:
+                self.keep_media(id_, raw, thing)
+
+    def keep_media(self, id_, raw, thing):
+        """A recording or picture, in the size a page can hold, with a line on what it is."""
+        if thing.ending == ".wav":
+            about, (raw, less) = flats.words_of(raw), flats.lighter(raw)
+            about, name, size = ", ".join(x for x in (about, less) if x), id_ + ".wav", None
+        else:
+            name, about, size = id_ + thing.ending, thing.about()[0], flats.png_size(raw)
+        put(self.media_file(name), raw)
+        if size and len(raw) > MOST_PICTURE:
+            name = os.path.basename(smaller(self.media_file(name)))
+        self.setup["media"][id_] = dict({"file": name, "about": about}, **({"size": list(size)} if size else {}))
+        if self.setup.get("sheet"):
+            self.setup["media"][id_].update(asset=thing.path, label=thing.asset.get_name())
+
+    def media(self, inside=True):
+        """{ version: address } for the page. inside: the files themselves go into it."""
+        out = {}
+        for id_, x in (self.setup.get("media") or {}).items():
+            try:
+                with open(self.media_file(x["file"]), "rb") as f:
+                    raw = f.read() if inside or x["file"].endswith(".wav") else None
+            except OSError:
+                continue  # still on its way from the other editor
+            kind = {"wav": "audio/wav", "png": "image/png", "jpg": "image/jpeg"}[x["file"].rsplit(".", 1)[-1]]
+            out[id_] = "media/" + x["file"] if raw is None else "data:%s;base64,%s" % (kind, base64.b64encode(raw).decode("ascii"))
+        if self.setup["source"] == "sound":  # one that is still to be played has a moment of silence until then
+            nothing = "data:audio/wav;base64," + base64.b64encode(flats.wave_file(flats.array.array("h", [0] * 800), 1, 8000)).decode("ascii")
+            out = {id_: out.get(id_, nothing) for id_ in S.media_names(self.setup)}
+        return out
+
+    def on_record(self, m):
+        """These values of a MetaSound have no recording yet: play it with them. Only the latest ones count."""
+        self.toplay = [x for x in self.toplay if "key" not in x]
+        if self.remote:
+            return  # it comes from their Unreal once they have these values on screen
+        self.toplay.append({"version": str(m.get("of")), "values": m.get("values") or {}, "key": str(m.get("key"))})
+
+    def play_tick(self):
+        """Plays what has to be recorded, one after the other."""
+        if self.recorder:
+            self.recorder.tick()
+            if self.recorder.done:
+                r, x, self.recorder = self.recorder, self.playing, None
+                self.played(x, r.sound, r.raw)
+            return
+        x = self.playing = self.toplay.pop(0)
+        thing = dict(self.flats()).get(x["version"])
+        if not thing:
+            return
+        values = S.values_from(self.setup, x["values"])[0] if x.get("key") else {}
+        self.recorder = flats.Recorder(thing, values, self.stage.kinds, os.path.join(self.dir, "recordings"), self.setup.get("longest"))
+        self.say_to_page({"is": "status", "text": "Playing %s once to record it" % thing.asset.get_name(), "kind": "on"})
+
+    def played(self, x, thing, raw):
+        if not x.get("key"):
+            self.keep_media(x["version"], raw, thing)
+            if not self.toplay:
+                self.save()
+                LIVE.changed(self)
+                self.reload = True
+            return
+        raw = flats.lighter(raw)[0]
+        self.heard(x["key"], raw)
+        self.tried = dict(list(self.tried.items())[-11:], **{x["key"]: raw})
+        LIVE.give_recording(x["key"], raw)
+
+    def heard(self, key, raw):
+        """A recording for other values than the project has, as a script the page can take in from the disk."""
+        self.n += 1
+        name = "values-%d" % self.n
+        data = "data:audio/wav;base64," + base64.b64encode(raw).decode("ascii")
+        write(self.media_file(name + ".js"), "window.RKHeard(%s,%s);" % (json.dumps(name), json.dumps(data)))
+        self.say_to_page({"is": "heard", "key": key, "name": name, "src": "media/%s.js" % name})
+
+    def changed_outside(self):
+        """Someone brought in a new version of the sound or the texture while it is under review: show that one."""
+        self.stage.close()
+        self.stage.open()
+        self.know()
+        self.get_media()
+        self.save()
+        LIVE.changed(self)
+        self.reload = True
+        self.note = "%s was changed in the project, so this is the new one." % self.setup["name"]
+
     def settle(self):
         """An animation, model or material that came from the Content Browser finds its place, and says what it is."""
         s = self.setup
         if s["source"] not in things.KINDS:
             return
         thing = self.stage.source
-        if s.pop("new", None):
+        if self.flat:
+            pass
+        elif s.pop("new", None):
             s["at"] = thing.stand_before(self.stage.home or viewport_view())
         several = list(self.stage.each.values()) or [thing]
         for other in several:
-            if other is not thing:
+            if other is not thing and not self.flat:
                 other.at = list(thing.at)
                 other.spawn()
                 other.show(False)
@@ -186,11 +314,16 @@ class Session:
 
     def close(self):
         self.stop_catch()
+        if self.recorder:
+            quiet(self.recorder.stop)
+            self.recorder = None
         self.stage.close()
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
         about = dict(self.pictures(), live=True, show=self.new, me=LIVE.me())
+        if self.flat:
+            about["media"] = self.media(inside=False)
         if self.host:
             about.update(host=self.host, remote=self.remote, store="%s-with-%s" % (self.setup["review"], S.slug(self.host, 24)))
         write(self.page_file(), S.page(self.setup, about))
@@ -207,7 +340,7 @@ class Session:
 
     def page_for(self, guest, host):
         """This review for a guest in a web browser, who has only the pictures."""
-        return S.page(self.setup, dict(self.pictures(), live=True, web=True, remote=True, host=host, me=guest, store="%s-with-%s" % (self.setup["review"], S.slug(host, 24))))
+        return S.page(self.setup, dict(self.pictures(), media=self.media() if self.flat else None, live=True, web=True, remote=True, host=host, me=guest, store="%s-with-%s" % (self.setup["review"], S.slug(host, 24))))
 
     def found_values(self, read, names=None):
         """The effect's own values, by the names in Unreal's text of it. Nobody has to type them."""
@@ -320,11 +453,14 @@ class Session:
 
     def on_hello(self, m):
         self.beat = 0.0
-        text = "Shots from the game" if self.game else "Pictures from %s's Unreal" % self.host if self.remote else "Live in the viewport"
+        text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Pictures from %s's Unreal" % self.host if self.remote else "Live in the viewport"
         self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
         LIVE.page_up(self)
         self.live_people()
         unreal.log("Review: the page is up (%s)" % str(m.get("agent"))[:200])
+        if self.note:
+            self.tell(self.note, 9000)
+            self.note = None
         if self.fresh:
             self.fresh = False
             if not self.game:
@@ -334,14 +470,18 @@ class Session:
 
     def welcome(self, n):
         s = self.setup
-        if S.compared(s):
+        if s["source"] == "picture":
+            return "Keep, maybe or no on each. The names come back with your feedback." if s.get("sheet") else "Pinch or Ctrl+wheel to zoom in." + (" The tabs or the number keys go from one to the next." if S.compared(s) else "")
+        if s["source"] == "sound" and not n > 2:
+            return "Press the waveform to go there, or drag along it to loop a stretch. Volume and pitch are under Tweak."
+        if S.compared(s) and not self.flat:
             return "%d side by side. The tabs or the number keys go from one to the next, on the same frame and camera." % len(S.compared(s))
         if s["source"] in ("animation", "model"):
             return "%s%s Add or move cameras under Set up." % (s["name"], ": %s." % s["about"] if s.get("about") else " is here.")
         if s["source"] == "sequence":
             return "%s is here, on its own frames. Add or move cameras under Set up." % s["name"]
         more = len(s["values"]) - n
-        found = "%s has %d values you can try%s." % (s["name"], n, ", and %d more under Set up" % more if more else "") if n else "Unreal showed no values of this %s." % ("material" if s["source"] == "material" else "effect")
+        found = "%s has %d values you can try%s." % (s["name"], n, ", and %d more under Set up" % more if more else "") if n else "Unreal showed no values of this %s." % {"material": "material", "sound": "sound"}.get(s["source"], "effect")
         return "%s Pick what may change, and how far, under Set up." % found
 
     def on_home(self, m):
@@ -360,6 +500,8 @@ class Session:
 
     def on_shoot(self, m):
         shots = [x for x in m.get("shots") or [] if isinstance(x, dict)][:24]
+        if self.flat:
+            return
         if self.remote:
             self.due = {}
             for x in shots:
@@ -395,6 +537,14 @@ class Session:
     def file_came(self, name, data):
         """A picture from the other editor, in the place this review has for it. Any other name is nothing we asked for."""
         kind, _, rest = name.partition(":")
+        if kind == "heard" and self.flat and flats.wave_info(data):
+            return self.heard(rest[:4000], data)
+        if kind == "media" and rest in {x["file"] for x in (self.setup.get("media") or {}).values()}:
+            put(self.media_file(rest), data)
+            if all(os.path.exists(self.media_file(x["file"])) for x in self.setup["media"].values()):
+                self.save()
+                self.reload = True
+            return
         if kind == "shot" and rest.isdigit() and int(rest) in self.due:
             x = self.due.pop(int(rest))
             file = os.path.join(self.dir, "shots", "%06d.jpg" % int(rest))
@@ -419,6 +569,12 @@ class Session:
         if self.host:  # got the latest, or changed your own: from here on it plays in your viewport, or in theirs
             if LIVE.visiting and LIVE.last and not self.game and LIVE.same(self.setup) == self.remote:
                 LIVE.visit(self)
+            return
+        if self.flat and not self.remote:
+            mark, was = quiet(fingerprint_of, self.setup), self.mark
+            self.mark = mark or self.mark
+            if mark and was and mark != was and not self.recorder and not self.toplay:
+                self.changed_outside()
             return
         if not self.in_level:
             return
@@ -447,9 +603,9 @@ class Session:
         known = {c["id"] for c in s["cameras"]} | {c.get("actor") for c in s["cameras"]}
         cams = [dict(c) for c in s["cameras"]] + ([] if self.game else [dict(c, on=False) for c in level_cameras() if c["actor"] not in known])
         values = [dict(v, shown=S.shown(v["value"])) for v in s["values"]]
-        own = {"material": "Values come from the material by themselves. ", "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}.get(s["source"], "")
+        own = {"material": "Values come from the material by themselves. ", "sound": "Volume and pitch are always here, and the inputs of a MetaSound come by themselves. ", "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}.get(s["source"], "")
         hint = own + "For a value in another asset, add it like /Game/Weapons/DA_Trail.Speed."
-        self.say_to_page({"is": "settings", "source": s["source"], "frames": s["frames"], "fps": s["fps"], "path": s["path"], "cameras": cams, "values": values, "hint": hint})
+        self.say_to_page({"is": "settings", "source": s["source"], "flat": self.flat, "longest": s.get("longest") or flats.LONGEST if self.flat else None, "frames": s["frames"], "fps": s["fps"], "path": s["path"], "cameras": cams, "values": values, "hint": hint})
 
     def on_setup(self, m):
         for c in m.get("cameras") or []:
@@ -459,8 +615,13 @@ class Session:
         new = S.clean_setup(self.setup, m, self.stage.read)
         if new["path"] and not flew and all(c.get("from") == "placed for you" for c in new["cameras"]):
             new["cameras"] = usual_cameras(new["at"], new["turn"], new["path"]["distance"])  # they were placed for something standing still
+        if self.flat and m.get("longest"):
+            again = new.get("longest") != m["longest"]
+            new["longest"] = max(0.5, min(120.0, S.number(m["longest"], flats.LONGEST)))
         self.setup = new
         self.know()
+        if self.flat and m.get("longest") and again:  # a sound without an end is recorded for longer, or not as long
+            self.get_media()
         if hasattr(self.stage.source, "applied"):
             self.stage.source.applied = None
         self.stage.looking = None if self.stage.looking is None else ""  # its place may be another now
@@ -509,7 +670,7 @@ class Session:
         it = S.asset_of(self.setup, pick.get("from") or pick["id"])
         self.stage.turn_to(it["id"])
         today = {v["name"]: (self.stage.now(v["name"], v["value"]) if not S.effect_name(v["name"]) else it["values"].get(v["name"], v["value"])) for v in S.values_on(self.setup)}
-        changed = {n: v for n, v in values.items() if v != today.get(n)}
+        changed = {n: v for n, v in values.items() if not S.same(n, v, today.get(n))}
         if not changed:
             raise S.Problem(("%s is your pick. Its values are as they are in the project, so there is nothing to write. Send tells the others." if S.compared(self.setup) else "%s has the same values as today, so there is nothing to change.") % pick.get("label"))
         lines = ["%s: %s, was %s" % (S.short(n), S.shown(v), S.shown(today[n])) for n, v in changed.items()]
@@ -541,8 +702,8 @@ class Session:
                     v["value"] = changed[v["name"]]
         if left:
             todo = "; ".join("%s = %s" % (S.short(n), S.shown(changed[n])) for n in left)
-            how = "" if helper or able else " Apply can write into a material instance, not into the material itself." if thing else " Turn on Niagara Toolsets under Edit > Plugins, and Apply does it for you next time."
-            where = "in the parameters of" if thing else "under User Parameters in"
+            how = "" if helper or able else " Is it open in another window of Unreal?" if self.flat else " Apply can write into a material instance, not into the material itself." if thing else " Turn on Niagara Toolsets under Edit > Plugins, and Apply does it for you next time."
+            where = "in" if self.flat else "in the parameters of" if thing else "under User Parameters in"
             self.tell("%sLeft for you: set %s %s %s.%s" % ("The rest is in. " if len(left) < len(changed) else "", todo, where, it["label"], how), 20000)
         else:
             self.tell("%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label"), 9000)
@@ -585,6 +746,8 @@ class Session:
         cams, versions = S.cameras_on(self.setup), [v for v in m.get("versions") or [] if v.get("id")]
         if self.game:
             return self.share_shots(versions)
+        if self.flat:
+            return self.share_flat(versions, m.get("sounds") or {})
         jobs = [(v, f, c) for v in versions for f in range(self.setup["frames"]) for c in cams]
         if len(jobs) > MOST_PICTURES:
             raise S.Problem("That is %d pictures. Take out some cameras, versions or frames first; %d is the most." % (len(jobs), MOST_PICTURES))
@@ -610,6 +773,24 @@ class Session:
         self.run = {"files": files, "versions": [v for v in versions if any(v["id"] == x["id"] for x in self.setup["shots"])], "room": None}
         self.write_page()
 
+    def share_flat(self, versions, sounds):
+        """The page as it is, with the recordings or pictures in it. sounds: { version: the recording made for its values }"""
+        if self.recorder or self.toplay:
+            raise S.Problem("A sound is still being recorded. Share it in a moment.")
+        media, s = self.media(), self.setup
+        specs, _ = S.tokens_of(s)
+        options = []
+        for v in versions if not s.get("sheet") else []:
+            name = os.path.basename(str(sounds.get(v["id"]) or ""))
+            tokens = {k: t for k, t in (v.get("tokens") or {}).items() if k in specs or k.startswith(S.WAVE)}
+            made = self.media_file(name + ".js")
+            if name and os.path.exists(made):
+                with open(made, encoding="utf-8") as f:
+                    media[name] = json.loads("[%s]" % f.read()[len("window.RKHeard("):-2])[1]
+                tokens[S.WAVE + "-sound"] = name
+            options.append({"id": v["id"], "from": v.get("from"), "label": v.get("label") or v["id"], "summary": v.get("summary") or "", "tokens": tokens})
+        self.write_out(S.page(s, {"live": False, "media": media}, options or None))
+
     def write_page(self):
         r, s = self.run, self.setup
         self.run = None
@@ -625,10 +806,14 @@ class Session:
         pick = lambda v: v.get("base" if self.game else "tokens") or {}
         options = [{"id": v["id"], "label": v.get("label") or v["id"], "summary": v.get("summary") or "", "tokens": {k: t for k, t in pick(v).items() if k in specs}} for v in r["versions"]]
         html = S.page(s, {"live": False, "shots": shots, "pictures": pictures, "versions": [{"id": v["id"]} for v in r["versions"]]}, options)
-        out = os.path.join(results_folder(), "%s-r%s.html" % (s["review"], s["round"]))
-        write(out, html)
         if r["room"]:
             shutil.rmtree(r["room"], ignore_errors=True)
+        self.write_out(html)
+
+    def write_out(self, html):
+        s = self.setup
+        out = os.path.join(results_folder(), "%s-r%s.html" % (s["review"], s["round"]))
+        write(out, html)
         self.say_to_page({"is": "capture", "done": True, "text": "Saved %s in the project's ReviewKit folder, %.1f MB. It opens in any browser, and nothing was sent anywhere." % (os.path.basename(out), len(html) / 1048576.0)})
         quiet(unreal.SystemLibrary.launch_url, file_url(results_folder()))
 
@@ -643,6 +828,9 @@ class Session:
         try:
             if self.game:
                 self.catch_tick()
+            elif self.flat:
+                if self.recorder or self.toplay:
+                    self.play_tick()
             elif self.remote:
                 pass
             elif self.job:
@@ -667,7 +855,7 @@ class Session:
             self.fail("Unreal stopped at this picture: %s" % error)
 
     def fail(self, text):
-        self.job, self.shots = None, []
+        self.job, self.shots, self.recorder, self.toplay = None, [], None, []
         LIVE.asked = {}
         self.stop_catch()
         if self.run:

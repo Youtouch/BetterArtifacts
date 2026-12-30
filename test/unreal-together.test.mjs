@@ -117,6 +117,26 @@ review_window.open_window()`);
   await a.end(); await b.end();
 });
 
+test('a sound together: a colleague without it gets the recording, and one in a browser has it in the page', { skip, timeout: 60000 }, async () => {
+  const a = new Editor('hear-a'), b = new Editor('hear-b');
+  await a.py('S["selected_assets"] = [unreal.SoundWave("/Game/Audio/S_Shot", volume=0.5, seconds=0.4)]; review_window.open_window()');
+  await b.py('review_window.open_window()');
+  await a.until(() => /S_Shot/.test(a.d.getElementById('sel-name')?.textContent), 'the sound on the first page');
+  a.click('#sel');
+  await a.until(() => /From the project/.test(a.bar), 'the review');
+  await join_(b, await invite(a, 'Alex'), 'Kim');
+  await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
+  assert.match(b.bar, /From Alex's project/);
+  const sound = (html) => JSON.parse(/<script[^>]*id="rk-config"[^>]*>([\s\S]*?)<\/script>/.exec(html)[1]).data.sounds.today;
+  const mine = sound(readFileSync(a.file, 'utf8'));
+  await both(a, b, () => sound(readFileSync(b.file, 'utf8')) === mine, 'the same recording in the other window');
+  assert.equal(sound(await a.py('out = W.session.page_for("Sam", "Alex")')), mine);
+  slide(a, 'snd-gain', -3);
+  await both(a, b, () => b.said.some((m) => m.is === 'live' && /"snd-gain":-3/.test(m.s || '')), 'the volume goes to the other page');
+  assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  await a.end(); await b.end();
+});
+
 test('a colleague with another version of the effect gets pictures from the first Unreal, until both are the same', { skip, timeout: 60000 }, async () => {
   const [a, b] = await together('other', 'unreal.TRAIL.users["User.Width"] = 5.0');
   assert.match(b.bar, /Pictures from Alex's Unreal/);
@@ -166,6 +186,25 @@ test('a shot from the game reaches the colleague, and so does the next one; thei
   assert.match(readFileSync(join(a.project, 'ReviewKit', a.files().find((n) => /kim/.test(n))), 'utf8'), /The end comes too soon/);
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
   await a.end(); await b.end();
+});
+
+test('a MetaSound together: someone in a browser hears the values that are being tried', { skip, timeout: 60000 }, async () => {
+  const a = new Editor('hum-a'), b = new Browser();
+  await a.py('S["selected_assets"] = [unreal.MetaSoundSource("/Game/Audio/MS_Hum", {"Level": 0.8}, seconds=0.2)]; review_window.open_window()');
+  await a.until(() => /MS_Hum/.test(a.d.getElementById('sel-name')?.textContent), 'the sound on the first page');
+  a.click('#sel');
+  await a.until(() => a.d.getElementById('rk-config') && /From the project/.test(a.bar) && a.w.ReviewKit.versions()[0].summary.includes('stereo'), 'its recording');
+  await invite(a, 'Alex');
+  let there = false; b.open(a.link.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
+  await a.until(() => there, 'the door'); b.join('Kim');
+  await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
+  assert.match(b.bar, /From Alex's project/);
+  const came = []; b.w.ReviewKit.sound = (name, src) => { if (src) came.push(src); };
+  slide(a, 'level', 0.3);
+  await both(a, b, () => came.length, 'the recording in the browser');
+  assert.match(came[0], /^data:audio\/wav;base64,UklGR/);
+  assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  b.close(); await a.end();
 });
 
 test('someone without Unreal opens the link: the same frame, every frame, and their feedback in the project', { skip, timeout: 60000 }, async () => {

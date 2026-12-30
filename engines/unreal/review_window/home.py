@@ -82,7 +82,7 @@ class Home:
         if not kept:
             raise S.Problem("That review is not on this computer any more.")
         host = kept.get("with")
-        self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"),
+        self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"),
                            remote=bool(host) and kept["source"] != "game" and not unreal.EditorAssetLibrary.does_asset_exist(kept["asset"])))
 
     def start(self, session):
@@ -165,7 +165,7 @@ class Home:
             return None
         try:
             got = selection()
-            return {"name": name_of(got), "source": got[0], "count": len(got[5].get("compare") or [0])}
+            return {"name": name_of(got), "source": got[0], "count": len(got[5].get("sheet") or got[5].get("compare") or [0]), "sheet": bool(got[5].get("sheet"))}
         except S.Problem:
             return None
         except Exception as error:

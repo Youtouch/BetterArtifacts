@@ -152,7 +152,14 @@ class Together:
             self.inviting.send_file(id_, "html", zlib.compress(html.encode("utf-8"), 6))
         else:
             self.inviting.send(id_, {"k": "review", "setup": S.for_others(who.setup, who.stage.view_of), "print": who.mark})
+        for key, raw in who.tried.items():
+            self.inviting.send_file(id_, "heard:" + key, raw)
         have = self.given.setdefault(id_, set())
+        if id_ not in self.inviting.web:  # a browser's page has them inside
+            for x in (who.setup.get("media") or {}).values():
+                file = who.media_file(x["file"])
+                if os.path.exists(file):
+                    self.inviting.send_file(id_, "media:" + x["file"], file)
         for x in who.setup["shots"]:
             for name in x["files"].values():
                 if (x["id"], name) not in have:
@@ -216,6 +223,11 @@ class Together:
     def give_picture(self, x, path):
         if self.inviting:
             self.inviting.send_file(x["to"], "shot:%d" % x["n"], path)
+
+    def give_recording(self, key, raw):
+        """A sound with values somebody tries: the others can't make that recording themselves."""
+        for id_ in list(self.inviting.names) if self.inviting else []:
+            self.inviting.send_file(id_, "heard:" + key, raw)
 
     def gather(self, key, data, last):
         """A file that comes in pieces. Its bytes when all are here."""

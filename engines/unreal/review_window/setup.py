@@ -1,0 +1,321 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""What one review is about: the effect, its frames, cameras and values, and the page made from them.
+
+Plain Python with nothing from Unreal in it, so it can be tested anywhere.
+"""
+import json
+import math
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FORMAT = "betterartifacts.review/1.3"
+KINDS = ("float", "int", "bool", "color", "vec3")
+AXES = ("x", "y", "z")
+STAGE = (1920, 1080)
+
+
+class Problem(Exception):
+    """A sentence for the person at the editor."""
+
+
+def slug(text, most=40):
+    out = re.sub(r"[^a-z0-9]+", "-", re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", str(text)).lower()).strip("-")
+    return out[:most].strip("-") or "effect"
+
+
+def short(name):
+    """User.TrailWidth -> TrailWidth; /Game/FX/DA_Trail.Speed -> Speed"""
+    return re.sub(r"^User\.", "", name, flags=re.I) if not name.startswith("/") else name.rsplit("/", 1)[-1].split(".", 1)[-1]
+
+
+def words(name):
+    """TrailWidth -> Trail width"""
+    text = re.sub(r"[_\-.]+", " ", re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)).strip()
+    return text[:1].upper() + text[1:].lower() if text else name
+
+
+def number(value, otherwise=0.0):
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return otherwise
+    return out if math.isfinite(out) else otherwise
+
+
+def plain(value):
+    """1.50 -> 1.5, 3.0 -> 3: how a number is written in the page"""
+    text = ("%.6f" % number(value)).rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
+def hex_color(value, otherwise="#ffffff"):
+    text = str(value or "").strip()
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", text):
+        return text.lower()
+    if re.fullmatch(r"#[0-9a-fA-F]{3}", text):
+        return "#" + "".join(c * 2 for c in text[1:]).lower()
+    return otherwise
+
+
+def three(value):
+    """'1, 0, 0' or [1, 0, 0] -> three numbers"""
+    parts = value if isinstance(value, (list, tuple)) else re.split(r"[,;\s]+", str(value or "").strip())
+    parts = [number(p) for p in list(parts)[:3] if str(p) != ""]
+    return parts + [0.0] * (3 - len(parts))
+
+
+def effect_name(name):
+    """Whether a value is one of the effect's own (User.Width), not a property of another asset (/Game/FX/DA_Trail.Width)"""
+    return not name.startswith("/")
+
+
+def full_name(name):
+    """What a person typed, as Unreal calls it: Width -> User.Width. Raises Problem with what to change."""
+    name = str(name or "").strip()
+    if name.startswith("/"):
+        if "." not in name.rsplit("/", 1)[-1]:
+            raise Problem("%s names an asset but no property. Write it like /Game/Weapons/DA_Trail.Speed" % name)
+        return name
+    name = re.sub(r"\s+", "", name)
+    if not re.fullmatch(r"[\w.]+", name):
+        raise Problem("%s is not a value's name. Copy it from the effect's User Parameters" % (name or "An empty name"))
+    return name if name.lower().startswith("user.") else "User." + name
+
+
+def usual_range(kind, value):
+    """From nothing to three times today, which is a start: a person can narrow it."""
+    if kind == "vec3":
+        most = max([abs(n) for n in value] + [1.0])
+        return -most, most
+    return min(0.0, value * 2), max(1.0, abs(value) * 3) if value else 1.0
+
+
+def clean_value(v):
+    """One value with its kind and today's value known: { name, kind, value, min, max, on }. Raises Problem with what to change."""
+    name, kind, now = full_name(v.get("name")), v.get("kind"), v.get("value")
+    if kind not in KINDS:
+        raise Problem("Unreal has no value called %s" % short(name))
+    out = {"name": name, "kind": kind, "on": v.get("on", True) is not False}
+    if kind == "color":
+        out["value"] = hex_color(now)
+    elif kind == "bool":
+        out["value"] = now is True or str(now).strip().lower() in ("true", "1", "yes", "on")
+    else:
+        out["value"] = three(now) if kind == "vec3" else int(round(number(now))) if kind == "int" else number(now)
+        low, high = usual_range(kind, out["value"])
+        lo = number(v.get("min"), low) if v.get("min") is not None else low
+        hi = number(v.get("max"), high) if v.get("max") is not None else high
+        if hi <= lo:
+            raise Problem("%s goes from %s to %s: the highest has to be above the lowest" % (short(name), plain(lo), plain(hi)))
+        nums = out["value"] if kind == "vec3" else [out["value"]]
+        out["min"], out["max"] = min([lo] + nums), max([hi] + nums)
+    return out
+
+
+def shown(v):
+    if isinstance(v, bool):
+        return "on" if v else "off"
+    if isinstance(v, (list, tuple)):
+        return ", ".join(plain(x) for x in v)
+    return plain(v) if isinstance(v, (int, float)) else str(v)
+
+
+def new_setup(source, asset, name):
+    return {"v": 1, "source": source, "asset": asset, "name": name, "review": slug(name), "round": 1,
+            "frames": 60, "fps": 60, "path": None, "cameras": [], "values": [], "seed": 1, "shots": []}
+
+
+def clean_setup(s, changes, read):
+    """The setup with what the form sent put in. read(name) gives a value's (kind, value) in Unreal, or None. Raises Problem."""
+    out = dict(s)
+    out["frames"] = max(1, min(600, int(number(changes.get("frames"), s["frames"]))))
+    out["fps"] = max(1, min(240, int(number(changes.get("fps"), s["fps"]))))
+    p = changes.get("path")
+    out["path"] = {"speed": max(0.01, number(p.get("speed"), 400)), "distance": max(0.01, number(p.get("distance"), 40))} if p else None
+    values, seen = [], set()
+    for v in changes.get("values") or []:
+        v = dict(v, name=full_name(v.get("name")))
+        if v["name"].lower() in seen:
+            raise Problem("%s is in the list twice" % short(v["name"]))
+        seen.add(v["name"].lower())
+        if v.get("kind") not in KINDS:
+            got = read(v["name"])
+            if not got:
+                raise Problem("There is no value called %s. Copy its name from the effect's User Parameters, or write another asset's property like /Game/Weapons/DA_Trail.Speed" % short(v["name"]))
+            v["kind"], v["value"] = got
+        values.append(clean_value(v))
+    out["values"] = values
+    cams, ids = [], set()
+    for c in changes.get("cameras") or []:
+        c = dict(c)
+        base = c["id"] = slug(c.get("id") or c.get("name"), 24)
+        n = 2
+        while c["id"] in ids or c["id"] == "all":
+            c["id"] = "%s-%d" % (base, n)
+            n += 1
+        ids.add(c["id"])
+        c["name"] = str(c.get("name") or c["id"])[:24]
+        cams.append(c)
+    if not any(c.get("on", True) for c in cams):
+        raise Problem("Keep at least one camera")
+    out["cameras"] = cams
+    return out
+
+
+# ---------- the page's values ----------
+
+FLIGHT = ("flight-speed", "flight-distance")
+
+
+def values_on(s):
+    return [v for v in s["values"] if v.get("on", True)]
+
+
+def tokens_of(s):
+    """{ token: spec } for the page, and { token: (value name, axis or None, kind) } for the way back."""
+    specs, back, used = {}, {}, set()
+
+    def put(key, spec, to):
+        base, n = key, 2
+        while key in used:
+            key = "%s-%d" % (base, n)
+            n += 1
+        used.add(key)
+        specs[key] = spec
+        back[key] = to
+    if s.get("path"):
+        speed, far = s["path"]["speed"], s["path"]["distance"]
+        used.update(FLIGHT)
+        specs["flight-speed"] = "%s..%s =%s @Flight :Speed_(m/s) ?How fast it flies along the line. Only this review uses it" % (plain(min(10, speed)), plain(max(1000, speed * 2)), plain(speed))
+        specs["flight-distance"] = "m %s..%s =%s @Flight :Distance ?How far it flies. Only this review uses it" % (plain(min(1, far)), plain(max(100, far * 2)), plain(far))
+    for v in values_on(s):
+        name, kind = v["name"], v["kind"]
+        src = name if name.startswith("/") else "%s.%s" % (s["asset"], name)
+        group = "Effect" if effect_name(name) else name.rsplit("/", 1)[-1].split(".")[0]
+        key, label = slug(short(name), 32), re.sub(r"\s", "_", words(short(name)))
+        tail = "@%s :%s ~%s" % (re.sub(r"\s", "_", group), label, src)
+        if kind == "color":
+            put(key, "color =%s %s" % (v["value"], tail), (name, None, kind))
+        elif kind == "bool":
+            put(key, "bool =%s %s" % ("true" if v["value"] else "false", tail), (name, None, kind))
+        elif kind == "vec3":
+            for i, axis in enumerate(AXES):
+                put("%s-%s" % (key, axis), "%s..%s =%s @%s :%s_%s ~%s.%s" % (plain(v["min"]), plain(v["max"]), plain(v["value"][i]), re.sub(r"\s", "_", group), label, axis.upper(), src, axis.upper()), (name, i, kind))
+        else:
+            step = "/1" if kind == "int" else ""
+            put(key, "%s..%s%s =%s %s" % (plain(v["min"]), plain(v["max"]), step, plain(v["value"]), tail), (name, None, kind))
+    return specs, back
+
+
+def tokens_with(s, values):
+    """{ value name: value } -> the page's { token: value }, for a shot that came with values of its own."""
+    _, back = tokens_of(s)
+    out = {}
+    for key, (name, axis, kind) in back.items():
+        if name in values:
+            v = values[name][axis] if axis is not None else values[name]
+            out[key] = v if kind in ("color", "bool") else number(plain(v))
+    return out
+
+
+def values_from(s, tokens):
+    """The page's { token: value } -> { value name: value in its own kind }, and the flight if the effect has one."""
+    _, back = tokens_of(s)
+    out = {v["name"]: (list(v["value"]) if v["kind"] == "vec3" else v["value"]) for v in values_on(s)}
+    for key, (name, axis, kind) in back.items():
+        if key not in tokens:
+            continue
+        raw = tokens[key]
+        if kind == "color":
+            out[name] = hex_color(raw, out[name])
+        elif kind == "bool":
+            out[name] = raw is True or str(raw).lower() in ("true", "1")
+        elif kind == "vec3":
+            out[name][axis] = number(raw, out[name][axis])
+        elif kind == "int":
+            out[name] = int(round(number(raw, out[name])))
+        else:
+            out[name] = number(raw, out[name])
+    path = None
+    if s.get("path"):
+        path = {"speed": max(0.01, number(tokens.get("flight-speed"), s["path"]["speed"])), "distance": max(0.01, number(tokens.get("flight-distance"), s["path"]["distance"]))}
+    return out, path
+
+
+# ---------- names an effect shows in its exported text ----------
+
+def names_in_text(text):
+    """The User parameters named in an effect's text export (the T3D form Unreal copies and exports): [name], in order."""
+    out, seen = [], set()
+    for m in re.finditer(r"Name=\"?(User\.[A-Za-z_][\w.]*)\"?", text or ""):
+        name = m.group(1)
+        if name.lower() not in seen:
+            seen.add(name.lower())
+            out.append(name)
+    return out
+
+
+# ---------- the page ----------
+
+def _script(value):
+    """JSON that can stand inside a <script> element."""
+    return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
+def _html(text):
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def cameras_on(s):
+    return [c for c in s["cameras"] if c.get("on", True)]
+
+
+def config_of(s, options=None):
+    specs, _ = tokens_of(s)
+    if not options and s["shots"]:
+        options = [{k: x[k] for k in ("id", "label", "summary", "tokens") if x.get(k)} for x in s["shots"]]
+    options = options or [{"id": "today", "label": "Today", "summary": "The effect as it is in the project now."}]
+    return {
+        "format": FORMAT, "review": s["review"], "round": s["round"], "title": s["name"],
+        "question": s.get("question") or "Does this effect read well? Step through it, change the camera, try other values, and mark what feels wrong.",
+        "view": "single", "loop": round(s["frames"] / float(s["fps"]), 4), "fps": s["fps"], "screens": "views",
+        "stage": {"width": STAGE[0], "height": STAGE[1], "backdrop": "#0b0d12"},
+        "theme": {"accent": "#58a6ff", "mode": "dark", "stage": "#0b0d12"},
+        "controls": {"sound": False, "move": False},
+        "tokens": specs, "options": [dict(o, template="view") for o in options],
+    }
+
+
+def views_html(s):
+    cams = cameras_on(s)
+    one = lambda c: '<div class="ue-cam" data-part="%s" data-mount="unreal" data-cam="%s"></div>' % (c["id"], c["id"])
+    out = ['<section data-screen="%s">%s</section>' % (c["id"], one(c)) for c in cams]
+    if 1 < len(cams) <= 9:
+        across = 2 if len(cams) <= 4 else 3
+        out.append('<section data-screen="all" class="ue-grid" style="grid-template-columns:repeat(%d,1fr)">%s</section>' % (across, "".join(one(c) for c in cams)))
+    return '<template data-template="view"><div class="ue">%s</div></template>' % "".join(out)
+
+
+def _read(name):
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        return f.read()
+
+
+def page(s, data, options=None):
+    """The whole review page as text. data becomes window.RK_UNREAL: live, or the pictures of a saved page."""
+    template = _read("template.html")
+    if "/*RK-CONFIG*/" not in template or "/*RK-FILES*/" not in template:
+        raise Problem("template.html in the plugin's folder is not the empty review page: download the plugin again")
+    info = dict({"name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"],
+                 "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
+    # the older browser first, so it is ready when the kit adds its styles; the picture drawing right after the kit
+    link = "<script>\n%s\n</script>\n" % _read("link.js") if data.get("live") else ""
+    head = "<script>\n%s\n</script>\n%s<style>\n%s\n</style>\n</head>" % (_read("older-browser.js"), link, _read("window.css"))
+    body = "%s\n<script>window.RK_UNREAL=%s;</script>\n" % (views_html(s), _script(info))
+    tail = "<script>\n%s\n</script>\n</body>" % _read("window.js")
+    html = template.replace("RK-TITLE", _html(s["name"]), 1).replace("</head>", head, 1)
+    html = html.replace("/*RK-CONFIG*/", _script(config_of(s, options)), 1).replace("/*RK-FILES*/", "{}", 1)
+    at = html.rfind("</body>")
+    html = html[:at] + body + tail + html[at + len("</body>"):]
+    return html

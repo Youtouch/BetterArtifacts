@@ -8,6 +8,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
+  the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Not tried in a real editor yet.
+  See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
 - Step through a capture one game frame at a time: `"fps": 60` in a review makes each step one of its frames, and the clock and the notes name the
   frame. A step was always 1/30 s, which skipped every second frame of a 60 fps capture.
 - Look at one moment from several places: `"screens": "views"` keeps the time when you switch cameras, and each note stays with its view.

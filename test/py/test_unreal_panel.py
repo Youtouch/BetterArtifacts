@@ -37,7 +37,7 @@ def walk(menu, path=()):
 
 
 def menu():
-    return list(walk(unreal.ToolMenus.get().menus["LevelEditor.MainMenu"]))
+    return list(walk(unreal.ToolMenus.get().menus["LevelEditor.MainMenu.Tools"]))
 
 
 def choose(*path):
@@ -54,8 +54,9 @@ def has(*words):
 
 
 r.start()
-assert {p[0] for p, _ in menu()} == {"Review"}
+assert {p[0] for p, _ in menu()} == {"Feedback and Pages"}
 assert not os.path.exists(kit), "opening the editor makes no folder"
+assert has("Let programs use this editor") and not has("Stop programs"), "nobody said yes to that"
 assert "There is no .feedback.json file" in choose("Open feedback", "Look in my Downloads")
 
 # feedback about this project's things
@@ -81,7 +82,7 @@ r.panel.looked = 0
 r.panel.tick()
 assert "7 notes" in choose("Open feedback", "Low health warning, round 1: Lee")
 assert len(r.panel.docs) == 2, "another reviewer of the same round joins the first"
-section = unreal.ToolMenus.get().menus["LevelEditor.MainMenu.BetterArtifactsReview"].sections["Notes"][0]
+section = unreal.ToolMenus.get().menus["LevelEditor.MainMenu.Tools.BetterArtifactsFeedback"].sections["Notes"][0]
 assert section == "Low health warning, round 1, from Lee, Sam", section
 assert has("On Calm until it matters (2 to do)", "Sam: I never saw it blink (high priority)", "Show it"), menu()
 assert has("On Loud and early (3 to do)", "✓ Sam: empty here"), "a colleague resolved it"

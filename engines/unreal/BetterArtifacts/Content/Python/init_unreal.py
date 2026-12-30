@@ -2,7 +2,7 @@
 """Runs when the editor starts (Unreal runs every init_unreal.py on the Python path).
 
 Starts the review inbox without making any folder: it answers only once ReviewKit/inbox exists in the project
-(Tools > Review Kit > Start Review Inbox, or a review agent, makes it). Adds the Review menu, for people without an agent, and
+(a review agent makes it) and the person allowed it. Adds Tools > Feedback and Pages, for people without an agent, and
 the Review button, which opens the review window (Unreal 5.3 and later).
 """
 import unreal

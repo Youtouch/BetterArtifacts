@@ -6,7 +6,7 @@
 #include "Modules/ModuleInterface.h"
 
 /**
- * Adds Tools > Review Kit to the level editor. Each entry hands the work to review_kit_bridge.py, which this
+ * Adds entries to the Tools menu of the level editor. Each entry hands the work to review_kit_bridge.py, which this
  * plugin ships in Content/Python, so the C++ side only gathers the feedback text and calls Python.
  */
 class FBetterArtifactsEditorModule : public IModuleInterface

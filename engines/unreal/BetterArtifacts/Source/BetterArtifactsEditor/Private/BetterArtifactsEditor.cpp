@@ -34,7 +34,7 @@ void FBetterArtifactsEditorModule::RegisterMenus()
 {
 	FToolMenuOwnerScoped OwnerScoped(this);
 	UToolMenu* Menu = UToolMenus::Get()->ExtendMenu("LevelEditor.MainMenu.Tools");
-	FToolMenuSection& Section = Menu->AddSection("BetterArtifacts", LOCTEXT("Section", "Review Kit"));
+	FToolMenuSection& Section = Menu->AddSection("BetterArtifacts", LOCTEXT("Section", "Review"));
 
 	Section.AddMenuEntry(
 		"BetterArtifactsApplyClipboard",

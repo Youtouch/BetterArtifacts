@@ -218,7 +218,7 @@ Reviews are kept in `Saved/ReviewKit`. Nothing leaves your computer, unless you 
 
 | What you see | What to do |
 | --- | --- |
-| No Review button | Turn on **BetterArtifacts Review Bridge** under Edit > Plugins and restart |
+| No Review button | Turn on **BetterArtifacts** under Edit > Plugins and restart |
 | "needs Unreal's Web Browser plugin" | Turn on **Web Browser** under Edit > Plugins and restart |
 | "Unreal took no picture" | Keep a level viewport open, and don't minimize the editor |
 | The review closed when you opened another level | An effect is reviewed in the level it stands in. Open the review again from the list |

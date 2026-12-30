@@ -121,11 +121,11 @@ test('engine notes: doctor --fix brings the panel, and says when it is old', asy
 
   const n = tmp('ba-doc-n-');
   writeFileSync(join(n, 'Game.uproject'), '{}');
-  assert.match(await say(n, true), /installed the Review menu \(Content\/Python\/review_kit_panel\)/);
+  assert.match(await say(n, true), /installed Tools > Feedback and Pages \(Content\/Python\/review_kit_panel\)/);
   for (const f of ['__init__.py', 'review_notes.py', 'review_page.py', 'template.html']) assert.ok(existsSync(join(n, 'Content/Python/review_kit_panel', f)), f);
   assert.match(await say(n), /^ready/m);
   writeFileSync(join(n, 'Content/Python/review_kit_panel/review_page.py'), '# old');
-  assert.match(await say(n), /fix +the Review menu at Content\/Python\/review_kit_panel is an older copy/);
+  assert.match(await say(n), /fix +the Feedback and Pages menu at Content\/Python\/review_kit_panel is an older copy/);
 
   const g = tmp('ba-doc-g-');
   writeFileSync(join(g, 'project.godot'), 'config_version=5\n');

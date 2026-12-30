@@ -11,7 +11,7 @@ take pictures of your scene, and get a review page to send. No agent, no Node, n
 - **Unity 2021.3 or newer.** [Download the package](https://youtouch.github.io/BetterArtifacts/add-ons/betterartifacts-unity.tgz), don't unpack it, then
   **Window > Package Manager > + > Install package from tarball**. Open **Tools > Review Kit > Review Notes**.
 - **Unreal 5.** [Download the plugin](https://youtouch.github.io/BetterArtifacts/add-ons/betterartifacts-unreal-python.zip), unzip it into your project's
-  `Plugins` folder (make it if there is none) and restart the editor. A **Review** menu is in the menu bar. This one needs no compiler.
+  `Plugins` folder (make it if there is none) and restart the editor. It is under **Tools > Feedback and Pages**. This one needs no compiler.
 
 ## Read the notes
 

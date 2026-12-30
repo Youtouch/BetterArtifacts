@@ -107,7 +107,7 @@ rk.apply_feedback(open("feedback.json").read())   # or a path to the .json, or t
 
 **The plugin** (`engines/unreal/BetterArtifacts`, the one for Fab): copy the folder into `<project>/Plugins/`. It
 ships the same bridge in its `Content/Python`, starts the inbox when the editor opens (it answers once
-`ReviewKit/inbox` exists; it never makes the folder), and adds *Tools > Review Kit > Apply Feedback From
+`ReviewKit/inbox` exists; it never makes the folder), and adds to the *Tools* menu *Apply Feedback From
 Clipboard*, *Apply Feedback From File...*, *Start Review Inbox* and *Open the Guide*. Its menu module is C++, so a
 Blueprint-only project needs a compiler to build it; without one, use the single Python file as above. Don't keep
 both: with two `review_kit_bridge.py` on the Python path the first one found wins (`doctor` says so).

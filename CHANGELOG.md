@@ -27,6 +27,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - **Changed:** Unreal's inbox for agents asks the developer once on each computer before it answers, always asks before it writes, and keeps pictures inside the project. A studio can turn it
   off with `"off": ["agents"]`.
 - **Your reviews** in Unreal has a search and a **Remove** with an undo, shows more than the newest forty, and a closed review no longer keeps hundreds of pictures on the disk.
+- **Changed:** everything of BetterArtifacts in Unreal's menus is in one place now: **Review** in the toolbar, and **Review Window** and **Feedback and Pages** under Tools. There is no **Review**
+  in the menu bar any more. The plugin's own page says which download to take and how to roll it out to a team.
 - The review window in Unreal stays out of the way of a running game: it no longer asks for things that Unreal refuses while one runs.
 - In a live review, **Change values together** makes one version that everybody's sliders move, on every page and in each person's editor. Each of you keeps it afterwards.
 - Before and after, in Unreal: **Keep this look** keeps an asset as it is now, as pictures, while you go on working on it. The review follows when you save, and both are there on the same

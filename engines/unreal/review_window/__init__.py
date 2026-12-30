@@ -16,7 +16,7 @@ from .window import catch_shot, close_review, open_review, open_window  # noqa: 
 # where, section, name, words, tip, what it does
 ENTRIES = (
     ("LevelEditor.LevelEditorToolBar.PlayToolBar", "BetterArtifacts", "BetterArtifactsReview", "Review", "Review effects, animations, models and materials without leaving Unreal", "open_window"),
-    ("LevelEditor.MainMenu.Tools", "BetterArtifacts", "BetterArtifactsReview", "Review Window", "All reviews, and a new one from the selected effect or the running game", "open_window"),
+    ("LevelEditor.MainMenu.Tools", "BetterArtifacts", "BetterArtifactsReview", "Review Window...", "All reviews, and a new one from the selected effect or the running game", "open_window"),
     ("ContentBrowser.AssetContextMenu.NiagaraSystem", "GetAssetActions", "BetterArtifactsReview", "Review This Effect", "Step through it frame by frame, change the camera and the values, and leave notes", "open_review"),
     ("ContentBrowser.AssetContextMenu.LevelSequence", "GetAssetActions", "BetterArtifactsReview", "Review This Sequence", "Step through it frame by frame, change the camera, and leave notes", "open_review"),
     ("ContentBrowser.AssetContextMenu.AnimSequence", "GetAssetActions", "BetterArtifactsReview", "Review This Animation", "Step through it frame by frame, change the camera, and leave notes", "open_review"),

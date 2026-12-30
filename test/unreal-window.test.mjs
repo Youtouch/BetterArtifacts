@@ -333,9 +333,15 @@ test('another level closes a review of an effect in the old one, and a picture n
   await e.until(() => /Live in the viewport/.test(e.bar), 'the review');
   await stopAt(e, 4);
   await e.until(() => e.shows('side') || e.shows('shooter'), 'a picture taken without the viewport', 15000);
-  await e.py('S["on_map_opened"].fire("Other", False)');
+  await e.py('unreal.open_level()');
+  await new Promise((r) => setTimeout(r, 200));
+  await e.py('unreal.tab_again()');
   await e.until(() => /Another level was opened/.test(e.d.body.textContent), 'why it closed');
   await e.until(() => /NS_Trail/.test(e.d.getElementById('list')?.textContent), 'the review in the list');
+  await e.py('unreal.open_level(); unreal.tab_again()'); // with no review open: the list is there again
+  await e.until(() => /NS_Trail/.test(e.d.getElementById('list')?.textContent), 'the list, once more');
+  e.click('#list button');
+  await e.until(() => /Live in the viewport/.test(e.bar), 'the review, in the other level');
   await e.end();
 });
 

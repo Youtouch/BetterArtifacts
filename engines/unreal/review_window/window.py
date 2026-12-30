@@ -53,11 +53,22 @@ class Window:
         self.make()
         utility = subsystem("EditorUtilitySubsystem")
         self.widget, self.tab = utility.spawn_and_register_tab_and_get_id(self.blueprint)
-        self.browser = self.find_browser()
-        if not self.browser:
+        if not self.join():
             raise Problem("The review window opened without its page. Close it and try again.")
-        self.browser.on_console_message.add_callable(self.on_line)
-        self.browser.on_url_changed.add_callable(self.on_address)
+
+    def join(self):
+        """Takes hold of the browser in the tab, and hears what it says."""
+        self.browser = self.find_browser()
+        if self.browser:
+            self.browser.on_console_message.add_callable(self.on_line)
+            self.browser.on_url_changed.add_callable(self.on_address)
+        return self.browser
+
+    def join_again(self):
+        """Unreal makes everything inside such a tab anew when another level opens: the page starts over in the new browser."""
+        self.browser = None
+        self.widget = quiet(subsystem("EditorUtilitySubsystem").find_utility_widget_from_blueprint, self.blueprint)
+        return self.widget and self.join()
 
     def find_browser(self):
         """The browser inside the tab that is open now, not the one in the Blueprint it was made from."""
@@ -163,8 +174,13 @@ class Window:
                 return self.close(tab=False)
         if self.wait % 2 == 0:
             self.look_at_address(str(quiet(self.browser.get_url) or ""))
-        if self.other_level:
+        if self.other_level or not quiet(unreal.SystemLibrary.is_valid, self.browser):
             self.other_level = False
+            if not quiet(unreal.SystemLibrary.is_valid, self.browser):
+                if not self.join_again():
+                    self.other_level = True  # not there yet: Unreal is still busy with the level
+                    return
+                self.load()
             if getattr(self.session, "in_level", False):  # its effect and cameras went with the level it was in
                 self.go(Home(self.say, note="Another level was opened, so the review was closed. It's kept in the list below."))
         while self.inbox and self.session:

@@ -603,11 +603,14 @@ class EditorUtilitySubsystem:
         self.on_end_pie = STATE["on_end_pie"]
 
     def spawn_and_register_tab_and_get_id(self, blueprint):
-        w = Object(None, "ReviewWidget")
+        w = STATE["widget"] = Object(None, "ReviewWidget")
         for name, cls in blueprint.widgets.items():
             BROWSERS.append(cls(w, name))
         STATE["tab"] = "ReviewTab"
         return w, "ReviewTab"
+
+    def find_utility_widget_from_blueprint(self, blueprint):
+        return STATE.get("widget")
 
     def does_tab_exist(self, tab):
         return STATE.get("tab") == tab
@@ -822,6 +825,7 @@ class WebBrowser(Component):
         self.on_console_message, self.on_url_changed, self.url, self.out = Delegate(), Delegate(), "", []
 
     def load_url(self, url):
+        assert not self.dead, "a browser that is gone"
         self.url = url
         self.out.append({"load": url})
 
@@ -829,6 +833,7 @@ class WebBrowser(Component):
         return self.url
 
     def execute_javascript(self, script):
+        assert not self.dead, "a browser that is gone"
         self.out.append({"run": script})
 
 
@@ -955,6 +960,21 @@ def fire(world, asset, at=(100, 0, 150), life=0.4):
     a.parts.append(c)
     return c
 
+
+
+def open_level():
+    """Another level: Unreal throws away what is inside the tab, and puts new things in a moment later."""
+    for o in OBJECTS:
+        if isinstance(o, WebBrowser) or o is STATE["widget"] or (isinstance(o, Actor) and o.get_world() is EDITOR):
+            o.dead = True
+    EDITOR.actors[:], EDITOR.effects[:] = [], []
+    STATE["widget"], STATE["pilot"] = None, None
+    STATE["on_map_opened"].fire("Other", False)
+
+
+def tab_again():
+    w = STATE["widget"] = Object(None, "ReviewWidgetAgain")
+    BROWSERS.append(WebBrowser(w, "Page"))
 
 
 def end_play():

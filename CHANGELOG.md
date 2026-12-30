@@ -12,7 +12,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Not tried in a real editor yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
 - With Unreal 5.8's Niagara Toolsets plugin on, the review window writes an effect's own values into the project. Without it, it lists them to type in.
-- Safer in a running game: clients never take a frame more than the server, the game can be stopped halfway through a shot, and pictures come out as bright
+- Safer in a running game: clients never take a frame more than the server, the game can be stopped halfway through a shot, another level can be opened, and pictures come out as bright
   as the viewport. All of it from Epic's documentation and what others report, not from a real editor yet.
 - Step through a capture one game frame at a time: `"fps": 60` in a review makes each step one of its frames, and the clock and the notes name the
   frame. A step was always 1/30 s, which skipped every second frame of a 60 fps capture.

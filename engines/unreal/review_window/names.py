@@ -2,7 +2,7 @@
 """Every name of Unreal's Python that the window uses. Made by tools/unreal-names.py: "Check this Unreal" looks for each of them."""
 
 TOP = "Actor AddNewSubobjectParams AnimSequenceBase AnimationLibrary AppMsgType AppReturnType AssetExportTask AssetRegistryDependencyOptions AssetRegistryHelpers AssetToolsHelpers AudioMixerLibrary AudioRecordingExportType AutomationLibrary Blueprint BlueprintEditorLibrary CameraActor CameraComponent Color DesiredImageFormat EditorActorSubsystem EditorAssetLibrary EditorDialog EditorLevelLibrary EditorLoadingAndSavingUtils EditorUtilityLibrary EditorUtilitySubsystem EditorUtilityWidgetBlueprint EditorUtilityWidgetBlueprintFactory EnumBase Exporter FirstPersonPrimitiveType FrameNumber FrameTime GameplayStatics Image ImageWriteBlueprintLibrary ImageWriteOptions LevelEditorSubsystem LevelSequence LevelSequenceEditorBlueprintLibrary LinearColor MaterialDomain MaterialEditingLibrary MaterialInstanceConstant MaterialInterface MeshComponent MetaSoundEditorSubsystem MetaSoundSource MetasoundFrontendLiteralBlueprintAccess MovieScenePositionType MovieSceneSequenceExtensions MovieSceneSequencePlaybackParams MultiBlockType Name NiagaraActor NiagaraComponent NiagaraSystem ObjectExporterT3D ObjectIterator Paths PrimitiveComponent PropertyAccessChangeNotifyMode RenderingLibrary Rotator SceneCaptureComponent2D SceneCaptureSource ScopedEditorTransaction SkeletalMesh SkeletalMeshActor SkeletalMeshComponent SlateColor SoundBase SoundCue SoundExporterWAV SoundWave SourceControl StaticMesh StaticMeshActor StaticMeshComponent StaticMeshEditorSubsystem SubobjectDataSubsystem SystemLibrary Text TextLibrary Texture2D TextureExporterPNG TextureRenderTargetFormat ToolMenuEntry ToolMenuStringCommandType ToolMenus Transform UnrealEditorSubsystem UpdatePositionMethod Vector Vector2D VisibilityBasedAnimTickOption WebBrowser Widget WidgetAnimation WidgetBlueprint WidgetBlueprintFactory WidgetComponent find_asset find_object get_default_object get_editor_subsystem get_engine_subsystem load_class log log_error log_warning new_object register_slate_post_tick_callback unregister_slate_post_tick_callback".split()
-EXACT = "AppMsgType.OK AppMsgType.YES_NO AppReturnType.YES AssetRegistryHelpers.get_asset_registry AssetToolsHelpers.get_asset_tools AudioMixerLibrary.start_recording_output AudioMixerLibrary.stop_recording_output AudioRecordingExportType.WAV_FILE AutomationLibrary.take_high_res_screenshot BlueprintEditorLibrary.compile_blueprint BlueprintEditorLibrary.generated_class DesiredImageFormat.JPG DesiredImageFormat.PNG EditorAssetLibrary.does_asset_exist EditorAssetLibrary.load_asset EditorAssetLibrary.save_asset EditorDialog.show_message EditorLoadingAndSavingUtils.get_dirty_content_packages EditorUtilityLibrary.add_source_widget EditorUtilityLibrary.find_source_widget_by_name EditorUtilityLibrary.get_selected_assets Exporter.run_asset_export_task GameplayStatics.create_sound2d GameplayStatics.get_all_actors_of_class GameplayStatics.get_player_camera_manager GameplayStatics.get_player_controller GameplayStatics.get_time_seconds ImageWriteBlueprintLibrary.export_to_disk MaterialDomain.MD_SURFACE MovieScenePositionType.FRAME MovieSceneSequenceExtensions.get_playback_start MultiBlockType.MENU_ENTRY MultiBlockType.TOOL_BAR_BUTTON Paths.convert_relative_path_to_full Paths.project_dir Paths.project_saved_dir PropertyAccessChangeNotifyMode.NEVER RenderingLibrary.import_file_as_texture2d RenderingLibrary.release_render_target2d SceneCaptureSource.SCS_FINAL_COLOR_LDR SystemLibrary.get_engine_version SystemLibrary.get_platform_user_name SystemLibrary.get_system_path SystemLibrary.is_valid SystemLibrary.launch_url TextLibrary.text_is_culture_invariant TextureRenderTargetFormat.RTF_RGBA8 ToolMenuStringCommandType.PYTHON ToolMenus.get UpdatePositionMethod.SCRUB".split()
+EXACT = "AppMsgType.OK AppMsgType.YES_NO AppReturnType.YES AssetRegistryHelpers.get_asset_registry AssetToolsHelpers.get_asset_tools AudioMixerLibrary.start_recording_output AudioMixerLibrary.stop_recording_output AudioRecordingExportType.WAV_FILE AutomationLibrary.take_high_res_screenshot BlueprintEditorLibrary.compile_blueprint BlueprintEditorLibrary.generated_class DesiredImageFormat.JPG DesiredImageFormat.PNG EditorAssetLibrary.does_asset_exist EditorAssetLibrary.load_asset EditorAssetLibrary.save_asset EditorDialog.show_message EditorLoadingAndSavingUtils.get_dirty_content_packages EditorUtilityLibrary.add_source_widget EditorUtilityLibrary.find_source_widget_by_name EditorUtilityLibrary.get_selected_assets Exporter.run_asset_export_task GameplayStatics.create_sound2d GameplayStatics.get_all_actors_of_class GameplayStatics.get_player_camera_manager GameplayStatics.get_player_controller GameplayStatics.get_time_seconds ImageWriteBlueprintLibrary.export_to_disk MaterialDomain.MD_SURFACE MovieScenePositionType.FRAME MovieSceneSequenceExtensions.get_playback_start MultiBlockType.MENU_ENTRY MultiBlockType.TOOL_BAR_BUTTON Paths.convert_relative_path_to_full Paths.get_project_file_path Paths.project_dir Paths.project_saved_dir PropertyAccessChangeNotifyMode.NEVER RenderingLibrary.import_file_as_texture2d RenderingLibrary.release_render_target2d SceneCaptureSource.SCS_FINAL_COLOR_LDR SystemLibrary.get_engine_version SystemLibrary.get_platform_user_name SystemLibrary.get_system_path SystemLibrary.is_valid SystemLibrary.launch_url TextLibrary.text_is_culture_invariant TextureRenderTargetFormat.RTF_RGBA8 ToolMenuStringCommandType.PYTHON ToolMenus.get UpdatePositionMethod.SCRUB".split()
 ANY = {
     "add_callable": "MulticastDelegateBase",
     "add_menu_entry": "ToolMenu",
@@ -14,12 +14,14 @@ ANY = {
     "blueprint_get_size_y": "Texture2D",
     "call_method": "_ObjectBase",
     "capture_scene": "SceneCaptureComponent2D",
+    "check_in_files": "SourceControl",
     "check_out_or_add_file": "SourceControl",
     "clear_hidden_components": "SceneCaptureComponent",
     "close_tab_by_id": "EditorUtilitySubsystem",
     "create_asset": "AssetTools",
     "create_dynamic_material_instance": "PrimitiveComponent",
     "create_render_target2d": "RenderingLibrary",
+    "current_provider": "SourceControl",
     "destroy_actor": "Actor EditorActorSubsystem EditorLevelLibrary",
     "does_tab_exist": "EditorUtilitySubsystem",
     "editor_invalidate_viewports": "EditorLevelLibrary LevelEditorSubsystem",
@@ -92,6 +94,7 @@ ANY = {
     "get_world_settings": "World",
     "hide_component": "SceneCaptureComponent",
     "is_active": "ActorComponent",
+    "is_available": "SourceControl",
     "is_dedicated_server": "SystemLibrary",
     "is_enabled": "SourceControl",
     "is_playing": "AudioComponent LevelSequenceEditorBlueprintLibrary SkeletalMeshComponent",
@@ -102,6 +105,7 @@ ANY = {
     "k2_gather_subobject_data_for_instance": "SubobjectDataSubsystem",
     "last_error_msg": "SourceControl",
     "load_url": "WebBrowser",
+    "mark_files_for_add": "SourceControl",
     "modify": "_ObjectBase",
     "open_level_sequence": "LevelSequenceEditorBlueprintLibrary",
     "override_animation_data": "SkeletalMeshComponent",
@@ -112,6 +116,7 @@ ANY = {
     "play_animation": "SkeletalMeshComponent UserWidget",
     "pre_construct": "UserWidget",
     "query_file_state": "SourceControl",
+    "query_file_states": "SourceControl",
     "refresh_all_widgets": "ToolMenus",
     "reinitialize_system": "NiagaraComponent",
     "remove_callable": "MulticastDelegateBase",
@@ -156,5 +161,6 @@ ANY = {
     "spawn_actor_from_class": "EditorActorSubsystem EditorLevelLibrary",
     "spawn_actor_from_object": "EditorActorSubsystem EditorLevelLibrary",
     "spawn_and_register_tab_and_get_id": "EditorUtilitySubsystem",
+    "sync_file": "SourceControl",
     "update_material_instance": "MaterialEditingLibrary",
 }

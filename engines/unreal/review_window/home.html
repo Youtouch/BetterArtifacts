@@ -34,6 +34,10 @@ progress{width:100%}
 .quiet{border-color:transparent;background:none;color:#bdbdbd;padding:5px 0;font-weight:400;text-decoration:underline}
 .quiet:hover{background:none;color:#fff}
 .none{color:#bdbdbd;margin:0}
+.pill{flex:none;padding:2px 9px;border-radius:10px;background:#3a3a3a;color:#f2f2f2;font:600 12px/1.4 system-ui,sans-serif}
+.pill[data-state=approved]{background:#1c5c34}.pill[data-state=changes],.pill[data-state=notes]{background:#7a3d06}.pill[data-state=waiting]{background:#174a7c}
+#todo button{border-color:#2f7fd0;background:#1d2b3a}#todo button:hover{background:#27405a}
+.who{display:flex;gap:14px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
 </style>
 </head>
 <body>
@@ -48,6 +52,10 @@ progress{width:100%}
     <input id="path" aria-label="The file" placeholder="Docs/dash.md" autocomplete="off" spellcheck="false" required><div class="heard" id="texts"></div><button>Review it</button></form>
 </div>
 <p id="say" role="status"></p>
+<section id="team" hidden><h2 id="team-head">Waiting for you</h2>
+<ul id="todo"></ul>
+<div id="theirs"><h2>Handed over</h2><ul id="handed"></ul></div>
+<p class="who"><span id="who"></span><button id="latest" class="quiet" hidden></button></p></section>
 <section id="made" hidden><h2>Review pages in this project</h2>
 <ul id="pages"></ul></section>
 <h2>Your reviews</h2>
@@ -96,10 +104,29 @@ progress{width:100%}
       d.textContent = when(r.at);
       b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id }); li.append(b); return li;
     });
+    team(m.team || [], m.sync, m.me);
     if (!rows.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'None yet. They are kept here, on this computer.'; rows.push(p); }
     $('list').replaceChildren(...rows);
     $('made').hidden = !(m.pages || []).length;
     $('pages').replaceChildren(...(m.pages || []).map((p) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small'); n.textContent = p.name; t.textContent = p.path; d.textContent = when(p.at); b.append(n, t, d); b.onclick = () => L.tell('file', { path: p.path }); li.append(b); return li; }));
+  }
+  // what colleagues handed over, and what waits for their answer. It came with the project's files.
+  function row(r) {
+    const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), p = document.createElement('i'), d = document.createElement('small');
+    n.textContent = r.name;
+    t.textContent = [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.todo && r.note ? '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' : ''].filter(Boolean).join(' · ');
+    p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = r.state; p.textContent = r.todo && !r.mine ? 'Your turn' : r.words;
+    d.textContent = r.at ? when(Date.parse(r.at) / 1000) : '';
+    b.append(n, t, p, d); b.onclick = () => L.tell('team', { id: r.id }); li.append(b); return li;
+  }
+  function team(all, sync, me) {
+    const mine = all.filter((r) => r.todo), rest = all.filter((r) => !r.todo);
+    $('team').hidden = !all.length && !sync;
+    $('todo').replaceChildren(...mine.map(row));
+    if (!mine.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'Nothing now. What a colleague hands over to you appears here.'; $('todo').replaceChildren(p); }
+    $('theirs').hidden = !rest.length; $('handed').replaceChildren(...rest.map(row));
+    $('who').textContent = me ? 'You are ' + me + ' here.' : '';
+    $('latest').hidden = !sync; $('latest').textContent = 'Get the latest reviews from ' + sync;
   }
   // the texts of the project, by what is typed so far: a list of the browser's own doesn't open inside Unreal
   let texts = null;
@@ -112,6 +139,7 @@ progress{width:100%}
   $('text').onsubmit = (e) => { e.preventDefault(); L.tell('file', { path: $('path').value }); };
   $('sel').onclick = () => L.tell('selected');
   $('join').onsubmit = (e) => { e.preventDefault(); L.tell('join', { code: $('code').value, name: $('me').value }); };
+  $('latest').onclick = () => { say('Asking'); L.tell('latest'); };
   $('check').onclick = () => { say('Checking'); L.tell('check'); };
   $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');
   L.on({ home: show, texts(m) { texts = m.texts; choices(); }, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });

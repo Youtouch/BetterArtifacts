@@ -21,6 +21,7 @@ from . import toolset
 from .editor import Stage, as_text, fingerprint_of, level_cameras, quiet, subsystem, usual_cameras, viewport_view
 from . import flats, screens, things
 from .game import APART, Catch, apart, worlds
+from .team import Handed
 from .together import LIVE
 
 LIVE_SIZE, PAGE_SIZE = (1280, 720), (960, 540)
@@ -79,7 +80,7 @@ def review_folder(source, asset, name):
     return folder("%s-%08x%s" % (S.slug(name), hash_of(asset), "-game" if source == "game" else ""))
 
 
-class Session:
+class Session(Handed):
     """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "level" (the one that is open, as it is), "sequence", or "game" (shots caught
     while someone played)."""
 
@@ -323,12 +324,16 @@ class Session:
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, show=self.new, me=LIVE.me())
+        about = dict(self.pictures(), live=True, show=self.new, me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"))
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:
             about.update(host=self.host, remote=self.remote, store="%s-with-%s" % (self.setup["review"], S.slug(self.host, 24)))
         write(self.page_file(), S.page(self.setup, about))
+
+    def again(self):
+        """The page anew, after something about the review as a whole changed."""
+        self.save()
 
     def page_file(self):
         return os.path.join(self.dir, "review.html")
@@ -459,6 +464,7 @@ class Session:
         self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
         LIVE.page_up(self)
         self.live_people()
+        self.team_up()
         unreal.log("Review: the page is up (%s)" % str(m.get("agent"))[:200])
         if self.note:
             self.tell(self.note, 9000)
@@ -572,6 +578,7 @@ class Session:
     def look_again(self):
         """Is the effect still the one the pictures were taken of? Someone may work on it while it is under review."""
         self.marked = time.monotonic()
+        self.team_look()
         if self.host:  # got the latest, or changed your own: from here on it plays in your viewport, or in theirs
             if LIVE.visiting and LIVE.last and not self.game and LIVE.same(self.setup) == self.remote:
                 LIVE.visit(self)
@@ -591,6 +598,8 @@ class Session:
             self.mark, self.have = mark, {}
             self.say_to_page({"is": "forget"})
             LIVE.other_effect(self)
+            if self.item:
+                self.say_to_page(self.team_words())
 
     def key(self, x):
         """What a picture shows: the values as this review understands them, the camera and the frame."""
@@ -647,7 +656,7 @@ class Session:
 
     def on_restore(self, m):
         doc = read_json(os.path.join(self.dir, "kept.feedback.json"))
-        if doc:
+        if doc and S.number(doc.get("round"), 1) == self.setup["round"]:  # what was said about another round is in the page's history
             self.say_to_page({"is": "open", "doc": doc, "name": "the editor"})
 
     def on_save(self, m):
@@ -659,6 +668,9 @@ class Session:
 
     def on_sent(self, m):
         doc = m.get("doc") or {}
+        if self.reviewing and self.item:
+            self.on_keep(m)
+            return self.answer(doc)
         who = "-" + S.slug(doc["reviewer"], 24) if doc.get("reviewer") else ""
         name = "%s-r%s%s.feedback.json" % (self.setup["review"], self.setup["round"], who)
         write(os.path.join(results_folder(), name), json.dumps(doc, indent=1, ensure_ascii=False))

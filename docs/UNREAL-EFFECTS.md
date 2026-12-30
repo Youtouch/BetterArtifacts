@@ -102,9 +102,38 @@ To see another version, change a value and press **Shoot this version**. Your ne
 **Network delay** runs on the real clock, which goes on while the pictures are taken. A delay that players notice can look
 shorter in a caught shot.
 
+## Hand it to someone who looks later
+
+A lead rarely has time at the moment an effect is ready. Press **Share**, then **Hand it over**: write who should look, what
+they should look at, and press the button. They find it under **Waiting for you** when they open **Review** in their own Unreal.
+
+- **They see the real thing**, in their own viewport, from your cameras and with your values. For a shot from the game, the pictures come along.
+- **Answer** gives them four choices: approve, approve with changes, ask for changes, or only send notes.
+- **You see where it stands** on the first page and over the review: *Waiting for Kim*, *Kim asks for changes*, *Approved by Kim*. The answer opens beside your own notes.
+- **Hand it over again** after your changes and it is round 2. The reader sees each of their notes with what you answered to it, and the rounds before under **History**.
+- **Changed since Kim approved it** appears when the asset, or anything it uses, was saved after the approval.
+
+It travels the way your project does. The review is a few small files in `ReviewKit/team`, and nothing else has to be set up:
+
+| Your project is in | What happens |
+| --- | --- |
+| Perforce or Subversion | **Hand it over** submits the review's own new files, if you leave the box ticked, and nothing else of yours. **Get the latest reviews** on the first page fetches that folder only |
+| Git | They are committed. Push and pull as you always do |
+| Another source control, or none | They are in the project's folder, and reach the others with it |
+| Anything, and you rather keep reviews out of it | Put `{ "team": "//server/reviews" }` in `ReviewKit/settings.json`, with a folder everyone can reach. Submit that one file, and the whole team uses the folder |
+
+Before it goes out, the window says what the others would not have: an asset you have not saved, or one that is saved but not
+submitted. When the reader's project has another version than yours, it says so on their side. In another level than the one
+you used, it stands in front of the reader, with its cameras around it.
+
+Every file is written once and never changed, so nothing has to be checked out and two people can answer at the same moment.
+
+**Someone without Unreal** gets the web page (**Share**, **Save a web page**). When they press Send there, they get a small file to send
+back. **Share**, **Bring in feedback** finds it in your Downloads or in `ReviewKit` and puts it beside the other answers.
+
 ## Look at it together
 
-1. Press **Review together** over the review, then **Make a code**.
+1. Press **Share**, **Review together**, then **Make a code**.
 2. Send your colleague the code or the link, in any chat.
    - **With Unreal:** they open **Review**, paste the code under **Join a colleague's review**, and press **Join**.
    - **Without Unreal:** they open the link in a web browser and type their name. There is nothing to install.
@@ -126,7 +155,7 @@ background answers slowly, because Unreal slows itself down there.
 ## Take it from there
 
 - **Apply** lists what changes, checks the files out, and is one undo step. Nothing is saved until you save. If someone else has a file checked out, it stops and says who.
-- **Share** writes one web page with every frame from every camera, for people without Unreal.
+- **Share**, **Save a web page** writes one page with every frame from every camera, for people without Unreal. What colleagues said in earlier rounds isn't in it.
 - **Send** writes the feedback into the project's `ReviewKit` folder, for an agent or a colleague.
 - **‹ Reviews** goes back to all your reviews. Notes are kept.
 
@@ -140,7 +169,7 @@ it, Apply lists them for you to type in. Values that live in other assets need n
 Nothing until Apply. What is under review and its cameras are temporary, and a material is tried on a copy in memory. A value tried in another asset is set without marking
 the asset changed, and put back when the review closes. The running game gets its own clock settings back after a shot,
 and you can stop it at any moment, also halfway through one.
-Reviews are kept in `Saved/ReviewKit`. Nothing leaves your computer, unless you make a code and someone joins with it.
+Reviews are kept in `Saved/ReviewKit`. Nothing leaves your computer, unless you hand a review over, or make a code and someone joins with it.
 
 ## If something doesn't work
 

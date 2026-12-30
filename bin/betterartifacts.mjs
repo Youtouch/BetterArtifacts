@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ME } from '../tools/say.mjs';
+import { isTextJob } from '../tools/text-review.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tool = (f) => join(root, f);
@@ -25,6 +26,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   pr <feedback.json | review folder>             a review as a pull request comment, with its pictures (never posts)
   choose <folder> --out <folder> [--limit 15]    many pictures to choose from: keep, maybe or no on each
   compare <before> <after> --out <folder>        two folders of pictures, or a Playwright test-results folder: accept or reject what changed
+  document <file.md...> --out <folder>           Markdown or text to comment on, strike and rewrite; apply writes the edits in
   document <v1.pdf> [<v2.pdf>] --out <folder>    a document page by page, or its versions side by side
   pages <a.html> <b.html>... --out <folder>      working web pages or prototypes side by side, with notes on them
   accept <review.json> <feedback.json> [--dry]   accepted pictures replace the old files
@@ -41,7 +43,7 @@ const HELP = `betterartifacts ${JSON.parse(readFileSync(tool('package.json'), 'u
   import <app> <files...>                        what another app wrote, into a review
   figma comments | review | send                 Figma comments for an agent, frames as a review, notes back
   audio desk | build | notes | wwise             mixes, stems, dialogue takes, picture sync and Wwise
-  apply <feedback.json> [--dry] [--skip name]    write the pick into JSON, CSS, theme, token and Godot files
+  apply <feedback.json> [--dry] [--skip name]    write the pick into JSON, CSS, theme, token and Godot files, or their edits into a text
   capture | wait | doctor | ask                  engine bridges (see docs/ENGINES.md)
   validate <file | folder>                       check Review Format files against the schemas
   migrate <file>                                 add the format version to older files
@@ -86,6 +88,7 @@ else if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileS
 else if (cmd === 'build') argv = [tool(/\.html?$/i.test(args[0] || '') ? 'tools/build.mjs' : 'tools/review.mjs'), ...args];
 else if (cmd === 'check') argv = [tool('tools/check.mjs'), ...args];
 else if (cmd === 'lock') argv = [tool('tools/lock.mjs'), ...args];
+else if (cmd === 'document' && isTextJob(args)) argv = [tool('tools/text-review.mjs'), ...args];
 else if (['choose', 'compare', 'document', 'accept'].includes(cmd)) argv = [tool('tools/set.mjs'), cmd, ...args];
 else if (cmd === 'show' || cmd === 'look') argv = [tool(`tools/${cmd}.mjs`), ...args];
 else if (cmd === 'pages') argv = [tool('tools/pages.mjs'), ...args];

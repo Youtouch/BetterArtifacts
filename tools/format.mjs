@@ -43,6 +43,7 @@ export function kindOf(doc) {
   if (f) return KINDS.includes(f.kind) ? f.kind : null;
   if (Array.isArray(doc.options)) return 'review';
   if (doc.options && typeof doc.options === 'object') return 'feedback';
+  if (doc.review && (doc.text || doc.set)) return 'review'; // these two need no options
   if (['replies', 'message', 'notes', 'decision'].some((k) => k in doc)) return 'reply';
   return null;
 }
@@ -122,6 +123,8 @@ export function summary(raw) {
     out.options = (doc.options || []).map((o) => o.id);
     const items = Array.isArray(doc.set) ? doc.set : doc.set?.items || [];
     out.set = items.map((x) => (typeof x === 'string' ? x : x.file || x.id || x.label || x.after || x.before || x.image));
+    const texts = Array.isArray(doc.text) ? doc.text : Array.isArray(doc.text?.files) ? doc.text.files : doc.text ? [doc.text] : [];
+    out.text = texts.map((x) => (typeof x === 'string' ? x : x.file || x.path));
     out.tokens = Object.keys(doc.tokens || {}).sort();
     out.print = doc.print ? [doc.print.width, doc.print.height, doc.print.unit || 'mm', doc.print.bleed || 0] : null;
     out.checklist = ((Array.isArray(doc.checklist) ? doc.checklist : doc.checklist?.items) || []).map((x) => (typeof x === 'string' ? x : x.text));
@@ -151,6 +154,8 @@ export function summary(raw) {
     out.also = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.also && typeof m.also === 'object').map((m) => [`${id}#${m.n}`, { ...(m.also.options ? { options: [...m.also.options].sort() } : {}), ...(m.also.times ? { times: m.also.times } : {}) }])));
     out.element = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.element && typeof m.element === 'object').map((m) => [`${id}#${m.n}`, m.element.selector])));
     out.words = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.words && typeof m.words === 'object').map((m) => [`${id}#${m.n}`, [m.words.from, m.words.to]])));
+    out.text = (doc.text?.files || []).map((x) => x.file);
+    out.passages = Object.fromEntries(Object.entries(doc.options).flatMap(([id, f]) => (f.marks || []).filter((m) => m.passage && typeof m.passage === 'object').map((m) => [`${id}#${m.n}`, [m.passage.file, m.passage.line[0], m.passage.quote, m.passage.to ?? null]])));
     out.retime = Object.fromEntries(Object.entries(doc.options).filter(([, f]) => f.retime?.edits?.length).map(([id, f]) => [id, f.retime.edits.map((e) => e.do)]));
     out.set = Object.fromEntries((doc.set?.items || []).map((x) => [x.id, x.verdict ?? null]));
     out.checklist = Object.fromEntries((doc.checklist?.items || []).map((x) => [x.id, x.verdict ?? null]));

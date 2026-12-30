@@ -1,0 +1,12 @@
+{
+ "format": "betterartifacts.review/1.3",
+ "review": "dash-spec",
+ "question": "Is this ready to build?",
+ "text": [
+  "docs/dash.md",
+  {
+   "file": "docs/trail.md",
+   "label": "The trail"
+  }
+ ]
+}

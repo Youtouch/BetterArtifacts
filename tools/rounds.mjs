@@ -83,6 +83,7 @@ export function revision(spec, files, feedback, reply) {
 
 // Side by side reuses today's renderer. Only offer it when that renderer still fits.
 function comparable(record, b, pictures, pick) {
+  if (record?.spec?.text || b?.text) return false; // a text has no values to set beside another round's
   const a = record.spec;
   // A comparison shares the current stage. A moved or hidden part needs its saved stage.
   if (pick && record.feedback?.some((d) => Object.keys(d.options?.[pick]?.layout || {}).length ||
@@ -248,12 +249,20 @@ export const measureWords = (x) => (typeof x?.text === 'string' ? `${x.text}${x.
 export const wordsWhat = (w) => (w && typeof w.from === 'string' ? `"${w.from}" → ${w.to ? `"${w.to}"` : '(take it out)'}${w.everywhere ? ' everywhere it says this' : ''}${w.within ? ` (in "${w.within}")` : ''}` : '');
 // The element under a mark on live markup: '<a.btn "Buy now"> 128×49, 18px #ffffff on #c2255c, padding 12 26, src/Buy.tsx:12'.
 export const elementWhat = (e) => (e && typeof e.selector === 'string' ? `<${e.selector}${e.text ? ` "${e.text}"` : ''}>${e.component ? ` ${e.component}` : ''}${Array.isArray(e.size) ? ` ${e.size.join('×')}` : ''}${e.fontSize ? `, ${e.fontSize}px` : ''}${e.color ? ` ${e.color}` : ''}${e.background ? ` on ${e.background}` : ''}${Array.isArray(e.padding) ? `, padding ${e.padding.join(' ')}` : ''}${e.gap ? `, gap ${e.gap}` : ''}${e.source ? `, ${e.source}` : ''}` : '');
+const snip = (s, n) => { s = String(s ?? '').trim().replace(/\s*\n\s*/g, ' ⏎ '); return s.length > n ? `${cutAt(s, Math.ceil(n * 0.6)).trimEnd()} … ${s.slice(-Math.floor(n * 0.3)).trimStart()}` : s; };
+/** A mark on a text (Review Format 1.3 `passage`), short: 'docs/dash.md L7 "25 stamina" → "20 stamina"'. */
+export function passageWhat(m, named = true) {
+  const p = m.passage || {}, q = JSON.stringify(snip(p.quote, 160)), [a, b] = Array.isArray(p.line) ? p.line : [1, 1], at = `${named ? `${p.file} ` : ''}L${a}${b > a ? `-${b}` : ''}`, to = String(p.to ?? '');
+  return m.kind === 'strike' ? `${at} take out ${q}${to.trim() ? ` (leaving ${JSON.stringify(to)})` : ''}` : m.kind === 'replace' ? `${at} ${q} → ${JSON.stringify(snip(to, 1200))}` : m.kind === 'insert' ? `${at} after ${q} add ${JSON.stringify(snip(to, 1200))}` : `${at} ${m.meaning || 'note'} on ${q}`;
+}
+export const isTextEdit = (m) => !!m?.passage && ['strike', 'replace', 'insert'].includes(m.kind);
 function markWhat(m) {
   const on = m.model ? `on ${onModel(m.model)}` : m.web ? `on ${onWeb(m.web)}` : m.on?.length ? `on ${m.on.join(', ')}` : m.region ? `at ${m.region}` : '';
   const to = m.to ? ` → ${m.to.part || m.to.region || ''}` : '';
   const at = Array.isArray(m.span) ? ` @${m.span[0]}-${m.span[1]}s` : m.t != null ? ` @${m.t}s` : '';
   const tags = Array.isArray(m.tags) && m.tags.length ? ` [${m.tags.join(', ')}]` : '', pri = ['high', 'medium', 'low'].includes(m.priority) ? ` (priority ${m.priority})` : '';
   const also = m.also ? ` (the same note ${[m.also.options?.length ? `also on ${m.also.options.join(', ')}` : '', m.also.times?.length ? `also at ${m.also.times.map((t) => `${t}s`).join(', ')}` : ''].filter(Boolean).join('; ')})` : '';
+  if (m.passage) return `${passageWhat(m)}${tags}${pri}`;
   const pr = Array.isArray(m.print?.at) ? ` at ${m.print.at.map((v) => `${v} ${m.print.unit}`).join(', ')}${m.print.size ? ` (${m.print.size.join(' × ')} ${m.print.unit})` : ''}` : '';
   const kind = KIND_WORDS[m.kind] || m.kind || 'mark', spot = / (on|around)$/.test(kind) ? on.replace(/^on /, '') : on; // "box around cut", not "around on cut"
   return `${m.meaning || ''} ${kind} ${spot}${pr}${to}${m.words ? ` ${wordsWhat(m.words)}` : ''}${at}${m.width ? ` at ${m.width} px wide` : ''}${measureWords(m.measure) ? ` [${measureWords(m.measure)}]` : ''}${tags}${pri}${also}`.replace(/\s+/g, ' ').trim();
@@ -289,7 +298,7 @@ export function lastRoundOf(fb, reply = {}, round) {
     for (const m of f.marks || []) {
       const key = `${id}#${m.n}`, said = replyStatus(rep[key] ?? (m.id && rep[m.id]));
       const r = said.status === 'open' && m.resolved ? { status: 'answered', reply: `Settled by ${m.resolved.by} last round` } : said;
-      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.width ? { width: m.width } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...r });
+      items.push({ key, option: id, label: f.label || id, what: markWhat(m) + (m.by ? ` (${m.by})` : ''), said: m.label || '', ...(Array.isArray(m.at) ? { at: m.at } : {}), ...(m.t != null ? { t: m.t } : {}), ...(Array.isArray(m.span) ? { span: m.span } : {}), ...(m.screen ? { screen: m.screen } : {}), ...(m.width ? { width: m.width } : {}), ...(m.model ? { model: m.model } : {}), ...(m.web ? { web: m.web } : {}), ...(m.passage ? { kind: m.kind, passage: m.passage } : {}), ...r });
     }
     const rts = retimesOf(f);
     if (rts.length) items.push({ key: `${id}#timing`, option: id, label: f.label || id, what: 'timing', said: rts.map((x) => `${x.by ? `${x.by}: ` : ''}${retimeWords(x)}`).join('\n'), t: rts[0].edits[0].at ?? rts[0].edits[0].from, ...replyStatus(rep[`${id}#timing`]) });
@@ -334,7 +343,7 @@ export function roundEntry(k, { spec = {}, fb, reply = {}, after = {}, next = {}
 export function colleague(d) {
   const options = Object.fromEntries(Object.entries(d.options).map(([id, f]) => [id, {
     label: f.label, ...(f.from ? { from: f.from } : {}), ...(f.rating ? { rating: f.rating } : {}), ...(f.note ? { note: f.note } : {}), ...(f.retime?.edits?.length ? { retime: f.retime } : {}),
-    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also, print, measure, width, px, words }) => ({ n, ...(print ? { print } : {}), ...(width ? { width, ...(px ? { px } : {}) } : {}), ...(measure ? { measure } : {}), ...(words ? { words } : {}), ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
+    ...(f.marks?.length ? { marks: f.marks.map(({ n, id, kind, at, meaning, label, screen, t, span, tags, priority, model, web, also, print, measure, width, px, words, passage }) => ({ n, ...(passage ? { passage } : {}), ...(print ? { print } : {}), ...(width ? { width, ...(px ? { px } : {}) } : {}), ...(measure ? { measure } : {}), ...(words ? { words } : {}), ...(web ? { web } : {}), ...(also ? { also } : {}), ...(typeof id === 'string' ? { id } : {}), at, meaning, label, ...(screen ? { screen } : {}), ...(kind === 'span' || passage ? { kind } : {}), ...(Array.isArray(span) ? { span, t } : {}), ...(Array.isArray(tags) && tags.length ? { tags } : {}), ...(priority ? { priority } : {}), ...(model ? { model } : {}) })) } : {}),
   }]));
   // what they said about notes (replies, resolved), without anything else from their file
   const team = (Array.isArray(d.team) ? d.team : []).filter((e) => e && typeof e.on === 'string')
@@ -430,6 +439,8 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     const said = new Map(); // two people who want other words for the same text
     for (const m of marks) if (m.words) said.set(m.words.from, [...(said.get(m.words.from) || []), [m.by, m.words.to]]);
     for (const [from, l] of said) if (new Set(l.map(([, to]) => to)).size > 1 && new Set(l.map(([n]) => n)).size > 1) conflicts.push({ option: id, words: from, values: Object.fromEntries(l) });
+    const edits = marks.filter((m) => isTextEdit(m) && !m.resolved); // two people who changed the same words of a text, not to the same
+    edits.forEach((a, i) => { for (const b of edits.slice(i + 1)) if (a.by !== b.by && crossed(a, b)) conflicts.push({ option: id, passage: `${a.passage.file} L${a.passage.line?.[0] ?? 1}`, marks: [a.n, b.n], values: Object.fromEntries([a, b].map((m) => [m.by, m.passage.to])) }); });
     for (const [k, list] of Object.entries(seen)) {
       if (new Set(list.map(([, v]) => JSON.stringify(v[1]))).size === 1) tokens[k] = list[0][1];
       else conflicts.push({ option: id, token: k, values: Object.fromEntries(list.map(([n, v]) => [n, v[1]])) });
@@ -441,7 +452,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
     const where = Object.assign({}, ...rs.map((r) => r.doc.options?.[id]?.where)); // what their notes point to in the game
     if (Object.keys(out).length > 1) options[id] = Object.keys(where).length ? { ...out, where } : out;
   }
-  const set = mergeSet(rs), checklist = mergeChecklist(rs);
+  const set = mergeSet(rs), checklist = mergeChecklist(rs), text = mergeText(rs, options);
   const overall = rs.flatMap((r) => [r.doc.overall, r.doc.voice && `(a spoken note of ${Math.round(r.doc.voice.seconds) || 1} s, in their own file)`].filter(Boolean).map((x) => eachLine(r.name, x))).join('\n');
   const lastRound = map();
   for (const r of rs) for (const [k, v] of Object.entries(r.doc.lastRound || {})) {
@@ -461,7 +472,7 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   const doc = {
     format: 'betterartifacts.feedback/1.3', kit: 'betterartifacts/review.mjs merge', review: f0.review, round: f0.round, title: f0.title || '', question: f0.question || '',
     status: 'merged', updatedAt: docs.map((d) => d.sentAt || d.updatedAt || '').sort().pop() || new Date().toISOString(),
-    reviewers: names, ...notYet(expect, names), pick, votes, ...(checklist ? { checklist } : {}), ...(f0.print ? { print: f0.print } : {}), ...(set ? { set } : {}), overall, options,
+    reviewers: names, ...notYet(expect, names), pick, votes, ...(checklist ? { checklist } : {}), ...(f0.print ? { print: f0.print } : {}), ...(set ? { set } : {}), ...(text ? { text } : {}), overall, options,
     ...approvalsOf(rs),
     ...(rs.some((r) => r.doc.setup && typeof r.doc.setup === 'object') ? { setups: Object.fromEntries(rs.filter((r) => r.doc.setup && typeof r.doc.setup === 'object').map((r) => [r.name, r.doc.setup])) } : {}),
     ...(Object.keys(lastRound).length ? { lastRound } : {}), ...(team.length ? { team } : {}), ...(conflicts.length ? { conflicts } : {}), ...(agree.length ? { sameSpot: agree } : {}), ...(apply ? { apply } : {}),
@@ -470,6 +481,25 @@ export function mergeFeedback(list, { expect = [] } = {}) {
   return doc;
 }
 // Everyone's checklist as one: who said what on each check. One "no" fails it, since somebody saw something wrong.
+function crossed(a, b) {
+  const p = a.passage, q = b.passage, [short, long] = String(p.quote).length < String(q.quote).length ? [p, q] : [q, p];
+  if (p.file !== q.file || p.line?.[1] < q.line?.[0] || q.line?.[1] < p.line?.[0]) return false;
+  if (p.quote === q.quote && p.before === q.before && a.kind === b.kind && (p.to === q.to || a.kind === 'insert')) return false; // the same, or two additions after the same words
+  const around = String(long.before ?? '') + long.quote + String(long.after ?? ''), from = String(long.before ?? '').length;
+  for (let i = around.indexOf(short.quote); i >= 0; i = around.indexOf(short.quote, i + 1)) {
+    const back = String(short.before ?? '').slice(-Math.min(i, 12)), same = !back || around.slice(0, i).endsWith(back);
+    if (same) { const s = short === p ? a : b, l = long === p ? a : b, at = (m, x, y) => (m.kind === 'insert' ? [y, y] : [x, y]), [x1, y1] = at(s, i, i + short.quote.length), [x2, y2] = at(l, from, from + long.quote.length); return s.kind === 'insert' || l.kind === 'insert' ? x1 < y2 && y1 > x2 : x1 < y2 && x2 < y1; }
+  }
+  return false;
+}
+// The files of a text review and what everyone together asks of each.
+function mergeText(rs, options) {
+  const by = new Map();
+  for (const r of rs) for (const f of Array.isArray(r.doc.text?.files) ? r.doc.text.files : []) if (f && typeof f.file === 'string') by.set(f.file, [...(by.get(f.file) || []), f]);
+  if (!by.size) return null;
+  const marks = Object.values(options).flatMap((o) => o.marks || []);
+  return { files: [...by].map(([file, l]) => { const mine = marks.filter((m) => m.passage?.file === file), edits = mine.filter(isTextEdit).length; return { file, ...(new Set(l.map((x) => x.hash)).size === 1 ? { hash: l[0].hash } : {}), lines: l[0].lines, edits, notes: mine.length - edits }; }) };
+}
 function mergeChecklist(rs) {
   const items = new Map();
   for (const r of rs) for (const x of Array.isArray(r.doc.checklist?.items) ? r.doc.checklist.items : []) {
@@ -528,14 +558,15 @@ function mergedDigest(d, tie) {
   const vs = Object.entries(d.votes).sort(([, a], [, b]) => b.picks.length - a.picks.length || (b.avg || 0) - (a.avg || 0));
   if (vs.length) L.push(`VOTES ${vs.map(([id, v]) => `${id} ${q(v.label)} ${v.picks.length}${v.picks.length ? ` (${v.picks.join(', ')})` : ''}${v.avg ? ` ★${v.avg}` : ''}`).join(' | ')}`);
   if (d.set) L.push(...mergedSetLines(d.set));
-  if (d.pick || vs.length || !d.set) L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
-  if (d.approval) L.push(`${APPROVAL_LINE[d.approval]}${Object.keys(d.approvals || {}).length > 1 ? ` (the strictest: ${Object.entries(d.approvals).map(([n, a]) => `${n} ${a}`).join(', ')})` : ''}`);
+  if (d.pick || vs.length || !(d.set || d.text)) L.push(d.pick ? `PICK ${d.pick} ${q(d.votes[d.pick].label)} (most votes)` : tie?.length ? `PICK none: a tie between ${tie.join(' and ')}. Ask the developer.` : 'PICK none');
+  if (d.approval) L.push(`${(d.text ? TEXT_APPROVAL : APPROVAL_LINE)[d.approval]}${Object.keys(d.approvals || {}).length > 1 ? ` (the strictest: ${Object.entries(d.approvals).map(([n, a]) => `${n} ${a}`).join(', ')})` : ''}`);
+  for (const f of d.text?.files || []) L.push(`TEXT ${f.file}: ${f.edits} edit${f.edits === 1 ? '' : 's'} to write in, ${f.notes} note${f.notes === 1 ? '' : 's'}`);
   if (d.print?.width) L.push(`PRINT ${d.print.width} × ${d.print.height} ${d.print.unit} once cut${d.print.bleed ? `, ${d.print.bleed} ${d.print.unit} bleed` : ''}; places on it are from the top left corner of the cut page`);
   for (const x of d.print?.pictures || []) L.push(`  ${{ low: `LOW RESOLUTION ${x.dpi} dpi`, bleed: 'NO BLEED', shape: 'WRONG SHAPE' }[x.problem] || x.problem}: ${[x.file, x.option && `on ${x.option}`].filter(Boolean).join(' ')}`);
   if (d.checklist) L.push(...mergedCheckLines(d.checklist));
   for (const [n, x] of Object.entries(d.setups || {})) L.push(`SETUP ${n}: ${[`${x.browser || '?'}${x.os ? ` on ${x.os}` : ''}`, x.refreshHz ? `${x.refreshHz} Hz` : '', x.fps && x.refreshHz && x.fps < x.refreshHz * 0.9 ? `ran at ${x.fps} fps` : '', Array.isArray(x.input) && x.input.length ? `input: ${x.input.join(', ')}` : ''].filter(Boolean).join('; ')}`);
   for (const s of d.sameSpot || []) L.push(`SAME SPOT [${s.part}] on ${s.option}: marked by ${s.by.join(', ')}`);
-  for (const c of d.conflicts || []) L.push(`DISAGREE ${c.option} ${c.words ? `words ${q(c.words)}` : c.token}: ${Object.entries(c.values).map(([n, v]) => `${n} ${c.words ? (v ? q(v) : '(take it out)') : fv(v)}`).join(', ')}`);
+  for (const c of d.conflicts || []) L.push(c.passage ? `DISAGREE ${c.passage}: ${c.marks.map((n) => `${c.option}#${n}`).join(' and ')} change the same words: ${Object.entries(c.values).map(([n, v]) => `${n} ${v ? q(v) : '(take it out)'}`).join(', ')}. Ask which` : `DISAGREE ${c.option} ${c.words ? `words ${q(c.words)}` : c.token}: ${Object.entries(c.values).map(([n, v]) => `${n} ${c.words ? (v ? q(v) : '(take it out)') : fv(v)}`).join(', ')}`);
   for (const line of String(d.overall || '').split('\n').filter(Boolean)) L.push(`OVERALL ${line.replace(/^([^:]+): /, '$1: "')}"`);
   for (const [k, x] of Object.entries(d.lastRound || {})) L.push(`LAST ROUND ${k}: ${x.ok === true ? 'agreed' : x.ok === false ? 'not yet' : 'mixed'}${x.text ? ` "${oneLine(x.text)}"` : ''}`);
   for (const [id, f] of Object.entries(d.options)) {
@@ -611,6 +642,11 @@ const APPROVAL_LINE = {
   approved: 'APPROVED: build the pick as it is; no new round',
   'approved-with-changes': 'APPROVED WITH CHANGES: build the pick with the notes below taken in; no new round',
   'changes-required': 'CHANGES REQUIRED: make another round to review',
+};
+export const TEXT_APPROVAL = {
+  approved: 'APPROVED: the text is good as it is; no new round',
+  'approved-with-changes': 'APPROVED WITH CHANGES: write the edits below in and act on the notes; no new round',
+  'changes-required': 'CHANGES REQUIRED: write the edits in, act on the notes, and make another round to review',
 };
 function approvalsOf(rs) {
   const approvals = Object.fromEntries(rs.filter((r) => APPROVALS.includes(r.doc.approval)).map((r) => [r.name, r.doc.approval]));
@@ -702,9 +738,9 @@ export function nextRound(spec, fb, applied = false) {
     const left = [];
     if (f.note) left.push(`note: "${oneLine(f.note)}"`);
     for (const x of f.retimes || (f.retime?.edits?.length ? [f.retime] : [])) left.push(`timing${x.by ? ` (${x.by})` : ''}: ${retimeWords(x)}`);
-    for (const m of (f.marks || []).filter((x) => !x.resolved)) left.push(`${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.words ? ` ${wordsWhat(m.words)}` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
+    for (const m of (f.marks || []).filter((x) => !x.resolved)) left.push(m.passage ? `${id}#${m.n} ${passageWhat(m)}${m.label ? ` "${oneLine(m.label)}"` : ''}${m.by ? ` (${m.by})` : ''}` : `${id}#${m.n} ${m.meaning || ''} ${m.kind || ''}${m.on?.length ? ` [${m.on.join(', ')}]` : ''}${m.words ? ` ${wordsWhat(m.words)}` : ''}${m.label ? ` "${m.label}"` : ''}${m.by ? ` (${m.by})` : ''}`.replace(/\s+/g, ' '));
     if (f.layout) left.push(`layout: ${Object.keys(f.layout).join(', ')} (moved, scaled or hidden on the page)`);
-    if (left.length) todo.push(`[${id}] ${f.label || id}: ${left.join(' | ')}`);
+    if (left.length && fb.text) todo.push(...left); else if (left.length) todo.push(`[${id}] ${f.label || id}: ${left.join(' | ')}`);
   }
   if (applied && fb.pick && byId()[fb.pick]) {
     const vals = resolvedValues(next)[fb.pick], first = next.options[0]; // with their tweaks, as the page applied it

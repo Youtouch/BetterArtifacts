@@ -1,6 +1,6 @@
 ---
 name: game-review-page
-description: Build a review page - one HTML file that shows what there is now next to your proposals, so a person can compare, change values, draw on them, pick one and send exact notes back to you. Use whenever you would otherwise describe options in text for something a person has to see, hear or feel to decide - UI layout and color, screens before and after a change, HUD, menus, VFX, hit feel, sound, animation timing, camera, gameplay tuning, art direction, clips, photos, icons, web pages and prototypes - in games, apps, websites, art or video.
+description: Build a review page - one HTML file that shows what there is now next to your proposals, so a person can compare, change values, draw on them, pick one and send exact notes back to you. Use whenever you would otherwise describe options in text for something a person has to see, hear or feel to decide - UI layout and color, screens before and after a change, HUD, menus, VFX, hit feel, sound, animation timing, camera, gameplay tuning, art direction, clips, photos, icons, web pages and prototypes - or read and correct, like a spec, a design doc or a plan in Markdown - in games, apps, websites, art or video.
 ---
 
 # Review page
@@ -19,12 +19,13 @@ project's folder. Each one says what to fix, and `--help` lists its options, so 
 | 2 to 9 clips, pictures, sounds or 3D models of one thing | `node <kit>/tools/show.mjs <files or folder> --out reviews/<name> --now <the one in use>` |
 | Many pictures, some to choose | `node <kit>/tools/set.mjs choose <folder> --out reviews/<name> --limit <how many>` |
 | The same screens before and after | `node <kit>/tools/set.mjs compare <before> <after> --out reviews/<name>` |
-| A document, page by page | `node <kit>/tools/set.mjs document <v1.pdf> [<v2.pdf>] --out reviews/<name>` |
+| A Markdown or text file: a spec, a design doc, your own plan | `node <kit>/tools/text-review.mjs <file.md> [<more>] --out reviews/<name>` |
+| A PDF, page by page | `node <kit>/tools/set.mjs document <v1.pdf> [<v2.pdf>] --out reviews/<name>` |
 | Web pages or prototypes (`.html`, a folder each) | `node <kit>/tools/pages.mjs <a> <b> <c> --out reviews/<name> --now` |
 | Something to draw or tune, with values: a dialog, a HUD, a jump, a palette | section 2 |
 | A Unity or Unreal project | the `game-review-from-engine` skill |
 
-The first four write and build the page: give a `--question` and a `--title`, names and a line for each option, and go to section 3.
+The first five write and build the page: give a `--question` and a `--title`, names and a line for each option, and go to section 3.
 When the answer goes back to a person and not to you, add `--from <their name>`.
 
 ## 2. A page with values

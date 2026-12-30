@@ -37,6 +37,8 @@ The runner calls your reader once per case as `<command> <file>`. It prints one 
 | `also` | feedback | since 1.3: `{ ref: { options, times } }` for marks that are also in other places (options sorted, only the lists it has), `{}` when none |
 | `element` | feedback | since 1.3: `{ ref: selector }` for marks that say which element they are on, `{}` when none |
 | `words` | feedback | since 1.3: `{ ref: [from, to] }` for marks that suggest other words, `{}` when none |
+| `text` | review, feedback | since 1.3: the files of a text review in order, by `file`, `[]` when none |
+| `passages` | feedback | since 1.3: `{ ref: [file, first line, quote, to] }` for marks on a text, `to` `null` on a comment, `{}` when none |
 | `retime` | feedback | since 1.3: `{ option: [do, ...] }`, the edits in order (`cut`, `hold`, `speed`) for every option with a timing the person tried, `{}` when none. Such an option also has the reference `b#timing` in `refs` |
 | `set` | review, feedback | since 1.3: for a review, the pictures of its set in order, each by `file`, else `id`, `label`, or its path (`[]` when none); for feedback, `{ id: verdict }` for the pictures the person said something about, `null` with only a note, `{}` when none |
 | `accepted` | feedback | since 1.2: `{ option: [token, ...] }`, sorted, for every option with an `accepted` list, `{}` when none |

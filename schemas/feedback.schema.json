@@ -554,6 +554,47 @@
         }
       }
     },
+    "text": {
+      "type": "object",
+      "description": "Since 1.3: on a text review, the files that were read and what is asked of each. The edits and notes themselves are marks with a passage.",
+      "required": [
+        "files"
+      ],
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "file"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hash": {
+                "type": "string",
+                "description": "Which version was read: the same letters mean the same text. Left out when merged reviewers read different versions."
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "edits": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Marks to write in: strike, replace and insert."
+              },
+              "notes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
     "checklist": {
       "type": "object",
       "description": "Since 1.3: the review's checklist (review.json checklist) with the person's answers. Every check is listed; one with no verdict was not answered.",
@@ -917,7 +958,7 @@
         },
         "kind": {
           "type": "string",
-          "description": "pin, pen, loop, circle, cross, arrow; since 1.2 span (a note on a stretch of time, with no spot on the picture); since 1.3 box (a rectangle) and text (words written on the picture at `at`; the words are `label`), and measure (a line measured on the picture) and words (other words typed for text on the page, in `words`). Readers show unknown kinds as a mark."
+          "description": "pin, pen, loop, circle, cross, arrow; since 1.2 span (a note on a stretch of time, with no spot on the picture); since 1.3 box (a rectangle) and text (words written on the picture at `at`; the words are `label`), and measure (a line measured on the picture) words (other words typed for text on the page, in `words`), and on a text review comment, strike, replace and insert (in `passage`). Readers show unknown kinds as a mark."
         },
         "meaning": {
           "type": "string",
@@ -1132,6 +1173,48 @@
             },
             "within": {
               "type": "string"
+            }
+          }
+        },
+        "passage": {
+          "type": "object",
+          "description": "Since 1.3: on a text review (review.json text), the words of the file the mark is on (kinds comment, strike, replace and insert). Everything is the file's own source, line ends written as \\n.",
+          "required": [
+            "file",
+            "line",
+            "quote"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The file, as review.json names it."
+            },
+            "line": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "First and last line, from 1, in the version that was read."
+            },
+            "quote": {
+              "type": "string",
+              "description": "The source the mark is on, letter for letter. For insert, what the new words come right after."
+            },
+            "to": {
+              "type": "string",
+              "description": "The edit. strike and replace: what takes the place of quote (for a strike, only marks of the markup that have to stay, usually empty). insert: what is added right after quote. A comment has none."
+            },
+            "before": {
+              "type": "string",
+              "description": "Up to 40 characters of source before quote, to find the place again when the file has changed."
+            },
+            "after": {
+              "type": "string",
+              "description": "Up to 40 characters of source after it."
             }
           }
         },

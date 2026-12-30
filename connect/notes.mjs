@@ -24,6 +24,16 @@ export function feedbackIssues(doc, { all = false } = {}) {
       if (m.meaning === 'like' && !all) continue;
       if (m.resolved && !all) continue; // someone on the team settled it
       const pic = files.get(m.screen), also = [m.also?.options?.length ? `also on option ${m.also.options.map((o) => (doc.options[o]?.label ? `${o} "${doc.options[o].label}"` : o)).join(', ')}` : '', m.also?.times?.length ? `also at ${m.also.times.map((t) => `${t} s`).join(', ')}` : ''].filter(Boolean).join('; ');
+      if (m.passage) { // a text: the words, where they are in the file, and what they should say
+        const p = m.passage, by = m.by || doc.reviewer || '', q = (s, k = 60) => `“${one(s, k)}”`, line = `line${p.line?.[1] > p.line?.[0] ? `s ${p.line[0]} to ${p.line[1]}` : ` ${p.line?.[0] ?? 1}`}`;
+        const say = m.kind === 'strike' ? `Take out ${q(p.quote)}` : m.kind === 'replace' ? `Say ${q(p.to)} instead of ${q(p.quote)}` : m.kind === 'insert' ? `Add ${q(p.to)} after ${q(p.quote)}` : m.label ? cap(m.label) : `${means[m.meaning] || 'Note'} on ${q(p.quote)}`;
+        const block = (s) => String(s).trim().split('\n').map((l) => `> ${l}`).join('\n');
+        out.push({ ref: `${id}#${m.n}`, title: one(`${say} (${p.file.split('/').pop()}, ${line})`, 100), body: [`${from}, ${p.file}, ${line}.`, `The text there:\n${block(p.quote)}`, m.kind === 'strike' ? 'Take it out.' : m.kind === 'replace' ? `It should say:\n${block(p.to)}` : m.kind === 'insert' ? `Add after it:\n${block(p.to)}` : '', m.label ? `"${m.label}"${by ? ` (${by})` : ''}` : by ? `From ${by}.` : '',
+          m.voice ? `With a spoken note of ${Math.round(m.voice.seconds) || 1} s: listen to it on the review page.` : '', m.thread?.length ? `Replies: ${m.thread.map((x) => `${x.by}: "${x.text}"`).join(' / ')}` : '', m.assigned?.to ? `For ${m.assigned.to}.` : '', `Reference: ${id}#${m.n} (answer it as ${id}#${m.n} in the reply file).`].filter(Boolean).join('\n'),
+          assignee: m.assigned?.to || '', labels: ['review', m.kind === 'comment' ? m.meaning || 'note' : 'edit', ...(m.resolved ? ['resolved'] : []), ...(m.pinned ? ['pinned'] : []), ...(Array.isArray(m.tags) ? m.tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean) : []), ...(['high', 'medium', 'low'].includes(m.priority) ? [`priority-${m.priority}`] : [])],
+          option: id, part: `${p.file}, ${line}`, where: '', by, meaning: m.meaning || 'note', said: [m.kind === 'comment' ? '' : say, m.label].filter(Boolean).join(': '), priority: m.priority || '', ...(typeof m.id === 'string' ? { mark: m.id } : {}) });
+        continue;
+      }
       const on = m.kind === 'span' ? 'a stretch of the timeline' : m.model ? onModel(m.model) : m.on?.length ? m.on.join(', ') : pic || m.region || 'the picture';
       const place = (m.on || []).map((p) => where[p]).find(Boolean) || '';
       const what = m.words ? (m.words.to ? `Say “${m.words.to}” instead of “${m.words.from}”` : `Take out “${m.words.from}”`) : m.label ? cap(m.label) : m.voice ? SPOKEN : deed(m, on);

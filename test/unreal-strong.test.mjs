@@ -167,3 +167,18 @@ def says(who, user):
   assert.deepEqual(await e.py('out = [says("Sam", "ada.ng"), says("Sam", "srivera")]'), [['Approved by Sam, on Kim\'s own account', 'Sam (ada.ng)'], ['Approved by Sam', 'Sam (srivera)']]);
   await e.end();
 });
+
+test('the words are for colleagues: no agent where people review with people, and what waits for you comes first', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-words');
+  await openEffect(e);
+  const said = () => e.d.querySelector('.rk-panel, [role="tabpanel"]')?.textContent || e.d.body.textContent;
+  await e.until(() => /Tell your team whether this is done/.test(said()), 'who it goes to');
+  assert.match(said(), /Send keeps your feedback with the project/);
+  assert.doesNotMatch(said().replace(/See the text that is sent[^]*/, ''), /agent|Send my setup|paste in a chat/i);
+  assert.equal(e.w.ReviewKit.feedback().setup, undefined);
+  await e.py(HANDED + 'hand("one", "A trail", to="Sam Rivera")');
+  e.click('[data-ue="home"]');
+  await e.until(() => e.d.getElementById('todo')?.children.length && rows(e).includes('A trail'), 'what waits');
+  assert.equal(e.d.getElementById('start').previousElementSibling.id, 'team');
+  await e.end();
+});

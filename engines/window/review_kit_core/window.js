@@ -59,7 +59,7 @@
     const cam = host.dataset.cam, cv = el('canvas'), tag = el('span', 'ue-tag'), g = cv.getContext && cv.getContext('2d');
     host.append(cv, tag);
     const v = { opt: ctx.option, tokens, vals: valuesKey(tokens), ctx, host, cam };
-    let raf = 0, drawn = '';
+    let raf = 0, drawn = '', had = false;
     const paint = () => {
       raf = requestAnimationFrame(paint);
       if (!host.offsetParent) return;
@@ -71,12 +71,12 @@
         if (cv.width !== im.naturalWidth || cv.height !== im.naturalHeight) { cv.width = im.naturalWidth; cv.height = im.naturalHeight; }
         g.drawImage(im, 0, 0);
       }
-      host.classList.toggle('ue-old', !ready);
+      host.classList.toggle('ue-old', !ready); host.classList.toggle('ue-mid', !ready && (v.ctx.playing || !had)); had = had || ready;
       const name = camName(cam);
       tag.textContent = ready ? name : KEPT.has(v.opt) && !(im && !im._bad) && !(WEB && im) ? name + (taken(v) ? ' · not kept from here' : ' · kept as it was: try values on another version') : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · ' + ENGINE + ' is not answering'
         : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s ' + ENGINE : SCREEN && !REMOTE ? name + ' · being drawn' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s ' + ENGINE : ' · picture on its way from ' + HOST)
           : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
-            : !GAME ? name + ' · moving in the viewport' : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
+            : !GAME ? name + (v.ctx.playing ? ' plays in the viewport. Stop it to mark the picture' : ' · picture on its way') : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
     };
     raf = requestAnimationFrame(paint);
     views.add(v);
@@ -493,6 +493,8 @@
     let keepTimer = 0;
     window.ReviewKit.host = {
       name: ENGINE,
+      to: PAGE ? '' : 'your team', // a page or a text can be an agent's, and says so itself
+      hint: REVIEWING ? 'Send gives your answer to ' + (cfg.from || 'the author') + ': they find it under Reviews.' : PAGE ? '' : 'Send keeps your feedback with the project, in its ReviewKit folder. To ask a colleague, choose Share, then Hand it over.',
       store: U.store,
       live: { open() { invite(U.me); }, leave() { links.clear(); current.clear(); tell('leave'); } },
       save(name, data, type) { b64(data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }), (text) => tell('save', { name, data: text })); },

@@ -29,6 +29,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - **Your reviews** in Unreal has a search and a **Remove** with an undo, shows more than the newest forty, and a closed review no longer keeps hundreds of pictures on the disk.
 - An editor that is slow to open a project no longer leaves the review window with its slow way of talking to Unreal for the rest of the day, and on Mac and Linux a live review can start again at
   once after the last one ended.
+- In the review window the page speaks of your team and of who asked you, not of an agent, says what **Send** does there, and no longer adds the setup of Unreal's own browser to the feedback.
+  A program that shows a review page can say who it goes to: `ReviewKit.host.to` and `ReviewKit.host.hint`.
+- What waits for you comes first on the first page of the window. While an effect plays in the viewport, the page says so in the middle of its picture instead of staying black.
 - An answer to a review in Unreal has the account of the computer it came from, beside the name that was typed. An approval from the author's own account says so.
 - **Changed:** everything of BetterArtifacts in Unreal's menus is in one place now: **Review** in the toolbar, and **Review Window** and **Feedback and Pages** under Tools. There is no **Review**
   in the menu bar any more. The plugin's own page says which download to take and how to roll it out to a team.

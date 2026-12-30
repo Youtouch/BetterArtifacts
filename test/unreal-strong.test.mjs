@@ -172,7 +172,8 @@ test('the words are for colleagues: no agent where people review with people, an
   const e = new Editor('strong-words');
   await openEffect(e);
   const said = () => e.d.querySelector('.rk-panel, [role="tabpanel"]')?.textContent || e.d.body.textContent;
-  await e.until(() => /Tell your team whether this is done/.test(said()), 'who it goes to');
+  await e.until(() => /Send asks who it is for/.test(said()), 'who it goes to');
+  assert.doesNotMatch(said(), /Your decision/, 'nobody decides about their own work');
   assert.match(said(), /Send asks who it is for: a colleague, or nobody yet/);
   assert.doesNotMatch(said().replace(/See the text that is sent[^]*/, ''), /agent|Send my setup|paste in a chat/i);
   assert.equal(e.w.ReviewKit.feedback().setup, undefined);

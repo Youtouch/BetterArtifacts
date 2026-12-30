@@ -285,7 +285,8 @@
     sheet.querySelector('h2').textContent = title;
     sheet.querySelector('.ue-body').append(body);
     sheet.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); }); // the review's own keys stay out of the form
-    sheet.addEventListener('pointerdown', (e) => { if (e.target === sheet) close(); });
+    let typed = false; sheet.addEventListener('input', () => { typed = true; });
+    sheet.addEventListener('pointerdown', (e) => { if (e.target === sheet && !typed && e.offsetX < sheet.clientWidth) close(); }); // beside the form: only while there is nothing to lose
     document.body.append(sheet);
     const first = sheet.querySelector('input,button,select'); if (first) first.focus();
     return sheet.querySelector('form');
@@ -464,12 +465,11 @@
     const addCam = (c) => { const r = el('div', 'ue-item', '<input type="checkbox" aria-label="Use this camera"><input type="text" aria-label="Name" maxlength="24"><small></small>'); r._cam = c; r.children[0].checked = c.on !== false; r.children[1].value = c.name; r.children[2].textContent = c.from || ''; cams.append(r); };
     const addVal = (x) => { // the engine says what kind a value is and what it is today; a person only says how far it may go
       const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Its name in the project" placeholder="Width"><small></small>'
-        + '<input type="number" step="any" aria-label="Lowest"><span>to</span><input type="number" step="any" aria-label="Highest">');
+        + '<span class="ue-range"><input type="number" step="any" aria-label="Lowest"><span>to</span><input type="number" step="any" aria-label="Highest"></span>');
       const c = r.children, known = !!x.kind, range = !known || /^(float|int|vec3)$/.test(x.kind);
       c[0].checked = x.on !== false; c[1].value = DATA && known ? x.name.split('/').pop().replace(U.name + '.', '') : x.name || ''; c[1].title = x.help || x.name || ''; c[1].readOnly = known;
       c[2].textContent = known ? KINDS[x.kind] + ', now ' + x.shown : 'read from ' + ENGINE + ' when you save';
-      c[3].value = x.min == null ? '' : x.min; c[5].value = x.max == null ? '' : x.max;
-      if (!range) for (const i of [3, 4, 5]) c[i].hidden = true;
+      c[3].children[0].value = x.min == null ? '' : x.min; c[3].children[2].value = x.max == null ? '' : x.max; c[3].hidden = !range;
       r._val = x; vals.append(r); return r;
     };
     const looks = q('.ue-looks div'); q('.ue-looks').hidden = !(m.kept || []).length;
@@ -490,7 +490,7 @@
         frames: +named('frames').value, fps: +named('fps').value,
         path: named('flies').checked && m.source === 'effect' ? { speed: +named('speed').value, distance: +named('distance').value } : null,
         cameras: Array.from(cams.children).map((r) => Object.assign({}, r._cam, { on: r.children[0].checked, name: r.children[1].value.trim() || r._cam.name })).filter((c) => c.name),
-        values: Array.from(vals.children).map((r) => { const c = r.children; return Object.assign({}, r._val, { on: c[0].checked, name: r._val.kind ? r._val.name : c[1].value.trim(), min: num(c[3]), max: num(c[5]) }); }).filter((x) => x.name),
+        values: Array.from(vals.children).map((r) => { const c = r.children; return Object.assign({}, r._val, { on: c[0].checked, name: r._val.kind ? r._val.name : c[1].value.trim(), min: num(c[3].children[0]), max: num(c[3].children[2]) }); }).filter((x) => x.name),
         kept: Array.from(looks.children).filter((r) => r.children[0].checked).map((r) => ({ id: r._id, label: r.children[1].value.trim() })),
         doc: window.ReviewKit.feedback(),
       });
@@ -504,6 +504,7 @@
     let keepTimer = 0;
     window.ReviewKit.host = {
       name: ENGINE,
+      decides: !!(HOST || PAGE), // the author decides nothing about their own work, and a reviewer does when they answer
       to: PAGE ? '' : 'your team', // a page or a text can be an agent's, and says so itself
       hint: REVIEWING ? 'Send gives your answer to ' + (cfg.from || 'the author') + ', with your decision.' : PAGE ? '' : HOST ? 'Send gives your feedback to ' + HOST + '.' : 'Send asks who it is for: a colleague, or nobody yet.',
       store: U.store,

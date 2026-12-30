@@ -43,7 +43,7 @@ test('set up: a line to fly along, a value of another asset, and a name that is 
   const set = (el, v) => { el.value = v; el.dispatchEvent(new e.w.Event('input', { bubbles: true })); };
   form.elements.flies.checked = true; form.elements.flies.onchange(); set(form.elements.speed, 300); set(form.elements.distance, 30); set(form.elements.frames, 20);
   form.querySelector('.ue-addval').click();
-  const row = [...form.querySelectorAll('.ue-val')].at(-1).children;
+  const last = [...form.querySelectorAll('.ue-val')].at(-1), row = [...last.children].slice(0, 3).concat([...last.children[3].children]);
   set(row[1], '/Game/Weapons/DA_Trail.Brightness'); set(row[3], 0); set(row[5], 5);
   const loads = e.loads;
   form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));

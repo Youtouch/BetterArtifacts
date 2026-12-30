@@ -67,6 +67,7 @@ Reviews are kept in `Saved/ReviewKit`, and nothing is sent anywhere.
 | No Review button | Turn on **BetterArtifacts Review Bridge** under Edit > Plugins and restart |
 | "needs Unreal's Web Browser plugin" | Turn on **Web Browser** under Edit > Plugins and restart |
 | "Unreal took no picture" | Keep a level viewport open, and don't minimize the editor |
+| Only one player's screen in a caught shot | Turn on **Run Under One Process** in Unreal's Play settings: games in other processes can't be held |
 | The effect has no values | Give it User Parameters, or add a value of another asset under Set up |
 | Anything else | The Output Log has a line that starts with `Review` |
 

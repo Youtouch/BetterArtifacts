@@ -24,11 +24,11 @@ export function tryPage(python = findPython()) {
   // the kit is in both review pages: once in the file is enough
   const from = pages.effect.lastIndexOf('<script>', pages.effect.indexOf('(function reviewKit() {')), at = from + '<script>'.length, end = pages.effect.indexOf('</script>', at), kit = pages.effect.slice(at, end);
   if (from < 0 || !kit.includes('ReviewKit') || !pages.game.includes(kit)) throw new Error('the kit is not where it was in the review page');
-  for (const k of ['effect', 'game']) pages[k] = pages[k].replace(kit, () => '/*RK-KIT*/');
+  for (const k of Object.keys(pages.setups)) pages[k] = pages[k].replace(kit, () => '/*RK-KIT*/');
   const example = read(root, 'examples/bullet-trail/index.html'), config = /<script type="application\/json" id="rk-config">[\s\S]*?<\/script>/.exec(example)[0];
   const inert = (id, text) => `<script type="text/plain" id="${id}">${text}</script>\n`;
   const data = inert('kit', kit) + `<script type="application/json" id="pages">${JSON.stringify(pages).replace(/</g, '\\u003c')}</script>\n` + config
-    + `\n<script>const MOUNTS={};window.ReviewKit={mount:(n,f)=>{MOUNTS[n]=f}};</script>\n<script>\n${read(root, 'examples/bullet-trail/shots.js')}\n</script>\n<script>\n${read(root, 'examples/bullet-trail/trail.js')}\n</script>\n<script>\n${read(root, 'engines/unreal/review_window/join.js')}\n</script>\n<script>\n${read(here, 'editor.js')}\n</script>`;
+    + `\n<script>const MOUNTS={};window.ReviewKit={mount:(n,f)=>{MOUNTS[n]=f}};</script>\n<script>\n${read(root, 'examples/bullet-trail/shots.js')}\n</script>\n<script>\n${read(root, 'examples/bullet-trail/trail.js')}\n</script>\n<script>\n${read(root, 'engines/unreal/review_window/join.js')}\n</script>\n<script>\n${read(here, 'things.js')}\n</script>\n<script>\n${read(here, 'editor.js')}\n</script>`;
   return read(here, 'page.html').replace('<!--DATA-->', () => data);
 }
 

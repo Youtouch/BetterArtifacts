@@ -167,7 +167,7 @@ test('Check this Unreal: a line for each thing the window needs, with no name fr
   await e.py(GAME(['server', 'client', 'client']));
   const report = await e.until(() => e.files().includes('unreal-check.txt') && readFileSync(join(e.project, 'ReviewKit/unreal-check.txt'), 'utf8'), 'the report', 20000);
   assert.doesNotMatch(report, /^NO/m, report);
-  for (const line of [/^ok +Unreal: 5\.8\.1/m, /^ok +values read: 4 of 4/m, /^ok +the same frame looks the same twice/m, /^ok +every game moves on by one frame: 0\.0167, 0\.0167, 0\.0167 s/m, /^ok +a picture from a player's screen/m, /^ok +two editors can connect/m, /^ok +an animation stands in the level: 33 frames/m, /^ok +an animation steps to a frame/m, /^ok +and back to the same pose/m, /^ok +a model turns/m, /^ok +a material's values read: 1/m, /^ok +a material's value changes the picture/m]) assert.match(report, line);
+  for (const line of [/^ok +Unreal: 5\.8\.1/m, /^ok +values read: 4 of 4/m, /^ok +the same frame looks the same twice/m, /^ok +every game moves on by one frame: 0\.0167, 0\.0167, 0\.0167 s/m, /^ok +a picture from a player's screen/m, /^ok +two editors can connect/m, /^ok +an animation stands in the level: 33 frames/m, /^ok +an animation steps to a frame/m, /^ok +and back to the same pose/m, /^ok +a model turns/m, /^ok +and can be out of sight/m, /^ok +a material's values read: 1/m, /^ok +a material's value changes the picture/m]) assert.match(report, line);
   assert.doesNotMatch(report, /Trail|\/Game|Weapons/);
   assert.equal(await e.py('out = len(unreal.WORLDS)'), 0, 'the game it started is stopped again');
   assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors]'), []);

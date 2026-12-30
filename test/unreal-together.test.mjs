@@ -95,6 +95,27 @@ test('an animation together: the same pose on a character in both levels', { ski
   await a.end(); await b.end();
 });
 
+test('two materials compared together: a colleague without them gets pictures of the version that is on screen', { skip, timeout: 60000 }, async () => {
+  const a = new Editor('pair-a'), b = new Editor('pair-b');
+  await a.py(`BASE = unreal.Material("/Game/M/M_Master", {"Roughness": 0.4})
+S["selected_assets"] = [unreal.MaterialInstanceConstant("/Game/M/MI_New", BASE, {"Roughness": 0.8}), unreal.MaterialInstanceConstant("/Game/M/MI_Old", BASE, {"Roughness": 0.2})]
+review_window.open_window()`);
+  await b.py('review_window.open_window()');
+  await a.until(() => /MI_New and MI_Old/.test(a.d.getElementById('sel-name')?.textContent), 'both on the first page');
+  a.click('#sel');
+  await a.until(() => /Live in the viewport/.test(a.bar), 'the review');
+  await join_(b, await invite(a, 'Alex'), 'Kim');
+  await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
+  assert.match(b.bar, /Pictures from Alex's Unreal/);
+  await stopAt(a, 5);
+  const ball = (e) => e.shows('ball')?.things.find((t) => !t.hidden)?.wears.Roughness;
+  await both(a, b, () => ball(a) === 0.8 && ball(b) === 0.8, 'the first one on both');
+  a.w.ReviewKit.show('mi-old');
+  await both(a, b, () => ball(a) === 0.2 && ball(b) === 0.2, 'the second one on both');
+  assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  await a.end(); await b.end();
+});
+
 test('a colleague with another version of the effect gets pictures from the first Unreal, until both are the same', { skip, timeout: 60000 }, async () => {
   const [a, b] = await together('other', 'unreal.TRAIL.users["User.Width"] = 5.0');
   assert.match(b.bar, /Pictures from Alex's Unreal/);

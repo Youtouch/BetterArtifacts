@@ -265,6 +265,12 @@ class Check:
                 yield
             prints.append((yield from self.shot("front", "model-%d.png" % frame)))
         self.add(None not in prints and prints[0] != prints[1], "a model turns", thing.about()[0])
+        thing.show(False)  # how one of several takes the place of another
+        for _ in range(3):
+            yield
+        gone = yield from self.shot("front", "model-gone.png")
+        thing.show(True)
+        self.add(gone is not None and gone != prints[1], "and can be out of sight")
 
     def material(self, thing):
         names = [n for n in thing.names(self.folder) if thing.read(n)]

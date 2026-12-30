@@ -12,8 +12,8 @@ Moves values between an Unreal project and a review page:
   run_command(cmd)                    -> the same commands, called directly
   apply_from_menu(text)               -> apply_feedback with the editor's yes/no dialog and a result dialog
 
-The BetterArtifacts plugin (engines/unreal/BetterArtifacts) ships this file in Content/Python, adds a Tools > Review Kit
-menu and starts the inbox when the editor opens. Without the plugin, copy this file into Content/Python yourself.
+The BetterArtifacts plugin (engines/unreal/BetterArtifacts) ships this file in Content/Python, adds entries to the
+Tools menu and starts the inbox when the editor opens. Without the plugin, copy this file into Content/Python yourself.
 
 From the editor's Python console:  import review_kit_bridge as rk; rk.start_inbox()
 Editor closed (no inbox, no captures):
@@ -552,7 +552,7 @@ def allow(yes=True):
 def _from_inbox(cmd):
     """A command as the inbox may run it: it always asks before it writes, and its pictures stay in the project."""
     if not _allowed(ask=True):
-        return None, "the developer hasn't allowed programs to use this editor. They can, with Tools > Review Kit > Start Review Inbox"
+        return None, "the developer hasn't allowed programs to use this editor. They can, with Tools > Feedback and Pages > Let programs use this editor"
     root, out = (os.path.normcase(os.path.realpath(p)) for p in (_root(), _abs(str(cmd.get("out") or "ReviewKit/captures"))))
     if not out.startswith(os.path.join(root, "")):
         return None, "captures can only go into the project's folder"
@@ -622,7 +622,7 @@ def start_inbox(root=None, create=True):
 
 
 def apply_from_menu(feedback):
-    """The plugin's Tools > Review Kit menu: apply pasted or loaded feedback after the developer's yes, and say how it went."""
+    """The plugin's Tools menu: apply pasted or loaded feedback after the developer's yes, and say how it went."""
     result = _cmd_apply({"feedback": feedback, "confirm": True})
     text = result.get("summary") or result.get("error")
     for item in result.get("skipped", []):

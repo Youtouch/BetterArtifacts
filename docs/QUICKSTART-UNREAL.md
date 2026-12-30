@@ -31,7 +31,7 @@ To have it start by itself, add that line to `Content/Python/init_unreal.py` (Un
 
 **Or the plugin**, if the project builds C++: copy `../BetterArtifacts/engines/unreal/BetterArtifacts` to
 `Plugins/BetterArtifacts` (and leave out `Content/Python/review_kit_bridge.py`). It carries the same bridge, starts
-the inbox when the editor opens, and gives the developer **Tools > Review Kit > Apply Feedback From Clipboard**.
+the inbox when the editor opens, and gives the developer **Tools > Apply Feedback From Clipboard**.
 
 Then run `node ../BetterArtifacts/tools/review.mjs doctor` again: one line per check, ending with "ready" or the
 things to fix.
@@ -149,7 +149,7 @@ edit `review.json` by hand: `"round": 2`, `changes`, and per option `was` or `"n
 
 ## Without an agent
 
-A **Review** menu in Unreal's menu bar is for the developer: open feedback files, show what a note is about, answer it,
+**Tools > Feedback and Pages** in Unreal is for the developer: open feedback files, show what a note is about, answer it,
 apply the pick, and make a page from pictures of the viewport. The plugin has it; with the single Python file,
 `doctor --fix` installs it, and `import review_kit_panel; review_kit_panel.start()` in `init_unreal.py` starts it.
 Guide to send them: [connect/engines.md](connect/engines.md).
@@ -160,8 +160,8 @@ Run `node ../BetterArtifacts/tools/review.mjs doctor` first: it names most of th
 
 | You see | Do |
 |---|---|
-| `ask` says the developer hasn't allowed programs | They said no to the question that the first command asks. **Tools > Review Kit > Start Review Inbox** (or `rk.start_inbox()`) allows it, unless `ReviewKit/settings.json` has `"off": ["agents"]` |
-| `ask` says Unreal did not read the command | The inbox isn't started: run `rk.start_inbox()` in the Output Log (Python), or Tools > Review Kit > Start Review Inbox with the plugin, or turn on the Python Editor Script Plugin. |
+| `ask` says the developer hasn't allowed programs | They said no to the question that the first command asks. **Tools > Feedback and Pages > Let programs use this editor** (or `rk.start_inbox()`) allows it, unless `ReviewKit/settings.json` has `"off": ["agents"]` |
+| `ask` says Unreal did not read the command | The inbox isn't started: run `rk.start_inbox()` in the Output Log (Python), or Tools > Feedback and Pages > Let programs use this editor with the plugin, or turn on the Python Editor Script Plugin. |
 | Output Log shows a Python error | Send it to the developer word for word and stop. |
 | `no asset at …` | Use the exact path export gave back (`/Game/…`, no extension). |
 | export fails on a field | Use the C++ property name (hover it in the Details panel), with `.` into structs. |

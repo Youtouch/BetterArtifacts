@@ -172,7 +172,7 @@ test('doctor: a Godot project with the add-on, and an Unreal project with the pl
   writeFileSync(join(u, 'Plugins/BetterArtifacts/Content/Python/review_kit_bridge.py'), '# old');
   assert.match(formatDoctor(await doctor({ root: u, ping: 0 })), /is an older version: run doctor --fix/);
   assert.match(formatDoctor(await doctor({ root: u, ping: 0, fixIt: true })), /updated the BetterArtifacts plugin at Plugins\/BetterArtifacts/);
-  assert.match(noAnswer('unreal', true), /Tools > Review Kit > Start Review Inbox/);
+  assert.match(noAnswer('unreal', true), /Tools > Feedback and Pages > Let programs use this editor/);
 });
 
 test('engines: the release builds an Unreal zip for each engine version the docs list', () => {

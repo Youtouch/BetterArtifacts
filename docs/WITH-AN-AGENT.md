@@ -19,7 +19,7 @@ To start, tell your agent:
 | Your project | Read this | How values go in and out |
 |---|---|---|
 | Unity | [Quickstart for Unity](QUICKSTART-UNITY.md) | One editor file reads them from your assets and writes your pick back, in one undo step |
-| Unreal | [Quickstart for Unreal](QUICKSTART-UNREAL.md) | Editor Python, or the [plugin](../engines/unreal/BetterArtifacts/README.md) with a Tools > Review Kit menu |
+| Unreal | [Quickstart for Unreal](QUICKSTART-UNREAL.md) | Editor Python, or the [plugin](../engines/unreal/BetterArtifacts/README.md) with entries in the Tools menu |
 | Godot | [Quickstart for Godot](QUICKSTART-GODOT.md) | Straight from `.tscn` and `.tres` files. The [add-on](../engines/godot/README.md) is optional |
 | A website, an app, or anything with values in JSON files | [Quickstart for the web](QUICKSTART-WEB.md) | Straight from the config files |
 

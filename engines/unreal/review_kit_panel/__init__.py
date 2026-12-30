@@ -1,5 +1,5 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""BetterArtifacts review kit: a Review menu in Unreal's menu bar, for people without an agent.
+"""BetterArtifacts review kit: Tools > Feedback and Pages in Unreal, for people without an agent.
 
   Feedback        open the .feedback.json files reviewers sent, from ReviewKit/ or your Downloads folder
   Notes           every note under the version it's on: show what it's about, mark it done, answer it, write the reply files
@@ -26,7 +26,7 @@ from .review_page import image_review, option_ids, slug, write_page
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUIDE = "https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/engines.md"
-BAR, MENU = "LevelEditor.MainMenu", "BetterArtifactsReview"
+BAR, MENU, GROUP = "LevelEditor.MainMenu.Tools", "BetterArtifactsFeedback", "BetterArtifacts"
 SECTIONS = ("Feedback", "Notes", "Send", "Help")
 FEEDBACK_END = ".feedback.json"
 LOOK_EVERY = 3.0
@@ -202,7 +202,9 @@ class Panel:
         menus = unreal.ToolMenus.get()
         name = "%s.%s" % (BAR, MENU)
         if not self.added:
-            menus.extend_menu(BAR).add_sub_menu(MENU, "", MENU, "Review", "Notes that came back from a review page, and pages to send")
+            bar = menus.extend_menu(BAR)
+            bar.add_section(GROUP, "Review")  # beside the review window's own entry
+            bar.add_sub_menu(MENU, GROUP, MENU, "Feedback and Pages", "Notes that came back from a review page, and pages to send")
             self.added = True
         menu = menus.extend_menu(name)
         for s in SECTIONS:
@@ -213,8 +215,16 @@ class Panel:
             self.fill_notes(menu)
         self.fill_send(menu)
         menu.add_section("Help", "")
+        if rk._allowed():
+            self.entry(menu, "Help", "Stop programs from using this editor", "An AI agent can ask this editor for values and pictures now. This ends it, for this project on this computer", lambda: self.programs(False))
+        else:
+            self.entry(menu, "Help", "Let programs use this editor", "So that an AI agent can ask it for values and pictures, for this project on this computer. It still asks you before anything is written", lambda: self.programs(True))
         self.entry(menu, "Help", "Open the guide", "Opens the guide in your web browser", lambda: unreal.SystemLibrary.launch_url(GUIDE))
         menus.refresh_all_widgets()
+
+    def programs(self, yes):
+        rk.start_inbox() if yes else rk.allow(False)
+        self.fill()
 
     def fill_feedback(self, menu):
         menu.add_section("Feedback", "Feedback")
@@ -516,7 +526,7 @@ panel = Panel()
 
 
 def start():
-    """Adds the Review menu. Safe to call twice."""
+    """Adds the menu. Safe to call twice."""
     stop()
     panel.read()
     panel.fill()

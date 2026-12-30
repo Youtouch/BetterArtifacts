@@ -71,7 +71,7 @@ const NO_ANSWER = {
     ? 'Unity did not read the command: is the editor open on this project? Ask the developer to click into the Unity window once (it compiles new scripts only with focus), then read the Console for a red compile error naming ReviewKitBridge.cs. In Play mode it waits for Edit mode. Answers only while Unity is in front: Preferences > General > Interaction Mode: No Throttling. Editor closed: use batch mode (quickstart step 6).'
     : 'Unity took the command but wrote no answer yet: read the Unity Console for an error, or wait longer (--timeout)',
   unreal: (unread) => unread
-    ? 'Unreal did not read the command: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  (Python Editor Script Plugin must be on), or with the BetterArtifacts plugin pick Tools > Review Kit > Start Review Inbox. Editor closed: use the command line (quickstart step 6).'
+    ? 'Unreal did not read the command: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  (Python Editor Script Plugin must be on), or with the BetterArtifacts plugin pick Tools > Feedback and Pages > Let programs use this editor. Editor closed: use the command line (quickstart step 6).'
     : 'Unreal took the command but wrote no answer yet: read the Output Log for a Python error, or wait longer (--timeout)',
   godot: (unread) => unread
     ? 'Godot did not read the command: is the editor open on this project, with BetterArtifacts Review Bridge on in Project > Project Settings > Plugins? Read the Output panel for an error. Editor closed: review.mjs new --from and apply work on the files without it.'
@@ -122,7 +122,7 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
     const repo = join(KIT, 'engines/unreal/review_kit_bridge.py'), have = join(root, 'Content/Python/review_kit_bridge.py');
     const plugins = findAll(join(root, 'Plugins'), 'BetterArtifacts.uplugin');
     if (plugins.length) {
-      // The plugin ships the bridge in its own Content/Python, adds Tools > Review Kit and starts the inbox itself.
+      // The plugin ships the bridge in its own Content/Python, adds entries to the Tools menu and starts the inbox itself.
       const dir = dirname(plugins[0]), theirs = join(dir, 'Content/Python/review_kit_bridge.py');
       bridge = true;
       if (fixIt && !same(theirs, repo)) { cpSync(UNREAL_PLUGIN, dir, { recursive: true }); ok(`updated the BetterArtifacts plugin at ${at(dir)} (the editor rebuilds it when it opens)`); }
@@ -137,7 +137,7 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
       const init = join(root, 'Content/Python/init_unreal.py');
       existsSync(init) && /start_inbox/.test(readFileSync(init, 'utf8')) ? ok('init_unreal.py starts the inbox')
         : note('the inbox starts only by hand: in the Output Log (Python) run  import review_kit_bridge as rk; rk.start_inbox()  or add that line to Content/Python/init_unreal.py');
-      note(`for a Tools > Review Kit menu, copy ${kit}/engines/unreal/BetterArtifacts into Plugins/ instead (it is C++: the project needs a compiler) and remove Content/Python/review_kit_bridge.py`);
+      note(`for entries in the Tools menu that apply from the clipboard, copy ${kit}/engines/unreal/BetterArtifacts into Plugins/ instead (it is C++: the project needs a compiler) and remove Content/Python/review_kit_bridge.py`);
     }
     // the Review menu for people: a folder of Python beside the bridge
     const python = plugins.length ? join(dirname(plugins[0]), 'Content/Python') : join(root, 'Content/Python'), menu = join(python, 'review_kit_panel');
@@ -147,10 +147,10 @@ export async function doctor({ root = process.cwd(), ping = 6000, now = Date.now
       const { addUnrealPanel, addUnrealWindow, UNREAL_WINDOW } = await import('./engines.mjs');
       const windowAt = join(python, 'review_window'), files = Object.entries(UNREAL_WINDOW).flatMap(([name, from]) => readdirSync(join(KIT, from)).filter((f) => /\.(py|js|css|html)$/.test(f)).map((f) => [join(python, name, f), join(KIT, from, f)]));
       if (files.some(([have, ours]) => !same(have, ours))) { addUnrealWindow(python); ok(`installed the review window for effects (${at(windowAt)})${plugins.length ? '' : '; add  import review_window; review_window.start()  to Content/Python/init_unreal.py'}`); }
-      if (stale) { addUnrealPanel(python); ok(`installed the Review menu (${at(menu)})${plugins.length ? '' : '; add  import review_kit_panel; review_kit_panel.start()  to Content/Python/init_unreal.py'}`); }
+      if (stale) { addUnrealPanel(python); ok(`installed Tools > Feedback and Pages (${at(menu)})${plugins.length ? '' : '; add  import review_kit_panel; review_kit_panel.start()  to Content/Python/init_unreal.py'}`); }
       else if (await putTemplate(join(menu, 'template.html'))) ok(`updated ${at(menu)}/template.html`);
-    } else if (existsSync(menu) && stale) fix(`the Review menu at ${at(menu)} is an older copy: run doctor --fix`);
-    else if (stale) note('for a Review menu with the notes and a page maker, run doctor --fix');
+    } else if (existsSync(menu) && stale) fix(`the Feedback and Pages menu at ${at(menu)} is an older copy: run doctor --fix`);
+    else if (stale) note('for a menu with the notes and a page maker, run doctor --fix');
   } else if (engine === 'godot') {
     // Optional: review.mjs reads and writes .tscn/.tres on its own. The add-on adds captures, the inbox and a menu.
     const cfg = join(root, 'addons/betterartifacts/plugin.cfg'), want = cfgVersion(join(GODOT_ADDON, 'plugin.cfg'));

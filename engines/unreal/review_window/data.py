@@ -8,6 +8,9 @@ which stays as it is while a game runs, because the game may hold on to one of i
 
 Written from Epic's Python API reference (5.8) and tested against a stand-in for the unreal module, not inside Unreal.
 """
+import glob
+import json
+import os
 import re
 
 import unreal
@@ -23,11 +26,16 @@ from .editor import data_kind, kind_of, load, playing, viewport_view
 READY = 12     # how many values are on from the start, when there are more than ALL
 ALL = 24
 MOST = 400
-DEEP = 3       # structs in structs
+DEEP = 3       # structs and lists in one another
+LONGEST = 32   # items of a list
 SEEN = ("what this player sees", "the game, or the viewport")  # where our own cameras are from: they are wherever the person looks
 LINE = re.compile(r"^\s*- ``(\w+)`` \(([^)\n]*)\):\s+\[Read-Write\] ?(.*)$", re.M)
 MOVES = ("max_walk_speed", "jump_z_velocity", "gravity_scale", "air_control", "max_acceleration", "braking_deceleration_walking", "ground_friction", "max_walk_speed_crouched")  # what is tuned of a character
 
+PLACE = ("relative_location", "relative_rotation", "relative_scale3d")
+TUNED = ("initial_speed", "max_speed", "projectile_gravity_scale", "bounciness", "friction", "homing_acceleration_magnitude",
+         "target_arm_length", "camera_lag_speed", "camera_rotation_lag_speed", "field_of_view", "intensity", "light_color",
+         "attenuation_radius", "sphere_radius", "capsule_radius", "capsule_half_height", "volume_multiplier", "pitch_multiplier")  # what is tuned of Unreal's own components
 
 KINDS = (unreal.DataAsset, unreal.DataTable)
 
@@ -44,7 +52,7 @@ def listed(obj):
 def of_engine(obj):
     """The names that every asset or actor has, whatever the project adds."""
     out = set()
-    for name in ("Character", "Pawn", "Actor", "PrimaryDataAsset", "DataAsset", "ActorComponent", "Object"):
+    for name in ("Character", "Pawn", "Actor", "PrimaryDataAsset", "DataAsset", "MeshComponent", "PrimitiveComponent", "SceneComponent", "ActorComponent", "Object"):
         kind = getattr(unreal, name, None)
         if kind and isinstance(obj, kind):
             out.update(m.group(1) for m in LINE.finditer(kind.__doc__ or ""))
@@ -66,14 +74,47 @@ def camel(name):
 def walk(obj, names, at, deep=0):
     """[(address, value, tooltip)] of the plain values among these, and of the ones in structs."""
     out = []
-    for name, says in names.items():
-        value = quiet(obj.get_editor_property, rk._own_name(obj, name))
-        address = "%s.%s" % (at, camel(re.sub(r"\s", "_", name)))
+
+    def one(value, address, says, deep):
         if kind_of(value):
             out.append((address, value, says))
         elif deep < DEEP and isinstance(value, unreal.StructBase):
-            out += walk(value, listed(value), address, deep + 1)
+            out.extend(walk(value, listed(value), address, deep + 1))
+        elif deep < DEEP and rk._is_list(value):  # its items by their number, as the Details panel counts them
+            for i, item in enumerate(list(value)[:LONGEST]):
+                one(item, "%s.%d" % (address, i), says, deep + 1)
+    for name, says in names.items():
+        one(quiet(obj.get_editor_property, rk._own_name(obj, name)), "%s.%s" % (at, camel(re.sub(r"\s", "_", name))), says, deep)
     return out
+
+
+def own_modules():
+    """The names of the project's own C++ modules, from its .uproject and its plugins."""
+    out, project = set(), unreal.Paths.get_project_file_path()
+    for path in [project] + glob.glob(os.path.join(os.path.dirname(project), "Plugins", "**", "*.uplugin"), recursive=True):
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                out.update(m.get("Name") for m in json.load(f).get("Modules") or [])
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def of_part(part, at):
+    """What there is to tune in a component that a Blueprint added: all of the project's own, and of Unreal's the usual ones and
+    whatever was set to something else than Unreal starts with."""
+    kind = part.get_class()
+    if isinstance(part, unreal.CharacterMovementComponent):
+        return []  # it has its own list
+    says, usual = listed(part), of_engine(part) - set(PLACE)
+    got = walk(part, {n: t for n, t in says.items() if n not in usual}, at)
+    where = kind.get_path_name()
+    if not where.startswith("/Script/") or where.split("/")[2].split(".")[0] in own_modules():
+        return [x for x in got if x[0][len(at) + 1:].split(".")[0].lower() not in {camel(n).lower() for n in PLACE}]
+    first = quiet(unreal.get_default_object, kind)
+    begins = {a: kind_of(v) for a, v, _ in walk(first, says, at)} if first else {}
+    wanted = {camel(n).lower() for n in TUNED}
+    return [x for x in got if x[0][len(at) + 1:].split(".")[0].lower() in wanted or first and begins.get(x[0]) != kind_of(x[1])]
 
 
 def values_of(path, folder):
@@ -81,7 +122,7 @@ def values_of(path, folder):
     asset = load(path)
     if isinstance(asset, unreal.DataTable):
         name = lambda x: re.sub(r"[^\w\-]+", "_", x)
-        return [("%s.%s.%s" % (path, name(row), name(column)), value, "") for row, column, text in rk.table_cells(asset) for value in [rk._cell_value(text)] if data_kind(value)]
+        return [("%s.%s.%s" % (path, name(row), name(column)), value, "") for row, column, value in rk.table_values(asset) if data_kind(value)]
     if not asset:
         return []
     holder = rk._holder(asset)
@@ -94,6 +135,8 @@ def values_of(path, folder):
     if feet:
         says = listed(feet)
         out += walk(feet, {n: says.get(n, "") for n in MOVES}, path + ".CharacterMovement")
+    for name, part in (quiet(rk.added_parts, asset) or {}).items() if holder is not asset else ():
+        out += of_part(part, "%s.%s" % (path, re.sub(r"[^\w\-]+", "_", name)))
     seen = set()
     return [x for x in out if x[0].lower() not in seen and not seen.add(x[0].lower())]
 
@@ -189,23 +232,50 @@ def reach_all(old):
         path, names = editor.parts_of(address)
         asset, now = load(path), editor.property_value(address)
         if isinstance(asset, unreal.Blueprint) and now:
-            native = quiet(value_at, rk._holder(asset), names)
+            native = quiet(value_at, *rk._starts(asset, names))
             quiet(reach, asset, names, rk._convert(was, native), native)
 
 
 def value_at(obj, names):
     for n in names:
-        obj = obj.get_editor_property(rk._own_name(obj, n))
+        obj = rk._get(obj, n)
     return obj
 
 
+def part_of(actor, name):
+    """A property of an actor in the game, or its component with this name."""
+    try:
+        got = rk._get(actor, name)
+    except Exception:
+        got = None
+    if got is not None:
+        return got
+    return next((c for c in actor.get_components_by_class(unreal.ActorComponent) if rk._bare(c.get_name()) == rk._bare(name)), None)
+
+
+def give(obj, name, value):
+    """Sets it in the game. A component may have to do something with it, like a light: its own function does that, or the word that it changed."""
+    never = (unreal.PropertyAccessChangeNotifyMode.NEVER,)
+    if isinstance(obj, unreal.ActorComponent):
+        own = rk._own_name(obj, name)
+        tell = getattr(obj, "set_" + own, None)
+        try:
+            tell(value)
+            if kind_of(obj.get_editor_property(own)) == kind_of(value) is not None:
+                return
+        except Exception:  # it has none, or one that wants more
+            pass
+        if isinstance(obj, unreal.SceneComponent):
+            never = ()
+    rk._put(obj, name, value, *never)
+
+
 def put(obj, path, was, new):
-    never = unreal.PropertyAccessChangeNotifyMode.NEVER
-    name = rk._own_name(obj, path[0])
-    now = obj.get_editor_property(name)
+    name = path[0]
+    now = part_of(obj, name) if isinstance(obj, unreal.Actor) else rk._get(obj, name)
     if len(path) > 1:
         put(now, path[1:], was, new)
         if not isinstance(now, unreal.Object):
-            obj.set_editor_property(name, now, never)
+            give(obj, name, now)
     elif kind_of(now) == kind_of(was):  # one that was given another value by hand or by the game keeps it
-        obj.set_editor_property(name, new, never)
+        give(obj, name, new)

@@ -1,8 +1,8 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """Every name of Unreal's Python that the window uses. Made by tools/unreal-names.py: "Check this Unreal" looks for each of them."""
 
-TOP = "Actor AddNewSubobjectParams AnimSequenceBase AnimationLibrary AppMsgType AppReturnType AssetExportTask AssetRegistryDependencyOptions AssetRegistryHelpers AssetToolsHelpers AudioMixerLibrary AudioRecordingExportType AutomationLibrary Blueprint BlueprintEditorLibrary CameraActor CameraComponent Color DataAsset DataTable DataTableFunctionLibrary DataValidationResult DataValidationUsecase DesiredImageFormat EditorActorSubsystem EditorAssetLibrary EditorDialog EditorLevelLibrary EditorLoadingAndSavingUtils EditorUtilityLibrary EditorUtilitySubsystem EditorUtilityWidgetBlueprint EditorUtilityWidgetBlueprintFactory EditorValidatorSubsystem EnumBase Exporter FirstPersonPrimitiveType FrameNumber FrameTime GameplayStatics Image ImageWriteBlueprintLibrary ImageWriteOptions LevelEditorSubsystem LevelSequence LevelSequenceEditorBlueprintLibrary LinearColor MaterialDomain MaterialEditingLibrary MaterialInstanceConstant MaterialInterface MeshComponent MetaSoundEditorSubsystem MetaSoundSource MetasoundFrontendLiteralBlueprintAccess MovieScenePositionType MovieSceneSequenceExtensions MovieSceneSequencePlaybackParams MultiBlockType Name NiagaraActor NiagaraComponent NiagaraSystem Object ObjectExporterT3D ObjectIterator Paths PrimitiveComponent PropertyAccessChangeNotifyMode RenderingLibrary Rotator SceneCaptureComponent2D SceneCaptureSource ScopedEditorTransaction SkeletalMesh SkeletalMeshActor SkeletalMeshComponent SlateColor SoundBase SoundCue SoundExporterWAV SoundWave SourceControl StaticMesh StaticMeshActor StaticMeshComponent StaticMeshEditorSubsystem StructBase SubobjectDataSubsystem SystemLibrary Text TextLibrary Texture2D TextureExporterPNG TextureRenderTargetFormat ToolMenuEntry ToolMenuStringCommandType ToolMenus Transform UnrealEditorSubsystem UpdatePositionMethod Vector Vector2D VisibilityBasedAnimTickOption WebBrowser Widget WidgetAnimation WidgetBlueprint WidgetBlueprintFactory WidgetComponent find_asset find_object get_default_object get_editor_subsystem get_engine_subsystem load_asset load_class log log_error log_warning new_object register_slate_post_tick_callback unregister_slate_post_tick_callback".split()
-EXACT = "AppMsgType.OK AppMsgType.YES_NO AppReturnType.YES AssetRegistryHelpers.get_asset_registry AssetToolsHelpers.get_asset_tools AudioMixerLibrary.start_recording_output AudioMixerLibrary.stop_recording_output AudioRecordingExportType.WAV_FILE AutomationLibrary.take_high_res_screenshot BlueprintEditorLibrary.compile_blueprint BlueprintEditorLibrary.generated_class DataValidationResult.INVALID DataValidationResult.NOT_VALIDATED DataValidationUsecase.MANUAL DesiredImageFormat.JPG DesiredImageFormat.PNG EditorAssetLibrary.save_asset EditorDialog.show_message EditorLevelLibrary.get_pie_worlds EditorLoadingAndSavingUtils.get_dirty_content_packages EditorUtilityLibrary.add_source_widget EditorUtilityLibrary.find_source_widget_by_name EditorUtilityLibrary.get_selected_asset_data Exporter.run_asset_export_task GameplayStatics.create_sound2d GameplayStatics.get_all_actors_of_class GameplayStatics.get_player_camera_manager GameplayStatics.get_player_controller GameplayStatics.get_time_seconds ImageWriteBlueprintLibrary.export_to_disk MaterialDomain.MD_SURFACE MovieScenePositionType.FRAME MovieSceneSequenceExtensions.get_playback_start MultiBlockType.MENU_ENTRY MultiBlockType.TOOL_BAR_BUTTON Paths.convert_relative_path_to_full Paths.get_project_file_path Paths.project_content_dir Paths.project_dir Paths.project_saved_dir PropertyAccessChangeNotifyMode.NEVER RenderingLibrary.import_file_as_texture2d RenderingLibrary.release_render_target2d SceneCaptureSource.SCS_FINAL_COLOR_LDR SystemLibrary.get_engine_version SystemLibrary.get_platform_user_name SystemLibrary.get_system_path SystemLibrary.is_unattended SystemLibrary.is_valid SystemLibrary.launch_url TextLibrary.text_is_culture_invariant TextureRenderTargetFormat.RTF_RGBA8 ToolMenuStringCommandType.PYTHON ToolMenus.get UpdatePositionMethod.SCRUB".split()
+TOP = "Actor ActorComponent AddNewSubobjectParams AnimSequenceBase AnimationLibrary AppMsgType AppReturnType Array AssetExportTask AssetRegistryDependencyOptions AssetRegistryHelpers AssetToolsHelpers AudioMixerLibrary AudioRecordingExportType AutomationLibrary Blueprint BlueprintEditorLibrary CameraActor CameraComponent CharacterMovementComponent Color DataAsset DataTable DataTableFunctionLibrary DataValidationResult DataValidationUsecase DesiredImageFormat EditorActorSubsystem EditorAssetLibrary EditorDialog EditorLevelLibrary EditorLoadingAndSavingUtils EditorUtilityLibrary EditorUtilitySubsystem EditorUtilityWidgetBlueprint EditorUtilityWidgetBlueprintFactory EditorValidatorSubsystem EnumBase Exporter FirstPersonPrimitiveType FrameNumber FrameTime GameplayStatics Image ImageWriteBlueprintLibrary ImageWriteOptions LevelEditorSubsystem LevelSequence LevelSequenceEditorBlueprintLibrary LinearColor MaterialDomain MaterialEditingLibrary MaterialInstanceConstant MaterialInterface MeshComponent MetaSoundEditorSubsystem MetaSoundSource MetasoundFrontendLiteralBlueprintAccess MovieScenePositionType MovieSceneSequenceExtensions MovieSceneSequencePlaybackParams MultiBlockType Name NiagaraActor NiagaraComponent NiagaraSystem Object ObjectExporterT3D ObjectIterator Paths PrimitiveComponent PropertyAccessChangeNotifyMode RenderingLibrary Rotator SceneCaptureComponent2D SceneCaptureSource SceneComponent ScopedEditorTransaction SkeletalMesh SkeletalMeshActor SkeletalMeshComponent SlateColor SoundBase SoundCue SoundExporterWAV SoundWave SourceControl StaticMesh StaticMeshActor StaticMeshComponent StaticMeshEditorSubsystem StructBase SubobjectDataBlueprintFunctionLibrary SubobjectDataSubsystem SystemLibrary Text TextLibrary Texture2D TextureExporterPNG TextureRenderTargetFormat ToolMenuEntry ToolMenuStringCommandType ToolMenus Transform UnrealEditorSubsystem UpdatePositionMethod Vector Vector2D VisibilityBasedAnimTickOption WebBrowser Widget WidgetAnimation WidgetBlueprint WidgetBlueprintFactory WidgetComponent find_asset find_object get_default_object get_editor_subsystem get_engine_subsystem load_asset load_class log log_error log_warning new_object register_slate_post_tick_callback unregister_slate_post_tick_callback".split()
+EXACT = "AppMsgType.OK AppMsgType.YES_NO AppReturnType.YES AssetRegistryHelpers.get_asset_registry AssetToolsHelpers.get_asset_tools AudioMixerLibrary.start_recording_output AudioMixerLibrary.stop_recording_output AudioRecordingExportType.WAV_FILE AutomationLibrary.take_high_res_screenshot BlueprintEditorLibrary.compile_blueprint BlueprintEditorLibrary.generated_class DataTableFunctionLibrary.get_data_table_row_struct DataValidationResult.INVALID DataValidationResult.NOT_VALIDATED DataValidationUsecase.MANUAL DesiredImageFormat.JPG DesiredImageFormat.PNG EditorAssetLibrary.save_asset EditorDialog.show_message EditorLevelLibrary.get_pie_worlds EditorLoadingAndSavingUtils.get_dirty_content_packages EditorUtilityLibrary.add_source_widget EditorUtilityLibrary.find_source_widget_by_name EditorUtilityLibrary.get_selected_asset_data Exporter.run_asset_export_task GameplayStatics.create_sound2d GameplayStatics.get_all_actors_of_class GameplayStatics.get_player_camera_manager GameplayStatics.get_player_controller GameplayStatics.get_time_seconds ImageWriteBlueprintLibrary.export_to_disk MaterialDomain.MD_SURFACE MovieScenePositionType.FRAME MovieSceneSequenceExtensions.get_playback_start MultiBlockType.MENU_ENTRY MultiBlockType.TOOL_BAR_BUTTON Paths.convert_relative_path_to_full Paths.get_project_file_path Paths.project_content_dir Paths.project_dir Paths.project_saved_dir PropertyAccessChangeNotifyMode.NEVER RenderingLibrary.import_file_as_texture2d RenderingLibrary.release_render_target2d SceneCaptureSource.SCS_FINAL_COLOR_LDR SystemLibrary.get_engine_version SystemLibrary.get_platform_user_name SystemLibrary.get_system_path SystemLibrary.is_unattended SystemLibrary.is_valid SystemLibrary.launch_url TextLibrary.text_is_culture_invariant TextureRenderTargetFormat.RTF_RGBA8 ToolMenuStringCommandType.PYTHON ToolMenus.get UpdatePositionMethod.SCRUB".split()
 ANY = {
     "add_callable": "MulticastDelegateBase",
     "add_menu_entry": "ToolMenu",
@@ -55,6 +55,7 @@ ANY = {
     "get_component_by_class": "Actor",
     "get_components_by_class": "Actor",
     "get_current_level_sequence": "LevelSequenceEditorBlueprintLibrary",
+    "get_data": "SubobjectDataBlueprintFunctionLibrary",
     "get_data_table_column_as_string": "DataTableFunctionLibrary",
     "get_data_table_column_export_names": "DataTableFunctionLibrary",
     "get_data_table_column_name_from_export_name": "DataTableFunctionLibrary",
@@ -81,6 +82,7 @@ ANY = {
     "get_num_triangles": "StaticMesh",
     "get_number_materials": "StaticMeshEditorSubsystem",
     "get_number_verts": "StaticMeshEditorSubsystem",
+    "get_object_for_blueprint": "SubobjectDataBlueprintFunctionLibrary",
     "get_outer": "_ObjectBase",
     "get_path_name": "SystemLibrary _ObjectBase",
     "get_pie_worlds": "EditorLevelLibrary",
@@ -96,6 +98,7 @@ ANY = {
     "get_type": "MetasoundFrontendLiteralBlueprintAccess",
     "get_url": "WebBrowser",
     "get_user_widget_object": "WidgetComponent",
+    "get_variable_name": "SubobjectDataBlueprintFunctionLibrary",
     "get_vector_parameter_names": "MaterialEditingLibrary",
     "get_view_target": "Controller",
     "get_world": "_ObjectBase",
@@ -105,15 +108,19 @@ ANY = {
     "hide_component": "SceneCaptureComponent",
     "is_active": "ActorComponent",
     "is_available": "SourceControl",
+    "is_component": "SubobjectDataBlueprintFunctionLibrary",
     "is_dedicated_server": "SystemLibrary",
     "is_enabled": "SourceControl",
     "is_in_play_in_editor": "LevelEditorSubsystem",
+    "is_inherited_component": "SubobjectDataBlueprintFunctionLibrary",
+    "is_native_component": "SubobjectDataBlueprintFunctionLibrary",
     "is_object_valid": "EditorValidatorSubsystem",
     "is_playing": "AudioComponent LevelSequenceEditorBlueprintLibrary SkeletalMeshComponent",
     "is_server": "SystemLibrary",
     "is_standalone": "SystemLibrary",
     "is_temporarily_hidden_in_editor": "Actor",
-    "is_valid": "AssetData AssetRegistryHelpers Name SystemLibrary",
+    "is_valid": "AssetData AssetRegistryHelpers Name SubobjectDataBlueprintFunctionLibrary SystemLibrary",
+    "k2_gather_subobject_data_for_blueprint": "SubobjectDataSubsystem",
     "k2_gather_subobject_data_for_instance": "SubobjectDataSubsystem",
     "last_error_msg": "SourceControl",
     "load_url": "WebBrowser",

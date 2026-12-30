@@ -124,6 +124,12 @@ def _convert(text, current):
             if name.replace("_", "").lower() == key:
                 return getattr(type(current), name)
         raise ValueError(f"{text} is not one of {', '.join(_enum_members(current))}")
+    if isinstance(current, Choice):
+        if text not in current.options:
+            raise ValueError(f"{text} is not one of {', '.join(current.options)}")
+        now = Choice(text)
+        now.options = current.options
+        return now
     if isinstance(current, bool):
         return text in ("true", "1")
     if isinstance(current, int):
@@ -168,15 +174,16 @@ def export_tokens(asset_path, fields, prefix="", group=None):
     for field, rng in fields.items():
         value = asset
         for part in field.split("."):
-            value = value.get_editor_property(_snake(part))
+            value = _get(value, part)
         out[prefix + _kebab(field.replace(".", "-"))] = f"{_spec(value, rng)} @{group.replace(' ', '_')} ~{asset_path}.{field}"
     return json.dumps(out, indent=1)
 
 
 # ---------- apply ----------
 
-# Where a value is. Besides an asset's own properties there are two more kinds of place, written the same way:
+# Where a value is. Besides an asset's own properties there are more kinds of place, written the same way:
 #   /Game/Characters/BP_Hero.CharacterMovement.MaxWalkSpeed   what every new one of a Blueprint starts with
+#   /Game/Characters/BP_Hero.CameraArm.TargetArmLength        the same of a component that the Blueprint added, by its name
 #   /Game/Data/DT_Weapons.Rifle.Damage                        one cell of a data table: its row, then its column
 
 def _kind(asset, name):
@@ -186,6 +193,32 @@ def _kind(asset, name):
 def _holder(asset):
     """The object that has the values: for a Blueprint the defaults of the class made from it, else the asset itself."""
     return unreal.get_default_object(asset.generated_class()) if _kind(asset, "Blueprint") else asset
+
+
+def added_parts(blueprint):
+    """{ name: what every new one of it starts with } of a Blueprint's components. Those that a parent Blueprint added are
+    left out: they are the parent's, and with them every other child would change."""
+    lib, out = unreal.SubobjectDataBlueprintFunctionLibrary, {}
+    for handle in unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem).k2_gather_subobject_data_for_blueprint(blueprint):
+        data = lib.get_data(handle)
+        if lib.is_component(data) and (lib.is_native_component(data) or not lib.is_inherited_component(data)):
+            part = lib.get_object_for_blueprint(data, blueprint)
+            if part:
+                out.setdefault(str(lib.get_variable_name(data)), part)
+    return out
+
+
+def _starts(asset, path):
+    """Where to start for an address, and what is left of it: an asset, the defaults of a Blueprint, or a component that the Blueprint added."""
+    holder = _holder(asset)
+    if holder is asset or len(path) < 2:
+        return holder, path
+    try:
+        there = holder.get_editor_property(_own_name(holder, path[0]))
+    except Exception:
+        there = None
+    part = None if there is not None else next((p for n, p in added_parts(asset).items() if _bare(n) == _bare(path[0])), None)
+    return (part, path[1:]) if part else (holder, path)
 
 
 def _bare(name):
@@ -218,10 +251,38 @@ def _cell_value(text):
     return text
 
 
+class Choice(str):
+    """A cell with a choice from a list, and what it can be."""
+    options = ()
+
+
+def table_values(table):
+    """[(row, column, value)]. Only a row made in C++ tells which columns are choices. Python has other names for them than a table
+    wants (FULL_AUTO for FullAuto), so what is offered is what some row of the table has already."""
+    cells, choices = table_cells(table), {}
+    try:
+        row = getattr(unreal, str(unreal.DataTableFunctionLibrary.get_data_table_row_struct(table).get_name()))()
+    except Exception:
+        row = None
+    for column in dict.fromkeys(c for _, c, _ in cells) if row else ():
+        try:
+            if _is_enum(row.get_editor_property(_own_name(row, column))):
+                choices[column] = list(dict.fromkeys(t for _, c, t in cells if c == column))
+        except Exception:
+            continue
+    out = []
+    for r, c, text in cells:
+        value = Choice(text) if c in choices else _cell_value(text)
+        if c in choices:
+            value.options = choices[c]
+        out.append((r, c, value))
+    return out
+
+
 def _cell(table, path):
     """(row, column, value) of the cell that an address names, or None."""
     want = [_bare(p) for p in path]
-    return next(((r, c, _cell_value(t)) for r, c, t in table_cells(table) if [_bare(r), _bare(c)] == want), None)
+    return next(((r, c, v) for r, c, v in table_values(table) if [_bare(r), _bare(c)] == want), None)
 
 
 def set_cells(table, cells):
@@ -255,17 +316,37 @@ def _own_name(obj, name):
     return _snake(name)
 
 
+def _is_list(value):
+    return isinstance(value, getattr(unreal, "Array", ()))
+
+
+def _get(obj, name):
+    """A property, or the item with this number in a list: /Game/Weapons/DA_Rifle.Falloff.2, counted from 0 as in the Details panel."""
+    if _is_list(obj):
+        if not str(name).isdigit() or int(name) >= len(obj):
+            raise ValueError(f"the list has no item {name}")
+        return obj[int(name)]
+    return obj.get_editor_property(_own_name(obj, name))
+
+
+def _put(obj, name, value, *how):
+    if _is_list(obj):
+        obj[int(name)] = value
+    else:
+        obj.set_editor_property(_own_name(obj, name), value, *how)
+
+
 def _set_path(obj, path, text):
-    """Sets obj.a.b.c = text. Structs come back as copies, so each level is written back on the way out."""
-    name = _own_name(obj, path[0])
-    current = obj.get_editor_property(name)
+    """Sets obj.a.b.c = text. Structs and lists come back as copies, so each level is written back on the way out."""
+    name = path[0]
+    current = _get(obj, name)
     if len(path) == 1:
         new = _convert(text, current)
-        obj.set_editor_property(name, new)
+        _put(obj, name, new)
         return current
     old = _set_path(current, path[1:], text)
     if not _kind(current, "Object"):  # a part of a Blueprint is no copy: it is the thing itself
-        obj.set_editor_property(name, current)
+        _put(obj, name, current)
     return old
 
 
@@ -290,10 +371,10 @@ def apply_values(values, save=True, transaction="Apply review feedback"):
                     tables.setdefault(asset_path, (asset, {}))[1][cell[:2]] = _convert(str(text), cell[2])
                     prev = cell[2]
                 else:
-                    holder = _holder(asset)
+                    holder, rest = _starts(asset, path)
                     if holder is not asset:
                         holder.modify()
-                    prev = _set_path(holder, path, text)
+                    prev = _set_path(holder, rest, text)
                 old[src] = _text(prev)
                 touched[asset_path] = asset
             except Exception as e:  # a wrong field name or type: report it and go on

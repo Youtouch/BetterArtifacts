@@ -165,3 +165,92 @@ S["selected_assets"] = [DA]; play("server", "client")`, 'DA_Rifle');
   assert.deepEqual(await e.py('out = [DA.props["fire_mode"].name, sorted(S["dirty"])]'), ['FULL_AUTO', ['/Game/Weapons/DA_Rifle']]);
   assert.deepEqual(e.pageErrors, []);
 });
+
+test('a list: each of its numbers by its place, tried in the running game, and put into the project', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data list');
+  await open(e, `
+class Gun(unreal.DataAsset):
+    """
+    - \`\`falloff\`\` (Array[float]):  [Read-Write] What is left of the damage every ten meters
+    - \`\`pattern\`\` (Array[Recoil]):  [Read-Write]
+    """
+G = Gun("/Game/Weapons/DA_Gun"); G.props.update(falloff=unreal.Array([24.0, 18.0, 9.0]), pattern=unreal.Array([Recoil(up=1.0, sideways=0.0), Recoil(up=2.0, sideways=0.5)]))
+S["selected_assets"] = [G]; play("client")`, 'DA_Gun');
+  const G = '/Game/Weapons/DA_Gun.';
+  assert.deepEqual((await names(e)).map((x) => [x[0].replace(G, ''), x[2]]), [['Falloff.0', 24], ['Falloff.1', 18], ['Falloff.2', 9], ['Pattern.0.Up', 1], ['Pattern.0.Sideways', 0], ['Pattern.1.Up', 2], ['Pattern.1.Sideways', 0.5]]);
+  const v = () => e.py('out = [list(G.props["falloff"]), [x.props["up"] for x in list.__iter__(G.props["pattern"])]]');
+  const token = Object.keys(e.w.ReviewKit.versions()[0].tokens);
+  slide(e, token.find((t) => /falloff.*1/.test(t)), 15); slide(e, token.find((t) => /pattern.*1.*up/.test(t)), 3);
+  await e.until(async () => JSON.stringify(await v()) === '[[24,15,9],[1,3]]', 'both in the game at once');
+  await e.py('S["answers"].append(unreal.AppReturnType.YES)');
+  e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /is in the project, as one undo step/.test(m.text || '')), 'the values in the project');
+  assert.match(await e.py('out = S["asked"][-1]'), /Falloff\.1: 15, was 18/);
+  await e.py('review_window.close_review()');
+  assert.deepEqual(await v(), [[24, 15, 9], [1, 3]]);
+  await e.end();
+});
+
+test('the components that a Blueprint added: what is usually tuned, what somebody set, and all of the project\'s own', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data components');
+  await open(e, `
+import json
+open(unreal.Paths.get_project_file_path(), "w").write(json.dumps({"Modules": [{"Name": "Shooter"}]}))
+class Arm(unreal.SceneComponent):
+    """
+    - \`\`auto_activate\`\` (bool):  [Read-Write]
+    - \`\`target_arm_length\`\` (float):  [Read-Write] Natural length of the spring arm when there are no collisions
+    - \`\`probe_size\`\` (float):  [Read-Write] How big should the query probe sphere be (in unreal units)
+    - \`\`draw_debug_lag_markers\`\` (bool):  [Read-Write]
+    """
+    def get_class(self): return unreal.ComponentClass("/Script/Engine.SpringArmComponent", ARM)
+class Glow(unreal.SceneComponent):
+    """
+    - \`\`intensity\`\` (float):  [Read-Write] Total energy that the light emits
+    """
+    told = []
+    def set_intensity(self, new_intensity): self.told.append(new_intensity); self.props["intensity"] = new_intensity
+    def get_class(self): return unreal.ComponentClass("/Script/Engine.PointLightComponent", GLOW)
+class Kick(unreal.ActorComponent):
+    """
+    - \`\`auto_activate\`\` (bool):  [Read-Write]
+    - \`\`strength\`\` (float):  [Read-Write] Degrees for each shot
+    """
+    def get_class(self): return unreal.ComponentClass("/Script/Shooter.KickComponent", None)
+def part(kind, **props):
+    p = kind(None, "GEN_VARIABLE"); p.props = props; return p
+ARM = part(Arm, auto_activate=True, target_arm_length=300.0, probe_size=12.0, draw_debug_lag_markers=False)
+GLOW = part(Glow, intensity=5000.0)
+MINE = [part(Arm, auto_activate=False, target_arm_length=400.0, probe_size=20.0, draw_debug_lag_markers=False), part(Kick, auto_activate=True, strength=2.0), part(Glow, intensity=5000.0), part(Glow, intensity=9.0)]
+BP.added = [("CameraArm", MINE[0], "own"), ("Kick", MINE[1], "native"), ("Muzzle Light", MINE[2], "own"), ("FromTheParent", MINE[3], "parent")]
+S["selected_assets"] = [BP]; play("server", "client"); HEROES = [BP.cls.in_game(w) for w in unreal.WORLDS]`, 'BP_Hero');
+  const at = '/Game/Characters/BP_Hero.';
+  assert.deepEqual((await names(e)).slice(5).map((v) => [v[0].replace(at, ''), v[2]]), [['CameraArm.TargetArmLength', 400], ['CameraArm.ProbeSize', 20], ['Kick.Strength', 2], ['Muzzle_Light.Intensity', 5000]]);
+  const now = () => e.py('out = [[MINE[0].props["target_arm_length"], MINE[1].props["strength"], MINE[2].props["intensity"]]] + [[a.parts[0].props["target_arm_length"], a.parts[1].props["strength"], a.parts[2].props["intensity"]] for a in HEROES]');
+  slide(e, 'camera-arm-target-arm-length', 700); slide(e, 'kick-strength', 3); slide(e, 'muzzle-light-intensity', 8000);
+  await e.until(async () => JSON.stringify(await now()) === '[[700,3,8000],[700,3,8000],[700,3,8000]]', 'on the server and the client');
+  assert.deepEqual(await e.py('out = Glow.told[-2:]'), [8000, 8000], 'a light is told by its own function');
+  await e.py('S["answers"].append(unreal.AppReturnType.YES)');
+  e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /is in the project, as one undo step/.test(m.text || '')), 'the values in the project');
+  await e.py('review_window.close_review()');
+  assert.deepEqual(await now(), [[700, 3, 8000], [700, 3, 8000], [700, 3, 8000]]);
+  assert.equal(await e.py('out = MINE[3].props["intensity"]'), 9, 'what the parent added is left alone');
+  await e.end();
+});
+
+test('a choice in a table whose rows are made in C++: picked from what the other rows have', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data table choice');
+  await open(e, `
+class WeaponRow(unreal.StructBase):
+    def __init__(self): self.props = dict(damage=0.0, fire_mode=FireMode.BURST, sound="")
+unreal.WeaponRow = WeaponRow
+T = unreal.DataTable("/Game/Data/DT_Guns", {"Rifle": {"Damage": 24.0, "FireMode": "FullAuto", "Sound": "/Game/S/Rifle"}, "Pistol": {"Damage": 12.0, "FireMode": "SemiAuto", "Sound": "/Game/S/Pistol"}}, "WeaponRow")
+S["selected_assets"] = [T]`, 'DT_Guns');
+  assert.deepEqual((await names(e)).map((v) => v.slice(0, 3)), [['/Game/Data/DT_Guns.Rifle.Damage', 'float', 24], ['/Game/Data/DT_Guns.Rifle.FireMode', 'choice', 'FullAuto'],
+    ['/Game/Data/DT_Guns.Pistol.Damage', 'float', 12], ['/Game/Data/DT_Guns.Pistol.FireMode', 'choice', 'SemiAuto']]);
+  assert.deepEqual(await e.py('out = W.session.setup["values"][1]["options"]'), ['FullAuto', 'SemiAuto']);
+  await e.py('import review_kit_bridge as rk; rk.apply_values({"/Game/Data/DT_Guns.Rifle.FireMode": "SemiAuto", "/Game/Data/DT_Guns.Pistol.FireMode": "Laser"})');
+  assert.deepEqual(await e.py('out = [r["FireMode"] for r in T.rows.values()]'), ['SemiAuto', 'SemiAuto'], 'one that no row has is refused');
+  await e.end();
+});

@@ -17,6 +17,7 @@ import unreal
 import review_kit_bridge as rk
 
 from . import setup as S
+from . import studio
 from . import toolset
 from .editor import Stage, as_text, fingerprint_of, level_cameras, quiet, subsystem, usual_cameras, viewport_view
 from . import flats, screens, things
@@ -147,6 +148,7 @@ class Session(Handed):
                 s["values"] += [v for v in own if v["name"] not in {y["name"] for y in s["values"]}]
                 self.new = S.asset_of(s, "")["id"]  # the page opens on the first one
             self.stage.turn_to(S.asset_of(s, "")["id"])
+            s["values"] += studio.more_values(s["asset"], self.stage.read, [v["name"] for v in s["values"]]) if not s.get("sheet") else []
         elif self.moved and self.in_level:  # where it stands now is another place than the last time
             usual = {c["id"]: c for c in self.usual()}
             s["cameras"] = [dict(c, view=usual[c["id"]]["view"]) if c.get("from") == things.FROM and c["id"] in usual else c for c in s["cameras"]]
@@ -158,6 +160,8 @@ class Session(Handed):
                 s["cameras"] = self.usual()
             if not s["cameras"]:
                 s["cameras"] = [{"id": "view", "name": "View", "on": True, "from": "where the viewport was", "view": viewport_view()}]
+        if not self.host:
+            studio.dress(s)
         self.know()
         shutil.rmtree(os.path.join(self.dir, "shots"), ignore_errors=True)
         self.save()
@@ -324,7 +328,7 @@ class Session(Handed):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, show=self.new, me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"))
+        about = dict(self.pictures(), live=True, show=self.new, me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"))
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:
@@ -525,6 +529,7 @@ class Session(Handed):
 
     # ---------- together with others ----------
     def on_invite(self, m):
+        studio.refuse("live", "Review together")
         self.on_keep(m)
         code = LIVE.invite(m.get("name"))
         self.look_again()
@@ -767,6 +772,7 @@ class Session(Handed):
 
     # ---------- a page for people without Unreal ----------
     def on_share(self, m):
+        studio.refuse("web", "Saving a web page")
         cams, versions = S.cameras_on(self.setup), [v for v in m.get("versions") or [] if v.get("id")]
         if self.game:
             return self.share_shots(versions)

@@ -109,13 +109,13 @@
   }
   /* ---------- handed over: in Unreal it travels with the project's files, here a made-up colleague hands one over and answers ---------- */
   let name = 'Alex', given = false; const ME = () => name, same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
-  const team = new Map([['animation', { from: 'Kim', to: ['Alex'], round: 1, note: 'Does the left foot slide when it lands?', state: 'waiting', at: Date.now() - 5400000, answers: {}, history: [] }]]);
+  const team = new Map([['animation', { from: 'Kim', to: ['Alex'], round: 1, note: 'Does the left foot slide when it lands?', task: 'ANIM-207', state: 'waiting', at: Date.now() - 5400000, answers: {}, history: [] }]]);
   const wordsOf = (x) => { const who = Object.keys(x.answers), say = who.map((n) => x.answers[n].approval); return x.state === 'closed' ? 'Closed by ' + x.from : say.includes('changes-required') ? who.join(' and ') + ' asks for changes' : who.length < x.to.length ? 'Waiting for ' + x.to.filter((n) => !who.includes(n)).join(' and ') : say.includes(null) ? who.join(' and ') + ' sent notes' : `Approved${say.includes('approved-with-changes') ? ' with changes' : ''} by ${who.join(' and ')}`; };
   const stateOf = (x) => { const say = Object.values(x.answers).map((d) => d.approval); return x.state === 'closed' ? 'closed' : say.includes('changes-required') ? 'changes' : say.length < x.to.length ? 'waiting' : say.includes(null) ? 'notes' : 'approved'; };
-  const rows = () => [...team].map(([id, x]) => ({ id, name: setups[id].name, source: setups[id].source, from: x.from, mine: same(x.from, ME()), words: wordsOf(x), state: stateOf(x), round: x.round, note: x.note, at: new Date(x.at).toISOString(), todo: same(x.from, ME()) ? ['changes', 'notes'].includes(stateOf(x)) : stateOf(x) === 'waiting' })).sort((a, b) => b.todo - a.todo);
+  const rows = () => [...team].map(([id, x]) => ({ id, name: setups[id].name, source: setups[id].source, from: x.from, mine: same(x.from, ME()), words: wordsOf(x), state: stateOf(x), round: x.round, to: x.to, task: x.task || '', bad: x.checks ? x.checks.bad.length : 0, open: !['approved', 'closed'].includes(stateOf(x)), note: x.note, since: new Date(x.at).toISOString(), todo: same(x.from, ME()) ? ['changes', 'notes'].includes(stateOf(x)) : stateOf(x) === 'waiting' })).sort((a, b) => b.todo - a.todo);
   const here = (id) => { const x = team.get(id); return x && (given || same(x.from, ME())) ? x : null; }; // a review of your own of the same thing is another one
   const theirs = () => { const x = here(at); return x && !same(x.from, ME()) ? x : null; };
-  function teamState() { const x = here(at), mine = x && theirs() && x.answers[ME()]; say({ is: 'team', text: !x ? '' : !theirs() ? wordsOf(x) : mine ? 'You ' + { approved: 'approved it', 'approved-with-changes': 'approved it with changes', 'changes-required': 'asked for changes' }[mine.approval || ''] : 'From ' + x.from, kind: x ? stateOf(x) : '', from: x?.from || '', reviewing: !!theirs(), round: x?.round, note: x?.note }); }
+  function teamState() { const x = here(at), mine = x && theirs() && x.answers[ME()]; say({ is: 'team', text: !x ? '' : !theirs() ? wordsOf(x) : mine ? 'You ' + { approved: 'approved it', 'approved-with-changes': 'approved it with changes', 'changes-required': 'asked for changes' }[mine.approval || ''] : 'From ' + x.from, kind: x ? stateOf(x) : '', from: x?.from || '', reviewing: !!theirs(), round: x?.round, note: x?.note, task: x?.task || '', tracked: false, checks: x?.checks, line: x ? `${x.task ? x.task + ' ' : ''}${setups[at].name}: ${wordsOf(x)[0].toLowerCase()}${wordsOf(x).slice(1)}, round ${x.round}` : '' }); }
   function withTeam(source, html) {
     const x = here(source); if (!x) return html;
     const mine = same(x.from, ME()), more = { round: x.round, history: x.history, ...(mine ? {} : { from: x.from, question: x.note }) };
@@ -132,6 +132,7 @@
       teamState(); say({ is: 'open', doc: x.answers[who], name: who }); say2(`${who} ${again ? 'approved it' : 'asks for changes'}. ${who} is made up for this page.`); later(source, x);
     }, 7000);
   }
+  const checksOf = () => (at === 'model' ? { bad: ['SM_AmmoCrate has 24,576 triangles. The limit is 20,000.'], warn: [], count: 2 } : { bad: [], warn: [], count: 1 }); // made up: in Unreal, Data Validation and the studio's limits
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
   const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
@@ -217,15 +218,18 @@
     'home:open': (m) => (given = false, m.id === 'game' ? openGame() : openAlone(m.id)),
     'home:team': (m) => (given = true, m.id === 'game' ? openGame() : openAlone(m.id)),
     'home:latest': () => { homeState(); say2('Up to date.'); },
-    hand: (m) => { doc[at] = m.doc; const x = here(at); say({ is: 'hand', me: ME(), names: ['Kim', 'Sam'], to: x ? x.to : [], round: x ? x.round + (Object.keys(x.answers).length ? 1 : 0) : 1, control: 'Perforce', shared: false, submit: true, warn: [], stop: false, state: x ? wordsOf(x) : '', open: !!x && x.state !== 'closed' }); },
+    hand: (m) => { doc[at] = m.doc; const x = here(at); say({ is: 'hand', me: ME(), names: ['Kim', 'Sam'], to: x ? x.to : [], round: x ? x.round + (Object.keys(x.answers).length ? 1 : 0) : 1, control: 'Perforce', shared: false, submit: true, task: x?.task || '', tracker: true, chat: false, checks: checksOf(), warn: [], stop: false, state: x ? wordsOf(x) : '', open: !!x && x.state !== 'closed' }); },
     handed: (m) => {
       name = String(m.name || name).trim(); const to = [...new Set(m.to.split(',').map((n) => n.trim()).filter((n) => n && !same(n, name)))];
       if (!to.length) return say2('Write the name of someone else who should look at it.');
-      const was = here(at), next = was && Object.keys(was.answers).length, x = { from: name, to, note: m.note, state: 'open', at: Date.now(), round: was ? was.round + (next ? 1 : 0) : 1, answers: next || !was ? {} : was.answers, history: was ? was.history : [] };
+      const was = here(at), task = /^[\w#][\w\-#/.:]*$/.test(m.task || '') ? m.task : '', next = was && Object.keys(was.answers).length, x = { from: name, to, note: m.note, task, checks: checksOf(), state: 'open', at: Date.now(), round: was ? was.round + (next ? 1 : 0) : 1, answers: next || !was ? {} : was.answers, history: was ? was.history : [] };
       if (next) { x.history = [...was.history, { round: was.round, date: new Date(was.at).toISOString(), reviewers: Object.keys(was.answers), approval: Object.values(was.answers)[0].approval, overall: Object.values(was.answers).map((d) => d.overall).join('\n'), message: m.note, openOnly: true }]; doc[at] = null; }
       const source = at; team.set(source, x); if (source === 'game') openGame(); else openAlone(source); setTimeout(() => say2(`Handed over to ${to.join(' and ')}. In Unreal it's submitted with the project's files. Here a made-up colleague answers in a moment.`), 900); later(source, x);
     },
     closed: () => { const x = team.get(at); if (x) { x.state = 'closed'; teamState(); say2('Closed.'); } },
+    check: () => say({ is: 'checks', checks: checksOf() }),
+    'home:name': (m) => { name = m.name.trim() || name; homeState(); },
+    'home:overview': () => say2('In Unreal this writes one web page with all of them, for producers: what waits, for whom, since when.'),
     came: () => say({ is: 'came', files: [] }),
     'home:catch': () => { waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },
     'home:texts': () => say({ is: 'texts', texts: ['Docs/bullet-trail.md'] }),

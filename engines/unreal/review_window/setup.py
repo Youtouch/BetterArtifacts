@@ -224,11 +224,21 @@ def asset_of(s, version):
     return next((x for x in compared(s) if x["id"] == version), (compared(s) or [alone])[0])
 
 
+def clean_checklist(raw):
+    """The points of a checklist as the page takes them: words, or { text, required, for, help, group }."""
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        x = {"text": x} if isinstance(x, str) else x
+        if isinstance(x, dict) and isinstance(x.get("text"), str) and x["text"].strip():
+            out.append(dict({"text": x["text"].strip()[:300]}, **{k: x[k][:300] for k in ("for", "help", "group") if isinstance(x.get(k), str)}, **({"required": True} if x.get("required") is True else {})))
+    return out[:40]
+
+
 def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor", "screen")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
-    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "animations")), cameras=cams, values=s["values"],
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "animations", "checklist")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames")) for x in s["shots"]])
 
 
@@ -258,6 +268,8 @@ def from_other(raw):
             s["instead"] = raw["instead"]
         if re.fullmatch(ASSET, str(raw.get("mesh") or "")) and ".." not in raw["mesh"]:
             s["mesh"] = raw["mesh"]
+        if clean_checklist(raw.get("checklist")):
+            s["checklist"] = clean_checklist(raw["checklist"])
         s["animations"] = [str(a) for a in (raw.get("animations") or [])[:24] if re.fullmatch(r"\w{1,60}", str(a))]
         both = []
         for x in (raw.get("compare") or [])[:MOST_COMPARED]:
@@ -522,6 +534,8 @@ def _read(name):
 def page(s, data, options=None):
     """The whole review page as text. data becomes window.RK_UNREAL: live, or the pictures of a saved page."""
     config = dict(config_of(s, options, data.get("media")), **(s.get("extra") or {} if data.get("live") and not data.get("web") else {}))  # what colleagues said in earlier rounds stays in the studio
+    if s.get("checklist"):
+        config["checklist"] = s["checklist"]
     info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT,
                  "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
     info.pop("media", None)  # the page's config has them

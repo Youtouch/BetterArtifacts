@@ -33,11 +33,13 @@ progress{width:100%}
 .foot{margin:26px 0 0}
 .quiet{border-color:transparent;background:none;color:#bdbdbd;padding:5px 0;font-weight:400;text-decoration:underline}
 .quiet:hover{background:none;color:#fff}
-.none{color:#bdbdbd;margin:0}
+.none{color:#bdbdbd;margin:0}[hidden]{display:none!important}#wrong{margin:8px 0 0;color:#ffb3ad}
 .pill{flex:none;padding:2px 9px;border-radius:10px;background:#3a3a3a;color:#f2f2f2;font:600 12px/1.4 system-ui,sans-serif}
 .pill[data-state=approved]{background:#1c5c34}.pill[data-state=changes],.pill[data-state=notes]{background:#7a3d06}.pill[data-state=waiting]{background:#174a7c}
 #todo button{border-color:#2f7fd0;background:#1d2b3a}#todo button:hover{background:#27405a}
-.who{display:flex;gap:14px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
+.find{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.find input{flex:1 1 180px}.find span{display:flex;gap:4px}.find button{font-weight:400}.find button[aria-pressed=true]{background:#0067c5;border-color:#0067c5}
+.bad{color:#ffb3ad}
+.who{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
 </style>
 </head>
 <body>
@@ -52,10 +54,14 @@ progress{width:100%}
     <input id="path" aria-label="The file" placeholder="Docs/dash.md" autocomplete="off" spellcheck="false" required><div class="heard" id="texts"></div><button>Review it</button></form>
 </div>
 <p id="say" role="status"></p>
+<p id="wrong" class="none" hidden></p>
 <section id="team" hidden><h2 id="team-head">Waiting for you</h2>
 <ul id="todo"></ul>
-<div id="theirs"><h2>Handed over</h2><ul id="handed"></ul></div>
-<p class="who"><span id="who"></span><button id="latest" class="quiet" hidden></button></p></section>
+<div id="theirs"><h2>Handed over</h2>
+<div class="find"><span id="which" role="group" aria-label="Which ones"></span><input id="find" type="search" placeholder="Find a name, an asset or a task" aria-label="Find"></div>
+<ul id="handed"></ul><p id="more" class="none" hidden></p></div>
+<p class="who"><span id="who"></span><button id="rename" class="quiet" title="Colleagues hand reviews over to this name">Not you?</button><form id="name" hidden><input id="newname" maxlength="40" aria-label="Your name" required> <button>That's me</button></form><button id="latest" class="quiet" hidden></button><button id="overview" class="quiet" title="One web page with all of them: what waits, for whom, since when">Save an overview for producers</button></p>
+<p id="later" class="none" hidden></p></section>
 <section id="made" hidden><h2>Review pages in this project</h2>
 <ul id="pages"></ul></section>
 <h2>Your reviews</h2>
@@ -105,6 +111,7 @@ progress{width:100%}
       b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id }); li.append(b); return li;
     });
     team(m.team || [], m.sync, m.me);
+    $('join').hidden = (m.off || []).indexOf('live') >= 0; $('later').hidden = !m.later; $('later').textContent = 'Somebody has a later version of BetterArtifacts, and some of what they did can\'t be shown here. Get the project\'s latest and restart Unreal.'; $('wrong').hidden = !m.wrong; $('wrong').textContent = m.wrong || '';
     if (!rows.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'None yet. They are kept here, on this computer.'; rows.push(p); }
     $('list').replaceChildren(...rows);
     $('made').hidden = !(m.pages || []).length;
@@ -114,17 +121,27 @@ progress{width:100%}
   function row(r) {
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), p = document.createElement('i'), d = document.createElement('small');
     n.textContent = r.name;
-    t.textContent = [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.todo && r.note ? '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' : ''].filter(Boolean).join(' · ');
+    t.textContent = [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.task, r.bad ? r.bad + (r.bad === 1 ? ' problem' : ' problems') : '', r.todo && r.note ? '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' : ''].filter(Boolean).join(' · ');
     p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = r.state; p.textContent = r.todo && !r.mine ? 'Your turn' : r.words;
-    d.textContent = r.at ? when(Date.parse(r.at) / 1000) : '';
+    d.textContent = since(r.since); d.title = when(Date.parse(r.since) / 1000);
     b.append(n, t, p, d); b.onclick = () => L.tell('team', { id: r.id }); li.append(b); return li;
+  }
+  function since(at) { const d = Math.floor((Date.now() - Date.parse(at)) / 864e5); return d < 1 ? when(Date.parse(at) / 1000) : d === 1 ? 'since yesterday' : 'for ' + d + ' days'; }
+  const WHICH = [['open', 'Open', (r) => r.open], ['mine', 'Yours', (r) => r.mine], ['done', 'Approved', (r) => r.state === 'approved'], ['all', 'All', () => true]];
+  let which = 'open', others = [];
+  function list() {
+    const t = $('find').value.trim().toLowerCase(), f = WHICH.find((w) => w[0] === which)[2];
+    const fit = others.filter((r) => (t ? [r.name, r.from, r.words, r.task].concat(r.to).join(' ').toLowerCase().includes(t) : f(r)));
+    $('handed').replaceChildren(...fit.slice(0, 60).map(row));
+    $('more').hidden = !!fit.length && fit.length <= 60; $('more').textContent = fit.length ? 'And ' + (fit.length - 60) + ' more: type a name to find one.' : t ? 'None with that in it.' : 'None.';
+    $('which').replaceChildren(...WHICH.map(([k, word, g]) => { const b = document.createElement('button'), n = others.filter(g).length; b.type = 'button'; b.textContent = word + ' ' + n; b.setAttribute('aria-pressed', String(k === which && !t)); b.onclick = () => { which = k; $('find').value = ''; list(); }; return b; }));
   }
   function team(all, sync, me) {
     const mine = all.filter((r) => r.todo), rest = all.filter((r) => !r.todo);
-    $('team').hidden = !all.length && !sync;
+    $('team').hidden = !all.length && !sync; $('rename').hidden = !$('name').hidden;
     $('todo').replaceChildren(...mine.map(row));
     if (!mine.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'Nothing now. What a colleague hands over to you appears here.'; $('todo').replaceChildren(p); }
-    $('theirs').hidden = !rest.length; $('handed').replaceChildren(...rest.map(row));
+    $('theirs').hidden = !rest.length; others = rest; list(); $('overview').hidden = !all.length;
     $('who').textContent = me ? 'You are ' + me + ' here.' : '';
     $('latest').hidden = !sync; $('latest').textContent = 'Get the latest reviews from ' + sync;
   }
@@ -139,6 +156,10 @@ progress{width:100%}
   $('text').onsubmit = (e) => { e.preventDefault(); L.tell('file', { path: $('path').value }); };
   $('sel').onclick = () => L.tell('selected');
   $('join').onsubmit = (e) => { e.preventDefault(); L.tell('join', { code: $('code').value, name: $('me').value }); };
+  $('find').oninput = list;
+  $('rename').onclick = () => { $('name').hidden = false; $('rename').hidden = true; $('newname').value = $('me').value; $('newname').select(); };
+  $('name').onsubmit = (e) => { e.preventDefault(); $('me').value = $('newname').value; $('name').hidden = true; $('rename').hidden = false; L.tell('name', { name: $('newname').value }); };
+  $('overview').onclick = () => L.tell('overview');
   $('latest').onclick = () => { say('Asking'); L.tell('latest'); };
   $('check').onclick = () => { say('Checking'); L.tell('check'); };
   $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');

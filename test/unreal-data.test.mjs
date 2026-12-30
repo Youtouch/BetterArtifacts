@@ -137,7 +137,7 @@ test('a table with many rows: twelve values are on, and Set up finds the others'
   const find = await e.until(() => e.d.querySelector('.ue-find:not([hidden]) input'), 'the search');
   find.value = 'enemy_33'; find.dispatchEvent(new e.w.Event('input', { bubbles: true }));
   const left = [...e.d.querySelectorAll('.ue-val')].filter((r) => !r.hidden).map((r) => r.children[1].value);
-  assert.deepEqual(left, ['DT_Enemies.Enemy_33.Health', 'DT_Enemies.Enemy_33.Speed']);
+  assert.deepEqual(left, ['Enemy_33.Health', 'Enemy_33.Speed']);
   e.click('.ue-find button');
   e.d.querySelector('.ue-sheet form').dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
   await e.until(async () => (await e.py('from review_kit_core import setup as X; out = len(X.values_on(W.session.setup))')) === 14, 'the two of them on');

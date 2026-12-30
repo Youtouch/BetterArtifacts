@@ -73,7 +73,7 @@
   }
   function kept(source, more) { reviews = reviews.filter((r) => r.id !== source); reviews.unshift({ id: source, name: setups[source].name, source: setups[source].source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
   function look() {
-    $('split').dataset.two = playing && at !== 'data'; $('play').textContent = playing ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', playing); $('fire').hidden = !playing || at === 'data';
+    $('split').dataset.two = playing && at !== 'data'; $('play').textContent = playing ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', playing); $('fire').hidden = !playing || at === 'data'; $('rework').hidden = playing || !REWORK[at] || !!room?.host;
     for (const b of $('drawer').children) b.setAttribute('aria-pressed', b.dataset.source === selected || (selected === 'pair' && PAIR.includes(b.dataset.source))); $('hint').textContent = at === 'data' ? (playing ? 'The soldier runs and jumps with the values on the right. Change them, and it does at once.' : 'Press Play, then change the values while the game runs.') : playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
   }
   function say2(text) { say({ is: 'say', text, ms: 9000 }); }
@@ -140,10 +140,42 @@
     }, 7000);
   }
   const checksOf = () => (at === 'model' ? { bad: ['SM_AmmoCrate has 24,576 triangles. The limit is 20,000.'], warn: [], count: 2 } : { bad: [], warn: [], count: 1 }); // made up: in Unreal, Data Validation and the studio's limits
+  /* ---------- a look that is kept as pictures, while the asset goes on changing ---------- */
+  const looks = new Map(), dirty = new Set(), REWORK = { effect: { width: 5.5, length: 6, color: '#7fd4ff' }, material: { tint: '#3f8f5a', roughness: 0.75, wear: 0.05 } };
+  const kept_ = (source) => looks.get(source) || [], picturesOf = (source) => (source === 'game' ? versions : kept_(source)).map((v) => v.pictures).reduce((a, b) => Object.assign(a, b), {});
+  const known = (source) => (source === 'game' ? versions.map((v) => ({ id: v.id })) : kept_(source).map((v) => ({ id: v.id, kept: true, of: v.of, frames: v.frames })));
+  function withLooks(source, html, stay) { // the page of now, with the kept ones as versions beside it
+    if (!kept_(source).length && !dirty.has(source)) return html;
+    html = html.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => {
+      const cfg = JSON.parse(c);
+      if (dirty.has(source)) for (const [k, v] of Object.entries(REWORK[source])) cfg.tokens[k] = cfg.tokens[k].replace(/(^|\s)=\S+/, `$1=${v}`);
+      for (const v of kept_(source)) { cfg.options.push({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, ...(source === 'sound' ? {} : { template: 'view' }) }); if (v.sound) cfg.data.sounds[v.id] = v.sound; }
+      return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z;
+    });
+    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today') });
+  }
+  let stopped = false;
+  async function keep(all, label, round) { // every camera and frame, one picture at a time, as Unreal does it
+    const source = at, s = setups[source], mine = kept_(source).filter((x) => !round || x.round !== round); stopped = false; await ready;
+    for (const v of all) {
+      const id = 'kept-' + (++takes), x = { id, label: all.length > 1 || source === 'pair' ? `${label} · ${v.label}` : label, summary: 'How it was a moment ago.', tokens: { ...v.tokens }, pictures: {}, frames: 1, of: source === 'pair' ? v.from || v.id : '', round };
+      if (source === 'sound') { x.sound = RKScreens.url(RKScreens.sound(v.tokens)); x.tokens['snd-sound'] = id; } else {
+        x.frames = source === 'screen' && !v.tokens.animation ? 1 : s.frames; const n = x.frames * s.cameras.length; let i = 0;
+        for (const c of s.cameras) for (let f = 0; f < x.frames; f++) {
+          if (stopped || at !== source) return false;
+          if (i % 5 === 0) say({ is: 'capture', text: `Picture ${i + 1} of ${n}`, part: i / n }); i++;
+          x.pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = (await moment(c.id, v.tokens, f)).toDataURL('image/webp', 0.85);
+        }
+      }
+      mine.push(x);
+    }
+    looks.set(source, mine); say({ is: 'capture', done: true }); openAlone(source, all[0].id); if (room?.hosting) for (const id of room.mates.keys()) give(id);
+    return true;
+  }
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_WINDOW=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_WINDOW,' + JSON.stringify(info) + ');' + z);
   const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
-  const openAlone = (source) => { if (['sound', 'screen', 'text'].includes(source)) idle(); if (source === 'data') setTimeout(() => { look(); idle(); }, 0); show(source, withTeam(source, dress(pageOf(source), about()))); };
+  const openAlone = (source, stay) => { if (['sound', 'screen', 'text'].includes(source)) idle(); if (source === 'data') setTimeout(() => { look(); idle(); }, 0); show(source, withTeam(source, withLooks(source, dress(pageOf(source), about()), stay))); look(); };
   const gamePage = () => P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame() {
     const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
@@ -162,13 +194,13 @@
   function leave() { if (!room) return; const r = room; post({ k: 'bye' }); room = null; setTimeout(() => r.ch.close(), 50); }
   const bytesOf = (url) => Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
   async function giveBrowser(id) { // it has no editor to make the page: it gets the page, and the pictures after it
-    const line = room.web.get(id), all = Object.assign({}, ...versions.map((v) => v.pictures)), game = at === 'game';
-    const info = { host: room.name, me: room.mates.get(id), web: true, remote: true, store: 'try-with-' + room.name, ...(game ? { shots: Object.fromEntries(Object.keys(all).map((k) => [k, k])), versions: versions.map((v) => ({ id: v.id })) } : {}) };
-    const html = dress(game ? gamePage() : pageOf(at), info).replace('/*RK-KIT*/', () => KIT);
+    const line = room.web.get(id), all = picturesOf(at), game = at === 'game';
+    const info = { host: room.name, me: room.mates.get(id), web: true, remote: true, store: 'try-with-' + room.name, ...(known(at).length ? { shots: Object.fromEntries(Object.keys(all).map((k) => [k, k])), versions: known(at) } : {}) };
+    const html = dress(game ? gamePage() : withLooks(at, pageOf(at)), info).replace('/*RK-KIT*/', () => KIT);
     line.sendFile('html', new Uint8Array(await new Response(new Response(html).body.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()));
-    if (game) for (const [k, url] of Object.entries(all)) { line.sendFile('game:' + k, bytesOf(url)); await sleep(2); }
+    for (const [k, url] of Object.entries(all)) { line.sendFile('game:' + k, bytesOf(url)); await sleep(2); }
   }
-  const give = (to) => room.web.has(to) ? giveBrowser(to) : post({ to, k: 'review', name: room.name, at, versions: at === 'game' ? versions : [] });
+  const give = (to) => room.web.has(to) ? giveBrowser(to) : post({ to, k: 'review', name: room.name, at, versions: at === 'game' ? versions : [], looks: kept_(at), dirty: dirty.has(at) });
   const taken = (name) => [room.name, ...room.mates.values()].some((n) => n.toLowerCase() === name.toLowerCase()), why = (name) => `${name} is already in this review. Join with another name, like ${name} 2.`;
   let asked = []; // pictures for browsers
   const ids = new Map(); // a guest's letters -> the number the page knows them by
@@ -198,7 +230,7 @@
   };
   const GUEST = {
     no(m) { leave(); say2(m.why); homeState(); },
-    review(m) { room.boss = m.from; room.host = m.name; versions.splice(0, versions.length, ...m.versions); if (m.at === 'game') openGame(); else openAlone(m.at in setups ? m.at : 'effect'); },
+    review(m) { room.boss = m.from; room.host = m.name; versions.splice(0, versions.length, ...m.versions); looks.set(m.at, m.looks || []); dirty[m.dirty ? 'add' : 'delete'](m.at); if (m.at === 'game') openGame(); else openAlone(m.at in setups ? m.at : 'effect'); },
     again() { greet(); },
     page(m) { say({ is: 'live', do: 'got', id: 0, s: m.s }); },
     bye(m) { const n = room.host; if (!n) return; room.ch.close(); room = null; say({ is: 'live', do: 'gone', id: 0 }); people(); say2(`${n} ended the live review. Your notes are kept.`); },
@@ -225,12 +257,13 @@
     'home:open': (m) => (given = false, m.id === 'game' ? openGame() : openAlone(m.id)),
     'home:team': (m) => (given = true, m.id === 'game' ? openGame() : openAlone(m.id)),
     'home:latest': () => { homeState(); say2('Up to date.'); },
-    hand: (m) => { doc[at] = m.doc; const x = here(at); say({ is: 'hand', me: ME(), names: ['Kim', 'Sam'], to: x ? x.to : [], round: x ? x.round + (Object.keys(x.answers).length ? 1 : 0) : 1, control: 'Perforce', shared: false, submit: true, task: x?.task || '', tracker: true, chat: false, checks: checksOf(), warn: [], stop: false, state: x ? wordsOf(x) : '', open: !!x && x.state !== 'closed' }); },
-    handed: (m) => {
+    hand: (m) => { doc[at] = m.doc; const x = here(at); say({ is: 'hand', me: ME(), names: ['Kim', 'Sam'], to: x ? x.to : [], round: x ? x.round + (Object.keys(x.answers).length ? 1 : 0) : 1, control: 'Perforce', shared: false, submit: true, pictures: ['game', 'data', 'text'].includes(at) ? 0 : at === 'sound' ? 1 : setups[at].frames * setups[at].cameras.length, along: dirty.has(at), dirty: dirty.has(at), kept: kept_(at).length, task: x?.task || '', tracker: true, chat: false, checks: checksOf(), warn: dirty.has(at) ? [`${setups[at].name} has changes that nobody saved. Send pictures along, or save first.`] : [], stop: false, state: x ? wordsOf(x) : '', open: !!x && x.state !== 'closed' }); },
+    handed: async (m) => {
       name = String(m.name || name).trim(); const to = [...new Set(m.to.split(',').map((n) => n.trim()).filter((n) => n && !same(n, name)))];
       if (!to.length) return say2('Write the name of someone else who should look at it.');
       const was = here(at), task = /^[\w#][\w\-#/.:]*$/.test(m.task || '') ? m.task : '', next = was && Object.keys(was.answers).length, x = { from: name, to, note: m.note, task, checks: checksOf(), state: 'open', at: Date.now(), round: was ? was.round + (next ? 1 : 0) : 1, answers: next || !was ? {} : was.answers, history: was ? was.history : [] };
       if (next) { x.history = [...was.history, { round: was.round, date: new Date(was.at).toISOString(), reviewers: Object.keys(was.answers), approval: Object.values(was.answers)[0].approval, overall: Object.values(was.answers).map((d) => d.overall).join('\n'), message: m.note, openOnly: true }]; doc[at] = null; }
+      if (m.along?.length && !await keep(m.along, 'Round ' + x.round, x.round)) return;
       const source = at; team.set(source, x); if (source === 'game') openGame(); else openAlone(source); setTimeout(() => say2(`Handed over to ${to.join(' and ')}. In Unreal it's submitted with the project's files. Here a made-up colleague answers in a moment.`), 900); later(source, x);
     },
     closed: () => { const x = team.get(at); if (x) { x.state = 'closed'; teamState(); say2('Closed.'); } },
@@ -253,7 +286,7 @@
     hello: () => {
       say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' || at === 'text' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : at === 'data' ? 'The game has these values at once' : 'Live in the viewport'}. Nothing in your project has changed` });
       if (room?.hosting) { room.up.clear(); post({ k: 'again' }); } else if (room?.host) greet();
-      people(); teamState(); if (here(at) && !theirs()) for (const [n, d] of Object.entries(here(at).answers)) say({ is: 'open', doc: d, name: n });
+      say({ is: 'dirty', on: dirty.has(at) }); people(); teamState(); if (here(at) && !theirs()) for (const [n, d] of Object.entries(here(at).answers)) say({ is: 'open', doc: d, name: n });
     },
     invite: (m) => {
       if (!room) enter('RKU-' + btoa(String.fromCharCode(1, 0, 0, ...crypto.getRandomValues(new Uint8Array(16)), 0, 0, 0, 0, 0, 0)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), m.name, true);
@@ -267,12 +300,15 @@
     home: (m) => { doc[at] = m.doc; waiting = null; leave(); show('home', P.home); look(); },
     'data:at': (m) => { tuned = m.values; if (!playing) idle(); },
     'data:fresh': () => {},
+    fresh: () => say({ is: 'forget' }),
+    look: async (m) => { if (!m.versions.length || kept_(at).some((x) => x.id === m.versions[0].id)) return say2('This one is kept already. Choose another version to keep.'); doc[at] = m.doc; const label = 'Kept ' + new Date().toTimeString().slice(0, 5); if (await keep(m.versions, label)) setTimeout(() => say2(`${label} stays as it is. ${REWORK[at] ? 'Now press Change the asset, above the viewport, and compare' : 'Go on working: the others show how it is now'}.`), 900); },
+    stop: () => { stopped = true; },
     at: (m) => { if (alone() && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },
     settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, flat: s.source === 'sound', longest: 30, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${{ material: 'material', sound: 'sound', screen: 'screen' }[s.source] || 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',
-      values: s.values.map((v) => ({ ...v, shown: String(v.value) })) }); },
-    setup: () => say2('Unreal would save that and open the review again. This stand-in keeps its own cameras and values.'),
+      values: s.values.map((v) => ({ ...v, shown: String(v.value) })), kept: kept_(at).map((x) => ({ id: x.id, label: x.label, summary: x.summary })) }); },
+    setup: (m) => { const now = kept_(at), left = now.filter((x) => m.kept.some((k) => k.id === x.id)).map((x) => ({ ...x, label: m.kept.find((k) => k.id === x.id).label || x.label })); if (JSON.stringify(left.map((x) => x.label)) !== JSON.stringify(now.map((x) => x.label))) { looks.set(at, left); return openAlone(at); } say2('Unreal would save that and open the review again. This stand-in keeps its own cameras and values.'); },
     sent: (m) => { doc[at] = m.doc; const x = theirs(); if (x) { x.answers[ME()] = { ...m.doc, approval: m.doc.approval || null }; x.at = Date.now(); teamState(); return say2(`Sent to ${x.from}. In Unreal it's submitted, and ${x.from} finds it there.`); } const r = reviews.find((x) => x.id === at); if (r) r.sent = 1; if (room?.host) { post({ to: room.boss, k: 'sent', name: room.name }); return say2(`Sent to ${room.host}.`); } say2(`Sent. In Unreal it's in the project's ReviewKit folder. Apply writes its values into the project.`); },
     save: (m) => { const a = document.createElement('a'); a.href = 'data:application/octet-stream;base64,' + m.data; a.download = m.name; a.click(); },
     share: () => say2('Unreal would write one web page with every frame from every camera into the ReviewKit folder. The bullet trail example in the gallery is such a page.'),
@@ -289,6 +325,7 @@
       if (yes) say2(`${v.label} is in the project, as one undo step. Save when you're happy with it.`);
     },
   };
+  $('rework').onclick = () => { const source = at, s = setups[source]; dirty[dirty.has(source) ? 'delete' : 'add'](source); for (const v of s.values) { const k = v.name.split('.').pop().toLowerCase(), to = REWORK[source][k]; if (to != null) { v.was = v.was ?? v.value; v.value = dirty.has(source) ? to : v.was; } } openAlone(source); if (room?.hosting) for (const id of room.mates.keys()) give(id); setTimeout(() => say2(dirty.has(source) ? `${s.name} was changed in the project, and nobody saved it.` : `${s.name} is as it was.`), 900); };
   $('play').onclick = () => play(!playing); $('fire').onclick = fire;
   for (const source of CONTENT) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'asset'; b.dataset.source = source; b.append(document.createElement('i'), setups[source].name);

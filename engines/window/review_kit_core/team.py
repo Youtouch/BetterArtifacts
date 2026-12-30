@@ -27,6 +27,7 @@ from .files import file_url, folder, hash_of, put, quiet, read_json, results_fol
 from .live import clean_name
 from .rounds import EVENT, VERDICTS, and_, clean_event, newer, same, state_of, todo, when
 from .studio import settings
+from .kept import SENT_SIZE, looks
 from .together import LIVE
 
 EVERY = 4.0        # seconds between two looks through the folder
@@ -368,15 +369,22 @@ def open_item(id_, say, reopen):
         else:
             setup = S.from_other(raw)
             gone = [a.rsplit("/", 1)[-1] for a in shown(setup) if setup["source"] not in ("game", "level") and not E.exists(a)]
-            if gone:
+            sent = looks(setup)
+            if sent and (gone or (setup["source"] == "level" and setup["asset"] != E.level()["asset"])):
+                setup["absent"] = True
+            elif gone:
                 raise S.Problem("%s %s in your project yet. Get the project's latest, then open the review again." % (and_(gone[:4]), "isn't" if len(gone) == 1 else "aren't"))
-            if setup["source"] == "level" and setup["asset"] != E.level()["asset"]:
+            elif setup["source"] == "level" and setup["asset"] != E.level()["asset"]:
                 raise S.Problem("This review is about the level %s. Open that level first." % setup["asset"].rsplit("/", 1)[-1])
-            moved = here(setup, item["level"])
+            moved = not setup.get("absent") and here(setup, item["level"])
             s = Session(setup["source"], setup["asset"], setup["name"], setup["at"], setup["turn"], say=say, setup=setup)
             s.note = "%s made this in %s. Here it stands in the level you have open; open that level to see it there." % (item["from"], item["level"].rsplit("/", 1)[-1]) if moved else None
+            if setup.get("absent"):
+                s.note = "These are the pictures that %s sent along: %s." % (item["from"], "%s %s in your project" % (and_(gone[:4]), "isn't" if len(gone) == 1 else "aren't") if gone else "you have another level open")
+            elif sent and quiet(mark_of, setup) != item["handed"]["mark"] or (sent and not item["handed"]["mark"]):
+                s.new = next((x["id"] for x in looks(setup) if x.get("round") == item["round"]), None)  # theirs is another one than yours: what they see comes first
         s.dir = folder("team-" + id_)
-        if setup_has_shots(s):
+        if s.setup["source"] not in ("page", "text"):
             for x in s.setup["shots"]:
                 shutil.copytree(os.path.join(place(), id_, "shots", x["id"]), os.path.join(s.dir, x["id"]), dirs_exist_ok=True)
         if not author:
@@ -387,10 +395,6 @@ def open_item(id_, say, reopen):
     s.reviewing = not author
     s.seen = item["last"]
     return s
-
-
-def setup_has_shots(s):
-    return s.setup["source"] == "game" and s.setup["shots"]
 
 
 class Handed:
@@ -425,7 +429,7 @@ class Handed:
         item = self.item
         done = item["answers"] and item["state"] == "approved"
         last = max(item["answers"].values(), key=lambda e: e["stamp"])["at"][:10] if done else ""
-        return "%s%s: %s%s, round %d" % (item["handed"]["task"] + " " if item["handed"]["task"] else "", item["name"], item["words"][:1].lower() + item["words"][1:], " on " + last if last else "", item["round"])
+        return "%s%s: %s%s, round %d%s" % (item["handed"]["task"] + " " if item["handed"]["task"] else "", item["name"], item["words"][:1].lower() + item["words"][1:], " on " + last if last else "", item["round"], ", from pictures of unsaved work" if done and item["handed"]["pictures"] and not item["handed"]["mark"] else "")
 
     def on_task(self, m):
         page = studio.task_page(self.item["handed"]["task"]) if self.item else ""
@@ -449,9 +453,9 @@ class Handed:
         if ahead(item["handed"]["plugin"]):
             self.tell("%s has a later version of BetterArtifacts (%s, yours is %s). If something is missing here, get the project's latest and restart %s." % (item["from"], item["handed"]["plugin"], plugin(), E.name), 15000)
         if self.reviewing:
-            mark, theirs = quiet(mark_of, self.setup), item["handed"]["mark"]
+            mark, theirs = None if self.absent else quiet(mark_of, self.setup), item["handed"]["mark"]
             if mark and theirs and mark != theirs and self.setup["source"] != "game":
-                self.tell("Your project has another version of %s than %s handed over. Get the latest to see the same one." % (self.setup["name"], item["from"]), 15000)
+                self.tell("Your project has another version of %s than %s handed over. %s" % (self.setup["name"], item["from"], "The pictures of round %d show theirs." % item["round"] if any(x.get("round") == item["round"] for x in looks(self.setup)) else "Get the latest to see the same one."), 15000)
         else:
             self.bring(item["answers"].values())
 
@@ -494,11 +498,15 @@ class Handed:
         checks = quiet(self.checks)
         warn = []
         if dirty:
-            warn.append("Save %s first: the others get what is saved." % and_(dirty[:4]))
+            warn.append("%s %s changes that nobody saved. Send pictures along, or save first." % (and_(dirty[:4]), "has" if len(dirty) == 1 else "have") if self.can_picture() else "Save %s first: the others get what is saved." % and_(dirty[:4]))
         if mine:
-            warn.append("%s %s checked out or changed, and not submitted to %s. Submit %s too, or the others see the version from before." % (and_(mine[:4] + (["%d more" % (len(mine) - 4)] if len(mine) > 4 else [])), "is" if len(mine) == 1 else "are", provider(), "it" if len(mine) == 1 else "them"))
+            warn.append("%s %s checked out or changed, and not submitted to %s. %s" % (and_(mine[:4] + (["%d more" % (len(mine) - 4)] if len(mine) > 4 else [])), "is" if len(mine) == 1 else "are", provider(), "Without pictures the others see the version from before." if self.can_picture() else "Submit %s too, or the others see the version from before." % ("it" if len(mine) == 1 else "them")))
         self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": item["to"] if item else studio.of(self.setup["asset"], "reviewers") or [], "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
-                          "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty), "state": item["words"] if item else "", "open": bool(item) and item["state"] != "closed"})
+                          "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty) and not self.can_picture(), "dirty": bool(dirty), "along": bool(dirty or mine), "pictures": len(self.jobs_for([{}])) if self.can_picture() and not self.flat else 1 if self.can_picture() else 0, "kept": len(looks(self.setup)) if self.can_picture() else 0, "state": item["words"] if item else "", "open": bool(item) and item["state"] != "closed"})
+
+    def can_picture(self):
+        """Whether pictures can go with it, so that the others see it without having it."""
+        return self.setup["source"] not in ("page", "text", "game", "data") and not self.setup.get("sheet")
 
     def next_round(self, item):
         return self.setup["round"] if not item else item["round"] + 1 if item["answers"] else item["round"]
@@ -512,7 +520,11 @@ class Handed:
         if not to:
             raise S.Problem("Write the name of someone else who should look at it.")
         dirty, _ = not_there_yet(self.setup)
-        if dirty:
+        along = [v for v in m.get("along") or [] if isinstance(v, dict) and v.get("id") and v["id"] not in {x["id"] for x in looks(self.setup)}][:6]
+        if along and self.can_picture():  # the pictures first, and then the same again with them
+            self.on_keep(m)
+            return self.keep_looks(along, "Round %d" % self.next_round(self.item), m.get("sounds") or {}, SENT_SIZE, lambda new: self.on_handed(dict(m, along=[], pictured=True)), self.next_round(self.item))
+        if dirty and not m.get("pictured"):
             raise S.Problem("Save %s first: the others get what is saved." % and_(dirty[:4]))
         item, s = self.item, self.setup
         round_, doc = self.next_round(item), m.get("doc") if isinstance(m.get("doc"), dict) else None
@@ -528,7 +540,7 @@ class Handed:
         if doc:
             files[".feedback.json"] = json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False)
         words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(to))
-        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks))
+        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")))
         remember_submit(m.get("submit"))
         told = deliver(paths, words, bool(m.get("submit")))
         studio.notify("%s would like %s to review %s%s%s" % (name, and_(to), s["name"], ", round %d" % round_ if round_ > 1 else "", " (%s)" % task if task else ""))
@@ -599,7 +611,7 @@ class Handed:
         item, me = self.item, LIVE.me()
         verdict = doc.get("approval") if doc.get("approval") in VERDICTS else None
         doc = dict(doc, reviewer=me)
-        paths = SHELF.add(item["id"], "answer", me, {".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, round=item["round"], verdict=verdict, notes=notes_in(doc), mark=quiet(mark_of, self.setup))
+        paths = SHELF.add(item["id"], "answer", me, {".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, round=item["round"], verdict=verdict, notes=notes_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
         told = deliver(paths, "Review of %s: %s" % (item["name"], (verdict or "notes").replace("-", " ")), submits())
         studio.notify("%s %s: %s%s" % (me, VERDICTS.get(verdict, "sent notes on it"), item["name"], " (%s)" % item["handed"]["task"] if item["handed"]["task"] else ""))
         self.seen = self.item["last"]

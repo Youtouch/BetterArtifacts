@@ -16,6 +16,7 @@ from . import setup as S
 from . import studio, waves
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
+from .kept import MOST_PICTURES, Kept, looks
 from .team import Handed
 from .together import LIVE, mark_here
 
@@ -23,7 +24,6 @@ LIVE_SIZE, PAGE_SIZE = (1280, 720), (960, 540)
 SETTLE = 2      # editor ticks between moving the effect and taking its picture
 WAIT = 8.0      # seconds for one picture before it is taken another way
 KEEP_SHOTS = 400
-MOST_PICTURES = 4000
 MOST_PICTURE = 12 * 1024 * 1024  # a larger PNG goes into the page as a JPEG
 SAME_EVERY = 3.0  # seconds between looks at whether the effect was changed or saved
 
@@ -32,7 +32,7 @@ def review_folder(source, asset, name):
     return folder("%s-%08x%s" % (S.slug(name), hash_of(asset), "-" + source if source in ("game", "data") else ""))
 
 
-class Session(Handed):
+class Session(Handed, Kept):
     """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "level" (the one that is open, as it is), "sequence", or "game" (shots caught
     while someone played)."""
 
@@ -69,9 +69,13 @@ class Session(Handed):
         self.why = ""  # why the running game doesn't have the values yet
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
 
+    dirty = False      # it has changes that nobody saved
+    seen_once = False  # there was a look at the asset before
+
     @property
     def game(self):
-        return self.setup["source"] == "game"
+        """Nothing of it stands in the level: there are only shots, from the game or of an asset that isn't here."""
+        return self.setup["source"] == "game" or self.absent
 
     @property
     def in_level(self):
@@ -85,10 +89,11 @@ class Session(Handed):
     # ---------- open and close ----------
     def open(self):
         s = self.setup
-        if self.in_level or (self.flat and not self.remote):
+        here = not self.remote and not self.absent
+        if self.in_level or (self.flat and here):
             self.stage.open()
             self.settle()
-        if self.flat and not self.remote:
+        if self.flat and here:
             self.get_media()
         if self.fresh and not self.game:
             s["values"] = self.found_values(self.stage.values(None, self.dir))
@@ -154,6 +159,8 @@ class Session(Handed):
         if self.setup["source"] == "sound":  # one that is still to be played has a moment of silence until then
             nothing = "data:audio/wav;base64," + base64.b64encode(waves.wave_file(array.array("h", [0] * 800), 1, 8000)).decode("ascii")
             out = {id_: out.get(id_, nothing) for id_ in S.media_names(self.setup)}
+        for id_, path, whole, address in self.kept_media(inside):
+            out[id_] = address if not whole else data_of(path)
         return out
 
     def on_record(self, m):
@@ -220,7 +227,8 @@ class Session(Handed):
         s.update(got)
 
     def know(self):
-        self.stage.know(self.setup)
+        if not self.absent:
+            self.stage.know(self.setup)
 
     def close(self):
         self.stop_catch()
@@ -231,12 +239,18 @@ class Session(Handed):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, show=self.new, me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"))
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"))
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:
             about.update(host=self.host, remote=self.remote, store="%s-with-%s" % (self.setup["review"], S.slug(self.host, 24)))
         write(self.page_file(), S.page(self.setup, about))
+
+    def stays(self):
+        """With kept looks beside it, the page opens on the one of now: the kit itself would open on the second one there is."""
+        if self.absent or self.game or not looks(self.setup):
+            return None
+        return (self.now or {}).get("option") or S.asset_of(self.setup, "")["id"] or "today"
 
     def again(self):
         """The page anew, after something about the review as a whole changed."""
@@ -248,7 +262,7 @@ class Session(Handed):
     def pictures(self):
         shots, versions = {}, []
         for x in self.setup["shots"]:
-            versions.append({"id": x["id"]})
+            versions.append(dict({"id": x["id"]}, **({"kept": True, "of": x.get("of") or "", "frames": x["frames"]} if x.get("kept") else {})))
             shots.update({key.replace("-%03d" % f, "-%s-%03d" % (x["id"], f)): "%s/%s" % (x["id"], name) for key, name in x["files"].items() for f in [int(key.rsplit("-", 1)[1])]})
         return {"shots": shots, "versions": versions}
 
@@ -376,6 +390,7 @@ class Session(Handed):
         self.beat = 0.0
         text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Drawn by %s" % E.name if self.setup["source"] == "screen" and not self.remote else "Pictures from %s's %s" % (self.host, E.name) if self.remote else "The game has these values at once" if self.setup["source"] == "data" else "Live in the viewport"
         self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
+        self.say_dirty(self.dirty, True)
         LIVE.page_up(self)
         self.live_people()
         self.team_up()
@@ -483,6 +498,9 @@ class Session(Handed):
             self.say_to_page({"is": "shot", "option": x["option"], "vals": x["vals"], "camera": x["camera"], "frame": x["frame"], "src": "shots/" + os.path.basename(file)})
         elif kind == "game" and rest in {"%s/%s" % (s["id"], f) for s in self.setup["shots"] for f in s["files"].values()}:
             put(os.path.join(self.dir, *rest.split("/")), data)
+            if self.flat:  # a sound or a texture is in the page itself
+                self.save()
+                self.reload = True
             self.say_to_page({"is": "arrived", "src": rest})
 
     def sent_by(self, name, doc):
@@ -501,7 +519,7 @@ class Session(Handed):
             if LIVE.visiting and LIVE.last and not self.game and LIVE.same(self.setup) == self.remote:
                 LIVE.visit(self)
             return
-        if self.flat and not self.remote:
+        if self.flat and not self.remote and not self.absent:
             mark, was = quiet(mark_here, self.setup), self.mark
             self.mark = mark or self.mark
             if mark and was and mark != was and not self.recorder and not self.toplay:
@@ -513,11 +531,23 @@ class Session(Handed):
         if not mark:
             self.have = {}  # not saved, so it may change at any moment without a sign: guests get new pictures
         if mark != self.mark:
-            self.mark, self.have = mark, {}
+            was, first, self.mark, self.have, self.seen_once = self.mark, not self.seen_once, mark, {}, True
+            if was and not mark and self.setup["source"] != "data":
+                self.tell("%s has changes that nobody saved. New picture shows them." % self.setup["name"])
+            if not first and self.values_again():
+                return
             self.say_to_page({"is": "forget"})
             LIVE.other_effect(self)
             if self.item:
                 self.say_to_page(self.team_words())
+        self.seen_once = True
+        self.say_dirty(not mark)
+
+    def say_dirty(self, on, again=False):
+        """With changes that nobody saved there is no telling when it is another one: New picture is there for that."""
+        if again or on != self.dirty:
+            self.dirty = on
+            self.say_to_page({"is": "dirty", "on": on})
 
     def key(self, x):
         """What a picture shows: the values as this review understands them, the camera and the frame."""
@@ -537,7 +567,7 @@ class Session(Handed):
         cams = [dict(c) for c in s["cameras"]] + ([] if self.game or s["source"] == "screen" else [dict(c, on=False) for c in E.cameras() if c["actor"] not in known])
         values = [dict(v, shown=S.shown(v["value"])) for v in s["values"]]
         hint = E.hint(s["source"]) + "For a value in another asset, add it like %s." % E.example
-        self.say_to_page({"is": "settings", "source": s["source"], "flat": self.flat, "longest": s.get("longest") or waves.LONGEST if self.flat else None, "frames": s["frames"], "fps": s["fps"], "path": s["path"], "cameras": cams, "values": values, "hint": hint})
+        self.say_to_page({"is": "settings", "source": s["source"], "flat": self.flat, "longest": s.get("longest") or waves.LONGEST if self.flat else None, "frames": s["frames"], "fps": s["fps"], "path": s["path"], "cameras": cams, "values": values, "hint": hint, "kept": [{"id": x["id"], "label": x["label"], "summary": x["summary"], "pictures": len(x["files"])} for x in looks(s)]})
 
     def on_setup(self, m):
         for c in m.get("cameras") or []:
@@ -555,6 +585,8 @@ class Session(Handed):
             again = new.get("longest") != m["longest"]
             new["longest"] = max(0.5, min(120.0, S.number(m["longest"], waves.LONGEST)))
         self.setup = new
+        if isinstance(m.get("kept"), list):
+            self.let_go(m["kept"])
         self.know()
         if self.flat and m.get("longest") and again:  # a sound without an end is recorded for longer, or not as long
             self.get_media()
@@ -606,14 +638,14 @@ class Session(Handed):
         if not pick:
             raise S.Problem("Choose a version first, then apply it.")
         values, _ = S.values_from(self.setup, pick.get("tokens") or {})
-        it = S.asset_of(self.setup, pick.get("from") or pick["id"])
+        it, kept = S.asset_of(self.setup, self.version_of(pick.get("from") or pick["id"])), next((x for x in looks(self.setup) if x["id"] == pick["id"]), None)
         self.stage.turn_to(it["id"])
         today = {v["name"]: (self.stage.now(v["name"], v["value"]) if not S.effect_name(v["name"]) else it["values"].get(v["name"], v["value"])) for v in S.values_on(self.setup)}
         changed = {n: v for n, v in values.items() if not S.same(n, v, today.get(n))}
         if not changed:
-            raise S.Problem(("%s is your pick. Its values are as they are in the project, so there is nothing to write. Send tells the others." if S.compared(self.setup) else "%s has the same values as today, so there is nothing to change.") % pick.get("label"))
+            raise S.Problem(("%s is a picture of how it was, and its values are the same as today. To get that look back, take the earlier file from your source control." if kept else "%s is your pick. Its values are as they are in the project, so there is nothing to write. Send tells the others." if S.compared(self.setup) else "%s has the same values as today, so there is nothing to change.") % pick.get("label"))
         lines = ["%s: %s, was %s" % (S.short(n), S.shown(v), S.shown(today[n])) for n, v in changed.items()]
-        text = "Put the values of %s into the project?\n\n%s\n\nIt is one undo step. Nothing is saved until you save." % (pick.get("label"), "\n".join(lines))
+        text = "Put the values of %s into the project?\n\n%s\n\nIt is one undo step. Nothing is saved until you save.%s" % (pick.get("label"), "\n".join(lines), " Only its values: anything else that changed since stays as it is now." if kept else "")
         self.ask(text, lambda: self.put_in(pick, it, changed))
 
     def put_in(self, pick, it, changed):
@@ -636,18 +668,18 @@ class Session(Handed):
     # ---------- a page for people without the engine ----------
     def on_share(self, m):
         studio.refuse("web", "Saving a web page")
-        cams, versions = S.cameras_on(self.setup), [v for v in m.get("versions") or [] if v.get("id")]
+        versions = [v for v in m.get("versions") or [] if v.get("id")]
         if self.game:
             return self.share_shots(versions)
         if self.flat:
             return self.share_flat(versions, m.get("sounds") or {})
-        rests = lambda v: self.setup["source"] == "screen" and not (v.get("tokens") or {}).get("animation")  # one picture says it all
-        jobs = [(v, f, c) for v in versions for f in range(1 if rests(v) else self.setup["frames"]) for c in cams]
+        kept = {x["id"] for x in looks(self.setup)}
+        jobs = self.jobs_for([dict(v, **{"from": self.version_of(v.get("from") or v["id"])}) for v in versions if v["id"] not in kept])
         if len(jobs) > MOST_PICTURES:
             raise S.Problem("That is %d pictures. Take out some cameras, versions or frames first; %d is the most." % (len(jobs), MOST_PICTURES))
         room = os.path.join(self.dir, "page")
         shutil.rmtree(room, ignore_errors=True)
-        self.run = {"jobs": jobs, "at": 0, "versions": versions, "room": room, "files": {}}
+        self.run = {"jobs": jobs, "at": 0, "versions": versions, "room": room, "files": {}, "size": PAGE_SIZE, "end": lambda r: self.write_page(self.kept_files(versions))}
         self.shots, self.want = [], None
         self.progress()
 
@@ -659,12 +691,7 @@ class Session(Handed):
         self.say_to_page(dict({"is": "capture", "text": "Picture %d of %d" % (min(r["at"] + 1, len(r["jobs"])), len(r["jobs"])), "part": r["at"] / float(len(r["jobs"]) or 1)}, **more))
 
     def share_shots(self, versions):
-        files = {}
-        for x in self.setup["shots"]:
-            for key, name in x["files"].items():
-                cam, f = key.rsplit("-", 1)
-                files["%s-%s-%s" % (cam, x["id"], f)] = os.path.join(self.dir, x["id"], name)
-        self.run = {"files": files, "versions": [v for v in versions if any(v["id"] == x["id"] for x in self.setup["shots"])], "room": None}
+        self.run = {"files": self.kept_files(self.setup["shots"]), "versions": [v for v in versions if any(v["id"] == x["id"] for x in self.setup["shots"])], "room": None}
         self.write_page()
 
     def share_flat(self, versions, sounds):
@@ -685,11 +712,12 @@ class Session(Handed):
             options.append({"id": v["id"], "from": v.get("from"), "label": v.get("label") or v["id"], "summary": v.get("summary") or "", "tokens": tokens})
         self.write_out(S.page(s, {"live": False, "media": media}, options or None))
 
-    def write_page(self):
+    def write_page(self, more=None):
+        """more: pictures that were there already, by their place in the page."""
         r, s = self.run, self.setup
         self.run = None
         pictures, shots = {}, {}
-        for key, path in r["files"].items():
+        for key, path in dict(r["files"], **(more or {})).items():
             with open(path, "rb") as f:
                 raw = f.read()
             name = "p%08x" % hash_of(raw)
@@ -699,7 +727,7 @@ class Session(Handed):
         specs, _ = S.tokens_of(s)
         pick = lambda v: v.get("base" if self.game else "tokens") or {}
         options = [{"id": v["id"], "label": v.get("label") or v["id"], "summary": v.get("summary") or "", "tokens": {k: t for k, t in pick(v).items() if k in specs}} for v in r["versions"]]
-        html = S.page(s, {"live": False, "shots": shots, "pictures": pictures, "versions": [{"id": v["id"]} for v in r["versions"]]}, options)
+        html = S.page(s, {"live": False, "shots": shots, "pictures": pictures, "versions": [x for x in self.pictures()["versions"] if any(x["id"] == v["id"] for v in r["versions"])] + [{"id": v["id"]} for v in r["versions"] if v["id"] not in {x["id"] for x in s["shots"]}]}, options)
         if r["room"]:
             shutil.rmtree(r["room"], ignore_errors=True)
         self.write_out(html)
@@ -829,11 +857,18 @@ class Session(Handed):
     def run_tick(self, now):
         r = self.run
         if r["at"] >= len(r["jobs"]):
-            self.write_page()
+            r["end"](r)
+            self.run = None
             return
         v, f, c = r["jobs"][r["at"]]
         key = "%s-%s-%03d" % (c["id"], v["id"], f)
-        self.start({"of": v.get("from") or v["id"], "values": v.get("tokens"), "frame": f, "camera": c["id"], "key": key}, PAGE_SIZE, now, os.path.join(r["room"], key + ".png"))
+        r.setdefault("keys", []).append(key)
+        self.start({"of": v.get("from") or v["id"], "values": v.get("tokens"), "frame": f, "camera": c["id"], "key": key}, r["size"], now, os.path.join(r["room"], key + ".png"))
+
+
+def data_of(path):
+    with open(path, "rb") as f:
+        return "data:%s;base64,%s" % ({"wav": "audio/wav", "png": "image/png", "jpg": "image/jpeg"}[path.rsplit(".", 1)[-1]], base64.b64encode(f.read()).decode("ascii"))
 
 
 def light(png):

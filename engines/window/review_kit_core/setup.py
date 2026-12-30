@@ -256,7 +256,7 @@ def for_others(s, view_of):
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor", "screen")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
     return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist")), cameras=cams, values=s["values"],
-                shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames")) for x in s["shots"]])
+                shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames", "of", "size", "round")) for x in s["shots"]])
 
 
 def from_other(raw):
@@ -321,11 +321,13 @@ def from_other(raw):
                 cam["screen"] = [max(240, min(7680, int(number(n, 1080)))) for n in (wide, high)]
             s["cameras"].append(cam)
         for x in (raw.get("shots") or [])[:100]:
-            files = {k: n for k, n in dict(x.get("files") or {}).items() if re.fullmatch(NAME + r"-\d{3}", str(k)) and re.fullmatch(NAME + r"-\d{3}\.(jpg|png)", str(n))}
-            if not re.fullmatch(r"shot-\d{1,4}", str(x.get("id"))):
+            files = {k: n for k, n in dict(x.get("files") or {}).items() if re.fullmatch(NAME + r"-\d{3}", str(k)) and re.fullmatch(NAME + r"-\d{3}\.(jpg|png|wav)", str(n))}
+            if not re.fullmatch(r"(shot|kept)-\d{1,4}", str(x.get("id"))):
                 raise bad
             tokens = {str(k)[:80]: t for k, t in dict(x.get("tokens") or {}).items() if is_name(k) and isinstance(t, (int, float, str, bool)) and len(str(t)) < 100}
             s["shots"].append({"id": x["id"], "label": text(x.get("label"), 60) or x["id"], "summary": text(x.get("summary"), 200), "tokens": tokens, "files": files, "frames": max(1, min(600, int(number(x.get("frames"), 1))))})
+            if x["id"].startswith("kept"):
+                s["shots"][-1].update(kept=True, round=max(0, min(999, int(number(x.get("round"))))), **dict({"of": x["of"]} if is_name(x.get("of")) else {}, **({"size": [max(1, min(16384, int(number(n, 1)))) for n in x["size"][:2]]} if x.get("size") else {})))
     except (TypeError, AttributeError, KeyError, ValueError):
         raise bad from None
     if not s["cameras"] and s["source"] not in FLAT:
@@ -495,14 +497,16 @@ def cameras_on(s):
 def config_of(s, options=None, media=None):
     """media: { version: address } of the recordings or pictures, for a review that isn't in the level."""
     specs, _ = tokens_of(s)
+    given = bool(options)
     if not options and compared(s):
         options = [{"id": x["id"], "label": x["label"], "summary": x.get("about") or "", "tokens": tokens_with(s, x["values"])} for x in compared(s)]
     if s["source"] in FLAT:
-        return flat_config(s, specs, options, media or {})
-    if not options and s["shots"]:
+        return flat_config(s, specs, options if given or not options else with_kept(s, specs, options), media or {})
+    if not options and s["source"] == "game" and s["shots"]:
         options = [{k: x[k] for k in ("id", "label", "summary", "tokens") if x.get(k)} for x in s["shots"]]
-    question, today = ASKS.get(s["source"], ASKS["effect"])
-    options = options or [{"id": "today", "label": "Today", "summary": today + (" %s." % s["about"] if s.get("about") else "")}]
+    if not given:
+        options = with_kept(s, specs, options or [{"id": "today", "label": "Today", "summary": today_words(s)}])
+    question = ASKS.get(s["source"], ASKS["effect"])[0]
     return {
         "format": FORMAT, "review": s["review"], "round": s["round"], "title": s["name"],
         "question": s.get("question") or (WHICH[s["source"]] if compared(s) else question),
@@ -514,16 +518,27 @@ def config_of(s, options=None, media=None):
     }
 
 
+def today_words(s):
+    return ASKS.get(s["source"], ASKS["effect"])[1] + (" %s." % s["about"] if s.get("about") else "")
+
+
+def with_kept(s, specs, options):
+    """The versions with the looks that were kept after them. Only those when the asset itself isn't here."""
+    kept = [dict({k: x[k] for k in ("id", "label", "summary") if x.get(k)}, tokens={k: t for k, t in x["tokens"].items() if k in specs}) for x in s["shots"] if x.get("kept")]
+    return kept if s.get("absent") and kept else options + kept
+
+
 def flat_config(s, specs, options, media):
     """The page of a sound or of textures: made by the page's own panels, with nothing from the level."""
     question, today = ASKS[s["source"]]
-    of = lambda id_: (s.get("media") or {}).get(id_) or {}
+    media_of = dict({x["id"]: x for x in s["shots"] if x.get("kept")}, **(s.get("media") or {}))
+    of = lambda id_: media_of.get(id_) or {}
     out = {"format": FORMAT, "review": s["review"], "round": s["round"], "title": s["name"], "question": s.get("question") or (WHICH[s["source"]] if compared(s) else question),
            "theme": {"accent": "#58a6ff", "mode": "dark", "stage": "#0b0d12"}}
     if s.get("sheet"):
         return dict(out, title="%d textures" % len(s["sheet"]), question=s.get("question") or "Which of these are right? Keep, maybe or no on each, and mark what should change.",
                     set={"ask": "choose", "items": [dict({"image": media.get(k, ""), "file": x.get("asset") or k, "label": x.get("label") or k}, **({"size": x["size"]} if x.get("size") else {})) for k, x in (s.get("media") or {}).items()]})
-    options = options or [{"id": "today", "label": "Today", "tokens": {}}]
+    options = options or with_kept(s, specs, [{"id": "today", "label": "Today", "tokens": {}}])
     key = WAVE + "-sound" if s["source"] == "sound" else "shot"
     for o in options:
         first = o.get("from") or o["id"]
@@ -533,7 +548,7 @@ def flat_config(s, specs, options, media):
     out.update(tokens=specs, options=[{k: v for k, v in o.items() if k in ("id", "label", "summary", "tokens")} for o in options], columns=1)
     if s["source"] == "sound":
         return dict(out, view="single", loop="auto", stage={"width": 1280, "height": 720}, panels=[{"sound": WAVE, "part": "wave", "title": s["name"]}], data={"sounds": media}, controls={"move": False})
-    wide, high = (of(media_names(s)[0]).get("size") or [1024, 1024])[:2]
+    wide, high = (of(options[0].get("from") or options[0]["id"]).get("size") or [1024, 1024])[:2]
     k = 1600.0 / max(wide, high)
     return dict(out, view="single", stage={"width": max(200, round(wide * k)), "height": max(200, round(high * k))}, panels=[{"image": "{shot}", "part": "picture"}], controls={"sound": False, "move": False})
 
@@ -561,7 +576,7 @@ def page(s, data, options=None):
     config = dict(config_of(s, options, data.get("media")), **(s.get("extra") or {} if data.get("live") and not data.get("web") else {}))  # what colleagues said in earlier rounds stays in the studio
     if s.get("checklist"):
         config["checklist"] = s["checklist"]
-    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT,
+    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT, "sheet": bool(s.get("sheet")),
                  "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
     info.pop("media", None)  # the page's config has them
     return dress(empty_page(s["name"], config), info, views_html(s))

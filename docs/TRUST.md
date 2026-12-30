@@ -85,7 +85,7 @@ browser. jsDelivr sees that someone fetched the reader, as any site would.
   a local network has no certificate: someone who can change traffic inside the network, not only read it, could swap it for another. Where that matters, share a saved page.
 - **Handing a review over inside Unreal** writes files into the project's `ReviewKit/team` folder, or into the shared folder that
   `ReviewKit/settings.json` names. There is no server of ours in it: who can read the project, or that folder, can read the reviews. They hold the names of the assets and
-  the level, values, cameras, notes, the names of the people, a checksum of the assets, and for shots from the game their pictures. With source control on, the window submits those new
+  the level, values, cameras, notes, the names of the people, a checksum of the assets, and pictures: of shots from the game, of looks that were kept, and of the asset where **Send pictures along** is ticked. With source control on, the window submits those new
   files when the box is ticked, and never anything else. The name a person gives is not proven by anything: for an approval that has to hold up, go by who submitted the file.
 - **Opening a file** (a colleague's feedback, an agent reply) loads values, notes and marks. Everything in it is checked
   before it is used, the same as what arrives in a live review: text is shown as text, numbers and colors have to be

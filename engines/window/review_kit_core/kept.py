@@ -1,0 +1,212 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""How something looks now, kept as pictures: a version that stays as it is while the work goes on. For before and after, and for
+a colleague who doesn't have the asset yet, or not like this. It needs nothing of the engine but the pictures it takes anyway.
+
+A kept look is one of the review's shots, like a shot from the game: { id: "kept-1", kept: True, label, summary, tokens, files,
+frames, of, round }. of: which asset it was, with more than one in the review. round: it was sent along with that one."""
+import base64
+import json
+import os
+import shutil
+import time
+
+from . import setup as S
+from .engine import ENGINE as E
+from .files import put, quiet
+
+MOST_KEPT = 24
+MOST_PICTURES = 4000
+KEPT_SIZE, SENT_SIZE = (1280, 720), (960, 540)
+
+
+def looks(setup):
+    return [x for x in setup["shots"] if x.get("kept")]
+
+
+class Kept:
+    """Part of Session."""
+
+    @property
+    def absent(self):
+        """The asset isn't in this project: there are only the pictures that came with the review."""
+        return bool(self.setup.get("absent"))
+
+    def version_of(self, id_):
+        """Which asset a version shows, also one that is kept, or was made from it."""
+        x = next((x for x in looks(self.setup) if x["id"] == id_), None)
+        return x.get("of") if x else id_
+
+    def still(self, v):
+        """A screen with no animation on: one picture says it all."""
+        return self.setup["source"] == "screen" and not (v.get("tokens") or {}).get("animation")
+
+    def jobs_for(self, versions):
+        return [(v, f, c) for v in versions for f in range(1 if self.still(v) else self.setup["frames"]) for c in S.cameras_on(self.setup)]
+
+    def on_look(self, m):
+        """Keep this look. versions: the one on screen, with the values it has there."""
+        versions = [v for v in m.get("versions") or [] if isinstance(v, dict) and v.get("id") and v["id"] not in {x["id"] for x in looks(self.setup)}]
+        if not versions:
+            raise S.Problem("This one is kept already. Choose another version to keep.")
+        self.on_keep(m)
+        self.keep_looks(versions, "Kept %s" % time.strftime("%H:%M"), m.get("sounds") or {}, KEPT_SIZE, lambda new: self.said_kept(new))
+
+    def said_kept(self, new):
+        self.note = "%s stays as it is. Go on working: when you save, the others show how it is now." % new[0]["label"]
+
+    def keep_looks(self, versions, label, sounds, size, then, round_=0):
+        """Takes every picture of these versions, one at a time, and then puts them in the review. then(the new ones)"""
+        if self.game or self.remote or self.run or self.setup.get("sheet"):
+            raise S.Problem("Nothing can be kept of this one now.")
+        if len(looks(self.setup)) + len(versions) > MOST_KEPT:
+            raise S.Problem("%d looks are kept already. Take some out under Set up first." % len(looks(self.setup)))
+        n = 1 + self.setup.get("looks", 0)  # a number is never used twice: colleagues may still have the pictures of one that is gone
+        specs, _ = S.tokens_of(self.setup)
+        new = []
+        for i, v in enumerate(versions):
+            name = str(v.get("label") or v["id"])[:40]
+            of = self.version_of(str(v.get("from") or v["id"]))
+            alone = len(versions) == 1 and not S.compared(self.setup) and not v.get("from")
+            new.append(dict({"id": "kept-%d" % (n + i), "kept": True, "label": (label if alone else "%s · %s" % (label, name))[:60], "summary": "How it was on %s." % time.strftime("%d %B %Y at %H:%M").lstrip("0"),
+                             "tokens": {k: t for k, t in (v.get("tokens") or {}).items() if k in specs and k not in ("shot", S.WAVE)}, "files": {}, "frames": 1}, **dict({"of": of} if S.compared(self.setup) else {}, **({"round": round_} if round_ else {}))))
+        if self.flat:
+            for x, v in zip(new, versions):
+                self.keep_file(x, v, sounds.get(v["id"]))
+            return self.put_kept(new, versions[0]["id"], then)
+        jobs = self.jobs_for([dict(v, kept=x["id"]) for x, v in zip(new, versions)])
+        if len(jobs) > MOST_PICTURES:
+            raise S.Problem("That is %d pictures. Take out some cameras or frames under Set up first; %d is the most." % (len(jobs), MOST_PICTURES))
+        room = os.path.join(self.dir, "keeping")
+        shutil.rmtree(room, ignore_errors=True)
+        self.run = {"jobs": jobs, "at": 0, "room": room, "files": {}, "size": size, "end": lambda r: self.kept_all(r, new, versions[0]["id"], then)}
+        self.shots, self.want = [], None
+        self.progress()
+
+    def keep_file(self, x, v, made):
+        """A sound or a texture is one file: the recording made for these values, or the one from the project."""
+        from . import waves
+        src = self.media_file(os.path.basename(str(made or "")) + ".js")
+        if made and os.path.exists(src):
+            with open(src, encoding="utf-8") as f:
+                raw, ending = base64.b64decode(json.loads("[%s]" % f.read()[len("window.RKHeard("):-2])[1].split(",", 1)[1]), ".wav"
+        else:
+            media = self.setup.get("media") or {}
+            got = media.get(self.version_of(str(v.get("from") or v["id"]))) or next(iter(media.values()), None)
+            if not got or not os.path.exists(self.media_file(got["file"])):
+                raise S.Problem("It is still being recorded. Keep it in a moment.")
+            with open(self.media_file(got["file"]), "rb") as f:
+                raw, ending = f.read(), os.path.splitext(got["file"])[1]
+            if got.get("size"):
+                x["size"] = got["size"]
+        if waves.wave_info(raw) if ending == ".wav" else True:
+            x["files"] = {"media-000": "media-000" + ending}
+            put(os.path.join(self.dir, x["id"], "media-000" + ending), raw)
+
+    def kept_all(self, r, new, stay, then):
+        """Every picture is there."""
+        self.run = None
+        for (v, f, c), path in zip(r["jobs"], [r["files"].get(k) for k in r["keys"]]):
+            x = next(x for x in new if x["id"] == v["kept"])
+            name = "%s-%03d%s" % (c["id"], f, os.path.splitext(path)[1])
+            to = os.path.join(self.dir, x["id"], name)
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            shutil.move(path, to)
+            x["files"]["%s-%03d" % (c["id"], f)], x["frames"] = name, max(x["frames"], f + 1)
+        shutil.rmtree(r["room"], ignore_errors=True)
+        self.say_to_page({"is": "capture", "done": True})
+        self.put_kept(new, stay, then)
+
+    def put_kept(self, new, stay, then):
+        """stay: the version that the person was on, and is on again."""
+        from .together import LIVE
+        again = {x.get("round") for x in new} - {None}  # the same round sent again: the pictures from before it are of no use
+        old = [x for x in looks(self.setup) if x.get("round") in again]
+        for x in old:
+            shutil.rmtree(os.path.join(self.dir, x["id"]), ignore_errors=True)
+        self.setup["looks"] = max(int(x["id"].rsplit("-", 1)[1]) for x in new)
+        self.setup["shots"] = [x for x in self.setup["shots"] if x not in old] + new
+        self.know()
+        self.new = stay
+        self.save()
+        self.reload = True
+        LIVE.changed(self)
+        then(new)
+        self.new = None
+
+    def kept_files(self, versions):
+        """{ camera-version-frame: path } of the kept ones among these, for a saved page."""
+        ids = {v["id"] for v in versions}
+        return {"%s-%s-%s" % (key.rsplit("-", 1)[0], x["id"], key.rsplit("-", 1)[1]): os.path.join(self.dir, x["id"], name) for x in self.setup["shots"] if x["id"] in ids for key, name in x["files"].items()}
+
+    def kept_media(self, inside):
+        """[(id, address)] of the sounds or textures that were kept."""
+        for x in looks(self.setup):
+            name = x["files"].get("media-000")
+            path = os.path.join(self.dir, x["id"], name or "-")
+            if name and os.path.exists(path):
+                yield x["id"], path, inside or name.endswith(".wav"), "%s/%s" % (x["id"], name)
+
+    def let_go(self, kept):
+        """Set up: other names for the kept ones, and the ones that were taken out."""
+        names = {str(x.get("id")): str(x.get("label") or "").strip()[:60] for x in kept if isinstance(x, dict)}
+        for x in looks(self.setup):
+            if x["id"] in names:
+                x["label"] = names[x["id"]] or x["label"]
+            else:
+                shutil.rmtree(os.path.join(self.dir, x["id"]), ignore_errors=True)
+        self.setup["shots"] = [x for x in self.setup["shots"] if not x.get("kept") or x["id"] in names]
+
+    # ---------- the one that isn't kept goes on changing ----------
+    def on_fresh(self, m):
+        """New picture: of how it is now, also with changes that nobody saved."""
+        self.on_keep(m)
+        self.have = {}
+        if not self.remote and not self.values_again():
+            self.say_to_page({"is": "forget"})
+
+    def values_again(self):
+        """Somebody changed the asset while it is under review. It comes in anew, because what stands in the level still has the
+        values that were tried in it. Returns whether its values are others now: then the page is made again."""
+        from .together import LIVE
+        s, changed = self.setup, []
+        if not self.in_level or s["source"] in ("data", "level", "sequence"):
+            return False
+        self.stage.close()
+        self.stage.open()
+        self.settle()
+        self.know()
+        self.want = self.now
+        for it in S.compared(s) or [None]:
+            if it:
+                self.stage.turn_to(it["id"])
+            for v in s["values"]:
+                was = it["values"].get(v["name"]) if it else v["value"]
+                own = S.effect_name(v["name"])
+                got = quiet(self.stage.read, v["name"]) if was is not None or not own else None
+                was = was if own else v["value"]
+                if not got or got[0] != v["kind"] or same_value(got[1], was):
+                    continue
+                changed.append("%s is %s now" % (S.words(S.short(v["name"])), S.shown(got[1])))
+                if it and own:
+                    it["values"][v["name"]] = got[1]
+                if not it or not own or it is S.compared(s)[0]:
+                    v["value"] = got[1]
+                if v["kind"] in ("float", "int", "vec3"):
+                    each = got[1] if v["kind"] == "vec3" else [got[1]]
+                    v["min"], v["max"] = min([v["min"]] + each), max([v["max"]] + each)
+        if changed:
+            self.know()
+            self.save()
+            LIVE.changed(self)
+            self.reload = True
+            self.note = "%s was changed in the project: %s." % (s["name"], ", ".join(changed[:3]) + (" and %d more" % (len(changed) - 3) if len(changed) > 3 else ""))
+            E.log(self.note)
+        return bool(changed)
+
+
+def same_value(a, b):
+    if isinstance(a, (list, tuple)):
+        return isinstance(b, (list, tuple)) and len(a) == len(b) and all(same_value(x, y) for x, y in zip(a, b))
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+        return abs(a - b) <= 1e-5 * max(1.0, abs(a), abs(b))
+    return a == b

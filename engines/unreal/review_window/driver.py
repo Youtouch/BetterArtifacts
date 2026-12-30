@@ -17,6 +17,7 @@ from .stage import Stage, check_out
 
 MOST_ASKED = 300  # files that source control is asked about before a review goes out
 HINTS = {"screen": "Texts, bars and variables come from the screen by themselves. ", "material": "Values come from the material by themselves. ", "sound": "Volume and pitch are always here, and the inputs of a MetaSound come by themselves. ",
+         "data": "Its values come by themselves. ",
          "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}
 
 

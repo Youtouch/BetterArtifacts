@@ -5,9 +5,11 @@
    Written for the browser built into an editor: Unreal's was Chromium 90 for years: no newer syntax here. */
 (function () {
   'use strict';
-  const U = window.RK_WINDOW || {}, ENGINE = U.engine || 'the editor', LIVE = !!U.live, GAME = U.source === 'game', DATA = U.source === 'data', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, OFF = U.off || [], FPS = U.fps || 60, FRAMES = U.frames || 1;
+  const U = window.RK_WINDOW || {}, ENGINE = U.engine || 'the editor', LIVE = !!U.live, ABSENT = !!U.absent, GAME = U.source === 'game' || ABSENT, // ABSENT: the asset isn't in this project, there are only pictures of it
+     DATA = U.source === 'data', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, OFF = U.off || [], FPS = U.fps || 60, FRAMES = U.frames || 1;
   const PAGE = U.source === 'page' || U.source === 'text'; // a page that was made elsewhere, or a text: the window only adds its bar
-  const SCREEN = U.source === 'screen', PICS = REMOTE || SCREEN; // PICS: nothing to see in the viewport, so the page asks for its pictures
+  const SCREEN = U.source === 'screen' && !ABSENT, PICS = REMOTE || SCREEN; // PICS: nothing to see in the viewport, so the page asks for its pictures
+  const KEEPS = !REMOTE && !GAME && !DATA && !PAGE && !U.sheet; // whether a look can be kept here
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const two = (n) => String(n).padStart(3, '0');
@@ -23,17 +25,21 @@
   const valuesKey = (t) => JSON.stringify(Object.keys(t).sort().map((k) => [k, t[k]]));
   // Two or more assets side by side are versions of one review: which asset a version shows, also one made from it here
   const ofs = new Map();
-  const of = (id) => { if (!U.compare) return ''; if (!ofs.has(id)) { const v = window.ReviewKit.versions().find((x) => x.id === id); if (!v) return id; ofs.set(id, v.from || id); } return ofs.get(id); };
+  const of = (id) => { if (!U.compare) return ''; if (!ofs.has(id)) { const v = window.ReviewKit.versions().find((x) => x.id === id); if (!v) return id; ofs.set(id, (KEPT.get(v.from || id) || { of: v.from || id }).of); } return ofs.get(id); };
+  const KEPT = new Map((U.versions || []).filter((x) => x.kept).map((x) => [x.id, x])); // looks that were kept as pictures: they stay as they were
   const shotKey = (opt, vals, cam, f) => [opt, vals, cam, f].join('|');
 
   // A picture for a moment: taken beforehand (a shot from the game, a shared page), or sent by the editor just now.
   let keyed = null; // a version is known by its values, so one you tried yourself finds its pictures too
+  const baseOf = (id) => valuesKey((window.ReviewKit.versions().find((y) => y.id === id) || { base: {} }).base);
   function taken(v) {
-    if (!keyed) { const all = window.ReviewKit.versions(); keyed = new Map((U.versions || []).map((x) => [of(x.id) + valuesKey((all.find((y) => y.id === x.id) || { base: {} }).base), x])); }
+    const k = KEPT.get(v.opt);
+    if (k) { if (k.vals == null) k.vals = baseOf(k.id); return k.vals === v.vals ? k : null; }
+    if (!keyed) { const all = window.ReviewKit.versions(); keyed = new Map((U.versions || []).filter((x) => !x.kept).map((x) => [of(x.id) + valuesKey((all.find((y) => y.id === x.id) || { base: {} }).base), x])); }
     return keyed.get(of(v.opt) + v.vals);
   }
   function pictureFor(v, cam, f) {
-    const same = taken(v), name = same && (U.shots || {})[cam + '-' + same.id + '-' + two(f)];
+    const same = taken(v), name = same && (U.shots || {})[cam + '-' + same.id + '-' + two(same.frames ? Math.min(f, same.frames - 1) : f)];
     if (name && WEB && !(U.pictures || {})[name]) return { _bad: true }; // on its way
     const src = name ? (U.pictures || {})[name] || name : pics.get(shotKey(v.opt, v.vals, cam, f));
     return src ? load(src) : null;
@@ -67,7 +73,7 @@
       }
       host.classList.toggle('ue-old', !ready);
       const name = camName(cam);
-      tag.textContent = ready ? name : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · ' + ENGINE + ' is not answering'
+      tag.textContent = ready ? name : KEPT.has(v.opt) && !(im && !im._bad) && !(WEB && im) ? name + (taken(v) ? ' · not kept from here' : ' · kept as it was: try values on another version') : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · ' + ENGINE + ' is not answering'
         : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s ' + ENGINE : SCREEN && !REMOTE ? name + ' · being drawn' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s ' + ENGINE : ' · picture on its way from ' + HOST)
           : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
             : !GAME ? name + ' · moving in the viewport' : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
@@ -90,6 +96,7 @@
   }
   function listen() { // the version on screen: once its values rest, ask for a recording with them
     const v = shown(), key = v && recKey(v.tokens), now = performance.now();
+    if (v && KEPT.has(v.tokens[SND]) && !asRecorded(v.tokens)) return status('It was kept as it was. Try values on another version', '');
     if (!v || asRecorded(v.tokens) || recs.has(key)) { if (wanted) { wanted = asking = ''; status(fine, 'on'); } return; }
     if (key !== wanted) { wanted = key; since = now; status('Not recorded with these values yet', ''); }
     if (LIVE && asking !== key && now - since > 500) { asking = key; tell('record', { of: v.tokens[SND], values: v.tokens, key }); }
@@ -101,8 +108,12 @@
   function follow() {
     if (FLAT) return;
     requestAnimationFrame(follow);
-    const on = Array.from(views).filter((v) => v.ctx.active() && v.host.offsetParent);
+    let on = Array.from(views).filter((v) => v.ctx.active() && v.host.offsetParent);
     if (!on.length) return;
+    const kept = on.every((x) => KEPT.has(x.opt)) && !GAME;
+    if (kept !== onKept) { onKept = kept; document.documentElement.classList.toggle('ue-look', kept || SCREEN); status(kept ? 'Kept as it was: only pictures' : fine, kept ? '' : 'on'); }
+    if (kept) { const beside = Array.from(views).filter((x) => x.host.offsetParent && !KEPT.has(x.opt)); on = beside.filter((x) => x.opt === beside[0].opt); } // the viewport goes with the one beside it
+    if (!on.length) { wantKey = ''; return; }
     const v = on[0];
     if (GAME) { const need = !taken(v); if (bar && bar.classList.contains('ue-need') !== need) { bar.classList.toggle('ue-need', need); status(need ? 'These values have no shot yet' : fine, need ? '' : 'on'); } return; }
     const cams = on.map((x) => x.cam), f = at(v), playing = FRAMES > 1 && v.ctx.playing;
@@ -124,7 +135,7 @@
     } else if (!playing && still && now - still > 180) { // stopped here: ask for a picture to draw on, of every version in sight
       still = 0;
       const shots = [];
-      for (const x of on.concat(Array.from(views).filter((y) => y.opt !== v.opt && y.host.offsetParent))) {
+      for (const x of on.concat(Array.from(views).filter((y) => y.opt !== v.opt && y.host.offsetParent && !KEPT.has(y.opt)))) {
         if (!pics.has(shotKey(x.opt, x.vals, x.cam, f))) shots.push(shot(x, f));
       }
       if (shots.length) tell('shoot', { shots: shots.slice(0, 24) });
@@ -132,7 +143,7 @@
   }
 
   /* ---------- every frame of a moment that plays somewhere else ---------- */
-  let asked = false, film = null;
+  let asked = false, film = null, onKept = false;
   const shot = (x, f) => ({ option: x.opt, of: of(x.opt), vals: x.vals, values: x.tokens, camera: x.cam, frame: f });
   const missing = (on, frames) => {
     const shots = [];
@@ -166,6 +177,7 @@
     },
     caught(m) { status(m.text, m.kind); },
     ready(m) { lost = false; lastBeat = performance.now(); fine = WEB && FLAT ? 'From ' + HOST + '\'s project' : m.text || fine; status(fine, 'on'); },
+    dirty(m) { document.documentElement.classList.toggle('ue-dirty', m.on); },
     beat() { lastBeat = performance.now(); if (lost) { lost = false; status(fine, 'on'); } },
     shot(m) { pics.set(shotKey(m.option, m.vals, m.camera, m.frame), m.src); },
     arrived(m) { if (m.url) { U.pictures = U.pictures || {}; U.pictures[m.src] = m.url; } else loaded.delete(m.src); }, // a picture of a shot that was still on its way
@@ -201,8 +213,9 @@
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
-      + (GAME && !HOST ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
-      + (DATA && !REMOTE ? button('fresh', 'New picture', 'Takes the picture again, of the game as it is now') : '')
+      + (GAME && !HOST && !ABSENT ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
+      + (!REMOTE && !GAME && !FLAT && !PAGE ? button('fresh', 'New picture', DATA ? 'Takes the picture again, of the game as it is now' : 'Takes the picture again, with the changes that nobody saved yet', DATA ? '' : 'ue-fresh') : '')
+      + (KEEPS && !REVIEWING ? button('look', 'Keep<span> this ' + (U.source === 'sound' ? 'sound' : 'look') + '</span>', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
       + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
@@ -239,11 +252,12 @@
       if (id === 'line') return lineForm();
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
-      if (id === 'fresh') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) for (const k of Array.from(pics.keys())) if (k.indexOf(v.opt + '|' + v.vals + '|') === 0) pics.delete(k); still = performance.now(); return; }
+      if (id === 'fresh') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) for (const k of Array.from(pics.keys())) if (k.indexOf(v.opt + '|' + v.vals + '|') === 0) pics.delete(k); still = performance.now(); if (!DATA) tell('fresh', { doc: window.ReviewKit.feedback() }); return; }
+      if (id === 'look') return tell('look', { versions: versions().filter((v) => v.id === (shown() || {}).id), sounds: made(), doc: window.ReviewKit.feedback() });
       if (id === 'live') return window.ReviewKit.live().on ? document.querySelector('[data-act="live"]').click() : invite(U.me);
       if (id === 'apply' && PAGE) return tell('apply', { doc: window.ReviewKit.feedback(), texts: window.ReviewKit.texts ? window.ReviewKit.texts() : [] });
       if (id === 'apply') return tell('apply', { versions: versions(), pick: (versions().find((v) => v.picked) || shown() || {}).id }); // the pick, or without one the version on screen
-      if (id === 'share') return tell('share', { versions: versions(), sounds: U.source === 'sound' ? versions().reduce((o, v) => { const n = !asRecorded(v.tokens) && recs.get(recKey(v.tokens)); if (n) o[v.id] = n; return o; }, {}) : {} });
+      if (id === 'share') return tell('share', { versions: versions(), sounds: made() });
       if (id === 'catch') { // the shot you changed goes back to what was caught: the new values get a shot of their own
         const v = Array.from(views).find((x) => x.ctx.active()), mine = v && versions().find((x) => x.id === v.opt), values = v && Object.assign({}, v.tokens);
         if (!v) return;
@@ -257,6 +271,7 @@
   function drop(on) { const m = menu(); if (!m || m.hidden === !on) return; m.hidden = !on; bar.querySelector('[data-ue="menu"]').setAttribute('aria-expanded', String(on)); if (on) (Array.from(m.children).find((x) => !x.hidden) || m).focus(); }
   addEventListener('pointerdown', (e) => { if (bar && !(e.target.closest && e.target.closest('.ue-drop'))) drop(false); }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar && menu() && !menu().hidden) { drop(false); bar.querySelector('[data-ue="menu"]').focus(); e.stopPropagation(); } }, true);
+  const made = () => (U.source === 'sound' ? versions().reduce((o, v) => { const n = !asRecorded(v.tokens) && recs.get(recKey(v.tokens)); if (n) o[v.id] = n; return o; }, {}) : {}); // the recordings with other values
   const versions = () => (window.ReviewKit.versions ? window.ReviewKit.versions() : []); // a page from before it had them
   let sheet = null;
   function close() { if (sheet) { sheet.remove(); sheet = null; } }
@@ -366,6 +381,7 @@
       + '<label class="ue-wide">The task it is for, if there is one <input name="task" maxlength="300" placeholder="ABC-123" autocomplete="off"></label>'
       + '<div class="ue-found"></div>'
       + '<label class="ue-wide">Your name <input name="me" maxlength="40" required></label>'
+      + '<label class="ue-check ue-along"><input name="along" type="checkbox"> <span></span></label>'
       + '<label class="ue-check ue-submit"><input name="submit" type="checkbox"> <span></span></label>'
       + '<p class="ue-hint ue-how"></p><p class="ue-row"><button type="button" class="ue-closeit">Close this review</button><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Hand it over</button></p>');
     const form = open(m.round > 1 ? 'Hand over round ' + m.round : 'Hand it over', body), q = (s) => form.querySelector(s), f = form.elements;
@@ -377,10 +393,13 @@
     f.to.value = m.to.join(', '); f.me.value = m.me || ''; f.submit.checked = m.submit;
     for (const n of m.names) { const b = el('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { const has = f.to.value.split(',').map((x) => x.trim()).filter(Boolean); if (!has.some((x) => x.toLowerCase() === n.toLowerCase())) has.push(n); f.to.value = has.join(', '); f.to.focus(); }; q('.ue-names').append(b); }
     q('.ue-submit').hidden = !m.control; q('.ue-submit span').textContent = 'Submit the review to ' + m.control + ' now, so they get it. Only its own new files, nothing else of yours';
-    q('.ue-how').textContent = 'It goes ' + (m.shared ? 'into the folder your studio shares' : 'with the project, in ReviewKit/team') + ': your notes, the cameras and the values' + (GAME ? ', and the pictures of the shots' : '') + '. They open Review in their ' + ENGINE + ' and find it under Waiting for you.' + (REMOTE || GAME || PAGE ? '' : ' What they see is their own copy, so it has to be the same version as yours.') + (m.chat ? ' Your studio\'s chat gets a line that names you, them and the asset.' : '');
+    q('.ue-how').textContent = 'It goes ' + (m.shared ? 'into the folder your studio shares' : 'with the project, in ReviewKit/team') + ': your notes, the cameras and the values' + (GAME ? ', and the pictures of the shots' : '') + '. They open Review in their ' + ENGINE + ' and find it under Waiting for you.' + (m.kept ? ' The looks you kept go with it.' : '') + (REMOTE || GAME || PAGE ? '' : ' Without pictures, what they see is their own copy, so it has to be the same version as yours.') + (m.chat ? ' Your studio\'s chat gets a line that names you, them and the asset.' : '');
+    const mine = versions().filter((v) => !KEPT.has(v.id)), n = m.pictures * mine.length;
+    q('.ue-along').hidden = !m.pictures; f.along.checked = !!m.along; if (m.dirty) f.along.onchange = () => { q('.ue-main').disabled = !f.along.checked; };
+    q('.ue-along span').textContent = 'Send ' + (n === 1 ? (U.source === 'sound' ? 'the sound' : 'a picture') : n + ' pictures') + ' along, so they see yours, also where they don\'t have it yet';
     q('.ue-closeit').hidden = !m.open; q('.ue-closeit').title = 'Done with it: nobody is asked any more'; q('.ue-closeit').onclick = () => { tell('closed'); close(); };
     q('.ue-cancel').onclick = close; q('.ue-main').disabled = m.stop;
-    form.onsubmit = (e) => { e.preventDefault(); tell('handed', { to: f.to.value, note: f.note.value, task: f.task.value, name: window.ReviewKit.me(f.me.value) || f.me.value, submit: f.submit.checked, doc: window.ReviewKit.feedback() }); close(); };
+    form.onsubmit = (e) => { e.preventDefault(); tell('handed', { to: f.to.value, note: f.note.value, task: f.task.value, name: window.ReviewKit.me(f.me.value) || f.me.value, submit: f.submit.checked, along: m.pictures && f.along.checked ? versions().filter((v) => !KEPT.has(v.id)) : [], sounds: made(), doc: window.ReviewKit.feedback() }); close(); };
   }
   function cameList(m) {
     const body = el('div', '', '<p></p><div class="ue-files"></div><p class="ue-row"><button type="button" class="ue-again">Look again</button><button type="button" class="ue-cancel">Close</button></p>');
@@ -400,7 +419,7 @@
     form.onsubmit = (e) => { e.preventDefault(); const say = form.elements.say.value; close(); tell('sent', { doc: Object.assign(window.ReviewKit.feedback(), { status: 'sent', sentAt: new Date().toISOString(), approval: say || null }) }); };
   }
   function progress(m) {
-    if (m.done) { close(); window.ReviewKit.say(m.text, 9000); return; }
+    if (m.done) { close(); if (m.text) window.ReviewKit.say(m.text, 9000); return; }
     if (!sheet || !sheet.dataset.progress) {
       const b = el('div', '', '<p></p><progress max="1" value="0"></progress><p class="ue-row"><button type="button">Stop</button></p>');
       open('Taking the pictures', b); sheet.dataset.progress = '1';
@@ -417,6 +436,7 @@
       + '<label>Speed (m/s) <input name="speed" type="number" min="1" max="5000" step="any"></label><label>Distance (m) <input name="distance" type="number" min="0.5" max="5000" step="any"></label></fieldset>'
       + '<fieldset class="ue-level"><legend>Cameras</legend><div class="ue-cams"></div><button type="button" class="ue-addcam">Add the viewport\'s view</button></fieldset>'
       + '<fieldset><legend>Values that may change</legend><p class="ue-find" hidden><input type="search" aria-label="Find a value" placeholder="Find a value"><button type="button">All of these</button><button type="button">None of these</button></p><div class="ue-vals"></div><button type="button" class="ue-addval">Add a value</button><p class="ue-hint"></p></fieldset>'
+      + '<fieldset class="ue-looks"><legend>Kept as they were</legend><div></div><p class="ue-hint">Take the tick away, and its pictures are thrown away when you save.</p></fieldset>'
       + '<p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Save</button></p>');
     const form = open('Set up this review', body), q = (s) => form.querySelector(s), named = (n) => form.elements[n];
     named('frames').value = m.frames; named('fps').value = m.fps; named('flies').checked = !!m.path;
@@ -434,12 +454,14 @@
       const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Its name in the project" placeholder="Width"><small></small>'
         + '<input type="number" step="any" aria-label="Lowest"><span>to</span><input type="number" step="any" aria-label="Highest">');
       const c = r.children, known = !!x.kind, range = !known || /^(float|int|vec3)$/.test(x.kind);
-      c[0].checked = x.on !== false; c[1].value = DATA && known ? x.name.split('/').pop() : x.name || ''; c[1].title = x.help || x.name || ''; c[1].readOnly = known;
+      c[0].checked = x.on !== false; c[1].value = DATA && known ? x.name.split('/').pop().replace(U.name + '.', '') : x.name || ''; c[1].title = x.help || x.name || ''; c[1].readOnly = known;
       c[2].textContent = known ? KINDS[x.kind] + ', now ' + x.shown : 'read from ' + ENGINE + ' when you save';
       c[3].value = x.min == null ? '' : x.min; c[5].value = x.max == null ? '' : x.max;
       if (!range) for (const i of [3, 4, 5]) c[i].hidden = true;
       r._val = x; vals.append(r); return r;
     };
+    const looks = q('.ue-looks div'); q('.ue-looks').hidden = !(m.kept || []).length;
+    for (const x of m.kept || []) { const r = el('div', 'ue-item', '<input type="checkbox" checked aria-label="Keep it"><input type="text" aria-label="Name" maxlength="60"><small></small>'); r._id = x.id; r.children[1].value = x.label; r.children[2].textContent = x.summary; looks.append(r); }
     (m.cameras || []).forEach(addCam); (m.values || []).forEach(addVal);
     const find = q('.ue-find'), rows = () => Array.from(vals.children), plain = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
     find.hidden = (m.values || []).length < 16; // a table can have hundreds
@@ -457,6 +479,7 @@
         path: named('flies').checked && m.source === 'effect' ? { speed: +named('speed').value, distance: +named('distance').value } : null,
         cameras: Array.from(cams.children).map((r) => Object.assign({}, r._cam, { on: r.children[0].checked, name: r.children[1].value.trim() || r._cam.name })).filter((c) => c.name),
         values: Array.from(vals.children).map((r) => { const c = r.children; return Object.assign({}, r._val, { on: c[0].checked, name: r._val.kind ? r._val.name : c[1].value.trim(), min: num(c[3]), max: num(c[5]) }); }).filter((x) => x.name),
+        kept: Array.from(looks.children).filter((r) => r.children[0].checked).map((r) => ({ id: r._id, label: r.children[1].value.trim() })),
         doc: window.ReviewKit.feedback(),
       });
       close();

@@ -116,6 +116,16 @@ try {
     await click('[data-ue="settings"]'); await until((d) => d.querySelectorAll('.ue-val').length === 5, 'the values'); await shot('data-setup'); await click('.ue-cancel');
     await page.click('#play'); await wait(600);
   });
+  await step('before and after: a paint is kept, changes, and both are there', async () => {
+    await opened('material', 'MI_PaintedMetal'); if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
+    const reopen = async (f, what, ok) => { await inside((d, w) => { w.OLD = 1; return true; }); await f(); await until((d, w) => !w.OLD && !!d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit.versions().length > 1, what, null, 90000); };
+    await reopen(async () => { await click('[data-ue="look"]'); await until((d) => /Picture \d+ of/.test(d.querySelector('.ue-sheet')?.textContent), 'the pictures being taken'); await shot('keep-taking'); }, 'the kept one');
+    await reopen(() => page.click('#rework'), 'the paint after it changed'); await until((d) => d.documentElement.classList.contains('ue-dirty'), 'that nobody saved it');
+    await click('[data-screenpick="ball"]'); await until(seen, 'how it is now', 'ball'); await wait(400); await shot('keep-now');
+    const id = await inside((d, w) => w.ReviewKit.versions()[1].id); await inside((d, w, id) => { w.ReviewKit.show(id); return true; }, id); await until(seen, 'how it was', 'ball'); await wait(400); await shot('keep-was');
+    await click('[data-ue="settings"]'); await until((d) => d.querySelector('.ue-looks:not([hidden])'), 'the kept ones under Set up'); await inside((d) => { d.querySelector('.ue-looks').scrollIntoView(); return true; }); await wait(200); await shot('keep-setup'); await click('.ue-cancel');
+    await click('[data-ue="hand"]'); await until((d) => d.querySelector('.ue-sheet [name="along"]')?.checked, 'that pictures go along'); await wait(200); await shot('keep-hand'); await click('.ue-cancel');
+  });
   await step('a text: strike some words, and Apply asks before it writes', async () => {
     await click('[data-ue="home"]'); await until((d) => d.getElementById('path'), 'the first page'); await inside((d) => { d.getElementById('path').focus(); return true; }); await until((d) => d.querySelector('#texts button'), 'the texts'); await shot('texts');
     await click('#texts button'); await until(live, 'the text'); await until((d) => d.querySelector('.rk-doc'), 'its words');

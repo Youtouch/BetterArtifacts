@@ -179,7 +179,7 @@
         x.frames = source === 'screen' && !v.tokens.animation ? 1 : s.frames; const n = x.frames * s.cameras.length; let i = 0;
         for (const c of s.cameras) for (let f = 0; f < x.frames; f++) {
           if (stopped || at !== source) return false;
-          if (i % 5 === 0) say({ is: 'capture', text: `Picture ${i + 1} of ${n}`, part: i / n }); i++;
+          if (i % 5 === 0) say({ is: 'capture', text: `Picture ${i + 1} of ${n}`, part: i / n }); if (i++ % 4 === 0) await sleep(0); // the page says in between where it is, and may press Stop
           x.pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = (await moment(c.id, v.tokens, f)).toDataURL('image/webp', 0.85);
         }
       }

@@ -32,7 +32,7 @@ def setup(source, cameras):
 
 
 effect = setup("effect", [cam("shooter", "Shooter", "placed for you"), cam("side", "Side", "placed for you"), cam("target", "Target", "placed for you"), cam("muzzle", "Muzzle", "placed for you")])
-game = setup("game", [cam("player-1", "Client 1 (fires)", "what this player sees"), cam("player-2", "Client 2", "what this player sees"), cam("side", "Side", "placed for you"), cam("muzzle", "Muzzle", "placed for you")])
+game = setup("game", [cam("client-1", "Client 1 (fires)", "what this player sees"), cam("client-2", "Client 2", "what this player sees"), cam("side", "Side", "placed for you"), cam("muzzle", "Muzzle", "placed for you")])
 game["review"] += "-in-game"
 game["shots"] = [{"id": "shot-1", "label": "Shot 1", "summary": "Caught in the game, 2 players.", "tokens": {}}]
 with open(os.path.join(here, "home.html"), encoding="utf-8") as f:

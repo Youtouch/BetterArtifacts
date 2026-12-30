@@ -14,7 +14,7 @@ import os
 import unreal
 
 from .editor import actor_view, effect_value, forward, quiet, rotator, set_effect_value, usual_cameras, vector
-from .setup import Problem, effect_name
+from .setup import Problem, effect_name, slug
 
 HELD = 0.0001  # the slowest Unreal lets a world run: an hour of holding moves it a third of a second
 MOST_PLAYERS = 4
@@ -181,7 +181,7 @@ class Catch:
         others = [w for w in self.list if w["screen"] and w is not where]
         for w in ([where] + others)[:MOST_PLAYERS]:
             shooter = len(self.list) > 1 and w is where
-            self.views.append({"id": "player-%d" % (len(self.views) + 1), "name": w["name"] + (" (fires)" if shooter else ""), "world": w["world"], "player": True, "from": "what this player sees"})
+            self.views.append({"id": slug(w["name"]), "name": w["name"] + (" (fires)" if shooter else ""), "world": w["world"], "player": True, "from": "what this player sees"})
         p, r = component.get_world_location(), component.get_world_rotation()
         for c in usual_cameras([p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], 20.0):
             if c["id"] != "shooter":

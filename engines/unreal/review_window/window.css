@@ -10,7 +10,6 @@
 .ue-live body{padding-top:38px;box-sizing:border-box}
 .ue-live .rk{height:calc(100vh - 38px)}
 .ue-bar{position:fixed;left:0;right:0;top:0;height:38px;z-index:70;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 8px;background:#1a1a1a;color:#e8e8e8;border-bottom:1px solid #000;font:13px/1.2 system-ui,sans-serif}
-.ue-bar b{max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ue-status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bdbdbd}
 .ue-status::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#8a8a8a}
 .ue-status[data-kind=on]::before{background:#3ddc84}
@@ -37,4 +36,4 @@
 .ue-hint{margin:8px 0 0;color:#bdbdbd}
 .ue-row{display:flex;justify-content:flex-end;gap:8px;margin:12px 0 0}
 .ue-sheet progress{width:100%}
-@media (max-width:620px){.ue-bar b{display:none}.ue-val{flex-wrap:wrap}}
+@media (max-width:620px){.ue-val{flex-wrap:wrap}}

@@ -89,7 +89,7 @@ class Session:
             self.setup.update(frames=30, review=self.setup["review"] + "-in-game")
         self.stage = Stage(self.setup)
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
-        self.beat, self.reload, self.home, self.n = 0.0, False, False, 0
+        self.beat, self.reload, self.home, self.n, self.new = 0.0, False, False, 0, None
 
     @property
     def game(self):
@@ -129,7 +129,7 @@ class Session:
         for x in self.setup["shots"]:
             versions.append({"id": x["id"]})
             shots.update({key.replace("-%03d" % f, "-%s-%03d" % (x["id"], f)): "%s/%s" % (x["id"], name) for key, name in x["files"].items() for f in [int(key.rsplit("-", 1)[1])]})
-        write(self.page_file(), S.page(self.setup, {"live": True, "shots": shots, "versions": versions}))
+        write(self.page_file(), S.page(self.setup, {"live": True, "shots": shots, "versions": versions, "show": self.new}))
 
     def page_file(self):
         return os.path.join(self.dir, "review.html")
@@ -151,6 +151,7 @@ class Session:
         """Puts a caught shot in the review as a version. The first one also says which cameras and values there are."""
         s = self.setup
         views = [{k: v[k] for k in ("id", "name", "from")} for v in catch.views]
+        known = {v["name"]: v["value"] for v in s["values"]}
         if not s["shots"]:
             s["cameras"], s["frames"], s["fps"] = [dict(v, on=True) for v in views], catch.frame, catch.fps
             if not s["values"]:
@@ -160,6 +161,10 @@ class Session:
             s["cameras"] += [dict(v, on=True) for v in views if v["id"] not in {c["id"] for c in s["cameras"]}]
         values = {v["name"]: (catch.read(v["name"]) or (0, v["value"]))[1] if S.effect_name(v["name"]) else self.stage.now(v["name"], v["value"]) for v in s["values"]}
         n = 1 + max([int(x["id"].rsplit("-", 1)[1]) for x in s["shots"]] or [0])
+        if not label and s["shots"]:  # named after what is different: "Length 9"
+            first = S.values_from(s, s["shots"][0]["tokens"])[0]
+            other = ["%s %s" % (S.words(S.short(k)), S.shown(v)) for k, v in values.items() if v != first.get(k, known.get(k))]
+            label = ", ".join(other[:2])[:40] if other else None
         shot = {"id": "shot-%d" % n, "label": label or "Shot %d" % n, "tokens": S.tokens_with(s, values), "files": catch.files, "frames": catch.frame,
                 "summary": summary or "Caught in the game%s." % (", %d players" % sum(1 for v in catch.views if v.get("player")) if len(catch.list) > 1 else "")}
         to = os.path.join(self.dir, shot["id"])
@@ -167,6 +172,7 @@ class Session:
         os.makedirs(self.dir, exist_ok=True)
         shutil.move(catch.folder, to)
         s["shots"].append(shot)
+        self.new = shot["id"]
         self.know()
 
     def on_catch(self, m):

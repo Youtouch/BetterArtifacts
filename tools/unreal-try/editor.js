@@ -6,7 +6,7 @@
   const P = JSON.parse($('pages').textContent), KIT = $('kit').textContent, setups = P.setups, SHOT = 4, LATE = 2; // Client 2 sees the shot two frames later
   const NAMES = { speed: 'speed', length: 'length', lead: 'lead', width: 'width', fade: 'fade', bright: 'bright', color: 'color', smoke: 'smoke', 'smoke-life': 'smoke-life' };
   const today = { speed: 400, length: 2.5, lead: 0, width: 3, fade: 1.6, bright: 1, color: '#ffc46b', smoke: 0, 'smoke-life': 0.3 };
-  const VIEW = { shooter: 'shooter', side: 'side', target: 'target', muzzle: 'muzzle', 'player-1': 'shooter', 'player-2': 'target' };
+  const VIEW = { shooter: 'shooter', side: 'side', target: 'target', muzzle: 'muzzle', 'client-1': 'shooter', 'client-2': 'target' };
 
   /* ---------- the picture: the example's own cameras, asked for one moment at a time ---------- */
   const now = { tokens: today, frame: 0 }, made = {};
@@ -76,16 +76,17 @@
     for (let f = 0; f < 33; f++) {
       say(at === 'home' ? { is: 'progress', text: `Caught it. Frame ${f + 1} of 33`, part: f / 33 } : { is: 'caught', text: `Caught it. Frame ${f + 1} of 33`, kind: 'on' });
       for (const c of cams) {
-        const cv = await see(VIEW[c.id], t, c.id === 'player-2' ? f - LATE : f);
+        const cv = await see(VIEW[c.id], t, c.id === 'client-2' ? f - LATE : f);
         pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = cv.toDataURL('image/webp', 0.8);
-        if (c.id === 'player-1') paint(0, cv, 'Client 1'); if (c.id === 'player-2') paint(1, cv, 'Client 2');
+        if (c.id === 'client-1') paint(0, cv, 'Client 1'); if (c.id === 'client-2') paint(1, cv, 'Client 2');
       }
     }
-    versions.push({ id, label: w.label || 'Shot ' + (versions.length + 1), summary: 'Caught in the game, 2 players.', tokens: t, pictures });
+    const diff = Object.keys(t).filter((k) => versions[0] && String(t[k]) !== String(versions[0].tokens[k])).slice(0, 2).map((k) => `${k[0].toUpperCase() + k.slice(1).replace('-', ' ')} ${t[k]}`).join(', ');
+    versions.push({ id, label: w.label || diff || 'Shot ' + (versions.length + 1), summary: 'Caught in the game, 2 players.', tokens: t, pictures });
     kept('game', { versions: versions.length }); await idle(); look(); openGame();
   }
   function openGame() {
-    const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })) };
+    const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: versions[versions.length - 1].id };
     const html = P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; })
       .replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
     show('game', html);

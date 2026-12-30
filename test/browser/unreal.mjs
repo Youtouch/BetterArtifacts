@@ -50,7 +50,7 @@ try {
     if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
     const frame = () => inside((d) => +/frame (\d+)/.exec(d.querySelector('.rk-time').textContent)[1]);
     for (let i = 0; i < 40 && await frame() !== 8; i++) await click(`[data-act="step${await frame() > 8 ? '-' : '+'}"]`);
-    await click('[data-screenpick="all"]'); await until(seen, 'its pictures', 'player-2'); await wait(300); await shot('game');
+    await click('[data-screenpick="all"]'); await until(seen, 'its pictures', 'client-2'); await wait(300); await shot('game');
   });
   await step('another version is caught with its own values', async () => {
     await click('[data-panel="tweak"]');

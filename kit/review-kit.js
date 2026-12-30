@@ -28,11 +28,14 @@ const RK = (window.ReviewKit = {
   playing: () => S.playing,
   // A program that shows the page in a window of its own (a game engine's editor) has no downloads folder. It sets host to
   // { name, save(name, data, type), sent(doc), changed() }, all optional: files to save, the feedback on Send, and each change.
+  // versions() lists what is on the page, show(id) brings one in front and reset(id) takes back the changes to it.
   // feedback() is what Send would send now, and open(doc) takes a feedback or reply file the program read itself.
   host: null,
   feedback: () => { flushNote(); const doc = feedback('draft'); return { ...forAgent(doc), state: doc.state }; },
   versions: () => S.opts.map((o) => ({ id: o.id, label: o.label, summary: o.summary || '', tokens: { ...o.tokens }, base: { ...(o.base || o.tokens) }, mine: !!o.mine, picked: S.pick === o.id })),
   open(doc, name = 'feedback.json') { const said = openDoc(doc, name); renderAll(); if (said) toast(said, 7000); return said; },
+  show(id) { if (opt(id)) selectOpt(id); },
+  reset(id) { const o = opt(id); if (!o || o.mine) return; pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); }, // a version as it came
   say: (text, ms) => toast(String(text), ms),
   // One shared AudioContext for mounts. It starts suspended and resumes on the first click or key.
   audio() {
@@ -4289,7 +4292,7 @@ function buildShell() {
       <div class="rk-stages"></div>
       <div class="rk-duel" role="group" aria-label="Pick by elimination" hidden></div>
       <div class="rk-duel rk-walk" role="group" aria-label="One at a time" hidden></div>
-      <div class="rk-transport rk-media" hidden>
+      <div class="rk-transport rk-media${frameRate() ? ' rk-byframe' : ''}" hidden>
         <button class="rk-icon rk-playb" data-act="play" title="Play or pause everything (K)" aria-label="Play or pause">${ico('play')}</button>
         <div class="rk-seg rk-frames"><button data-act="step-" title="Back one frame (,)" aria-label="Back one frame">${ico('stepb')}</button><button data-act="step+" title="Forward one frame (.)" aria-label="Forward one frame">${ico('stepf')}</button></div>
         <div class="rk-scrub"><div class="rk-rt" aria-hidden="true"></div><div class="rk-spans" aria-hidden="true"></div><div class="rk-sect" hidden><b data-sect="a" title="Start of the section: drag, or press [ to set it here"></b><b data-sect="b" title="End of the section: drag, or press ] to set it here"></b></div><input type="range" class="rk-seek" min="0" max="1" step="0.001" value="0" aria-label="Time in the loop" title="Drag to move through the loop"><div class="rk-moments"></div></div>
@@ -6234,7 +6237,7 @@ function tick(force) {
   els.scrub.disabled = !L;
   const m = momentOf(t);
   const [a, b] = (els.time._p ||= (() => { els.time.innerHTML = '<b></b><i></i>'; return [...els.time.children]; })());
-  a.textContent = `${t.toFixed(2)} s`; b.textContent = `${frameRate() ? ` · frame ${frameAt(t)}` : ''}${m ? ` · ${m}` : ''}`; // a narrow bar shows the time alone
+  a.textContent = frameRate() ? `frame ${frameAt(t)}` : `${t.toFixed(2)} s`; b.textContent = `${frameRate() ? ` · ${t.toFixed(2)} s` : ''}${m ? ` · ${m}` : ''}`; // a narrow bar shows the first alone
   els.time.title = els.time.textContent;
   if (!S.playing) els.scrub.setAttribute('aria-valuetext', els.time.textContent);
   syncMedia(t);
@@ -14147,7 +14150,7 @@ kbd{font:11px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid var(--rk
   .rk-past .rk-v-side .rk-vp{touch-action:pan-y}
   .rk-v-grid{grid-template-columns:minmax(0,1fr)}
   .rk-fhead{padding:4px 8px;font-size:12px}.rk-fhead span,.rk-fhead>em:not([class]){display:none}
-  .rk-transport{gap:6px;padding:12px 8px 4px;border-top:0}.rk-transport .rk-frames{display:none}.rk-frames2{display:flex;margin-top:2px}.rk-frames2 button{min-height:42px}
+  .rk-transport{gap:6px;padding:12px 8px 4px;border-top:0}.rk-transport:not(.rk-byframe) .rk-frames{display:none}.rk-byframe .rk-timeb span{display:none}.rk-byframe>.rk-time{min-width:5em}.rk-byframe .rk-time i{display:none}.rk-frames2{display:flex;margin-top:2px}.rk-frames2 button{min-height:42px}
   .rk-speeds button{min-height:40px;padding:7px 4px}
   .rk input,.rk select,.rk textarea{font-size:16px!important}
   .rk-row{grid-template-columns:84px minmax(0,1fr) 22px}

@@ -109,12 +109,11 @@
   function status(text, kind) { if (statusEl) { statusEl.textContent = text; statusEl.dataset.kind = kind || ''; } }
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
-    bar = el('div', 'ue-bar', button('home', '‹ Reviews', 'All reviews. This one is kept') + '<b></b><span class="ue-status" role="status"></span>'
+    bar = el('div', 'ue-bar', button('home', '‹ Reviews', 'All reviews. This one is kept') + '<span class="ue-status" role="status"></span>'
       + (GAME ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
       + button('settings', 'Set up', 'Frames, cameras and the values that may change')
       + button('share', 'Share', 'One web page with every frame from every camera, for people without Unreal')
       + button('apply', 'Apply', 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'));
-    bar.querySelector('b').textContent = U.name || cfg.title || '';
     statusEl = bar.querySelector('.ue-status');
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
@@ -125,7 +124,12 @@
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'apply') return tell('apply', { versions: versions(), pick: (versions().find((v) => v.picked) || { id: (Array.from(views).find((x) => x.ctx.active()) || {}).opt }).id }); // the pick, or without one the version on screen
       if (id === 'share') return tell('share', { versions: versions() });
-      if (id === 'catch') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) tell('catch', { option: v.opt, label: (versions().find((x) => x.id === v.opt) || {}).label, values: v.tokens, doc: window.ReviewKit.feedback() }); return; }
+      if (id === 'catch') { // the shot you changed goes back to what was caught: the new values get a shot of their own
+        const v = Array.from(views).find((x) => x.ctx.active()), mine = v && versions().find((x) => x.id === v.opt), values = v && Object.assign({}, v.tokens);
+        if (!v) return;
+        if (!mine.mine) window.ReviewKit.reset(v.opt);
+        return tell('catch', { label: mine.mine ? mine.label : '', values, doc: window.ReviewKit.feedback() });
+      }
       tell('settings');
     });
   }
@@ -216,6 +220,7 @@
       let had = null;
       try { had = localStorage.getItem(mark); localStorage.setItem(mark, '1'); } catch (e) { /* no storage: ask */ }
       if (!had) tell('restore');
+      if (U.show) window.ReviewKit.show(U.show); // the shot that was just caught
       follow();
     });
   }

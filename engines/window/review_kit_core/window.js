@@ -46,8 +46,8 @@
   }
   const loaded = new Map(), losses = {};
   function lose(src) { // only the last few hundred pictures are kept: one from long ago is asked for again
-    let had = false; for (const [k, x] of pics) if (x === src) { pics.delete(k); had = true; }
-    if (had && (losses[src] = (losses[src] || 0) + 1) < 3) { loaded.delete(src); still = performance.now(); wantKey = ''; }
+    let had = false; for (const [k, x] of pics) if (x === src && (losses[k] = (losses[k] || 0) + 1) < 4) { pics.delete(k); had = true; }
+    if (had) { loaded.delete(src); still = performance.now(); wantKey = ''; }
   }
   function load(src) {
     let im = loaded.get(src);

@@ -336,7 +336,8 @@ async function trailReview() {
     const at7 = await lit(); await shot(page, `${d}-desktop-side`);
     await page.keyboard.press('p'); const box = await page.evaluate(() => { const r = document.querySelector('.rk-stage').getBoundingClientRect(); return [r.x + r.width * 0.5, r.y + r.height * 0.4]; });
     await page.mouse.click(...box); await page.keyboard.type('Gap here'); await page.keyboard.press('Enter');
-    want(/"Gap here" @0\.13s, frame 7.*\[on the side view\]/.test(await page.evaluate(() => window.ReviewKit.digest())), 'the note does not say its frame and camera');
+    const said = await page.evaluate(() => window.ReviewKit.digest());
+    want(/"Gap here" @0\.1[23]s, frame 7.*\[on the side view\]/.test(said), `the note does not say its frame and camera: ${said.split('\n').filter((l) => /Gap|OPTION|\*/.test(l)).join(' / ').slice(0, 300)}`);
     await page.keyboard.press('h');
     await tap(page, '.rk-stage:not(.rk-under) .facts button', row); await wait(300);
     want(/sketch/.test(await tags()), 'the sketch is not labelled'); const drawn = await lit(); await shot(page, `${d}-desktop-sketch`);

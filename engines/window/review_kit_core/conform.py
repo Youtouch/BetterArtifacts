@@ -226,7 +226,7 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
     if outside:
         got = one(says("a value in another asset"), lambda: true(plain(stage.read(outside)), "read() gave none"))
         if got:
-            found = found + [S.clean_value({"name": outside, "kind": got[0], "value": got[1]})]
+            found = found + [S.clean_value(dict({"name": outside, "kind": got[0], "value": got[1]}, **({"options": got[2]} if len(got) > 2 else {})))]
     s["values"] = found
     cams = one(says("cameras to start with"), lambda: true(cameras_are(stage.cameras() or [{"id": "view", "name": "View", "from": "the person", "on": True, "view": {"at": [0, 0, 0], "turn": [0, 0, 0], "fov": 90}}], source == "screen"), "none"), len)
     if not cams:

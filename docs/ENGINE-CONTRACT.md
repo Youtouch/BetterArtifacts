@@ -59,7 +59,7 @@ complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of
 
 ### Gameplay values
 
-`source: "data"` is a review of numbers, switches and colors: nothing stands in the level, and the running game shows what they do. `values()` finds them, each by its full
+`source: "data"` is a review of numbers, switches, colors, choices and texts (a choice has the kind `choice`, and all that it can be in `options`): nothing stands in the level, and the running game shows what they do. `values()` finds them, each by its full
 address, and `try_values()` puts them where the game reads them. Where a game can't have them yet, `waits()` says why and what to do. `selected()` is asked while a game
 runs too, and `also: ["data"]` offers the values of something that can be looked at as well.
 

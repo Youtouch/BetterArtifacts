@@ -89,7 +89,8 @@ its numbers, switches and colors under **Tweak**, with what their tooltips say. 
 
 **Apply** writes the pick into the asset, the row or the Blueprint, as one undo step. Closing the review puts everything else back.
 
-Not here yet: curves, lists, choices from a list, texts, and values of a component that the Blueprint itself added. For a Character the usual ones of its movement are there.
+A choice from a list, like a weapon's fire mode, is picked from what the project has. Texts wait under **Set up**, turned off, because they are often names that other things go by.
+Not here yet: curves, lists, choices and texts in a data table, texts that are there to be translated, and values of a component that the Blueprint itself added. For a Character the usual ones of its movement are there.
 
 ## Review the level
 

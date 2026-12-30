@@ -20,6 +20,7 @@ class Rifle(unreal.DataAsset):
     - \`\`mesh\`\` (StaticMesh):  [Read-Write]
     - \`\`shots_fired\`\` (int32):  [Read-Only]
     """
+FireMode = unreal.enum("FireMode", "SEMI_AUTO", "BURST", "FULL_AUTO", "FIRE_MODE_MAX")
 class Recoil(unreal.StructBase):
     """
     - \`\`up\`\` (float):  [Read-Write] Degrees for each shot
@@ -110,7 +111,7 @@ test('a Blueprint: what is in the game already changes with its class, but not w
 play("server", "client")
 HEROES = [BP.cls.in_game(w) for w in unreal.WORLDS]; ODD = BP.cls.in_game(unreal.WORLDS[0]); ODD.props["character_movement"].props["max_walk_speed"] = 50.0`, 'BP_Hero');
   assert.deepEqual((await names(e)).map((v) => v.slice(0, 3)), [['/Game/Characters/BP_Hero.Health', 'float', 100], ['/Game/Characters/BP_Hero.DashCount', 'int', 2],
-    ['/Game/Characters/BP_Hero.CharacterMovement.MaxWalkSpeed', 'float', 600], ['/Game/Characters/BP_Hero.CharacterMovement.jump_z_velocity', 'float', 420]]);
+    ['/Game/Characters/BP_Hero.Title', 'text', 'Hero'], ['/Game/Characters/BP_Hero.CharacterMovement.MaxWalkSpeed', 'float', 600], ['/Game/Characters/BP_Hero.CharacterMovement.jump_z_velocity', 'float', 420]]);
   slide(e, 'character-movement-max-walk-speed', 900);
   const speeds = 'out = [a.props["character_movement"].props["max_walk_speed"] for a in HEROES + [ODD, BP.cls.defaults]]';
   await e.until(async () => (await e.py(speeds)).join() === '900,900,50,900', 'the speed on the server and the client');
@@ -143,4 +144,24 @@ test('a table with many rows: twelve values are on, and Set up finds the others'
   await e.until(async () => (await e.py('from review_kit_core import setup as X; out = len(X.values_on(W.session.setup))')) === 14, 'the two of them on');
   await e.until(() => e.d.querySelector('.rk-range[data-k="enemy-33-health"]') || (/values at once/.test(e.bar) && e.click('[data-panel="tweak"]')), 'their sliders');
   await e.end();
+});
+
+test('a choice and a text of a data asset: picked from what there is, in the running game, and put into the project', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data choice');
+  await open(e, `
+Rifle.__doc__ += "\\n    - \`\`fire_mode\`\` (FireMode):  [Read-Write] How it fires\\n    - \`\`shown_name\`\` (str):  [Read-Write]\\n"
+DA.props.update(fire_mode=FireMode.BURST, shown_name="Rifle")
+S["selected_assets"] = [DA]; play("server", "client")`, 'DA_Rifle');
+  const mode = await e.py('out = next(v for v in W.session.setup["values"] if v["name"].endswith("FireMode"))');
+  assert.deepEqual([mode.kind, mode.value, mode.options, mode.on], ['choice', 'BURST', ['SEMI_AUTO', 'BURST', 'FULL_AUTO'], true], 'in the order that the project has them, without the number of them');
+  assert.deepEqual((await names(e)).at(-1), ['/Game/Weapons/DA_Rifle.ShownName', 'text', 'Rifle', false], 'a text is there, and off');
+  e.click('[data-panel="tweak"]');
+  const pick = e.d.querySelector('[data-k="fire-mode"]');
+  assert.deepEqual([...pick.querySelectorAll('option')].map((o) => o.textContent.trim()), ['Semi auto', 'Burst', 'Full auto']);
+  pick.value = 'FULL_AUTO'; for (const t of ['input', 'change']) pick.dispatchEvent(new e.w.Event(t, { bubbles: true }));
+  await e.until(async () => await e.py('out = DA.props["fire_mode"].name') === 'FULL_AUTO', 'the choice in the game');
+  await e.py('S["answers"].append(unreal.AppReturnType.YES)'); e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /is in the project, as one undo step/.test(m.text)), 'the choice in the project');
+  assert.deepEqual(await e.py('out = [DA.props["fire_mode"].name, sorted(S["dirty"])]'), ['FULL_AUTO', ['/Game/Weapons/DA_Rifle']]);
+  assert.deepEqual(e.pageErrors, []);
 });

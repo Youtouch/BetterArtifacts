@@ -101,7 +101,8 @@ def _is_enum(value):
 def _enum_members(value):
     cls = type(value)
     names = [n for n in dir(cls) if n.isupper() and isinstance(getattr(cls, n), cls)]
-    return names or [value.name]
+    names = [n for n in names if not re.search(r"(^|_)MAX$", n) or n == value.name]  # how many there are, not one of them
+    return sorted(names, key=lambda n: getattr(getattr(cls, n), "value", 0)) or [value.name]
 
 
 def _text(value):

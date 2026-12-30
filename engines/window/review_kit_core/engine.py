@@ -92,7 +92,7 @@ class Stage:
         return []
 
     def read(self, name):
-        """(kind, value) of a value as the project has it, or None."""
+        """(kind, value) of a value as the project has it, or None. For a choice: ("choice", value, all that it can be)."""
         raise NotImplementedError
 
     def now(self, name, otherwise):

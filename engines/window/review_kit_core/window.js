@@ -508,7 +508,7 @@
       let had = null;
       try { had = localStorage.getItem(mark); localStorage.setItem(mark, '1'); } catch (e) { /* no storage: ask */ }
       if (!had) tell('restore');
-      if (U.show) window.ReviewKit.show(U.show); // the shot that was just caught
+      if (U.show || U.place) window.ReviewKit.show(U.show, U.place); // the shot that was just caught, or where you were
       follow();
     });
   }

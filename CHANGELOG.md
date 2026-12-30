@@ -25,6 +25,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - In a live review, **Change values together** makes one version that everybody's sliders move, on every page and in each person's editor. Each of you keeps it afterwards.
 - Before and after, in Unreal: **Keep this look** keeps an asset as it is now, as pictures, while you go on working on it. The review follows when you save, and both are there on the same
   frame and camera. It works for effects, animations, models, materials, sounds, textures, interface screens and levels, and asks nothing new of an engine.
+- The review window keeps your camera and frame when the page is made again, after a save, a change under Set up or a kept look. `ReviewKit.show(id, { screen, t })` does it.
 - Ask a colleague about work that isn't submitted, or not even saved: the pictures go along, and your colleague needs neither the asset nor your version of it to answer.
 - Feedback that somebody without Unreal sent back from the web page is found and brought into the review.
 - Every name and argument the review window uses of Unreal is checked against the listing that Unreal writes of its own Python, in the tests and by **Check this Unreal** in the editor.

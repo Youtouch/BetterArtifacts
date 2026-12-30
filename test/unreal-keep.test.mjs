@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { skip, EFFECT, Editor, Browser, openEffect, slide, stopAt } from './py/window/editor.mjs';
+import { skip, EFFECT, Editor, Browser, openEffect, slide, stopAt, frameNow } from './py/window/editor.mjs';
 
 const type = (e, el, v) => { el.value = v; for (const t of ['input', 'change']) el.dispatchEvent(new e.w.Event(t, { bubbles: true })); };
 const submit = (e, form = e.d.querySelector('.ue-sheet form')) => form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
@@ -29,6 +29,7 @@ test('before and after: a look is kept as pictures, the asset changes, and both 
   const e = await start('keep');
   await stopAt(e, 2); e.click('[data-screenpick="side"]');
   await again(e, () => e.click('[data-ue="look"]'), 'the page with the kept one');
+  assert.deepEqual([frameNow(e), e.w.ReviewKit.playing(), e.d.querySelector('[data-screenpick="side"]').getAttribute('aria-pressed')], [2, false, 'true'], 'on the same frame and camera as before');
   assert.match(labels(e).join(), /^Today,Kept \d\d:\d\d$/);
   await e.until(() => said(e, /^Kept \d\d:\d\d stays as it is\. Go on working/), 'what to do next');
   assert.deepEqual(await e.py('x = W.session.setup["shots"][0]; out = [x["id"], x["frames"], len(x["files"]), x["tokens"]["width"]]'), ['kept-1', 4, 8, 3]);
@@ -36,7 +37,7 @@ test('before and after: a look is kept as pictures, the asset changes, and both 
   await again(e, () => e.py('unreal.TRAIL.users["User.Width"] = 9.0; unreal.save(unreal.TRAIL)'), 'the one of now');
   await e.until(() => said(e, /NS_Trail was changed in the project: Width is 9 now\./), 'what changed');
   assert.deepEqual([...e.w.ReviewKit.versions().map((v) => v.tokens.width)], [9, 3]);
-  await stopAt(e, 2); e.click('[data-screenpick="side"]');
+  assert.equal(frameNow(e), 2);
   const now = await e.until(() => e.shows('side'), 'how it is now'); assert.equal(now.effects[0].values['User.Width'], 9);
   e.w.ReviewKit.show('kept-1');
   const was = await e.until(() => { const s = e.shows('side'); return s?.effects[0].values['User.Width'] === 3 && s; }, 'how it was');

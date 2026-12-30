@@ -152,9 +152,9 @@
       for (const v of kept_(source)) { cfg.options.push({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, ...(source === 'sound' ? {} : { template: 'view' }) }); if (v.sound) cfg.data.sounds[v.id] = v.sound; }
       return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z;
     });
-    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today') });
+    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot });
   }
-  let stopped = false;
+  let stopped = false, spot = null; // spot: the camera and the frame that the page is on, for the next one
   async function keep(all, label, round) { // every camera and frame, one picture at a time, as Unreal does it
     const source = at, s = setups[source], mine = kept_(source).filter((x) => !round || x.round !== round); stopped = false; await ready;
     for (const v of all) {
@@ -297,13 +297,13 @@
     live: (m) => { if (room) post({ to: room.hosting ? [...ids].find(([, n]) => n === m.id)?.[0] : room.boss, k: 'page', s: m.s }); },
     restore: () => { if (doc[at]) say({ is: 'open', doc: doc[at], name: 'the editor' }); },
     keep: (m) => { doc[at] = m.doc; },
-    home: (m) => { doc[at] = m.doc; waiting = null; leave(); show('home', P.home); look(); },
+    home: (m) => { spot = null; doc[at] = m.doc; waiting = null; leave(); show('home', P.home); look(); },
     'data:at': (m) => { tuned = m.values; if (!playing) idle(); },
     'data:fresh': () => {},
     fresh: () => say({ is: 'forget' }),
     look: async (m) => { if (!m.versions.length || kept_(at).some((x) => x.id === m.versions[0].id)) return say2('This one is kept already. Choose another version to keep.'); doc[at] = m.doc; const label = 'Kept ' + new Date().toTimeString().slice(0, 5); if (await keep(m.versions, label)) setTimeout(() => say2(`${label} stays as it is. ${REWORK[at] ? 'Now press Change the asset, above the viewport, and compare' : 'Go on working: the others show how it is now'}.`), 900); },
     stop: () => { stopped = true; },
-    at: (m) => { if (alone() && !playing) { want = m; queue = []; work(); } },
+    at: (m) => { spot = { screen: m.cameras.length === 1 ? m.cameras[0] : 'all', ...(m.playing ? {} : { t: (m.frame + 0.5) / setups[at].fps }) }; if (alone() && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },
     settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, flat: s.source === 'sound', longest: 30, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${{ material: 'material', sound: 'sound', screen: 'screen' }[s.source] || 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',

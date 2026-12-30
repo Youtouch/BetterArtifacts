@@ -239,12 +239,20 @@ class Session(Handed, Kept):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"))
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"))
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:
             about.update(host=self.host, remote=self.remote, store="%s-with-%s" % (self.setup["review"], S.slug(self.host, 24)))
         write(self.page_file(), S.page(self.setup, about))
+
+    def place(self):
+        """The camera and the frame that the person is on, for a page that is made again while they look."""
+        m = self.now
+        if not m or not self.in_level:
+            return None
+        cams = m.get("cameras") or []
+        return dict({"screen": cams[0] if len(cams) == 1 else "all"}, **({} if m.get("playing") or self.setup["frames"] < 2 else {"t": (self.frame(m) + 0.5) / self.setup["fps"]}))
 
     def stays(self):
         """With kept looks beside it, the page opens on the one of now: the kit itself would open on the second one there is."""
@@ -438,8 +446,9 @@ class Session(Handed, Kept):
                 self.due = {}
                 LIVE.ask([])  # moved on: those pictures are not wanted any more
             return
-        if self.run:
-            return  # taking the pictures of a page: the viewport is busy
+        if self.run:  # taking the pictures of a page: the viewport is busy
+            self.now = m
+            return
         self.want, self.shots = m, []
 
     def on_shoot(self, m):

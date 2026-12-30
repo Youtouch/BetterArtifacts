@@ -162,3 +162,21 @@ test('two animations: one frame and camera for both, in the page for others too'
   await seen('a-run-new'); await seen('a-run-old');
   w.close(); await e.end();
 });
+
+test('nothing selected: the level that is open, from its cameras, with the view a person has now', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('level');
+  await open(e, 'Level', 'unreal.CameraActor(unreal.EDITOR, "Vista"); unreal.CameraActor(unreal.EDITOR, "Gate")');
+  assert.match(e.d.body.textContent, /Does this level read well/);
+  assert.deepEqual(await e.py('s = W.session.setup; out = [s["source"], s["frames"], [c["name"] for c in s["cameras"]], len(unreal.EDITOR.actors)]'), ['level', 1, ['Gate', 'Vista'], 3], 'nothing is put in it but the eye');
+  const cams = await e.py('out = [c["id"] for c in W.session.setup["cameras"]]');
+  assert.equal((await e.until(() => e.shows(cams[0]), 'its first camera')).world, 'Level');
+  e.click(`[data-screenpick="${cams[1]}"]`);
+  await e.until(() => e.shows(cams[1]), 'the other one');
+  assert.deepEqual(e.pageErrors, []);
+  e.click('[data-ue="home"]');
+  await e.until(() => e.d.getElementById('list')?.textContent.includes('Level'), 'the list');
+  await e.py('unreal.EDITOR.name_ = "Other"');
+  e.click('#list button');
+  await e.until(() => e.said.some((m) => /Open Level first, then review it/.test(m.text)), 'which level to open');
+  await e.end();
+});

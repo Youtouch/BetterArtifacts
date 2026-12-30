@@ -25,12 +25,13 @@ WHICH = {
 }
 OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen."}  # what the names of its own values start with; for the rest that is Unreal's own "User."
 FLAT = ("sound", "picture")  # what is not in the level: the page has the sound or the picture itself
-SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen") + FLAT
+SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen", "level") + FLAT
 GROUPS = {"material": "Material", "sound": "Sound", "screen": "Screen"}  # what the page calls its values
 VOLUME, PITCH, WAVE = "Sound.Volume", "Sound.Pitch", "snd"
 ASKS = {
     "effect": ("Does this effect read well? Step through it, change the camera, try other values, and mark what feels wrong.", "The effect as it is in the project now."),
     "sequence": ("Does this sequence read well? Step through it, change the camera, and mark what feels wrong.", "The sequence as it is in the project now."),
+    "level": ("Does this level read well? Look through its cameras, and mark what should change.", "The level as it is open now."),
     "animation": ("Does this animation read well? Step through it frame by frame, change the camera, and mark what feels wrong.", "The animation as it is in the project now."),
     "model": ("Does this model look right? Turn it, change the camera, and mark what feels wrong.", "The model as it is in the project now."),
     "material": ("Does this material look right? Turn it, try other values, and mark what feels wrong.", "The material as it is in the project now."),

@@ -80,7 +80,7 @@ def review_folder(source, asset, name):
 
 
 class Session:
-    """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "sequence", or "game" (shots caught
+    """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "level" (the one that is open, as it is), "sequence", or "game" (shots caught
     while someone played)."""
 
     def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None, sheet=None):
@@ -136,6 +136,8 @@ class Session:
             if s["source"] == "sequence":
                 s["frames"], s["fps"] = self.stage.source.length()
                 s["frames"] = min(600, s["frames"])
+            if s["source"] == "level":
+                s["frames"] = 1
             s["values"] = self.found_values(self.stage.read)
             for x in S.compared(s):  # what each of them has, and a slider for what only another one has
                 self.stage.turn_to(x["id"])
@@ -476,6 +478,8 @@ class Session:
             return "Press the waveform to go there, or drag along it to loop a stretch. Volume and pitch are under Tweak."
         if S.compared(s) and not self.flat:
             return "%d side by side. The tabs or the number keys go from one to the next, on the same frame and camera." % len(S.compared(s))
+        if s["source"] == "level":
+            return "Look through its cameras, and leave notes on what you see. Set up adds the view you have now."
         if s["source"] == "screen":
             return "Choose a size of screen under View from. %sWhat the game fills in while it runs isn't here." % ("Its animations and texts are under Tweak. " if s.get("animations") else "Its texts and values are under Tweak. " if n else "")
         if s["source"] in ("animation", "model"):
@@ -605,7 +609,7 @@ class Session:
         known = {c["id"] for c in s["cameras"]} | {c.get("actor") for c in s["cameras"]}
         cams = [dict(c) for c in s["cameras"]] + ([] if self.game or s["source"] == "screen" else [dict(c, on=False) for c in level_cameras() if c["actor"] not in known])
         values = [dict(v, shown=S.shown(v["value"])) for v in s["values"]]
-        own = {"screen": "Texts, bars and variables come from the screen by themselves. ", "material": "Values come from the material by themselves. ", "sound": "Volume and pitch are always here, and the inputs of a MetaSound come by themselves. ", "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}.get(s["source"], "")
+        own = {"screen": "Texts, bars and variables come from the screen by themselves. ", "level": "", "material": "Values come from the material by themselves. ", "sound": "Volume and pitch are always here, and the inputs of a MetaSound come by themselves. ", "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}.get(s["source"], "")
         hint = own + "For a value in another asset, add it like /Game/Weapons/DA_Trail.Speed."
         self.say_to_page({"is": "settings", "source": s["source"], "flat": self.flat, "longest": s.get("longest") or flats.LONGEST if self.flat else None, "frames": s["frames"], "fps": s["fps"], "path": s["path"], "cameras": cams, "values": values, "hint": hint})
 

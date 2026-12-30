@@ -103,7 +103,7 @@
     if (!on.length) return;
     const v = on[0];
     if (GAME) { const need = !taken(v); if (bar && bar.classList.contains('ue-need') !== need) { bar.classList.toggle('ue-need', need); status(need ? 'These values have no shot yet' : fine, need ? '' : 'on'); } return; }
-    const cams = on.map((x) => x.cam), f = at(v), playing = v.ctx.playing;
+    const cams = on.map((x) => x.cam), f = at(v), playing = FRAMES > 1 && v.ctx.playing;
     const key = shotKey(v.opt, v.vals, cams.join('+'), f), now = performance.now();
     if (PICS) { // the effect plays in the other Unreal, or a screen that is drawn on its own: only pictures can be asked for
       if (key !== wantKey) { if (asked) { asked = false; tell('shoot', { shots: [] }); } wantKey = key; still = now; if (film && film.of !== [v.opt, v.vals, cams.join('+')].join('|')) endFilm(); }
@@ -325,6 +325,7 @@
     q('.ue-long').hidden = !m.flat; form.querySelectorAll('.ue-level').forEach((f) => { f.hidden = !!m.flat; }); named('longest').value = m.longest || 30;
     q('.ue-hint').textContent = m.hint || '';
     const sizes = m.source === 'screen', levels = form.querySelectorAll('.ue-level');
+    if (m.source === 'level') levels[0].hidden = true;
     if (sizes) { levels[0].hidden = true; levels[1].querySelector('legend').textContent = 'Sizes of screen'; q('.ue-addcam').textContent = 'Add a size'; }
     const cams = q('.ue-cams'), vals = q('.ue-vals');
     const addCam = (c) => { const r = el('div', 'ue-item', '<input type="checkbox" aria-label="Use this camera"><input type="text" aria-label="Name" maxlength="24"><small></small>'); r._cam = c; r.children[0].checked = c.on !== false; r.children[1].value = c.name; r.children[2].textContent = c.from || ''; cams.append(r); };

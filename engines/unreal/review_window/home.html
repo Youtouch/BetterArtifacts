@@ -61,12 +61,13 @@ progress{width:100%}
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id), L = window.RKLink;
-  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material', sound: 'Sound', picture: 'Texture', screen: 'Interface screen', page: 'Review page', text: 'Text' };
+  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material', sound: 'Sound', picture: 'Texture', screen: 'Interface screen', level: 'Level', page: 'Review page', text: 'Text' };
   const ABOUT = {
     effect: 'It plays by itself in the level. Step through it, change the camera, try values.', sequence: 'Step through the sequence and change the camera.',
     animation: 'Its character stands in the level. Step through it frame by frame, change the camera.', model: 'It turns in the level. Stop it anywhere, change the camera and the level of detail.',
     material: 'On a ball, a box and a flat sheet in the level. Turn it, and try other values.',
     sound: 'As a waveform to play, loop and mark, with its loudness. Try it louder or higher.', picture: 'As the picture it is: zoom in, and lay one over the other.',
+    level: 'The level that is open, as you see it from its cameras.',
     screen: 'Drawn on several sizes of screen. Try other texts and values, and step through its animations.',
   };
   let sayTimer = 0, waiting = false;
@@ -76,7 +77,7 @@ progress{width:100%}
     const s = m.selected;
     $('sel-name').textContent = s ? 'Review ' + s.name : 'Review what is selected';
     $('sel').textContent = s && s.sheet ? 'Review them' : s && s.count > 1 ? 'Compare them' : 'Review it';
-    $('sel-text').textContent = s && s.sheet ? 'All of them on one sheet: keep, maybe or no on each, with notes.' : s ? (s.count > 1 ? s.count + ' side by side, as versions of one review. ' : '') + ABOUT[s.source]
+    $('sel-text').textContent = s && s.sheet ? 'All of them on one sheet: keep, maybe or no on each, with notes.' : s ? (s.count > 1 ? s.count + ' side by side, as versions of one review. ' : '') + ABOUT[s.source] + (s.source === 'level' ? ' Or click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.' : '')
       : m.game ? 'Stop the game to review something by itself.' : 'Click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level. It appears here.';
     $('sel').disabled = !s;
     waiting = m.waiting;

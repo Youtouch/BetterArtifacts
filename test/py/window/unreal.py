@@ -37,6 +37,8 @@ DesiredImageFormat = enum("DesiredImageFormat", "JPG", "PNG")
 PropertyAccessChangeNotifyMode = enum("PropertyAccessChangeNotifyMode", "DEFAULT", "NEVER", "ALWAYS")
 MovieScenePositionType = enum("MovieScenePositionType", "FRAME")
 UpdatePositionMethod = enum("UpdatePositionMethod", "SCRUB")
+VisibilityBasedAnimTickOption = enum("VisibilityBasedAnimTickOption", "ALWAYS_TICK_POSE_AND_REFRESH_BONES")
+MaterialDomain = enum("MaterialDomain", "MD_SURFACE", "MD_UI")
 
 
 class Name(str):
@@ -155,6 +157,10 @@ class World(Object):
         self.mail = [x for x in self.mail if x[0] > 0]
         for c in self.effects:
             c.world_tick(step)
+        for a in self.actors:
+            for c in a.parts:
+                if isinstance(c, SkeletalMeshComponent):
+                    c.world_tick(step)
         return step
 
 
@@ -184,6 +190,131 @@ class NiagaraSystem(Asset):
 
 class Blueprint(Asset):
     pass
+
+
+class StaticMesh(Asset):
+    def __init__(self, path, lods=1, verts=24, nanite=False, middle=(0, 0, 50), reach=(50, 50, 50)):
+        super().__init__(path)
+        self.lods, self.verts, self.nanite, self.middle, self.reach = lods, verts, nanite, middle, reach
+
+
+class SkeletalMesh(StaticMesh):
+    pass
+
+
+class AnimationAsset(Asset):
+    pass
+
+
+class AnimSequenceBase(AnimationAsset):
+    def __init__(self, path, mesh, frames=30, seconds=1.0):
+        super().__init__(path)
+        self.mesh, self.frames, self.seconds = mesh, frames, seconds
+
+    def get_play_length(self):
+        return self.seconds
+
+
+class AnimSequence(AnimSequenceBase):
+    pass
+
+
+class AnimationLibrary:
+    @staticmethod
+    def get_num_frames(a):
+        return a.frames
+
+    @staticmethod
+    def get_num_keys(a):
+        return a.frames + 1
+
+
+class MaterialInterface(Asset):
+    def get_base_material(self):
+        m = self
+        while isinstance(m, MaterialInstanceConstant):
+            m = m.props["parent"]
+        return m
+
+
+class Material(MaterialInterface):
+    def __init__(self, path, users, domain=None):
+        super().__init__(path)
+        self.users, self.props = users, {"material_domain": domain or MaterialDomain.MD_SURFACE}
+
+
+class ParameterValue(Object):
+    def __init__(self, name):
+        super().__init__()
+        info = Object()
+        info.props["name"] = Name(name)
+        self.props["parameter_info"] = info
+
+
+class MaterialInstanceConstant(MaterialInterface):
+    def __init__(self, path, parent, users):
+        super().__init__(path)
+        self.users = users
+        self.props = {"parent": parent, "scalar_parameter_values": [ParameterValue(n) for n, v in users.items() if isinstance(v, float)], "vector_parameter_values": [ParameterValue(n) for n, v in users.items() if not isinstance(v, float)]}
+
+
+class MaterialInstanceDynamic(Object):
+    def __init__(self, outer, parent):
+        super().__init__(outer)
+        self.parent, self.users = parent, {}
+
+    def set_scalar_parameter_value(self, name, value):
+        assert isinstance(value, float)
+        self.users[name] = value
+
+    def set_vector_parameter_value(self, name, value):
+        assert isinstance(value, LinearColor)
+        self.users[name] = value
+
+
+class MaterialEditingLibrary:
+    @staticmethod
+    def _all(m):
+        out = {}
+        while m:
+            out = {**m.users, **out}
+            m = m.props.get("parent")
+        return out
+
+    @classmethod
+    def get_scalar_parameter_names(cls, m):
+        return [Name(n) for n, v in cls._all(m).items() if isinstance(v, float)]
+
+    @classmethod
+    def get_vector_parameter_names(cls, m):
+        return [Name(n) for n, v in cls._all(m).items() if isinstance(v, LinearColor)]
+
+    @classmethod
+    def get_material_default_scalar_parameter_value(cls, m, name):
+        assert isinstance(m, Material)
+        return m.users[name]
+
+    get_material_default_vector_parameter_value = get_material_default_scalar_parameter_value
+
+    @classmethod
+    def get_material_instance_scalar_parameter_value(cls, m, name):
+        assert isinstance(m, MaterialInstanceConstant)
+        return cls._all(m)[name]
+
+    get_material_instance_vector_parameter_value = get_material_instance_scalar_parameter_value
+
+    @classmethod
+    def set_material_instance_scalar_parameter_value(cls, m, name, value):
+        if name not in STATE["refused"]:
+            m.users[name] = value
+            STATE["dirty"].add(m.path)
+        return False  # whatever happened, as in some versions of Unreal
+
+    set_material_instance_vector_parameter_value = set_material_instance_scalar_parameter_value
+
+    @staticmethod
+    def update_material_instance(m):
+        STATE["updated"] = m.get_name()
 
 
 class LevelSequence(Asset):
@@ -270,6 +401,83 @@ class PrimitiveComponent(Component):
 
     def set_only_owner_see(self, on):
         self.props["only_owner_see"] = on
+
+
+class MeshComponent(PrimitiveComponent):
+    def __init__(self, outer, mesh):
+        super().__init__(outer)
+        self.mesh, self.lod, self.materials = mesh, 0, [None]
+        self.props["static_mesh"] = mesh
+
+    def get_num_materials(self):
+        return len(self.materials)
+
+    def get_material(self, i):
+        return self.materials[i]
+
+    def set_material(self, i, m):
+        self.materials[i] = m
+
+    def create_dynamic_material_instance(self, i, source_material=None, optional_name="None"):
+        self.materials[i] = MaterialInstanceDynamic(self, source_material)
+        return self.materials[i]
+
+    def seen(self):
+        m = self.materials[0]
+        worn = {k: v if isinstance(v, float) else [round(v.r, 3), round(v.g, 3), round(v.b, 3), v.a] for k, v in m.users.items()} if isinstance(m, MaterialInstanceDynamic) else m.get_name() if m else None
+        return {"asset": self.mesh.path, "at": self.outer.at.list(), "yaw": round(self.outer.turn.yaw, 2), "lod": self.lod, "wears": worn, "hidden": self.outer.hidden}
+
+
+class StaticMeshComponent(MeshComponent):
+    def set_forced_lod_model(self, n):
+        assert 0 <= n <= self.mesh.lods
+        self.lod = n
+
+
+class SkeletalMeshComponent(MeshComponent):
+    """Moves only when it is told to in the editor, and shows a new pose one turn after it was asked for."""
+    asked = posed = 0.0
+    lives = False
+    anim = None
+
+    def set_forced_lod(self, n):
+        self.lod = n
+
+    def get_num_lo_ds(self):
+        return self.mesh.lods
+
+    def get_skeletal_mesh_asset(self):
+        return self.mesh
+
+    def set_skinned_asset_and_update(self, mesh, reinit_pose=True):
+        self.mesh = mesh
+
+    def set_update_animation_in_editor(self, on):
+        self.lives = on
+
+    def override_animation_data(self, anim_to_play, is_looping=True, is_playing=True, position=0.0, play_rate=1.0):
+        assert not is_playing
+        self.anim, self.asked = anim_to_play, position
+
+    def set_position(self, in_pos, fire_notifies=True):
+        assert not fire_notifies and 0 <= in_pos <= self.anim.seconds
+        self.asked = in_pos
+
+    def world_tick(self, step):
+        if self.lives:
+            self.posed = self.asked
+
+    def get_num_bones(self):
+        return 12
+
+    def get_bone_name(self, i):
+        return Name("bone_%d" % i)
+
+    def get_socket_location(self, name):
+        return Vector(self.posed * 10, 0, 0)
+
+    def seen(self):
+        return dict(super().seen(), anim=self.anim and self.anim.path, seconds=round(self.posed, 4))
 
 
 class FirstPersonPrimitiveType:
@@ -362,8 +570,26 @@ class NiagaraComponent(Component):
 class Actor(Object):
     def __init__(self, world, label=""):
         super().__init__(world)
-        self.at, self.turn, self.label, self.parts = Vector(), Rotator(), label or self.name_, []
+        self.at, self.turn, self.label, self.parts, self.scale, self.hidden = Vector(), Rotator(), label or self.name_, [], Vector(1, 1, 1), False
         world.actors.append(self)
+
+    def get_actor_scale3d(self):
+        return self.scale
+
+    def set_actor_scale3d(self, scale):
+        self.scale = scale
+
+    def is_temporarily_hidden_in_editor(self, include_parent=False):
+        return self.hidden
+
+    def set_is_temporarily_hidden_in_editor(self, on):
+        self.hidden = on
+
+    def get_actor_bounds(self, only_colliding_components, include_from_child_actors=False):
+        import math
+        m, a = self.get_component_by_class(MeshComponent).mesh, math.radians(self.turn.yaw)
+        x, y = m.middle[0], m.middle[1]
+        return Vector(self.at.x + x * math.cos(a) - y * math.sin(a), self.at.y + x * math.sin(a) + y * math.cos(a), self.at.z + m.middle[2]), Vector(*m.reach)
 
     def get_actor_label(self):
         return self.label
@@ -391,6 +617,14 @@ class Actor(Object):
 
 
 class NiagaraActor(Actor):
+    pass
+
+
+class StaticMeshActor(Actor):
+    pass
+
+
+class SkeletalMeshActor(Actor):
     pass
 
 
@@ -443,6 +677,7 @@ def see(world, at, fov, camera, hidden=()):
     parts = pawn.parts + pawn.gun.parts if pawn else []
     return {"parts": [c.name_ for c in parts if c not in hidden and not c.props["only_owner_see"]],
             "world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5) if world.kind != "editor" else 0,
+            "things": [c.seen() for a in world.actors for c in a.parts if isinstance(c, MeshComponent)],
             "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "at": c.get_world_location().list(),
                          "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}} for c in world.effects if not c.dead and c.active]}
 
@@ -473,7 +708,7 @@ def picture(start, seen):
         return start + text
     import struct
     import zlib
-    n = seen["effects"][0]["frame"] if seen["effects"] else 0
+    n = seen["effects"][0]["frame"] if seen["effects"] else sum(json.dumps(seen["things"]).encode()) % 64 if seen["things"] else 0
     row = b"\0" + b"".join(bytes((40, 60, 90)) if x > n % 64 else bytes((255, 190, 90)) for x in range(64))
     part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 64, 36, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(row * 36)) + part(b"IEND", b"") + text
@@ -542,8 +777,16 @@ class RenderingLibrary:
 class EditorActorSubsystem:
     def spawn_actor_from_object(self, asset, at, turn=None, transient=False):
         assert transient, "a review must never leave an actor in the level"
-        a = NiagaraActor(EDITOR)
+        a = {StaticMesh: StaticMeshActor, SkeletalMesh: SkeletalMeshActor, AnimSequence: SkeletalMeshActor}.get(type(asset), NiagaraActor)(EDITOR)
         a.at, a.turn = at, turn
+        if isinstance(asset, SkeletalMesh):
+            a.parts.append(SkeletalMeshComponent(a, asset))
+        elif isinstance(asset, StaticMesh):
+            a.parts.append(StaticMeshComponent(a, asset))
+        elif isinstance(asset, AnimSequenceBase) and asset.mesh:
+            a.parts.append(SkeletalMeshComponent(a, asset.mesh))
+        elif isinstance(asset, Blueprint) and getattr(asset, "mesh", None):
+            a.parts.append(StaticMeshComponent(a, asset.mesh))
         if isinstance(asset, NiagaraSystem):
             a.parts.append(NiagaraComponent(a, asset, EDITOR))
         return a
@@ -581,6 +824,19 @@ class UnrealEditorSubsystem:
 
     def get_editor_world(self):
         return EDITOR
+
+
+class StaticMeshEditorSubsystem:
+    def get_lod_count(self, mesh):
+        return mesh.lods
+
+    def get_number_verts(self, mesh, lod):
+        return mesh.verts
+
+    def get_nanite_settings(self, mesh):
+        o = Object()
+        o.props["enabled"] = mesh.nanite
+        return o
 
 
 class LevelEditorSubsystem:
@@ -1098,6 +1354,12 @@ class Toolset:
         else:
             path, x = "/Script/CoreUObject.Vector", {"x": v.x, "y": v.y, "z": v.z}
         return {"name": name.replace("User.", ""), "type": {"classStructOrEnum": {"refPath": path}}, "defaultValue": {"struct": {"refPath": path}, "value": x}, "description": ""}
+
+
+for shape in ("Sphere", "Cube", "Plane"):
+    StaticMesh("/Engine/BasicShapes/" + shape, middle=(0, 0, 0))
+Material("/Engine/BasicShapes/BasicShapeMaterial", {"Color": LinearColor(1, 1, 1, 1)})
+AnimSequence("/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd", SkeletalMesh("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP"), 32, 1.0667)
 
 
 EDITOR = World("Level")

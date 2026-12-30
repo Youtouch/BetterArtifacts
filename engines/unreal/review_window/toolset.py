@@ -105,7 +105,7 @@ def write(asset_path, values):
         found = holder(now[name]) if name in now else None
         if found:
             kind, into, keys = found
-            into.update(zip(keys, numbers(kind, value)))
+            into.update(zip(keys[:3], numbers(kind, value)[:3]))  # how see-through a color is stays as it is
             changed.append(now[name])
     if changed:
         ask("AddUserVariables", system=reference(asset_path), variablesToAdd=changed)
@@ -113,6 +113,6 @@ def write(asset_path, values):
     left = []
     for name, value in values.items():
         found = holder(after[name]) if name in after else None
-        if not found or any(abs(float(found[1][k]) - n) > 1e-4 * max(1.0, abs(n)) for k, n in zip(found[2], numbers(found[0], value))):
+        if not found or any(abs(float(found[1][k]) - n) > 1e-4 * max(1.0, abs(n)) for k, n in zip(found[2][:3], numbers(found[0], value)[:3])):
             left.append(name)
     return left

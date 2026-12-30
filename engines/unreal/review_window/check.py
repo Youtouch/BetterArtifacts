@@ -15,10 +15,11 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from . import toolset
+from . import things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .live import Guest, Host, write_code
 
+WALK = "/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd"
 STOCK = ("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion", "/Niagara/DefaultAssets/Templates/Systems/FountainLightweight", "/Niagara/DefaultAssets/DefaultSystem")
 SIZE = (640, 360)
 
@@ -131,13 +132,14 @@ class Check:
         self.add(True, "the page talks to Unreal, in Chromium", chrome.group(1) if chrome else "version unknown")
         yield
         yield from self.effect()
+        yield from self.others()
         yield from self.together()
         yield from self.game()
 
     def effect(self):
         path, own = None, True
         try:
-            source, path, _, at, turn = E.selection()
+            source, path, _, at, turn, _ = E.selection()
             if source != "effect":
                 path = None
         except S.Problem:
@@ -188,6 +190,96 @@ class Check:
         self.stage.close()
         self.stage = None
         yield
+
+    def shot(self, camera, name):
+        """The number of a picture through one of the review's cameras, or None."""
+        file = os.path.join(self.folder, name)
+        task = self.stage.picture(camera, file, SIZE)
+        there = yield from self.waits(lambda: task.is_task_done() and os.path.exists(file) and os.path.getsize(file) > 0, 20)
+        if not there:
+            return None
+        with open(file, "rb") as f:
+            return zlib.crc32(f.read())
+
+    def put_up(self, source, path, view):
+        s = S.new_setup(source, path, "check")
+        s.update(at=[0.0, 0.0, 0.0], turn=[0.0, view["turn"][1] + 180, 0.0])
+        self.stage = E.Stage(s)
+        self.stage.open()
+        thing = self.stage.source
+        s["at"] = thing.stand_before(view)
+        s["frames"], s["fps"] = thing.length()
+        s.update(thing.about()[1], cameras=thing.cameras())
+        return thing
+
+    def others(self):
+        """An animation, a model and a material. What is selected is used where it is one of those, or else Unreal's own."""
+        view = E.quiet(E.viewport_view) or {"at": [0.0, 0.0, 200.0], "turn": [0.0, 0.0, 0.0]}
+        try:
+            picked = E.selection()[:2]
+        except S.Problem:
+            picked = (None, None)
+        exists = lambda p: E.quiet(unreal.EditorAssetLibrary.does_asset_exist, p)
+        for source, words, stock, check in (("animation", "an animation frame by frame", (WALK,), self.animation), ("model", "a model", ("/Engine/BasicShapes/Cube",), self.model),
+                                            ("material", "a material", ("/Engine/BasicShapes/BasicShapeMaterial",), self.material)):
+            path = picked[1] if picked[0] == source else next((p for p in stock if exists(p)), None)
+            if not path:
+                self.add(None, words, "select one and check again")
+                continue
+            try:
+                thing = self.put_up(source, path, view)
+                yield
+                yield from check(thing)
+            except Exception as error:
+                self.add(False, words, hidden(error))
+            if self.stage:
+                self.stage.close()
+                self.stage = None
+            yield
+
+    def animation(self, thing):
+        body = thing.body
+        bones = [E.quiet(body.get_bone_name, i) for i in range(0, min(60, E.quiet(body.get_num_bones) or 0), 3)]
+
+        def pose():
+            spots = [E.quiet(body.get_socket_location, b) for b in bones if b]
+            return [round(x, 2) for p in spots if p for x in (p.x, p.y, p.z)]
+        frames, _ = thing.length()
+        seen = []
+        for frame in (0, frames // 3, 0):
+            self.stage.go(frame, {}, None)
+            for _ in range(4):
+                yield
+            seen.append(pose())
+        self.add(True, "an animation stands in the level", "%d frames" % frames)
+        if not seen[0]:
+            return self.add(None, "an animation steps to a frame", "no bones to look at")
+        self.add(seen[0] != seen[1], "an animation steps to a frame")
+        self.add(max(abs(a - b) for a, b in zip(seen[0], seen[2])) < 0.05, "and back to the same pose")
+
+    def model(self, thing):
+        prints = []
+        for frame in (0, 5):
+            self.stage.go(frame, {}, None)
+            for _ in range(3):
+                yield
+            prints.append((yield from self.shot("front", "model-%d.png" % frame)))
+        self.add(None not in prints and prints[0] != prints[1], "a model turns", thing.about()[0])
+
+    def material(self, thing):
+        names = [n for n in thing.names(self.folder) if thing.read(n)]
+        self.add(True if names else None, "a material's values read", len(names))
+        colors = [n for n in names if thing.read(n)[0] == "color"]
+        if not colors:
+            return
+        self.stage.kinds = {colors[0]: "color"}
+        prints = []
+        for color in ("#ff0000", "#0000ff"):
+            self.stage.go(0, {colors[0]: color}, None)
+            for _ in range(3):
+                yield
+            prints.append((yield from self.shot("ball", "material-%d.png" % len(prints))))
+        self.add(True if None not in prints and prints[0] != prints[1] else None, "a material's value changes the picture", "" if prints[0] != prints[1] else "not this one, which can be how the material is made")
 
     def together(self):
         """Two ends of a live review, both on this computer: no other one is asked, and none is let in."""

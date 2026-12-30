@@ -9,7 +9,7 @@ import unreal
 
 from . import setup as S
 from .check import Check
-from .editor import quiet, selection
+from .editor import chosen, quiet, selection
 from .game import APART, Catch, Watch, apart, describe, path_of, worlds
 from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
 from .together import LIVE
@@ -75,7 +75,7 @@ class Home:
             self.note = None
 
     def on_selected(self, m):
-        self.start(Session(*selection(), say=self.say_to_page))
+        self.start(Session(*chosen(), say=self.say_to_page))
 
     def on_open(self, m):
         kept = read_json(os.path.join(folder(os.path.basename(str(m.get("id")))), "setup.json"))
@@ -164,7 +164,7 @@ class Home:
         if self.running:
             return None
         try:
-            source, asset, name, _, _ = selection()
+            source, asset, name = selection()[:3]
             return {"name": name, "source": source}
         except S.Problem:
             return None

@@ -1,7 +1,7 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """BetterArtifacts review window: the whole review inside Unreal's editor, beside the viewport.
 
-Press Review in the toolbar, or right click an effect. In Python: import review_window; review_window.open_window()
+Press Review in the toolbar, or right click an effect, animation, model or material. In Python: import review_window; review_window.open_window()
 """
 import unreal
 
@@ -9,11 +9,17 @@ from .window import catch_shot, close_review, open_review, open_window
 
 # where, section, name, words, tip, what it does
 ENTRIES = (
-    ("LevelEditor.LevelEditorToolBar.PlayToolBar", "BetterArtifacts", "BetterArtifactsReview", "Review", "Review effects frame by frame, from several cameras, without leaving Unreal", "open_window"),
+    ("LevelEditor.LevelEditorToolBar.PlayToolBar", "BetterArtifacts", "BetterArtifactsReview", "Review", "Review effects, animations, models and materials without leaving Unreal", "open_window"),
     ("LevelEditor.MainMenu.Tools", "BetterArtifacts", "BetterArtifactsReview", "Review Window", "All reviews, and a new one from the selected effect or the running game", "open_window"),
     ("ContentBrowser.AssetContextMenu.NiagaraSystem", "GetAssetActions", "BetterArtifactsReview", "Review This Effect", "Step through it frame by frame, change the camera and the values, and leave notes", "open_review"),
     ("ContentBrowser.AssetContextMenu.LevelSequence", "GetAssetActions", "BetterArtifactsReview", "Review This Sequence", "Step through it frame by frame, change the camera, and leave notes", "open_review"),
-    ("LevelEditor.ActorContextMenu", "ActorOptions", "BetterArtifactsReview", "Review This Effect", "Step through it frame by frame, change the camera and the values, and leave notes", "open_review"),
+    ("ContentBrowser.AssetContextMenu.AnimSequence", "GetAssetActions", "BetterArtifactsReview", "Review This Animation", "Step through it frame by frame, change the camera, and leave notes", "open_review"),
+    ("ContentBrowser.AssetContextMenu.AnimMontage", "GetAssetActions", "BetterArtifactsReview", "Review This Animation", "Step through it frame by frame, change the camera, and leave notes", "open_review"),
+    ("ContentBrowser.AssetContextMenu.StaticMesh", "GetAssetActions", "BetterArtifactsReview", "Review This Model", "Turn it, change the camera and the level of detail, and leave notes", "open_review"),
+    ("ContentBrowser.AssetContextMenu.SkeletalMesh", "GetAssetActions", "BetterArtifactsReview", "Review This Model", "Turn it, change the camera and the level of detail, and leave notes", "open_review"),
+    ("ContentBrowser.AssetContextMenu.Material", "GetAssetActions", "BetterArtifactsReview", "Review This Material", "Turn it, try other values, and leave notes", "open_review"),
+    ("ContentBrowser.AssetContextMenu.MaterialInstanceConstant", "GetAssetActions", "BetterArtifactsReview", "Review This Material", "Turn it, try other values, and leave notes", "open_review"),
+    ("LevelEditor.ActorContextMenu", "ActorOptions", "BetterArtifactsReview", "Review This", "Step through it or turn it, change the camera and the values, and leave notes", "open_review"),
 )
 
 

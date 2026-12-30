@@ -290,7 +290,7 @@
     const cams = q('.ue-cams'), vals = q('.ue-vals');
     const addCam = (c) => { const r = el('div', 'ue-item', '<input type="checkbox" aria-label="Use this camera"><input type="text" aria-label="Name" maxlength="24"><small></small>'); r._cam = c; r.children[0].checked = c.on !== false; r.children[1].value = c.name; r.children[2].textContent = c.from || ''; cams.append(r); };
     const addVal = (x) => { // Unreal says what kind a value is and what it is today; a person only says how far it may go
-      const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Name in the effect" placeholder="Width"><small></small>'
+      const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Its name in Unreal" placeholder="Width"><small></small>'
         + '<input type="number" step="any" aria-label="Lowest"><span>to</span><input type="number" step="any" aria-label="Highest">');
       const c = r.children, known = !!x.kind, range = !known || /^(float|int|vec3)$/.test(x.kind);
       c[0].checked = x.on !== false; c[1].value = x.name || ''; c[1].readOnly = known;

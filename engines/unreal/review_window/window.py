@@ -223,7 +223,7 @@ def open_window():
 
 
 def open_review():
-    """Review what is selected: an effect in the level or the Content Browser, or a level sequence."""
+    """Review what is selected: an effect, animation, model, material or level sequence."""
     _open(lambda home: home.got({"is": "selected"}))
 
 

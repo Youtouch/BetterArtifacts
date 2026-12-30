@@ -78,6 +78,23 @@ test('two editors with the same effect: one frame, one camera, one set of values
   await a.end(); await b.end();
 });
 
+test('an animation together: the same pose on a character in both levels', { skip, timeout: 60000 }, async () => {
+  const [a, b] = [new Editor('pose-a'), new Editor('pose-b')], it = 'S["selected_assets"] = [unreal.AnimSequence("/Game/Chars/A_Reload", unreal.SkeletalMesh("/Game/Chars/SK_Soldier"), 45, 1.5)]\nreview_window.open_window()';
+  for (const e of [a, b]) await e.py(it);
+  await a.until(() => /A_Reload/.test(a.d.getElementById('sel-name')?.textContent), 'the animation on the first page');
+  a.click('#sel');
+  await a.until(() => /Live in the viewport/.test(a.bar), 'its review');
+  await join_(b, await invite(a, 'Alex'), 'Kim');
+  await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
+  assert.match(b.bar, /Live in the viewport/, 'it plays in the second level too');
+  await stopAt(a, 20);
+  const pose = (e) => e.shows('front')?.things[0]?.seconds;
+  await both(a, b, () => Math.abs(pose(a) - 20 / 30) < 0.001 && Math.abs(pose(b) - 20 / 30) < 0.001, 'one pose on both');
+  assert.deepEqual(b.shows('front').things[0].at, a.shows('front').things[0].at, 'in the same place');
+  assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  await a.end(); await b.end();
+});
+
 test('a colleague with another version of the effect gets pictures from the first Unreal, until both are the same', { skip, timeout: 60000 }, async () => {
   const [a, b] = await together('other', 'unreal.TRAIL.users["User.Width"] = 5.0');
   assert.match(b.bar, /Pictures from Alex's Unreal/);

@@ -16,6 +16,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   and **Get every frame** lets them play it. Try it in two windows of one browser at /unreal/.
 - Someone without Unreal joins that live review from a web browser: one link, nothing to install, no server to set up. They see the same frame, camera, values, notes and pointer,
   can fetch every frame to play it, and their feedback lands in the project. A code pasted in **Join with a code** on any review page leads there too.
+- The review window in Unreal also takes animations (each frame they were made with, on their own character), models (turning, with their levels of detail) and materials (on a ball, a box and
+  a flat sheet, with their parameters; Apply writes them into the instance).
 - `ReviewKit.host.live`, `ReviewKit.liveOver()` and `ReviewKit.me()`: a program that shows the page can carry a live review over its own connection.
 - With Unreal 5.8's Niagara Toolsets plugin on, the review window writes an effect's own values into the project. Without it, it lists them to type in.
 - Safer in a running game: clients never take a frame more than the server, the game can be stopped halfway through a shot, another level can be opened, and pictures come out as bright
@@ -30,6 +32,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- In Unreal's review window, a color keeps how see-through it is when it is tried or applied, and one that is partly see-through no longer starts out white. An effect that is opened again
+  from another place brings its cameras along.
 - In a live review, whoever follows sees every single frame the presenter steps to. A step of one frame at 60 fps or more could be missed.
 - Pausing names the frame it stopped on. It could still show the one drawn before it.
 - In a live review, someone who joins while nothing moves is taken to the presenter's frame at once.

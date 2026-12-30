@@ -40,7 +40,7 @@ progress{width:100%}
 <main>
 <h1>Reviews</h1>
 <div class="start">
-  <section class="card"><b id="sel-name">Review an effect</b><p id="sel-text"></p><button id="sel" class="main">Review it</button></section>
+  <section class="card"><b id="sel-name">Review what is selected</b><p id="sel-text"></p><button id="sel" class="main">Review it</button></section>
   <section class="card"><b>Catch a shot from the game</b><p id="game-text"></p><div class="heard" id="heard"></div><progress id="part" max="1" hidden></progress><button id="catch">Play and catch the next shot</button></section>
   <form class="card" id="join"><b>Join a colleague's review</b><p>They press Review together in their review and send you a code. You see the same frame, notes and pointer.</p>
     <input id="code" aria-label="The code" placeholder="Starts with RKU-" autocomplete="off" spellcheck="false" required><label>Your name <input id="me" maxlength="40" required></label><button id="go">Join</button></form>
@@ -57,15 +57,20 @@ progress{width:100%}
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id), L = window.RKLink;
-  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game' };
+  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material' };
+  const ABOUT = {
+    effect: 'It plays by itself in the level. Step through it, change the camera, try values.', sequence: 'Step through the sequence and change the camera.',
+    animation: 'Its character stands in the level. Step through it frame by frame, change the camera.', model: 'It turns in the level. Stop it anywhere, change the camera and the level of detail.',
+    material: 'On a ball, a box and a flat sheet in the level. Turn it, and try other values.',
+  };
   let sayTimer = 0, waiting = false;
   function say(text) { $('say').textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('say').textContent = ''; }, 12000); }
   const when = (s) => new Date(s * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   function show(m) {
     const s = m.selected;
-    $('sel-name').textContent = s ? 'Review ' + s.name : 'Review an effect';
-    $('sel-text').textContent = s ? (s.source === 'sequence' ? 'Step through the sequence and change the camera.' : 'It plays by itself in the level. Step through it, change the camera, try values.')
-      : m.game ? 'Stop the game to review an effect by itself.' : 'Click an effect in the level or the Content Browser. It appears here.';
+    $('sel-name').textContent = s ? 'Review ' + s.name : 'Review what is selected';
+    $('sel-text').textContent = s ? ABOUT[s.source]
+      : m.game ? 'Stop the game to review something by itself.' : 'Click an effect, animation, model or material in the Content Browser or the level. It appears here.';
     $('sel').disabled = !s;
     waiting = m.waiting;
     $('game-text').textContent = waiting ? (m.game ? 'Fire. The next shot is caught on every player\'s screen.' : 'Starting the game.')

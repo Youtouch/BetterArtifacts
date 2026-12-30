@@ -78,6 +78,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   buttons stay in sight.
 - After some hundred pictures in one review, Unreal's window could wait forever for one that had been cleared away. It takes it again.
 - Reviewing the values of a data table with thousands of rows in Unreal opens about four times as fast, and its sliders answer sooner (measured in our stand-in, not in Unreal).
+- Unreal's review window no longer slows a running game that has thousands of effects in its level while its first page is open.
 - In Unreal's review window, a color keeps how see-through it is when it is tried or applied, and one that is partly see-through no longer starts out white. An effect that is opened again
   from another place brings its cameras along.
 - In a live review, whoever follows sees every single frame the presenter steps to. A step of one frame at 60 fps or more could be missed.

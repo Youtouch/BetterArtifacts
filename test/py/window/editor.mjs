@@ -83,7 +83,7 @@ export class Editor {
   shows(cam) {
     const c = [...this.d.querySelectorAll(`.rk-stage .ue-cam[data-cam="${cam}"] canvas`)].find((x) => x.offsetParent); if (!c?.shows || c.closest('.ue-old')) return null;
     const raw = c.shows.startsWith('data:') ? Buffer.from(c.shows.split(',')[1], 'base64') : readFileSync(join(dirname(this.file), c.shows)), t = raw.toString('latin1');
-    return JSON.parse(t.slice(t.indexOf('{')));
+    return JSON.parse(t.slice(t.indexOf('{"')));
   }
   async end() { this.close(); this.child.stdin.end(); await new Promise((r) => this.child.on('close', r)); }
   get bar() { return this.d.querySelector('.ue-status')?.textContent || ''; }

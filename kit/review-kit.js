@@ -6114,7 +6114,7 @@ function setPlaying(on) {
   if (at != null) { const r = rtNow(); clockSet(r ? r.play(at) : at); } // stop on the frame that was showing
   for (const m of $$('video,audio', els.stages)) on && S.speed > 0 ? m.play().catch(() => {}) : m.pause();
   for (const l of live) try { on ? l.inst.play?.() : l.inst.pause?.(); } catch {}
-  if (!on) syncMedia(loopTime());
+  if (!on) tick(true); // the clock stopped a little after the last drawing: say the frame it stopped on, not the one before
 }
 function seek(t) {
   const L = loopLen();

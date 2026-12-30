@@ -118,7 +118,7 @@ try {
     await e.until(() => e.d.querySelectorAll('.ue-sheet textarea')[1]?.value, 'the link');
     const link = e.d.querySelectorAll('.ue-sheet textarea')[1].value.replace(/\/\/[\d.]+/, '//127.0.0.1'), running = pump();
     await real.goto(link, { waitUntil: 'load' }); await real.type('#name', 'Robin'); await real.click('#go'); cur = real;
-    await until((d, w) => w.ReviewKit?.live?.().on, 'the review'); await until((d) => /frame 7\b/.test(d.querySelector('.rk-time').textContent), 'the same frame'); await until(seen, 'its picture', 'shooter'); await wait(300); await shot('real-door');
+    await until((d, w) => w.ReviewKit?.live?.().on, 'the review'); await until((d) => /frame 7\b/.test(d.querySelector('.rk-time').textContent), 'the same frame'); await until(seen, 'its picture', 'shooter').catch((x) => { throw broke || x; }); await wait(300); await shot('real-door');
     go = false; await running; await e.py('review_window.close_review()'); if (broke) throw broke;
     await real.waitForFunction(() => !document.getElementById('over').hidden, { timeout: 10000 }); await shot('real-door-over'); await real.close(); cur = page; tearDown();
   });

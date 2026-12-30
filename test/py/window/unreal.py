@@ -532,7 +532,8 @@ class RenderingLibrary:
     def import_file_as_texture2d(world, filename):
         t = RenderTarget(world)
         with open(filename, "rb") as f:
-            t.seen = json.loads(f.read()[4:].decode())
+            raw = f.read()
+            t.seen = json.loads(raw[raw.index(b'{"'):].decode())
         return t
 
 

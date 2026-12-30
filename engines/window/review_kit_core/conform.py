@@ -393,10 +393,17 @@ def game(engine, bench, one, add, true):
 
 def run(engine, bench, turn=lambda: time.sleep(0.001)):
     """All of it, at once. Returns the lines."""
+    return list(each(engine, bench, turn))
+
+
+def each(engine, bench, turn):
+    """One line after the other, as they come."""
     lines = []
     for _ in steps(engine, bench, lambda ok, what, more="": lines.append(line(ok, what, more))):
+        yield from lines
+        lines.clear()
         turn()
-    return lines
+    yield from lines
 
 
 def line(ok, what, more=""):

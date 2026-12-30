@@ -3,8 +3,9 @@
 For whoever brings the [review window](UNREAL-EFFECTS.md) to another engine or editor. Unreal's add-on is the first one. The
 review process itself doesn't know which engine it runs in: it asks for about forty small things, and this page says what they are.
 
-> **State of it:** Unreal's side keeps to the contract on a stand-in for Unreal's Python, not yet in a real editor. A tiny
-> example engine keeps to it too. There is no window for Unity or Godot yet.
+> **State of it:** a real Godot 4.6 editor keeps to the contract for effects and scenes, checked with every change to this
+> repository. Unreal's side keeps to all of it on a stand-in for Unreal's Python, not yet in a real editor. There is no window
+> for Unity or Godot yet.
 
 ## Who does what
 
@@ -66,6 +67,12 @@ of the asset's own (`User.Width`, `Material.Tint`) or has a full address.
 | Unity | `Assets/FX/Trail.prefab` | `Assets/Weapons/Trail.asset#speed` |
 | Godot | `res://fx/trail.tscn` | `res://weapons/trail.tres#resource:speed` |
 
+### In another language
+
+The shared part is Python, and an add-on doesn't have to be. [`wire.py`](../engines/window/review_kit_core/wire.py) has the same
+calls as one line of JSON each, over a connection that never leaves the computer. Godot's side of the test is written in
+GDScript that way, in 300 lines: [`driver.gd`](../engines/godot/tests/contract/addons/contract/driver.gd).
+
 ## Try it: the test of the contract
 
 `conform.py` asks an engine for all of it and prints one line for each thing: `ok`, `NO` with why, or `skipped`.
@@ -85,6 +92,8 @@ Give it your engine and a `Bench`: a small project with an asset for each kind o
 gun. An add-on is ready when no line says `NO`. Its lines name nothing of a project. **Check this Unreal** in the window runs
 the part of it that writes nothing.
 
+For an add-on at the other end of a line, name the program to start: `python3 -m review_kit_core.wire <folder> <editor> <its project>`.
+
 ## The same calls in Unity and Godot
 
 From their own documentation, to be sure that nothing here only makes sense in Unreal.
@@ -103,5 +112,11 @@ From their own documentation, to be sure that nothing here only makes sense in U
 | The page beside the viewport | The Web Browser widget | No web view of its own: the page opens in a browser | No web view of its own: the page opens in a browser |
 | Python in the editor | Built in | Its Python package is deprecated since Unity 6.1 | None |
 
-The last three rows are the real work in Unity and Godot. The pages already run in any browser, which is how a colleague without
-the engine joins a live review. What is missing there is a place for the shared part to run, beside an editor that has no Python.
+## What a window for Unity or Godot would take
+
+- **For both:** a place for the shared part to run. The add-on would start it beside the editor, with a small Python that comes along, and talk to it over the line above. The page opens in a web browser next to the editor, as neither has a web view of its own.
+- **Godot:** effects and scenes are answered already, by the test. To add: animations, materials, textures and sounds, values in scenes that aren't open, and shots from the running game, which is a program of its own and would talk to the editor through its debugger.
+- **Unity:** the same list in C#. Values, undo and pictures are in the [Unity package](../engines/unity) already. Shots from more than one player need each player's editor instance to take its own pictures.
+
+Two things that only a real Godot told us: with no time at all to process, sparks from the frame before stay on screen, and an
+editor in which nothing changes doesn't draw, so a picture has to ask for it.

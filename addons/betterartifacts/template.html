@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BetterArtifacts 0.38.0 (https://github.com/Youtouch/BetterArtifacts)">
+<meta name="generator" content="BetterArtifacts 0.39.0 (https://github.com/Youtouch/BetterArtifacts)">
 <title>RK-TITLE</title>
 <meta name="claude:search" content="A review page made from inside another app.">
 </head>
@@ -35,7 +35,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.38.0';
+const VERSION = '0.39.0';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -60,11 +60,16 @@ const RK = (window.ReviewKit = {
   liveOver: (send, hosting) => liveOver(send, hosting),
   me(name) { if (name !== undefined && String(name).trim() && !sameName(name, reviewerName())) { setReviewer(name); renderPanel(); } return reviewerName(); }, // the reviewer's name
   feedback: () => { flushNote(); const doc = feedback('draft'); return { ...forAgent(doc), state: doc.state }; },
-  versions: () => S.opts.map((o) => ({ id: o.id, label: o.label, summary: o.summary || '', tokens: { ...o.tokens }, base: { ...(o.base || o.tokens) }, mine: !!o.mine, ...(o.mine && o.from ? { from: o.from } : {}), picked: S.pick === o.id })),
+  versions: () => S.opts.map((o) => ({ id: o.id, label: o.label, summary: o.summary || '', tokens: { ...o.tokens }, base: { ...(o.base || o.tokens) }, mine: !!o.mine, ...(o.mine && o.from ? { from: o.from } : {}), picked: S.pick === o.id, shown: S.cur === o.id })),
   open(doc, name = 'feedback.json') { const said = openDoc(doc, name); renderAll(); if (said) toast(said, 7000); return said; },
   show(id) { if (opt(id)) selectOpt(id); },
   reset(id) { const o = opt(id); if (!o || o.mine) return; pushUndo(); o.tokens = { ...o.base }; o.layout = {}; renderAll(); changed(); }, // a version as it came
   say: (text, ms) => toast(String(text), ms),
+  // For a program that makes its sounds itself: sound() puts a recording (a data: address) in the page, and soundFor(tokens, use),
+  // when it is set, says which one plays for some values.
+  sound: (name, src) => addSound(String(name), src), soundFor: null,
+  /** The texts under review, each as it was given and as it reads with the edits made on the page. left: how many edits find no place. */
+  texts: () => (cfg.text?.files || []).map((f) => { const e = textEdited(f); return { file: f.file, id: f.id, body: f.body, now: e.text, edits: e.put.length, left: e.left.length }; }),
   // One shared AudioContext for mounts. It starts suspended and resumes on the first click or key.
   audio() {
     if (!audioCtx) {
@@ -1759,6 +1764,13 @@ function soundOf(name) {
   try { ac.decodeAudioData(u8.buffer, done, no)?.then?.(done, no); } catch { no(); }
   return s;
 }
+// A recording that comes while the page is open, from the app around it
+function addSound(name, src) {
+  if (src) { ((cfg.data ||= {}).sounds ||= {})[name] = src; sounds.delete(name); }
+  soundOf(name);
+  for (const l of live) l.inst.heard?.();
+  poke();
+}
 function soundStats(buf) {
   const fs = buf.sampleRate, n = buf.length, ch = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
   let peak = 0;
@@ -1787,7 +1799,9 @@ function soundStats(buf) {
 }
 const signed = (n, d = 1) => `${n < 0 ? '−' : ''}${Math.abs(n).toFixed(d)}`;
 // how loud an option's sound plays: its own loudness and the gain set on it
-const soundLoud = (tokens, use) => { const s = soundOf(String(tokens[`${use}-sound`] ?? '')); return s.buf ? s.lufs + (+tokens[`${use}-gain`] || 0) : null; };
+// which recording plays for some values: the one they name, or the one the app around the page has made for them
+const soundName = (tokens, use) => String(window.ReviewKit?.soundFor?.(tokens, use) ?? tokens[`${use}-sound`] ?? '');
+const soundLoud = (tokens, use) => { const s = soundOf(soundName(tokens, use)); return s.buf ? s.lufs + (+tokens[`${use}-gain`] || 0) : null; };
 // A mark made on a waveform is about the moment under it, not the moment that was playing: a pin says when, a box or a
 // circle says from when to when.
 function markOnSound(st, m) {
@@ -2889,10 +2903,10 @@ const BLOCKS = {
       // Per-stem normalization would change the balance between tracks.
       mb.hidden = true;
     }
-    const mine = () => soundOf(String(tok('sound') ?? '')), speed = () => clamp(+tok('rate') || 1, 0.1, 8), secs = () => { const s = mine(); return s.buf ? s.len / speed() : 0; };
+    const mine = () => soundOf(soundName(t, use)), speed = () => clamp(+tok('rate') || 1, 0.1, 8), secs = () => { const s = mine(); return s.buf ? s.len / speed() : 0; };
     const matchBy = (tk = t) => { if (!soundMatch) return 0; const all = S.opts.map((o) => soundLoud(o.tokens, use)).filter((x) => x != null && x > -70), me = soundLoud(tk, use); return all.length && me != null ? Math.min(0, Math.min(...all) - me) : 0; };
     // quiet sounds are drawn taller, every option by the same amount, so a louder one still looks louder
-    const tall = () => clamp(10 ** (-Math.max(...S.opts.map((o) => { const q = soundOf(String(o.tokens[`${use}-sound`] ?? '')); return q.buf ? q.peak + (+o.tokens[`${use}-gain`] || 0) + matchBy(o.tokens) : -60; })) / 20), 1, 12);
+    const tall = () => clamp(10 ** (-Math.max(...S.opts.map((o) => { const q = soundOf(soundName(o.tokens, use)); return q.buf ? q.peak + (+o.tokens[`${use}-gain`] || 0) + matchBy(o.tokens) : -60; })) / 20), 1, 12);
     const stop = () => { if (!src) return; try { const ac = RK.audio(); amp.gain.setTargetAtTime(0, ac.currentTime, 0.004); src.stop(ac.currentTime + 0.03); } catch {} src = null; };
     const build = () => {
       const s = mine();
@@ -2900,7 +2914,7 @@ const BLOCKS = {
       else delete autoLen[lenKey];
       sig = '';
       if (!s.buf) { out.textContent = s.error || 'Reading the sound…'; return; }
-      const base = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, bs = base && soundOf(String(base[`${use}-sound`] ?? '')), bl = bs?.buf ? bs.len / clamp(+base[`${use}-rate`] || 1, 0.1, 8) : 0;
+      const base = ctx.option === ctx.baseline().id ? null : ctx.baseline().tokens, bs = base && soundOf(soundName(base, use)), bl = bs?.buf ? bs.len / clamp(+base[`${use}-rate`] || 1, 0.1, 8) : 0;
       const g = +tok('gain') || 0, cmp = (d, unit, n, min) => (bs?.buf && Math.abs(d) >= min ? ` (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(n)}${unit} against ${ctx.baseline().label})` : ''), pk = s.peak + g;
       out.innerHTML = `${secs().toFixed(2)} s${esc(cmp(secs() - bl, ' s', 2, 0.005))} · ${signed(s.lufs + g)} LUFS${esc(cmp(s.lufs + g - (bs?.buf ? soundLoud(base, use) : 0), '', 1, 0.05))} · peak ${signed(pk)} dB${pk > 0.05 ? ' <em>too loud: it will distort</em>' : ''}`;
     };

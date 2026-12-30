@@ -12,7 +12,7 @@ import { tryPage } from '../../tools/unreal-try.mjs';
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : dflt; };
 const name = arg('browser', 'chrome'), exe = arg('exe', process.env.BROWSER_EXE), out = arg('out', fileURLToPath(new URL('../../shots/unreal', import.meta.url)));
 mkdirSync(out, { recursive: true });
-const html = tryPage(), web = createServer((q, a) => { a.writeHead(q.url === '/' ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }); a.end(q.url === '/' ? html : ''); }); // two windows of one site can talk
+const html = tryPage(), web = createServer((q, a) => { a.writeHead(q.url === '/' ? 200 : 204, { 'content-type': 'text/html; charset=utf-8' }); a.end(q.url === '/' ? html : ''); }); // two windows of one site can talk
 await new Promise((ok) => web.listen(0, '127.0.0.1', ok));
 const url = `http://127.0.0.1:${web.address().port}/`;
 const browser = await (await import('puppeteer-core')).default.launch({ browser: name === 'firefox' ? 'firefox' : 'chrome', executablePath: exe, headless: true, protocolTimeout: 120000, args: name === 'firefox' ? [] : ['--no-sandbox', '--disable-dev-shm-usage'] });

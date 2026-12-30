@@ -14,7 +14,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.42.1';
+const VERSION = '0.42.2';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -9086,6 +9086,7 @@ const APPROVAL = {
 const apHint = (h) => (cfg.text ? h.replace('Build the pick as it is', 'The text is good as it is').replace('Build the pick with my notes taken in', 'Take in my edits and notes') : h);
 function approvalSection() {
   const a = S.approval;
+  if (RK.host?.decides === false) return ''; // the host asks for it itself, or this is the author's own work
   return `<div class="rk-sec rk-approval"><h4>Your decision</h4><div class="rk-appr" role="radiogroup" aria-label="Your decision">${Object.entries(APPROVAL).map(([k, [word, hint]]) =>
     `<label class="rk-apr-${k}" title="${esc(apHint(hint))}"><input type="radio" name="rk-approval" data-approval="${k}" ${a === k ? 'checked' : ''}><span>${esc(word)}</span></label>`).join('')}</div>
     <p class="rk-hint">${a ? esc(apHint(APPROVAL[a][1])) : `Tell ${esc(toWhom())} whether this is done or needs another round.`}${a ? ` <button class="rk-link" data-act="approval-clear" title="Take your decision back">Undo</button>` : ''}</p>${blinded() || !lastOpen().length ? '' : `<p class="rk-hint">Not answered yet: ${lastOpen().length === 1 ? 'one note' : `${lastOpen().length} notes`} from round ${esc(cfg.lastRound.round || prevRound())}. <button class="rk-link" data-act="tolast">Go to ${lastOpen().length === 1 ? 'it' : 'them'}</button></p>`}</div>`;

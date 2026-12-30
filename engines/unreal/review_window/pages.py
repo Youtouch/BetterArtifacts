@@ -17,6 +17,7 @@ import unreal
 import review_kit_bridge as rk
 
 from . import setup as S
+from . import studio
 from .editor import quiet
 from .session import SAME_EVERY, Session, file_of, folder, hash_of, put, read_json, results_folder, safe_name, write
 from .team import SHELF
@@ -221,7 +222,7 @@ class Page(Session):
         self.save()
 
     def info(self, **more):
-        return dict({"source": self.source, "flat": True, "name": self.setup["name"], "frames": 1, "fps": 60, "cameras": [], "live": True, "me": LIVE.me(), "writes": self.writes(), "reviewing": self.reviewing, "store": self.setup.get("team")}, **more)
+        return dict({"source": self.source, "flat": True, "name": self.setup["name"], "frames": 1, "fps": 60, "cameras": [], "live": True, "me": LIVE.me(), "writes": self.writes(), "reviewing": self.reviewing, "store": self.setup.get("team"), "off": studio.settings().get("off")}, **more)
 
     def writes(self):
         return self.values
@@ -362,6 +363,7 @@ class Text(Page):
 
     def on_share(self, m):
         """The text as a page for people without Unreal."""
+        studio.refuse("web", "Saving a web page")
         self.write_out(self.bare)
 
     def on_apply(self, m):

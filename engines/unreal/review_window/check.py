@@ -15,7 +15,7 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from . import flats, names, pages, screens, team, things, toolset
+from . import flats, names, pages, screens, studio, team, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .live import Guest, Host, write_code
 
@@ -163,6 +163,10 @@ class Check:
             at = os.path.dirname(at)
         how = team.provider() or ("a shared folder" if team.settings().get("team") else "the project's files, no source control is on here")
         self.add(os.access(at, os.W_OK), "reviews can be handed over", "with %s" % how)
+        there = os.path.exists(studio.path())
+        self.add(not studio.wrong() if there else None, "the studio's settings file", "it has a mistake, the window's first page says where" if studio.wrong() else "" if there else "there is none, and none is needed")
+        valid = E.quiet(lambda: unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem).is_object_valid(unreal.EditorAssetLibrary.load_asset(FILES[0][2]), unreal.DataValidationUsecase.MANUAL))
+        self.add(bool(valid) and len(valid) == 3, "Unreal's Data Validation answers", "" if valid else "is the Data Validation plugin on?")
 
     def effect(self):
         path, own = None, True

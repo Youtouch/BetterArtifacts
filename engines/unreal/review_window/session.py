@@ -19,7 +19,7 @@ import review_kit_bridge as rk
 from . import setup as S
 from . import toolset
 from .editor import Stage, as_text, fingerprint_of, level_cameras, quiet, subsystem, usual_cameras, viewport_view
-from . import flats, things
+from . import flats, screens, things
 from .game import APART, Catch, apart, worlds
 from .together import LIVE
 
@@ -80,7 +80,7 @@ def review_folder(source, asset, name):
 
 
 class Session:
-    """source: "effect", "animation", "model" or "material" (by itself in the level), "sequence", or "game" (shots caught
+    """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "sequence", or "game" (shots caught
     while someone played)."""
 
     def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None, sheet=None):
@@ -148,7 +148,7 @@ class Session:
             usual = {c["id"]: c for c in self.usual()}
             s["cameras"] = [dict(c, view=usual[c["id"]]["view"]) if c.get("from") == things.FROM and c["id"] in usual else c for c in s["cameras"]]
         if not s["cameras"] and not self.flat:
-            s["cameras"] = level_cameras()
+            s["cameras"] = level_cameras() if s["source"] != "screen" else []
             if s["source"] in things.KINDS:  # the level's cameras look at the level: they wait under Set up
                 s["cameras"] = self.usual() + [dict(c, on=False) for c in s["cameras"]]
             elif s["source"] == "effect" and not any(c["on"] for c in s["cameras"]):
@@ -349,7 +349,7 @@ class Session:
             got = read(name)
             try:
                 if got:
-                    out.append(S.clean_value({"name": name, "kind": got[0], "value": got[1], "on": self.setup["source"] != "material" or len(out) < things.MOST_SHOWN}))
+                    out.append(S.clean_value({"name": name, "kind": got[0], "value": got[1], "on": not isinstance(self.stage.source, things.Thing) or self.stage.source.ready(name, len(out))}))
             except S.Problem as p:  # a name the page can't use
                 unreal.log("Review: %s" % p)
         return out
@@ -453,7 +453,7 @@ class Session:
 
     def on_hello(self, m):
         self.beat = 0.0
-        text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Pictures from %s's Unreal" % self.host if self.remote else "Live in the viewport"
+        text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Drawn by Unreal, as its designer shows it" if self.setup["source"] == "screen" and not self.remote else "Pictures from %s's Unreal" % self.host if self.remote else "Live in the viewport"
         self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
         LIVE.page_up(self)
         self.live_people()
@@ -476,6 +476,8 @@ class Session:
             return "Press the waveform to go there, or drag along it to loop a stretch. Volume and pitch are under Tweak."
         if S.compared(s) and not self.flat:
             return "%d side by side. The tabs or the number keys go from one to the next, on the same frame and camera." % len(S.compared(s))
+        if s["source"] == "screen":
+            return "Choose a size of screen under View from. %sWhat the game fills in while it runs isn't here." % ("Its animations and texts are under Tweak. " if s.get("animations") else "Its texts and values are under Tweak. " if n else "")
         if s["source"] in ("animation", "model"):
             return "%s%s Add or move cameras under Set up." % (s["name"], ": %s." % s["about"] if s.get("about") else " is here.")
         if s["source"] == "sequence":
@@ -601,9 +603,9 @@ class Session:
     def on_settings(self, m):
         s = self.setup
         known = {c["id"] for c in s["cameras"]} | {c.get("actor") for c in s["cameras"]}
-        cams = [dict(c) for c in s["cameras"]] + ([] if self.game else [dict(c, on=False) for c in level_cameras() if c["actor"] not in known])
+        cams = [dict(c) for c in s["cameras"]] + ([] if self.game or s["source"] == "screen" else [dict(c, on=False) for c in level_cameras() if c["actor"] not in known])
         values = [dict(v, shown=S.shown(v["value"])) for v in s["values"]]
-        own = {"material": "Values come from the material by themselves. ", "sound": "Volume and pitch are always here, and the inputs of a MetaSound come by themselves. ", "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}.get(s["source"], "")
+        own = {"screen": "Texts, bars and variables come from the screen by themselves. ", "material": "Values come from the material by themselves. ", "sound": "Volume and pitch are always here, and the inputs of a MetaSound come by themselves. ", "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}.get(s["source"], "")
         hint = own + "For a value in another asset, add it like /Game/Weapons/DA_Trail.Speed."
         self.say_to_page({"is": "settings", "source": s["source"], "flat": self.flat, "longest": s.get("longest") or flats.LONGEST if self.flat else None, "frames": s["frames"], "fps": s["fps"], "path": s["path"], "cameras": cams, "values": values, "hint": hint})
 
@@ -611,8 +613,11 @@ class Session:
         for c in m.get("cameras") or []:
             if c.pop("viewport", None):
                 c["view"] = viewport_view()
-        flew = self.setup.get("path")
+        flew, rule = self.setup.get("path"), screens.project_rule()
         new = S.clean_setup(self.setup, m, self.stage.read)
+        for c in new["cameras"]:
+            if c.get("screen"):
+                c["from"] = screens.size_words(rule, *c["screen"])
         if new["path"] and not flew and all(c.get("from") == "placed for you" for c in new["cameras"]):
             new["cameras"] = usual_cameras(new["at"], new["turn"], new["path"]["distance"])  # they were placed for something standing still
         if self.flat and m.get("longest"):
@@ -702,8 +707,8 @@ class Session:
                     v["value"] = changed[v["name"]]
         if left:
             todo = "; ".join("%s = %s" % (S.short(n), S.shown(changed[n])) for n in left)
-            how = "" if helper or able else " Is it open in another window of Unreal?" if self.flat else " Apply can write into a material instance, not into the material itself." if thing else " Turn on Niagara Toolsets under Edit > Plugins, and Apply does it for you next time."
-            where = "in" if self.flat else "in the parameters of" if thing else "under User Parameters in"
+            how = " A text that is there to be translated is only changed in Unreal, or it would lose its translations." if self.setup["source"] == "screen" and any(self.stage.kinds[n] == "text" for n in left) else "" if helper or able else " Is it open in another window of Unreal?" if self.flat else " Apply can write into a material instance, not into the material itself." if thing else " Turn on Niagara Toolsets under Edit > Plugins, and Apply does it for you next time."
+            where = "in" if self.flat or self.setup["source"] == "screen" else "in the parameters of" if thing else "under User Parameters in"
             self.tell("%sLeft for you: set %s %s %s.%s" % ("The rest is in. " if len(left) < len(changed) else "", todo, where, it["label"], how), 20000)
         else:
             self.tell("%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label"), 9000)
@@ -748,7 +753,8 @@ class Session:
             return self.share_shots(versions)
         if self.flat:
             return self.share_flat(versions, m.get("sounds") or {})
-        jobs = [(v, f, c) for v in versions for f in range(self.setup["frames"]) for c in cams]
+        rests = lambda v: self.setup["source"] == "screen" and not (v.get("tokens") or {}).get("animation")  # one picture says it all
+        jobs = [(v, f, c) for v in versions for f in range(1 if rests(v) else self.setup["frames"]) for c in cams]
         if len(jobs) > MOST_PICTURES:
             raise S.Problem("That is %d pictures. Take out some cameras, versions or frames first; %d is the most." % (len(jobs), MOST_PICTURES))
         room = os.path.join(self.dir, "page")

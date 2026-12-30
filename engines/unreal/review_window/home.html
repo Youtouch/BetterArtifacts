@@ -72,7 +72,7 @@ progress{width:100%}
     $('sel-name').textContent = s ? 'Review ' + s.name : 'Review what is selected';
     $('sel').textContent = s && s.sheet ? 'Review them' : s && s.count > 1 ? 'Compare them' : 'Review it';
     $('sel-text').textContent = s && s.sheet ? 'All of them on one sheet: keep, maybe or no on each, with notes.' : s ? (s.count > 1 ? s.count + ' side by side, as versions of one review. ' : '') + ABOUT[s.source]
-      : m.game ? 'Stop the game to review something by itself.' : 'Click an effect, animation, model, material, sound or texture in the Content Browser, or something in the level. It appears here.';
+      : m.game ? 'Stop the game to review something by itself.' : 'Click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level. It appears here.';
     $('sel').disabled = !s;
     waiting = m.waiting;
     $('game-text').textContent = waiting ? (m.game ? 'Fire. The next shot is caught on every player\'s screen.' : 'Starting the game.')

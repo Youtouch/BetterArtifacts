@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, FPS = U.fps || 60, FRAMES = U.frames || 1;
+  const SCREEN = U.source === 'screen', PICS = REMOTE || SCREEN; // PICS: nothing to see in the viewport, so the page asks for its pictures
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const two = (n) => String(n).padStart(3, '0');
@@ -16,6 +17,7 @@
   const views = new Set(), pics = new Map();
   let want = null, wantKey = '', still = 0, lost = false, lastBeat = 0;
   const frameOf = (t) => Math.max(0, Math.min(FRAMES - 1, Math.floor(t * FPS + 1e-4)));
+  const at = (v) => (SCREEN && !v.tokens.animation ? 0 : frameOf(v.ctx.time())); // a screen with no animation on stands still
   const valuesKey = (t) => JSON.stringify(Object.keys(t).sort().map((k) => [k, t[k]]));
   // Two or more assets side by side are versions of one review: which asset a version shows, also one made from it here
   const ofs = new Map();
@@ -52,7 +54,7 @@
     const paint = () => {
       raf = requestAnimationFrame(paint);
       if (!host.offsetParent) return;
-      const f = frameOf(ctx.time()), im = pictureFor(v, cam, f), ready = im && im.complete && im.naturalWidth;
+      const f = at(v), im = pictureFor(v, cam, f), ready = im && im.complete && im.naturalWidth;
       const key = [f, v.vals, ready ? im.src : '', im && im._bad, lost, connected, v.ctx.playing].join('|');
       if (key === drawn) return;
       drawn = key;
@@ -63,7 +65,7 @@
       host.classList.toggle('ue-old', !ready);
       const name = camName(cam);
       tag.textContent = ready ? name : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · Unreal is not answering'
-        : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s Unreal' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s Unreal' : ' · picture on its way from ' + HOST)
+        : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s Unreal' : SCREEN && !REMOTE ? name + ' · being drawn' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s Unreal' : ' · picture on its way from ' + HOST)
           : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
             : !GAME ? name + ' · moving in the viewport' : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
     };
@@ -100,12 +102,13 @@
     if (!on.length) return;
     const v = on[0];
     if (GAME) { const need = !taken(v); if (bar && bar.classList.contains('ue-need') !== need) { bar.classList.toggle('ue-need', need); status(need ? 'These values have no shot yet' : fine, need ? '' : 'on'); } return; }
-    const cams = on.map((x) => x.cam), f = frameOf(v.ctx.time()), playing = v.ctx.playing;
+    const cams = on.map((x) => x.cam), f = at(v), playing = v.ctx.playing;
     const key = shotKey(v.opt, v.vals, cams.join('+'), f), now = performance.now();
-    if (REMOTE) { // the effect plays in the other Unreal: only pictures can be asked for
+    if (PICS) { // the effect plays in the other Unreal, or a screen that is drawn on its own: only pictures can be asked for
       if (key !== wantKey) { if (asked) { asked = false; tell('shoot', { shots: [] }); } wantKey = key; still = now; if (film && film.of !== [v.opt, v.vals, cams.join('+')].join('|')) endFilm(); }
       if (film) return filmStep(on, f);
-      if (playing || !still || now - still < 180) return;
+      if (SCREEN && playing && v.tokens.animation && (!REMOTE || connected) && missing(on, Array.from({ length: FRAMES }, (_, i) => i)).length) return startFilm(true); // Play first gets what it needs
+      if ((playing && !(SCREEN && !v.tokens.animation)) || !still || now - still < 180) return;
       still = 0;
       const shots = missing(on, [f]);
       if (shots.length) { asked = true; tell('shoot', { shots }); }
@@ -136,19 +139,19 @@
   function filmStep(on, f) {
     const all = missing(on, Array.from({ length: FRAMES }, (_, i) => (f + i) % FRAMES)), done = FRAMES * on.length - all.length; // the one you look at first
     if (done !== film.done) { film.done = done; status('Getting every frame: ' + done + ' of ' + FRAMES * on.length, 'on'); }
-    if (!all.length) { endFilm(); window.ReviewKit.say('Every frame is here. Press Play to see them move.', 6000); return; }
+    if (!all.length) { const go = film.play; endFilm(); if (go) return document.querySelector('[data-act="play"]').click(); window.ReviewKit.say('Every frame is here. Press Play to see them move.', 6000); return; }
     if (film.waits && film.waits.some((k) => !pics.has(k))) return;
     const next = all.slice(0, 8);
     film.waits = next.map((x) => shotKey(x.option, x.vals, x.camera, x.frame));
     tell('shoot', { shots: next, film: true });
   }
   function endFilm() { if (!film) return; film = null; tell('shoot', { shots: [] }); status(fine, 'on'); together(); }
-  function startFilm() {
+  function startFilm(play) {
     if (film) return endFilm();
     const on = Array.from(views).filter((v) => v.ctx.active() && v.host.offsetParent);
     if (!on.length) return;
     if (window.ReviewKit.playing()) document.querySelector('[data-act="play"]').click(); // it can't play what isn't here yet
-    film = { of: [on[0].opt, on[0].vals, on.map((x) => x.cam).join('+')].join('|'), done: -1, waits: null };
+    film = { of: [on[0].opt, on[0].vals, on.map((x) => x.cam).join('+')].join('|'), done: -1, waits: null, play: play === true };
     together();
   }
 
@@ -186,15 +189,15 @@
 
   /* ---------- the bar over the review: what is under review, and what only the editor can do ---------- */
   let bar = null, statusEl = null;
-  let fine = FLAT ? 'From the project' : 'In the viewport'; // what the bar says when all is well
+  let fine = FLAT ? 'From the project' : SCREEN ? 'Drawn by Unreal' : 'In the viewport'; // what the bar says when all is well
   function status(text, kind) { if (statusEl) { statusEl.textContent = text; statusEl.dataset.kind = kind || ''; } }
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
       + (GAME && !HOST ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
-      + (REMOTE && !GAME && !FLAT ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other Unreal') + ', so that it can play here') : '')
+      + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other Unreal') + ', so that it can play here') : '')
       + button('live', '', '')
-      + (HOST ? '' : (U.source === 'picture' ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : 'Frames, cameras and the values that may change'))
+      + (HOST ? '' : (U.source === 'picture' ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
         + button('share', 'Share', FLAT ? 'One web page with all of it, for people without Unreal' : 'One web page with every frame from every camera, for people without Unreal')
         + (U.source === 'picture' ? '' : button('apply', 'Apply', 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'))));
     statusEl = bar.querySelector('.ue-status');
@@ -245,7 +248,7 @@
   function together() {
     const all = bar && bar.querySelector('[data-ue="film"]');
     if (all) { all.hidden = !connected; all.textContent = film ? 'Stop' : 'Get every frame'; }
-    if (film && !connected) film = null;
+    if (film && REMOTE && !connected) film = null;
     const b = bar && bar.querySelector('[data-ue="live"]');
     if (!b) return;
     b.hidden = !!HOST && !connected;
@@ -301,7 +304,7 @@
     }
     sheet.querySelector('p').textContent = m.text; sheet.querySelector('progress').value = m.part || 0;
   }
-  const KINDS = { float: 'number', int: 'whole number', bool: 'on or off', color: 'color', vec3: 'direction' };
+  const KINDS = { float: 'number', int: 'whole number', bool: 'on or off', color: 'color', vec3: 'direction', text: 'text' };
   function settings(m) {
     const body = el('div', '', '<fieldset class="ue-long"><legend>Length</legend><label>Record at most <input name="longest" type="number" min="1" max="120"> seconds of a sound that has no end</label></fieldset>'
       + '<fieldset class="ue-level"><legend>Length</legend><label>Frames <input name="frames" type="number" min="1" max="600" required></label>'
@@ -318,6 +321,8 @@
     named('flies').onchange = paths; paths(); q('.ue-path').hidden = m.source !== 'effect';
     q('.ue-long').hidden = !m.flat; form.querySelectorAll('.ue-level').forEach((f) => { f.hidden = !!m.flat; }); named('longest').value = m.longest || 30;
     q('.ue-hint').textContent = m.hint || '';
+    const sizes = m.source === 'screen', levels = form.querySelectorAll('.ue-level');
+    if (sizes) { levels[0].hidden = true; levels[1].querySelector('legend').textContent = 'Sizes of screen'; q('.ue-addcam').textContent = 'Add a size'; }
     const cams = q('.ue-cams'), vals = q('.ue-vals');
     const addCam = (c) => { const r = el('div', 'ue-item', '<input type="checkbox" aria-label="Use this camera"><input type="text" aria-label="Name" maxlength="24"><small></small>'); r._cam = c; r.children[0].checked = c.on !== false; r.children[1].value = c.name; r.children[2].textContent = c.from || ''; cams.append(r); };
     const addVal = (x) => { // Unreal says what kind a value is and what it is today; a person only says how far it may go
@@ -332,7 +337,7 @@
     };
     (m.cameras || []).forEach(addCam); (m.values || []).forEach(addVal);
     q('.ue-addval').onclick = () => addVal({}).children[1].focus();
-    q('.ue-addcam').onclick = () => { addCam({ id: 'view-' + (cams.children.length + 1), name: 'View ' + (cams.children.length + 1), viewport: true, from: 'where the viewport is now' }); };
+    q('.ue-addcam').onclick = () => { if (sizes) { addCam({ id: 'size-' + (cams.children.length + 1), name: '', from: 'width x height' }); const r = cams.lastChild.children[1]; r.placeholder = '2560 x 1440'; r.focus(); return; } addCam({ id: 'view-' + (cams.children.length + 1), name: 'View ' + (cams.children.length + 1), viewport: true, from: 'where the viewport is now' }); };
     q('.ue-cancel').onclick = close;
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -341,7 +346,7 @@
         longest: m.flat ? +named('longest').value : null,
         frames: +named('frames').value, fps: +named('fps').value,
         path: named('flies').checked && m.source === 'effect' ? { speed: +named('speed').value, distance: +named('distance').value } : null,
-        cameras: Array.from(cams.children).map((r) => Object.assign({}, r._cam, { on: r.children[0].checked, name: r.children[1].value.trim() || r._cam.name })),
+        cameras: Array.from(cams.children).map((r) => Object.assign({}, r._cam, { on: r.children[0].checked, name: r.children[1].value.trim() || r._cam.name })).filter((c) => c.name),
         values: Array.from(vals.children).map((r) => { const c = r.children; return Object.assign({}, r._val, { on: c[0].checked, name: c[1].value.trim(), min: num(c[3]), max: num(c[5]) }); }).filter((x) => x.name),
         doc: window.ReviewKit.feedback(),
       });

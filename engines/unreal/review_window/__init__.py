@@ -19,6 +19,11 @@ ENTRIES = (
     ("ContentBrowser.AssetContextMenu.SkeletalMesh", "GetAssetActions", "BetterArtifactsReview", "Review This Model", "Turn it, change the camera and the level of detail, and leave notes", "open_review"),
     ("ContentBrowser.AssetContextMenu.Material", "GetAssetActions", "BetterArtifactsReview", "Review This Material", "Turn it, try other values, and leave notes", "open_review"),
     ("ContentBrowser.AssetContextMenu.MaterialInstanceConstant", "GetAssetActions", "BetterArtifactsReview", "Review This Material", "Turn it, try other values, and leave notes", "open_review"),
+    ("ContentBrowser.AssetContextMenu.SoundWave", "GetAssetActions", "BetterArtifactsReview", "Review This Sound", "Play it, try its volume and pitch, and leave notes on the waveform", "open_review"),
+    ("ContentBrowser.AssetContextMenu.SoundCue", "GetAssetActions", "BetterArtifactsReview", "Review This Sound", "Play it, try its volume and pitch, and leave notes on the waveform", "open_review"),
+    ("ContentBrowser.AssetContextMenu.MetaSoundSource", "GetAssetActions", "BetterArtifactsReview", "Review This Sound", "Play it, try its values, and leave notes on the waveform", "open_review"),
+    ("ContentBrowser.AssetContextMenu.Texture2D", "GetAssetActions", "BetterArtifactsReview", "Review These Textures", "Zoom in, compare them, and leave notes", "open_review"),
+    ("ContentBrowser.AssetContextMenu.WidgetBlueprint", "GetAssetActions", "BetterArtifactsReview", "Review This Screen", "See it on several sizes of screen, step through its animations, and leave notes", "open_review"),
     ("LevelEditor.ActorContextMenu", "ActorOptions", "BetterArtifactsReview", "Review This", "Step through it or turn it, change the camera and the values, and leave notes", "open_review"),
 )
 

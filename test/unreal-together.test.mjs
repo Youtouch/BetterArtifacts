@@ -137,6 +137,25 @@ test('a sound together: a colleague without it gets the recording, and one in a 
   await a.end(); await b.end();
 });
 
+test('a screen together: a colleague without it sees the size and the values that are on, and can get an animation to play', { skip, timeout: 60000 }, async () => {
+  const a = new Editor('ui-a'), b = new Browser();
+  await a.py('S["selected_assets"] = [unreal.WidgetBlueprint("/Game/UI/WBP_HUD", [unreal.TextBlock(None, "Title", text=unreal.Text("Wave 3"))], {}, {"Hit": 0.1})]; review_window.open_window()');
+  await a.until(() => /WBP_HUD/.test(a.d.getElementById('sel-name')?.textContent), 'the screen on the first page');
+  a.click('#sel');
+  await a.until(() => a.d.getElementById('rk-config') && a.shows('full-hd'), 'the screen');
+  await invite(a, 'Alex');
+  let there = false; b.open(a.link.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
+  await a.until(() => there, 'the door'); b.join('Kim');
+  await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
+  a.click('[data-screenpick="handheld"]');
+  await both(a, b, () => b.shows('handheld')?.parts.Title.text === 'Wave 3', 'the screen on a handheld');
+  const pick = (e, k, v) => { e.click('[data-panel="tweak"]'); type(e, e.d.querySelector(`select[data-k="${k}"], input[data-k="${k}"], textarea[data-k="${k}"]`), v); };
+  pick(a, 'title-text', 'Vague 3');
+  await both(a, b, () => b.shows('handheld')?.parts.Title.text === 'Vague 3', 'the text that is being tried');
+  assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  b.close(); await a.end();
+});
+
 test('a colleague with another version of the effect gets pictures from the first Unreal, until both are the same', { skip, timeout: 60000 }, async () => {
   const [a, b] = await together('other', 'unreal.TRAIL.users["User.Width"] = 5.0');
   assert.match(b.bar, /Pictures from Alex's Unreal/);

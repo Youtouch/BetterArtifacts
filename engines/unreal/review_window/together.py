@@ -271,9 +271,9 @@ class Together:
 
     def same(self, setup):
         """Whether this editor would show exactly what the other one shows: the same files, and the same level open."""
-        from .editor import fingerprint
+        from .editor import fingerprint_of
         mark = self.last.get("print")
-        return bool(mark) and not self.wont and setup["source"] != "game" and unreal.EditorAssetLibrary.does_asset_exist(setup["asset"]) and quiet(fingerprint, setup["asset"]) == mark
+        return bool(mark) and not self.wont and setup["source"] != "game" and all(unreal.EditorAssetLibrary.does_asset_exist(x["asset"]) for x in S.compared(setup) or [setup]) and quiet(fingerprint_of, setup) == mark
 
     def visit(self, who):
         """Opens the review that came: with the effect in this editor's own viewport where it is the same, and with pictures

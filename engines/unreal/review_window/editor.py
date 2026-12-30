@@ -13,6 +13,7 @@ import unreal
 import review_kit_bridge as rk
 
 from . import toolset
+from . import setup as S
 from .setup import Problem, effect_name, names_in_text
 
 M = 100.0  # Unreal's units are centimetres
@@ -196,6 +197,10 @@ class Effect:
             quiet(subsystem("EditorActorSubsystem").destroy_actor, self.actor)
         self.actor, self.parts, self.frame = None, [], None
 
+    def show(self, on):
+        if self.actor:
+            quiet(self.actor.set_is_temporarily_hidden_in_editor, not on)
+
     def place(self, frame, fps):
         """Along the line at this frame, the way a bullet flies."""
         far = 0.0
@@ -358,7 +363,7 @@ class Stage:
 
     def __init__(self, setup):
         self.setup = setup
-        self.source = None
+        self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
         self.looking, self.home, self.props = None, None, {}
         self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
@@ -367,15 +372,29 @@ class Stage:
         from . import things
         self.home = quiet(viewport_view)
         s = self.setup
-        if s["source"] == "sequence":
-            self.source = Sequence(s["asset"])
-        elif s["source"] in things.KINDS:
-            self.source = things.KINDS[s["source"]](s["asset"], s["at"], s["turn"], s)
-        else:
-            self.source = Effect(s["asset"], s["at"], s["turn"], s.get("seed", 1))
-        self.source.spawn()
+
+        def make(asset):
+            if s["source"] == "sequence":
+                return Sequence(asset)
+            return things.KINDS[s["source"]](asset, s["at"], s["turn"], s) if s["source"] in things.KINDS else Effect(asset, s["at"], s["turn"], s.get("seed", 1))
+        for x in S.compared(s):  # all of them in one place, and all but one out of sight
+            self.each[x["id"]] = self.source = make(x["asset"])
+            self.source.spawn()
+            self.source.show(False)
+        if not self.each:
+            self.source = make(s["asset"])
+            self.source.spawn()
+        self.turn_to(next(iter(self.each), None))
         level = subsystem("LevelEditorSubsystem")
         quiet(level.editor_set_viewport_realtime, True)
+
+    def turn_to(self, version):
+        """The asset of this version in sight, and the others not."""
+        if version in self.each and self.source is not self.each[version]:
+            self.source.show(False)
+            self.source = self.each[version]
+        if self.each:
+            self.source.show(True)
 
     # values that live in other assets: tried in memory only, and put back at the end
     def try_properties(self, values):
@@ -410,8 +429,11 @@ class Stage:
         got = kind_of(self.props[name]["was"]) if name in self.props else property_value(name)
         return got[1] if got else otherwise
 
-    def go(self, frame, values, flight):
+    def go(self, frame, values, flight, version=None):
+        self.turn_to(version)
         if self.try_properties(values) and not isinstance(self.source, Sequence):
+            for other in self.each.values():
+                other.remove()  # they are made again when it is their turn
             self.source.spawn()  # a Blueprint reads its assets when it is made
         self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
         quiet(subsystem("LevelEditorSubsystem").editor_invalidate_viewports)
@@ -472,18 +494,25 @@ class Stage:
             quiet(self.restore_properties)
             return
         self.look(None)
-        quiet(self.source.remove)
+        for source in list(self.each.values()) or [self.source]:
+            quiet(source.remove)
         self.eye.remove()
         self.lens.remove()
         quiet(self.restore_properties)
         if self.home:
             quiet(subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info, vector(self.home["at"]), rotator(*self.home["turn"]))
-        self.source = None
+        self.source, self.each = None, {}
 
 
 # ---------- is it the same effect on two computers? ----------
 
 _seen = {}  # file -> (its time and size, its letters)
+
+
+def fingerprint_of(setup):
+    """The same for all a review shows. None when one of them has none."""
+    marks = [fingerprint(x["asset"]) for x in S.compared(setup) or [setup]]
+    return "+".join(marks) if all(marks) else None
 
 
 def fingerprint(asset_path):
@@ -543,17 +572,41 @@ def selection():
             source, asset, more = found
             p, r = a.get_actor_location(), a.get_actor_rotation()
             return source, _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], more
-    for asset in unreal.EditorUtilityLibrary.get_selected_assets():
+    assets = list(unreal.EditorUtilityLibrary.get_selected_assets())
+    for asset in assets:
         if isinstance(asset, unreal.LevelSequence):
             return "sequence", _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
         if isinstance(asset, (unreal.NiagaraSystem, unreal.Blueprint)):
             v = viewport_view()  # in front of the person, level with the ground, flying across what they see
             d = forward(rotator(v["turn"][0], v["turn"][1]))
-            return "effect", _asset_path(asset), asset.get_name(), [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], {}
+            return "effect", _asset_path(asset), asset.get_name(), [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], beside(assets, asset, "effect")
         source = things.of_asset(asset)
         if source:  # its place in front of the person comes once its size is known
-            return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, things.facing(source, asset, viewport_view()["turn"][1]), 0.0], {"new": True}
+            return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, things.facing(source, asset, viewport_view()["turn"][1]), 0.0], dict(beside(assets, asset, source), new=True)
     raise Problem("Select something to review first: an effect, animation, model, material or level sequence in the Content Browser, or an effect or model in the level.")
+
+
+def beside(assets, first, source):
+    """What else of its kind is selected, to compare them as versions of one review: { compare: [...] }, or nothing."""
+    from . import things
+    kind = lambda a: "effect" if isinstance(a, (unreal.NiagaraSystem, unreal.Blueprint)) else things.of_asset(a)
+    same = [first] + [a for a in assets if a != first and kind(a) == source]
+    if len(same) < 2:
+        return {}
+    out, used = [], set()
+    for a in same[:S.MOST_COMPARED]:
+        id_, n = S.slug(a.get_name(), 32), 2
+        while id_ in used:
+            id_, n = "%s-%d" % (S.slug(a.get_name(), 32), n), n + 1
+        used.add(id_)
+        out.append({"id": id_, "label": a.get_name()[:40], "asset": _asset_path(a), "about": "", "values": {}})
+    return {"compare": out}
+
+
+def name_of(got):
+    """What to call a selection: "A", "A and B", "A and 2 more"."""
+    both = got[5].get("compare") or []
+    return got[2] if not both else "%s and %s" % (got[2], both[1]["label"] if len(both) == 2 else "%d more" % (len(both) - 1))
 
 
 def chosen():
@@ -562,7 +615,8 @@ def chosen():
     got = selection()
     asset = unreal.EditorAssetLibrary.load_asset(got[1]) if got[0] == "effect" else None
     if not isinstance(asset, unreal.Blueprint) or things.blueprint_source(asset) == "effect":
-        return got
+        return got[:2] + (name_of(got),) + got[3:]
+    got[5].pop("compare", None)
     return "model", got[1], got[2], [0.0, 0.0, 0.0], [0.0, things.facing("model", asset, viewport_view()["turn"][1]), 0.0], {"new": True}
 
 

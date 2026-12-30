@@ -41,6 +41,10 @@ its place, size and materials, and the original is out of sight until you close 
 - **A model** (a static or skeletal mesh, or a Blueprint with one) turns ten degrees with each step. The page says how many vertices, levels of detail and materials it has. **Tweak** has the level of detail, which is only for looking.
 - **A material** is on a ball, a box and a flat sheet. **Tweak** has its number and color parameters, first the ones this instance changes itself. **Apply** writes them into a material instance. For a material that isn't an instance, it lists them for you.
 
+**Select two or more of a kind** in the Content Browser (up to six animations, models, materials or effects) and they are
+versions of one review, side by side: the tabs or the number keys go from one to the next on the same frame and camera, so a
+difference shows. Each has its own values, and **Apply** writes into the asset of your pick.
+
 Four cameras are placed around it. The level's own cameras wait under **Set up**. Notes, **Share**, **Send** and
 **Look at it together** work as they do for an effect.
 

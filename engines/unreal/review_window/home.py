@@ -9,7 +9,7 @@ import unreal
 
 from . import setup as S
 from .check import Check
-from .editor import chosen, quiet, selection
+from .editor import chosen, name_of, quiet, selection
 from .game import APART, Catch, Watch, apart, describe, path_of, worlds
 from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
 from .together import LIVE
@@ -82,7 +82,7 @@ class Home:
         if not kept:
             raise S.Problem("That review is not on this computer any more.")
         host = kept.get("with")
-        self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host,
+        self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"),
                            remote=bool(host) and kept["source"] != "game" and not unreal.EditorAssetLibrary.does_asset_exist(kept["asset"])))
 
     def start(self, session):
@@ -164,8 +164,8 @@ class Home:
         if self.running:
             return None
         try:
-            source, asset, name = selection()[:3]
-            return {"name": name, "source": source}
+            got = selection()
+            return {"name": name_of(got), "source": got[0], "count": len(got[5].get("compare") or [0])}
         except S.Problem:
             return None
         except Exception as error:

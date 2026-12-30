@@ -17,16 +17,19 @@
   let want = null, wantKey = '', still = 0, lost = false, lastBeat = 0;
   const frameOf = (t) => Math.max(0, Math.min(FRAMES - 1, Math.floor(t * FPS + 1e-4)));
   const valuesKey = (t) => JSON.stringify(Object.keys(t).sort().map((k) => [k, t[k]]));
+  // Two or more assets side by side are versions of one review: which asset a version shows, also one made from it here
+  const ofs = new Map();
+  const of = (id) => { if (!U.compare) return ''; if (!ofs.has(id)) { const v = window.ReviewKit.versions().find((x) => x.id === id); if (!v) return id; ofs.set(id, v.from || id); } return ofs.get(id); };
   const shotKey = (opt, vals, cam, f) => [opt, vals, cam, f].join('|');
 
   // A picture for a moment: taken beforehand (a shot from the game, a shared page), or sent by the editor just now.
   let keyed = null; // a version is known by its values, so one you tried yourself finds its pictures too
-  function taken(vals) {
-    if (!keyed) { const all = window.ReviewKit.versions(); keyed = new Map((U.versions || []).map((x) => [valuesKey((all.find((v) => v.id === x.id) || { base: {} }).base), x])); }
-    return keyed.get(vals);
+  function taken(v) {
+    if (!keyed) { const all = window.ReviewKit.versions(); keyed = new Map((U.versions || []).map((x) => [of(x.id) + valuesKey((all.find((y) => y.id === x.id) || { base: {} }).base), x])); }
+    return keyed.get(of(v.opt) + v.vals);
   }
   function pictureFor(v, cam, f) {
-    const same = taken(v.vals), name = same && (U.shots || {})[cam + '-' + same.id + '-' + two(f)];
+    const same = taken(v), name = same && (U.shots || {})[cam + '-' + same.id + '-' + two(f)];
     if (name && WEB && !(U.pictures || {})[name]) return { _bad: true }; // on its way
     const src = name ? (U.pictures || {})[name] || name : pics.get(shotKey(v.opt, v.vals, cam, f));
     return src ? load(src) : null;
@@ -62,7 +65,7 @@
       tag.textContent = ready ? name : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · Unreal is not answering'
         : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s Unreal' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s Unreal' : ' · picture on its way from ' + HOST)
           : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
-            : !GAME ? name + ' · moving in the viewport' : taken(v.vals) ? name + ' · loading' : 'Not shot with these values yet';
+            : !GAME ? name + ' · moving in the viewport' : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
     };
     raf = requestAnimationFrame(paint);
     views.add(v);
@@ -76,7 +79,7 @@
     const on = Array.from(views).filter((v) => v.ctx.active() && v.host.offsetParent);
     if (!on.length) return;
     const v = on[0];
-    if (GAME) { const need = !taken(v.vals); if (bar && bar.classList.contains('ue-need') !== need) { bar.classList.toggle('ue-need', need); status(need ? 'These values have no shot yet' : fine, need ? '' : 'on'); } return; }
+    if (GAME) { const need = !taken(v); if (bar && bar.classList.contains('ue-need') !== need) { bar.classList.toggle('ue-need', need); status(need ? 'These values have no shot yet' : fine, need ? '' : 'on'); } return; }
     const cams = on.map((x) => x.cam), f = frameOf(v.ctx.time()), playing = v.ctx.playing;
     const key = shotKey(v.opt, v.vals, cams.join('+'), f), now = performance.now();
     if (REMOTE) { // the effect plays in the other Unreal: only pictures can be asked for
@@ -89,14 +92,14 @@
       return;
     }
     if (key !== wantKey || playing !== (want && want.playing)) {
-      want = { option: v.opt, values: v.tokens, frame: f, cameras: cams, playing, key };
+      want = { option: v.opt, of: of(v.opt), values: v.tokens, frame: f, cameras: cams, playing, key };
       wantKey = key; still = now;
       tell('at', want);
     } else if (!playing && still && now - still > 180) { // stopped here: ask for a picture to draw on, of every version in sight
       still = 0;
       const shots = [];
       for (const x of on.concat(Array.from(views).filter((y) => y.opt !== v.opt && y.host.offsetParent))) {
-        if (!pics.has(shotKey(x.opt, x.vals, x.cam, f))) shots.push({ option: x.opt, vals: x.vals, values: x.tokens, camera: x.cam, frame: f });
+        if (!pics.has(shotKey(x.opt, x.vals, x.cam, f))) shots.push(shot(x, f));
       }
       if (shots.length) tell('shoot', { shots: shots.slice(0, 24) });
     }
@@ -104,9 +107,10 @@
 
   /* ---------- every frame of a moment that plays somewhere else ---------- */
   let asked = false, film = null;
+  const shot = (x, f) => ({ option: x.opt, of: of(x.opt), vals: x.vals, values: x.tokens, camera: x.cam, frame: f });
   const missing = (on, frames) => {
     const shots = [];
-    for (const f of frames) for (const x of on) if (!pics.has(shotKey(x.opt, x.vals, x.cam, f))) shots.push({ option: x.opt, vals: x.vals, values: x.tokens, camera: x.cam, frame: f });
+    for (const f of frames) for (const x of on) if (!pics.has(shotKey(x.opt, x.vals, x.cam, f))) shots.push(shot(x, f));
     return shots;
   };
   function filmStep(on, f) {

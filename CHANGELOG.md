@@ -18,6 +18,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   can fetch every frame to play it, and their feedback lands in the project. A code pasted in **Join with a code** on any review page leads there too.
 - The review window in Unreal also takes animations (each frame they were made with, on their own character), models (turning, with their levels of detail) and materials (on a ball, a box and
   a flat sheet, with their parameters; Apply writes them into the instance).
+- Select two or more animations, models, materials or effects in Unreal, and they are versions of one review, on the same frame and camera.
 - `ReviewKit.host.live`, `ReviewKit.liveOver()` and `ReviewKit.me()`: a program that shows the page can carry a live review over its own connection.
 - With Unreal 5.8's Niagara Toolsets plugin on, the review window writes an effect's own values into the project. Without it, it lists them to type in.
 - Safer in a running game: clients never take a frame more than the server, the game can be stopped halfway through a shot, another level can be opened, and pictures come out as bright

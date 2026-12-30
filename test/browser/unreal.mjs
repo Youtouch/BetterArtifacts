@@ -55,7 +55,7 @@ try {
   await step('another version is caught with its own values', async () => {
     await click('[data-panel="tweak"]');
     await inside((d, w) => { const r = d.querySelector('.rk-range[data-k="length"]'); r.value = 9; for (const t of ['input', 'change']) r.dispatchEvent(new w.Event(t, { bubbles: true })); return true; });
-    await until((d) => d.querySelector('.ue-bar.ue-need'), 'Shoot this version'); await shot('needs-shot'); await click('[data-ue="catch"]'); await wait(300); await page.click('#fire');
+    await until((d) => d.querySelector('.ue-bar.ue-need'), 'Shoot this version'); await wait(500); await shot('needs-shot'); await click('[data-ue="catch"]'); await wait(300); await page.click('#fire');
     await until((d, w) => d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit?.versions().filter((v) => !v.mine).length === 2, 'the second shot', null, 90000); await wait(800); await shot('two-shots');
   });
   await step('Apply says what changes first', async () => {

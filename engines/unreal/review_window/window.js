@@ -73,7 +73,7 @@
     const on = Array.from(views).filter((v) => v.ctx.active() && v.host.offsetParent);
     if (!on.length) return;
     const v = on[0];
-    if (GAME) { const need = !taken(v.vals); if (bar && bar.classList.contains('ue-need') !== need) bar.classList.toggle('ue-need', need); return; }
+    if (GAME) { const need = !taken(v.vals); if (bar && bar.classList.contains('ue-need') !== need) { bar.classList.toggle('ue-need', need); status(need ? 'These values have no shot yet' : fine, need ? '' : 'on'); } return; }
     const cams = on.map((x) => x.cam), f = frameOf(v.ctx.time()), playing = v.ctx.playing;
     const key = shotKey(v.opt, v.vals, cams.join('+'), f), now = performance.now();
     if (key !== wantKey || playing !== (want && want.playing)) {
@@ -92,8 +92,8 @@
 
   const answers = {
     caught(m) { status(m.text, m.kind); },
-    ready(m) { lost = false; lastBeat = performance.now(); status(m.text || 'In the viewport', 'on'); },
-    beat() { lastBeat = performance.now(); if (lost) { lost = false; status('In the viewport', 'on'); } },
+    ready(m) { lost = false; lastBeat = performance.now(); fine = m.text || fine; status(fine, 'on'); },
+    beat() { lastBeat = performance.now(); if (lost) { lost = false; status(fine, 'on'); } },
     shot(m) { pics.set(shotKey(m.option, m.vals, m.camera, m.frame), m.src); },
     forget() { pics.clear(); still = performance.now(); wantKey = ''; }, // something else in the level changed
     status(m) { status(m.text, m.kind); },
@@ -106,6 +106,7 @@
 
   /* ---------- the bar over the review: what is under review, and what only the editor can do ---------- */
   let bar = null, statusEl = null;
+  let fine = 'In the viewport'; // what the bar says when all is well
   function status(text, kind) { if (statusEl) { statusEl.textContent = text; statusEl.dataset.kind = kind || ''; } }
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';

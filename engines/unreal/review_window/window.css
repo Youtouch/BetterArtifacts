@@ -38,5 +38,5 @@
 .ue-sheet progress{width:100%}
 @media (max-width:620px){.ue-val{flex-wrap:wrap}}
 .ue-live .rk-about{padding:6px 0 0;border:0}.ue-live .rk-about>h3:not(.rk-nameline),.ue-live .rk-about>p:not([class]){display:none}
-.ue-live .rk-vers .rk-btn{min-height:32px;padding:4px 10px}.ue-live .rk-find{padding:6px 0 4px}.ue-live .rk-find input{min-height:32px;padding-top:4px;padding-bottom:4px}
+.ue-live .rk-vers .rk-btn{min-height:32px;padding:4px 10px}.ue-live .rk-find{padding-top:6px;padding-bottom:4px}.ue-live .rk-find input{min-height:32px;padding-top:4px;padding-bottom:4px}
 .ue-values .rk-coach{display:none}

@@ -21,6 +21,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sounds and textures too: a sound wave, a Sound Cue or a MetaSound as a waveform with its loudness, volume, pitch and inputs, and textures as pictures, one, a few side by side,
   or many on one sheet. They go to colleagues in a live review and into the shared page like everything else.
 - Interface screens too: a Widget Blueprint drawn on several sizes of screen with the project's own scale, its texts, bars and variables to try, and its animations frame by frame.
+- With nothing selected, the window in Unreal reviews the open level from its cameras.
+- The window in Unreal opens any review page an agent made in the project, and Markdown or text files to comment on and edit. Apply writes values into assets and edits into the file.
 - `ReviewKit.sound`, `ReviewKit.soundFor` and `ReviewKit.texts`, for a program that shows the page and makes its sounds or keeps its texts itself.
 - Select two or more animations, models, materials or effects in Unreal, and they are versions of one review, on the same frame and camera.
 - `ReviewKit.host.live`, `ReviewKit.liveOver()` and `ReviewKit.me()`: a program that shows the page can carry a live review over its own connection.

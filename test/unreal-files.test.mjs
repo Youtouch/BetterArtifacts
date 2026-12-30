@@ -91,7 +91,7 @@ test('textures: one, two compared, and many on one sheet', { skip, timeout: 6000
   let c = config(e);
   assert.deepEqual([c.stage.width, c.stage.height, c.options[0].tokens.shot], [1600, 800, 'media/today.png']);
   assert.match(c.options[0].summary, /64 by 32, default compression/);
-  assert.equal(e.d.querySelector('[data-ue="apply"]'), null);
+  assert.equal(e.d.querySelector('[data-ue="apply"]'), null); assert.equal(e.d.querySelector('.rk-transport').hidden, true, 'nothing to play in a picture');
   // it was brought in again while it is under review
   await e.py('unreal.EditorAssetLibrary.save_loaded_assets if False else unreal.save(unreal.ASSETS["/Game/Tex/T_Rust"]); W.session.marked = 0');
   await e.until(() => e.py('out = W.session.mark is not None'), 'the file is known');

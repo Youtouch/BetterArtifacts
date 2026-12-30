@@ -20,7 +20,8 @@ Then check it is on: **Edit > Plugins**, search "BetterArtifacts".
 ## The review window
 
 The **Review** button in the toolbar opens a window beside the viewport: step an effect one frame at a time, change the camera
-and its values, or catch the next shot from the running game, with a server and clients or alone. Python only, for Unreal 5.3
+and its values, or catch the next shot from the running game, with a server and clients or alone. Animations, models, materials,
+sounds, textures, interface screens, the open level, texts and the pages an agent made are reviewed there too. Python only, for Unreal 5.3
 and later, best in 5.8. [The guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/UNREAL-EFFECTS.md). Not tried in a real
 editor yet.
 

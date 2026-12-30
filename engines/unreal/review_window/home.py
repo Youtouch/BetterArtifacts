@@ -7,6 +7,7 @@ import time
 
 import unreal
 
+from . import pages
 from . import setup as S
 from .check import Check
 from .editor import chosen, name_of, quiet, selection
@@ -22,8 +23,9 @@ class Home:
         """note: something to say once the page is up."""
         self.say_to_page, self.note = say, note
         self.home = self.reload = False
-        self.next = self.catcher = self.watch = self.check = None
+        self.next = self.catcher = self.watch = self.check = self.finding = None
         self.agent = ""
+        self.paged, self.found = 0.0, None
         self.heard, self.last, self.looked, self.running, self.wants = {}, None, 0.0, [], None
 
     def page_file(self):
@@ -81,9 +83,20 @@ class Home:
         kept = read_json(os.path.join(folder(os.path.basename(str(m.get("id")))), "setup.json"))
         if not kept:
             raise S.Problem("That review is not on this computer any more.")
+        if kept["source"] in ("page", "text"):
+            return self.start(pages.open_kept(kept, self.say_to_page))
         host = kept.get("with")
         self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"),
                            remote=bool(host) and kept["source"] != "game" and not unreal.EditorAssetLibrary.does_asset_exist(kept["asset"])))
+
+    def on_file(self, m):
+        """A review page or a text of the project."""
+        self.start(pages.open_path(m.get("path"), self.say_to_page))
+
+    def on_texts(self, m):
+        """Somebody is about to choose a text: look for them, a little at every turn."""
+        if not self.finding:
+            self.finding = pages.texts()
 
     def start(self, session):
         LIVE.close()  # one that was being joined
@@ -141,6 +154,12 @@ class Home:
         if self.watch:
             for _, _, asset in self.watch.new():
                 self.heard[path_of(asset)] = {"asset": path_of(asset), "name": asset.get_name(), "at": time.monotonic()}
+        if self.finding:
+            try:
+                next(self.finding)
+            except StopIteration as found:
+                self.finding = None
+                self.say_to_page({"is": "texts", "texts": found.value or []})
         now = time.monotonic()
         if now - self.looked >= LOOK_EVERY:
             self.looked = now
@@ -155,7 +174,7 @@ class Home:
                 self.heard = {}
         state = {"is": "home", "selected": self.selected(), "game": describe(self.running), "waiting": bool(self.wants),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "folder": "ReviewKit", "me": LIVE.me(), "joining": bool(LIVE.visiting)}
+                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "joining": bool(LIVE.visiting)}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)
@@ -171,6 +190,12 @@ class Home:
         except Exception as error:
             unreal.log(f"Review: selection: {error}")
             return None
+
+    def pages(self):
+        """The review pages in the project, looked for every few seconds."""
+        if time.monotonic() - self.paged > 3 or self.found is None:
+            self.paged, self.found = time.monotonic(), quiet(pages.pages) or []
+        return self.found
 
     def reviews(self):
         out = []

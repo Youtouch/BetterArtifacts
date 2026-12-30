@@ -3,6 +3,7 @@
 .ue-cam{position:absolute;inset:0;overflow:hidden;background:#0b0d12}
 .ue-cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .ue-old canvas{opacity:.35}
+.ue-still .rk-transport{display:none}
 .ue-grid{display:grid;gap:8px}
 .ue-grid .ue-cam{position:relative;inset:auto}
 .ue-tag{position:absolute;left:20px;top:16px;padding:6px 16px 8px;border-radius:10px;background:rgba(6,8,13,.8);font-size:30px;font-weight:600}

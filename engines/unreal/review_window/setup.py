@@ -25,12 +25,13 @@ WHICH = {
 }
 OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen."}  # what the names of its own values start with; for the rest that is Unreal's own "User."
 FLAT = ("sound", "picture")  # what is not in the level: the page has the sound or the picture itself
-SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen") + FLAT
+SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen", "level") + FLAT
 GROUPS = {"material": "Material", "sound": "Sound", "screen": "Screen"}  # what the page calls its values
 VOLUME, PITCH, WAVE = "Sound.Volume", "Sound.Pitch", "snd"
 ASKS = {
     "effect": ("Does this effect read well? Step through it, change the camera, try other values, and mark what feels wrong.", "The effect as it is in the project now."),
     "sequence": ("Does this sequence read well? Step through it, change the camera, and mark what feels wrong.", "The sequence as it is in the project now."),
+    "level": ("Does this level read well? Look through its cameras, and mark what should change.", "The level as it is open now."),
     "animation": ("Does this animation read well? Step through it frame by frame, change the camera, and mark what feels wrong.", "The animation as it is in the project now."),
     "model": ("Does this model look right? Turn it, change the camera, and mark what feels wrong.", "The model as it is in the project now."),
     "material": ("Does this material look right? Turn it, try other values, and mark what feels wrong.", "The material as it is in the project now."),
@@ -520,19 +521,25 @@ def _read(name):
 
 def page(s, data, options=None):
     """The whole review page as text. data becomes window.RK_UNREAL: live, or the pictures of a saved page."""
+    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT,
+                 "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
+    info.pop("media", None)  # the page's config has them
+    return dress(empty_page(s["name"], config_of(s, options, data.get("media"))), info, views_html(s))
+
+
+def empty_page(title, config):
+    """The kit's own page with this config in it, and nothing of the window's."""
     template = _read("template.html")
     if "/*RK-CONFIG*/" not in template or "/*RK-FILES*/" not in template:
         raise Problem("template.html in the plugin's folder is not the empty review page: download the plugin again")
-    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT,
-                 "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
+    return template.replace("RK-TITLE", _html(title), 1).replace("/*RK-CONFIG*/", _script(config), 1).replace("/*RK-FILES*/", "{}", 1)
+
+
+def dress(html, info, inside=""):
+    """Any review page with the window's own scripts in it. info becomes window.RK_UNREAL, inside goes into the page."""
     # the older browser first, so it is ready when the kit adds its styles; the picture drawing right after the kit
-    link = "<script>\n%s\n</script>\n" % _read("link.js") if data.get("live") else ""
-    head = "<script>\n%s\n</script>\n%s<style>\n%s\n</style>\n</head>" % (_read("older-browser.js"), link, _read("window.css"))
-    info.pop("media", None)  # the page's config has them
-    body = "%s\n<script>window.RK_UNREAL=%s;</script>\n" % (views_html(s), _script(info))
-    tail = "<script>\n%s\n</script>\n</body>" % _read("window.js")
-    html = template.replace("RK-TITLE", _html(s["name"]), 1).replace("</head>", head, 1)
-    html = html.replace("/*RK-CONFIG*/", _script(config_of(s, options, data.get("media"))), 1).replace("/*RK-FILES*/", "{}", 1)
+    link = "<script>\n%s\n</script>\n" % _read("link.js") if info.get("live") else ""
+    html = html.replace("</head>", "<script>\n%s\n</script>\n%s<style>\n%s\n</style>\n</head>" % (_read("older-browser.js"), link, _read("window.css")), 1)
+    tail = "%s\n<script>window.RK_UNREAL=%s;</script>\n<script>\n%s\n</script>\n" % (inside, _script(info), _read("window.js"))
     at = html.rfind("</body>")
-    html = html[:at] + body + tail + html[at + len("</body>"):]
-    return html
+    return html[:at] + tail + html[at:] if at >= 0 else html + tail

@@ -109,6 +109,13 @@ try {
     await opened('sound', 'MS_RifleShot'); await wait(1200); await shot('sound'); await click('[data-panel="tweak"]'); await set('tail', 0.9);
     await until((d) => /Not recorded/.test(d.querySelector('.ue-status').textContent), 'that it has to be recorded'); await until(live, 'the recording'); await wait(600); await shot('sound-next');
   });
+  await step('a text: strike some words, and Apply asks before it writes', async () => {
+    await click('[data-ue="home"]'); await until((d) => d.getElementById('path'), 'the first page'); await inside((d) => { d.getElementById('path').focus(); return true; }); await until((d) => d.querySelector('#texts button'), 'the texts'); await shot('texts');
+    await click('#texts button'); await until(live, 'the text'); await until((d) => d.querySelector('.rk-doc'), 'its words');
+    await inside((d, w) => { const walk = d.createTreeWalker(d.querySelector('.rk-doc'), 4); let t, i = -1; while ((t = walk.nextNode()) && (i = t.data.indexOf('should probably never')) < 0); const r = d.createRange(); r.setStart(t, i + 7); r.setEnd(t, i + 16); const s = w.getSelection(); s.removeAllRanges(); s.addRange(r); return true; });
+    await until((d) => d.querySelector('[data-tact="strike"]'), 'the bar over the words'); await click('[data-tact="strike"]'); await until((d, w) => w.ReviewKit.texts()[0].edits === 1, 'the edit'); await wait(400); await shot('text');
+    await click('[data-ue="apply"]'); await page.waitForSelector('#ask[open]', { timeout: 5000 }); await page.click('#ask button[value="yes"]'); await until((d) => /in bullet-trail\.md/.test(d.querySelector('.rk-toast')?.textContent), 'the answer');
+  });
   await step('two materials side by side, on the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); await page.click('.asset[data-source=effect]'); await page.click('.asset[data-source=material]');
     await page.keyboard.down('Control'); await page.click('.asset[data-source=material-b]'); await page.keyboard.up('Control');

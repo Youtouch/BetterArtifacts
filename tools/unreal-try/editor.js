@@ -110,7 +110,7 @@
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
   const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
-  const openAlone = (source) => { if (source === 'sound' || source === 'screen') idle(); show(source, dress(pageOf(source), about())); };
+  const openAlone = (source) => { if (['sound', 'screen', 'text'].includes(source)) idle(); show(source, dress(pageOf(source), about())); };
   const gamePage = () => P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame() {
     const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
@@ -191,6 +191,8 @@
     'home:selected': () => { kept(selected); openAlone(selected); },
     'home:open': (m) => (m.id === 'game' ? openGame() : openAlone(m.id)),
     'home:catch': () => { waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },
+    'home:texts': () => say({ is: 'texts', texts: ['Docs/bullet-trail.md'] }),
+    'home:file': (m) => { if (!/bullet-trail\.md$/.test(m.path)) return say2('Here there is only one text: Docs/bullet-trail.md. In Unreal it is any Markdown or text file of the project.'); kept('text'); openAlone('text'); },
     'home:check': () => say2('In Unreal this tries everything the window needs, for about a minute, and writes a short report.'),
     'home:stop': () => { waiting = null; look(); homeState(); },
     'home:join': (m) => {
@@ -201,7 +203,7 @@
     },
     record: (m) => { const wav = RKScreens.sound(m.values); say({ is: 'heard', key: m.key, name: 'values-' + (++takes), data: RKScreens.url(wav) }); if (room) for (const l of room.web.values()) l.sendFile('heard:' + m.key, wav); },
     hello: () => {
-      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : 'Live in the viewport'}. Nothing in your project has changed` });
+      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' || at === 'text' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : 'Live in the viewport'}. Nothing in your project has changed` });
       if (room?.hosting) { room.up.clear(); post({ k: 'again' }); } else if (room?.host) greet();
       people();
     },
@@ -225,6 +227,11 @@
     save: (m) => { const a = document.createElement('a'); a.href = 'data:application/octet-stream;base64,' + m.data; a.download = m.name; a.click(); },
     share: () => say2('Unreal would write one web page with every frame from every camera into the ReviewKit folder. The bullet trail example in the gallery is such a page.'),
     apply: async (m) => {
+      if (at === 'text') {
+        const n = m.texts[0].edits; if (!n) return say2('There is no edit to write yet. Strike, replace or add something first; comments go with Send.');
+        if (await ask('Apply', `Write your ${n} edit${n === 1 ? '' : 's'} into Docs/bullet-trail.md?\n\nNothing else in it changes.`)) say2(`Your ${n} edit${n === 1 ? ' is' : 's are'} in bullet-trail.md. Send tells the others.`);
+        return;
+      }
       const v = m.versions.find((x) => x.id === m.pick); if (!v) return say2('Choose a version first, then apply it.');
       const was = at === 'game' ? today : m.versions[0].base, changed = Object.keys(was).filter((k) => !['lod', 'animation', 'behind'].includes(k) && String(v.tokens[k]) !== String(was[k])); // some are only for looking
       if (!changed.length) return say2(`${v.label} has the same values as today, so there is nothing to change.`);

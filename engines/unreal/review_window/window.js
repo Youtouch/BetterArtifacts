@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, FPS = U.fps || 60, FRAMES = U.frames || 1;
+  const PAGE = U.source === 'page' || U.source === 'text'; // a page that was made elsewhere, or a text: the window only adds its bar
   const SCREEN = U.source === 'screen', PICS = REMOTE || SCREEN; // PICS: nothing to see in the viewport, so the page asks for its pictures
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -197,9 +198,9 @@
       + (GAME && !HOST ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other Unreal') + ', so that it can play here') : '')
       + button('live', '', '')
-      + (HOST ? '' : (U.source === 'picture' ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
-        + button('share', 'Share', FLAT ? 'One web page with all of it, for people without Unreal' : 'One web page with every frame from every camera, for people without Unreal')
-        + (U.source === 'picture' ? '' : button('apply', 'Apply', 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'))));
+      + (HOST ? '' : (U.source === 'picture' || PAGE ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
+        + (PAGE && !U.share ? '' : button('share', 'Share', FLAT ? 'One web page with all of it, for people without Unreal' : 'One web page with every frame from every camera, for people without Unreal'))
+        + (U.source === 'picture' || (PAGE && !U.writes) ? '' : button('apply', 'Apply', U.source === 'text' ? 'Put your edits into the file. Nothing else in it changes' : 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'))));
     statusEl = bar.querySelector('.ue-status');
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
@@ -216,6 +217,7 @@
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
       if (id === 'live') return window.ReviewKit.live().on ? document.querySelector('[data-act="live"]').click() : invite(U.me);
+      if (id === 'apply' && PAGE) return tell('apply', { doc: window.ReviewKit.feedback(), texts: window.ReviewKit.texts ? window.ReviewKit.texts() : [] });
       if (id === 'apply') return tell('apply', { versions: versions(), pick: (versions().find((v) => v.picked) || shown() || {}).id }); // the pick, or without one the version on screen
       if (id === 'share') return tell('share', { versions: versions(), sounds: U.source === 'sound' ? versions().reduce((o, v) => { const n = !asRecorded(v.tokens) && recs.get(recKey(v.tokens)); if (n) o[v.id] = n; return o; }, {}) : {} });
       if (id === 'catch') { // the shot you changed goes back to what was caught: the new values get a shot of their own
@@ -227,7 +229,7 @@
       tell('settings');
     });
   }
-  const versions = () => window.ReviewKit.versions();
+  const versions = () => (window.ReviewKit.versions ? window.ReviewKit.versions() : []); // a page from before it had them
   let sheet = null;
   function close() { if (sheet) { sheet.remove(); sheet = null; } }
   function open(title, body) {
@@ -252,7 +254,7 @@
     if (film && REMOTE && !connected) film = null;
     const b = bar && bar.querySelector('[data-ue="live"]');
     if (!b) return;
-    b.hidden = !!HOST && !connected;
+    b.hidden = (!!HOST && !connected) || !window.ReviewKit.liveOver;
     b.textContent = connected ? 'Live · ' + (people.length + 1) : open_ ? 'Waiting for others' : 'Review together';
     b.title = connected ? 'Live with ' + people.join(', ') : 'A colleague sees the same frame, your notes and your pointer, in their own Unreal or in a browser';
     b.classList.toggle('ue-onair', connected);
@@ -265,9 +267,9 @@
     if (HOST) return window.ReviewKit.say(HOST + ' can invite more people');
     shownWith = connected;
     const body = el('div', '', code
-      ? '<fieldset><legend>They have Unreal</legend><p>Send this code. In their Unreal they open Review, paste it under <b>Join a colleague\'s review</b> and press Join.</p>'
+      ? '<fieldset class="ue-withcode"><legend>They have Unreal</legend><p>Send this code. In their Unreal they open Review, paste it under <b>Join a colleague\'s review</b> and press Join.</p>'
         + '<div class="ue-give"><textarea readonly rows="2" aria-label="The code"></textarea><button type="button" class="ue-copy ue-main">Copy the code</button></div></fieldset>'
-        + '<fieldset><legend>They don\'t have Unreal</legend><p>Send this link. It opens in their web browser, with nothing to install.</p>'
+        + '<fieldset><legend>' + (PAGE ? 'Look at it together' : 'They don\'t have Unreal') + '</legend><p>Send this link. It opens in their web browser, with nothing to install.</p>'
         + '<div class="ue-give"><textarea readonly rows="2" aria-label="The link"></textarea><button type="button" class="ue-copy ue-main">Copy the link</button></div>'
         + '<p class="ue-hint ue-more" hidden>If it doesn\'t open, this computer has other addresses to try: <select aria-label="Address in the link"></select></p></fieldset>'
         + '<p class="ue-hint ue-who"></p><p class="ue-hint">Both work on your network or VPN, for everyone you give them to, until you stop. Windows may ask once whether Unreal may be reached: allow it for private networks.</p>'
@@ -284,7 +286,7 @@
       form.onsubmit = (e) => { e.preventDefault(); const name = window.ReviewKit.me(form.elements.me.value); tell('invite', { name, doc: window.ReviewKit.feedback() }); };
       return;
     }
-    form.onsubmit = (e) => e.preventDefault();
+    form.onsubmit = (e) => e.preventDefault(); q('.ue-withcode').hidden = PAGE;
     const boxes = form.querySelectorAll('textarea'), pick = q('.ue-more select'); boxes[0].value = code; boxes[1].value = links_[0] || ''; who();
     links_.forEach((x, i) => { const o = el('option'); o.value = i; o.textContent = x.split('/')[2]; pick.append(o); });
     q('.ue-more').hidden = links_.length < 2; pick.onchange = () => { boxes[1].value = links_[pick.value]; };

@@ -44,8 +44,12 @@ progress{width:100%}
   <section class="card"><b>Catch a shot from the game</b><p id="game-text"></p><div class="heard" id="heard"></div><progress id="part" max="1" hidden></progress><button id="catch">Play and catch the next shot</button></section>
   <form class="card" id="join"><b>Join a colleague's review</b><p>They press Review together in their review and send you a code. You see the same frame, notes and pointer.</p>
     <input id="code" aria-label="The code" placeholder="Starts with RKU-" autocomplete="off" spellcheck="false" required><label>Your name <input id="me" maxlength="40" required></label><button id="go">Join</button></form>
+  <form class="card" id="text"><b>Review a text</b><p>A design doc, a spec or a plan. Comment on it, strike and rewrite, and Apply puts your edits into the file.</p>
+    <input id="path" aria-label="The file" placeholder="Docs/dash.md" autocomplete="off" spellcheck="false" required><div class="heard" id="texts"></div><button>Review it</button></form>
 </div>
 <p id="say" role="status"></p>
+<section id="made" hidden><h2>Review pages in this project</h2>
+<ul id="pages"></ul></section>
 <h2>Your reviews</h2>
 <ul id="list"></ul>
 <p class="foot"><button id="check" class="quiet" title="Tries everything this window needs, for about a minute, and writes a short report">Check this Unreal</button></p>
@@ -57,7 +61,7 @@ progress{width:100%}
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id), L = window.RKLink;
-  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material', sound: 'Sound', picture: 'Texture', screen: 'Interface screen' };
+  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material', sound: 'Sound', picture: 'Texture', screen: 'Interface screen', page: 'Review page', text: 'Text' };
   const ABOUT = {
     effect: 'It plays by itself in the level. Step through it, change the camera, try values.', sequence: 'Step through the sequence and change the camera.',
     animation: 'Its character stands in the level. Step through it frame by frame, change the camera.', model: 'It turns in the level. Stop it anywhere, change the camera and the level of detail.',
@@ -93,12 +97,23 @@ progress{width:100%}
     });
     if (!rows.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'None yet. They are kept here, on this computer.'; rows.push(p); }
     $('list').replaceChildren(...rows);
+    $('made').hidden = !(m.pages || []).length;
+    $('pages').replaceChildren(...(m.pages || []).map((p) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small'); n.textContent = p.name; t.textContent = p.path; d.textContent = when(p.at); b.append(n, t, d); b.onclick = () => L.tell('file', { path: p.path }); li.append(b); return li; }));
   }
+  // the texts of the project, by what is typed so far: a list of the browser's own doesn't open inside Unreal
+  let texts = null;
+  function choices() {
+    const typed = $('path').value.trim().toLowerCase(), fit = (texts || []).filter((t) => t.toLowerCase().includes(typed) && t !== $('path').value);
+    $('texts').replaceChildren(...fit.slice(0, 6).map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => L.tell('file', { path: t }); return b; }));
+  }
+  $('path').onfocus = () => { if (!texts) { texts = []; L.tell('texts'); } choices(); };
+  $('path').oninput = choices;
+  $('text').onsubmit = (e) => { e.preventDefault(); L.tell('file', { path: $('path').value }); };
   $('sel').onclick = () => L.tell('selected');
   $('join').onsubmit = (e) => { e.preventDefault(); L.tell('join', { code: $('code').value, name: $('me').value }); };
   $('check').onclick = () => { say('Checking'); L.tell('check'); };
   $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');
-  L.on({ home: show, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });
+  L.on({ home: show, texts(m) { texts = m.texts; choices(); }, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });
   show({ reviews: [], heard: [], game: '', selected: null, waiting: false });
   L.start({ page: 'home' }, () => say('Unreal is not answering. Close this tab and press Review again.'));
 })();

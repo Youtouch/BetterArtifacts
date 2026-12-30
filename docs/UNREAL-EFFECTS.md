@@ -74,6 +74,15 @@ because writing it from here would cut it off from its translations.
 
 What the game fills in while it runs isn't here: only what the screen does in Pre Construct. Select two to six screens to compare them.
 
+## Review a page an agent made, or a text
+
+The first page of the window has two more ways in.
+
+- **Review pages in this project** lists every page that an agent or a tool made in `ReviewKit/` or `reviews/`: pictures, clips, level maps, dialogue, tables, interfaces, whatever it is about. It opens in the window as it is. **Apply** writes the values of your pick whose `~path` is an asset, after you see the list.
+- **Review a text** opens a design doc, a spec or a plan (`.md`, `.txt`, `.rst`, `.adoc`, `.org`). Start typing its name, then select words to comment on, strike or replace. **Apply** puts your edits into the file and touches nothing else in it. It stops when the file has changed since you opened it. After you sent feedback, the next time you open it shows what is new. See [Review a text](TEXT.md).
+
+Both work with **Review together**: give your colleague the link, which opens in a web browser.
+
 ## Catch a shot from the game
 
 Press **Play and catch the next shot**, then play as you always do, alone or with a server and clients (the players and net

@@ -243,8 +243,9 @@ class Engine:
         """Something with new(): [{ asset, name }] of the effects that started since the last time."""
         raise NotImplementedError
 
-    def catch(self, asset, folder, frames, fps, size, values=None, kinds=None):
-        """Waits for an effect to start (this one, or any for None), then steps the game frame by frame and takes pictures for each
+    def catch(self, asset, folder, frames, fps, size, values=None, kinds=None, now=False):
+        """now: waits for nothing and takes the game from this very moment, whatever happens in it; asset is then the level's, and found
+        the same. Otherwise it waits for an effect to start (this one, or any for None), then steps the game frame by frame and takes pictures for each
         player and camera. Gives something with tick(), done, state, frame, frames, fps, found (the asset), folder,
         views [{ id, name, from, player }], files { "camera-000": file }, players, values(), read(name) and forget()."""
         raise NotImplementedError

@@ -175,6 +175,7 @@
       if (m.data) { window.RKHeard(m.name, m.data); return here(); }
       const s = el('script'); s.src = m.src; s.onload = here; document.head.append(s);
     },
+    count(m) { status(m.left ? 'Go back into the game: it is caught in ' + m.left : 'Play. Press Catch it again when you are there', 'on'); },
     caught(m) { status(m.text, m.kind); },
     ready(m) { lost = false; lastBeat = performance.now(); fine = WEB && FLAT ? 'From ' + HOST + '\'s project' : m.text || fine; status(fine, 'on'); },
     dirty(m) { document.documentElement.classList.toggle('ue-dirty', m.on); },
@@ -213,7 +214,7 @@
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
-      + (GAME && !HOST && !ABSENT ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
+      + (GAME && !HOST && !ABSENT ? (U.moment ? button('catch', 'Catch it again', 'Play, press it, and the game is caught three seconds later, with these values', 'ue-shoot ue-again') : button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot')) : '')
       + (!REMOTE && !GAME && !FLAT && !PAGE ? button('fresh', 'New picture', DATA ? 'Takes the picture again, of the game as it is now' : 'Takes the picture again, with the changes that nobody saved yet', DATA ? '' : 'ue-fresh') : '')
       + (KEEPS && !REVIEWING ? button('look', 'Keep<span> this ' + (U.source === 'sound' ? 'sound' : 'look') + '</span>', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')

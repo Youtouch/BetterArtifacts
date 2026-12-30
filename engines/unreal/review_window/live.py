@@ -1,0 +1,432 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""Two or more editors talking to each other on the studio's own network. Plain Python, nothing from Unreal in it.
+
+One editor listens, the others connect to it with a code. The code holds the addresses of the first computer, a port and a
+key made for this one time. There is no server in between and nothing to install or sign in to. Nothing listens before
+someone asks for a code, and it stops when they leave.
+
+Without the key nobody gets in or reads along: each message is scrambled with SHAKE-256 and signed with BLAKE2, both from
+Python's own library, with keys that both ends make from the code's key and two fresh random numbers.
+
+Everything here is asked, never waited for: poll() is called once every turn of the editor and returns at once.
+"""
+import base64
+import collections
+import hashlib
+import hmac
+import json
+import os
+import socket
+import struct
+import time
+
+PORTS = range(41780, 41800)  # the first one that is free: a firewall can be told
+HELLO = b"RKLIVE1\n"
+MOST_GUESTS = 8
+FRAME = 4 * 1024 * 1024
+PIECE = 256 * 1024
+SILENT = 300.0  # seconds without a word: an editor says nothing while a game starts or a question is on screen
+EVERY = 5.0
+
+
+class Refused(Exception):
+    """A sentence for the person who tries to connect."""
+
+
+# ---------- the code ----------
+
+def addresses():
+    """This computer's own addresses on its networks, the VPN's too. Asks the routing table only: nothing is sent."""
+    out = []
+    for far in ("10.255.255.255", "172.31.255.255", "192.168.255.255", "100.127.255.255", "203.0.113.1"):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect((far, 9))
+            here = s.getsockname()[0]
+            if here not in out and not here.startswith(("0.", "127.")):
+                out.append(here)
+        except OSError:
+            pass
+        finally:
+            s.close()
+    return out[:6] or ["127.0.0.1"]
+
+
+def write_code(hosts, port, key):
+    raw = struct.pack(">BH", 1, port) + key + b"".join(socket.inet_aton(h) for h in hosts)
+    return "RKU-" + base64.urlsafe_b64encode(raw + hashlib.blake2b(raw, digest_size=2).digest()).decode("ascii").rstrip("=")
+
+
+def read_code(text):
+    """(addresses, port, key). Raises Refused with what is wrong."""
+    text = "".join(str(text or "").split())
+    if text.startswith("BALIVE1"):
+        raise Refused("That code is from a review in a web browser. Here you need the code from a colleague's Unreal, which starts with RKU-.")
+    if not text.startswith("RKU-"):
+        raise Refused("That isn't a live review code. It starts with RKU-.")
+    body = text[4:]
+    try:
+        raw = base64.b64decode(body + "=" * (-len(body) % 4), altchars=b"-_", validate=True)
+    except ValueError:
+        raw = b""
+    raw, check = raw[:-2], raw[-2:]
+    if len(raw) < 23 or (len(raw) - 19) % 4 or hashlib.blake2b(raw, digest_size=2).digest() != check:
+        raise Refused("That code is not complete. Copy it again, from the first letter to the last.")
+    version, port = struct.unpack(">BH", raw[:3])
+    if version != 1:
+        raise Refused("That code is from a newer version of BetterArtifacts. Get the same version as your colleague.")
+    return [socket.inet_ntoa(raw[i:i + 4]) for i in range(19, len(raw), 4)], port, raw[3:19]
+
+
+# ---------- one connection ----------
+
+class Line:
+    """One end of a connection. send() and send_file() queue, poll() moves what can be moved and gives what came."""
+
+    def __init__(self, sock, key, hosting):
+        self.sock, self.key, self.hosting = sock, key, hosting
+        self.mine, self.theirs = os.urandom(16), None
+        self.got, self.out, self.queue = bytearray(), bytearray(HELLO + self.mine), collections.deque()
+        self.sent, self.taken, self.heard, self.spoke, self.open, self.why = 0, 0, time.monotonic(), time.monotonic(), True, ""
+        sock.setblocking(False)
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+
+    @property
+    def ready(self):
+        return self.theirs is not None
+
+    def close(self, why=""):
+        if self.open:
+            self.open, self.why = False, why
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+        self.queue.clear()
+
+    # what goes out
+    def send(self, message):
+        text = b"\0" + json.dumps(message).encode("ascii")
+        if len(text) <= FRAME:  # the other end takes a longer one for a stranger's
+            self.queue.append(text)
+
+    def send_file(self, name, path):
+        self.queue.append((name, path, 0))
+
+    def drop_files(self, like):
+        """Takes back files that were not begun yet: like(name)."""
+        self.queue = collections.deque(x for x in self.queue if isinstance(x, bytes) or x[2] or not like(x[0]))
+
+    def keys(self):
+        first, second = (self.theirs, self.mine) if self.hosting else (self.mine, self.theirs)  # the guest's number first, on both ends
+        make = lambda what: hashlib.blake2b(first + second, key=self.key, person=what, digest_size=64).digest()
+        out, into = (b"host", b"guest") if self.hosting else (b"guest", b"host")
+        self.lock, self.unlock = make(out), make(into)
+
+    @staticmethod
+    def scramble(key, number, data):
+        stream = hashlib.shake_256(key[:32] + struct.pack(">Q", number)).digest(len(data))
+        return (int.from_bytes(data, "big") ^ int.from_bytes(stream, "big")).to_bytes(len(data), "big")
+
+    @staticmethod
+    def sign(key, number, data):
+        return hashlib.blake2b(struct.pack(">Q", number) + data, key=key[32:], digest_size=16).digest()
+
+    def pack(self, plain):
+        body = self.scramble(self.lock, self.sent, plain)
+        self.out += struct.pack(">I", len(body)) + self.sign(self.lock, self.sent, body) + body
+        self.sent += 1
+
+    def fill(self):
+        """Packs what waits, a little at a time, so that a big file never stands in memory."""
+        while self.queue and len(self.out) < 2 * PIECE:
+            x = self.queue[0]
+            if isinstance(x, bytes):
+                self.queue.popleft()
+                self.pack(x)
+                continue
+            name, path, at = x
+            try:
+                with open(path, "rb") as f:
+                    f.seek(at)
+                    part = f.read(PIECE)
+                    last = f.tell() >= os.path.getsize(path)
+            except OSError:
+                part, last = b"", True  # gone since: the other end sees that a picture is missing
+            label = json.dumps([name, last]).encode("ascii")
+            self.pack(b"\1" + struct.pack(">H", len(label)) + label + part)
+            if last:
+                self.queue.popleft()
+            else:
+                self.queue[0] = (name, path, at + len(part))
+
+    # both ways, once a turn
+    def poll(self):
+        """[message, or (name, bytes, last) of a file]. A broken connection closes itself."""
+        if not self.open:
+            return []
+        try:
+            for _ in range(16):
+                part = self.sock.recv(262144)
+                if not part:
+                    self.close("gone")
+                    break
+                self.got += part
+                self.heard = time.monotonic()
+                if len(self.got) > 2 * FRAME:
+                    break
+        except (BlockingIOError, InterruptedError):
+            pass
+        except OSError as error:
+            self.close("lost: %s" % error)
+        out = self.read()
+        if not self.open:
+            return out
+        now = time.monotonic()
+        if self.ready:
+            if now - self.spoke > EVERY and not self.queue:
+                self.send({"k": "here"})
+            self.fill()
+        if now - self.heard > SILENT:
+            self.close("silent")
+            return out
+        try:
+            for _ in range(16):
+                if not self.out:
+                    break
+                n = self.sock.send(self.out[:262144])
+                del self.out[:n]
+                self.spoke = now
+                if self.ready:
+                    self.fill()
+        except (BlockingIOError, InterruptedError):
+            pass
+        except OSError as error:
+            self.close("lost: %s" % error)
+        return out
+
+    def read(self):
+        if not self.ready:
+            if not HELLO.startswith(bytes(self.got[:len(HELLO)])):
+                self.close("stranger")
+                return []
+            if len(self.got) < len(HELLO) + 16:
+                return []
+            self.theirs = bytes(self.got[len(HELLO):len(HELLO) + 16])
+            del self.got[:len(HELLO) + 16]
+            self.keys()
+        out = []
+        while len(self.got) >= 20:
+            size = struct.unpack(">I", self.got[:4])[0]
+            if size > FRAME or size < 1:
+                self.close("stranger")
+                break
+            if len(self.got) < 20 + size:
+                break
+            sign, body = bytes(self.got[4:20]), bytes(self.got[20:20 + size])
+            del self.got[:20 + size]
+            if not hmac.compare_digest(sign, self.sign(self.unlock, self.taken, body)):
+                self.close("stranger")  # another key, or changed on the way
+                break
+            plain = self.scramble(self.unlock, self.taken, body)
+            self.taken += 1
+            try:
+                if plain[:1] == b"\0":
+                    m = json.loads(plain[1:].decode("ascii"))
+                    if isinstance(m, dict) and isinstance(m.get("k"), str) and m["k"] != "here":
+                        out.append(m)
+                else:
+                    n = struct.unpack(">H", plain[1:3])[0]
+                    name, last = json.loads(plain[3:3 + n].decode("ascii"))
+                    out.append((str(name), plain[3 + n:], bool(last)))
+            except (ValueError, TypeError, struct.error):
+                self.close("stranger")
+                break
+        return out
+
+
+# ---------- the two ends ----------
+
+class Host:
+    """The editor that invites. poll() gives [("in", guest, name) | ("got", guest, message) | ("file", guest, name, bytes, last) | ("out", guest, name)]."""
+
+    def __init__(self, name, ports=PORTS, reach="0.0.0.0"):
+        """reach: 127.0.0.1 lets only this computer in, for a check."""
+        self.name, self.key, self.lines, self.names, self.last = name, os.urandom(16), {}, {}, 0
+        self.door = None
+        for port in ports:
+            door = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            if os.name == "nt":  # on Windows two programs could share a port otherwise
+                door.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try:
+                door.bind((reach, port))
+                door.listen(8)
+            except OSError:
+                door.close()
+                continue
+            door.setblocking(False)
+            self.door, self.port = door, port
+            break
+        if not self.door:
+            raise Refused("None of the ports %d to %d is free on this computer." % (ports[0], ports[-1]))
+        self.code = write_code(addresses(), self.port, self.key)
+
+    def poll(self):
+        out = []
+        try:
+            while True:
+                sock, _ = self.door.accept()
+                if len(self.lines) >= MOST_GUESTS * 2:
+                    sock.close()
+                    continue
+                self.last += 1
+                self.lines[self.last] = Line(sock, self.key, True)
+                self.lines[self.last].since = time.monotonic()
+        except (BlockingIOError, InterruptedError):
+            pass
+        except OSError:
+            pass
+        for id_, line in list(self.lines.items()):
+            for m in line.poll():
+                if id_ in self.names:
+                    out.append(("got", id_, m) if isinstance(m, dict) else ("file", id_) + m)
+                elif isinstance(m, dict) and m["k"] == "hi":
+                    name = clean_name(m.get("name"))
+                    taken = [self.name.lower()] + [n.lower() for n in self.names.values()]
+                    if name.lower() in taken:
+                        line.send({"k": "no", "why": "%s is already in this review. Join with another name, like %s 2." % (name, name)})
+                        line.leaving = time.monotonic()
+                    elif len(self.names) >= MOST_GUESTS:
+                        line.send({"k": "no", "why": "This review is full: %d people is the most." % (MOST_GUESTS + 1)})
+                        line.leaving = time.monotonic()
+                    else:
+                        self.names[id_] = name
+                        line.send({"k": "hi", "name": self.name})
+                        out.append(("in", id_, name))
+            late = id_ not in self.names and time.monotonic() - line.since > 10
+            if late or getattr(line, "leaving", 0) and time.monotonic() - line.leaving > 1:
+                line.close("late")
+            if not line.open:
+                del self.lines[id_]
+                if id_ in self.names:
+                    out.append(("out", id_, self.names.pop(id_)))
+        return out
+
+    def send(self, id_, message):
+        if id_ in self.names:
+            self.lines[id_].send(message)
+
+    def send_file(self, id_, name, path):
+        if id_ in self.names:
+            self.lines[id_].send_file(name, path)
+
+    def close(self):
+        farewell(self.lines.values())
+        self.lines, self.names = {}, {}
+        if self.door:
+            self.door.close()
+            self.door = None
+
+
+class Guest:
+    """The editor that joins. poll() gives [("in", host's name) | ("got", message) | ("file", name, bytes, last) | ("out", why)]."""
+
+    def __init__(self, name, code, wait=10.0):
+        self.name, self.host, self.line, self.why, self.over = clean_name(name), "", None, "", False
+        self.places, self.port, key = read_code(code)
+        self.until, self.tries = time.monotonic() + wait, []
+        for place in self.places + (["127.0.0.1"] if "127.0.0.1" not in self.places else []):  # the last one: two editors on one computer
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.setblocking(False)
+            s.connect_ex((place, self.port))
+            self.tries.append(Line(s, key, False))
+
+    def poll(self):
+        if self.over:
+            return []
+        if not self.line:
+            return self.knock()
+        out = []
+        for m in self.line.poll():
+            if not self.host:
+                if isinstance(m, dict) and m["k"] == "hi":
+                    self.host = clean_name(m.get("name"))
+                    out.append(("in", self.host))
+                elif isinstance(m, dict) and m["k"] == "no":
+                    return self.end(str(m.get("why"))[:200])
+            elif isinstance(m, tuple):
+                out.append(("file",) + m)
+            elif m["k"] == "bye":
+                return out + self.end("%s ended the live review." % self.host)
+            else:
+                out.append(("got", m))
+        if not self.line.open:
+            return out + self.end("The connection to %s was lost." % (self.host or "the other computer"))
+        return out
+
+    def knock(self):
+        """Every address at once: the first that answers with the right key is the one."""
+        import select
+        alive = [t for t in self.tries if t.open]
+        writable, broken = [], []
+        if alive:
+            try:
+                _, writable, broken = select.select([], [t.sock for t in alive], [t.sock for t in alive], 0)
+            except (OSError, ValueError):
+                pass
+        for t in alive:
+            if t.sock in broken or t.sock in writable and t.sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR):
+                t.close("nobody")
+            elif t.sock in writable:
+                t.poll()
+                if t.ready and t.open:
+                    self.line = t
+                    t.send({"k": "hi", "name": self.name})
+                    for other in self.tries:
+                        if other is not t:
+                            other.close()
+                    self.tries = []
+                    return []
+        if time.monotonic() > self.until or not any(t.open for t in self.tries):
+            return self.end("Nobody answered at %s, port %d. Is the review still open there, are you both on the same network or VPN, and does that computer's firewall let Unreal Editor be reached?" % (" or ".join(self.places), self.port))
+        return []
+
+    def end(self, why):
+        for t in self.tries:
+            t.close()
+        if self.line:
+            self.line.close()
+        self.over, self.why = True, why
+        return [("out", why)]
+
+    def send(self, message):
+        if self.line and self.host:
+            self.line.send(message)
+
+    def send_file(self, name, path):
+        if self.line and self.host:
+            self.line.send_file(name, path)
+
+    def close(self):
+        if self.line and self.line.open:
+            farewell([self.line])
+        for t in self.tries:
+            t.close()
+        self.over = True
+
+
+def clean_name(name):
+    text = " ".join("".join(c for c in str(name or "") if c.isprintable()).split())
+    return text[:40] or "Guest"
+
+
+def farewell(lines):
+    for line in lines:
+        if line.open and line.ready:
+            line.queue.clear()
+            line.send({"k": "bye"})
+            line.poll()
+        line.close()

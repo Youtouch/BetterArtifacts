@@ -5,7 +5,7 @@
    Written for the browser built into Unreal, which was Chromium 90 for years: no newer syntax here. */
 (function () {
   'use strict';
-  const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', FPS = U.fps || 60, FRAMES = U.frames || 1;
+  const U = window.RK_UNREAL || {}, LIVE = !!U.live, GAME = U.source === 'game', HOST = U.host || '', REMOTE = !!U.remote, FPS = U.fps || 60, FRAMES = U.frames || 1;
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const two = (n) => String(n).padStart(3, '0');
@@ -34,7 +34,7 @@
   function load(src) {
     let im = loaded.get(src);
     if (!im) {
-      im = new Image(); im.decoding = 'async'; im.src = src; loaded.set(src, im);
+      im = new Image(); im.decoding = 'async'; im.onerror = () => { im._bad = true; }; im.src = src; loaded.set(src, im);
       if (LIVE && loaded.size > 160) loaded.delete(loaded.keys().next().value); // full size pictures: keep the last ones only
     }
     return im;
@@ -49,7 +49,7 @@
       raf = requestAnimationFrame(paint);
       if (!host.offsetParent) return;
       const f = frameOf(ctx.time()), im = pictureFor(v, cam, f), ready = im && im.complete && im.naturalWidth;
-      const key = [f, v.vals, ready ? im.src : '', lost].join('|');
+      const key = [f, v.vals, ready ? im.src : '', im && im._bad, lost, connected, v.ctx.playing].join('|');
       if (key === drawn) return;
       drawn = key;
       if (ready && g) {
@@ -59,7 +59,9 @@
       host.classList.toggle('ue-old', !ready);
       const name = camName(cam);
       tag.textContent = ready ? name : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · Unreal is not answering'
-        : !GAME ? name + ' · moving in the viewport' : taken(v.vals) ? name + ' · loading' : 'Not shot with these values yet';
+        : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s Unreal' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s Unreal' : ' · picture on its way from ' + HOST)
+          : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
+            : !GAME ? name + ' · moving in the viewport' : taken(v.vals) ? name + ' · loading' : 'Not shot with these values yet';
     };
     raf = requestAnimationFrame(paint);
     views.add(v);
@@ -95,6 +97,19 @@
     ready(m) { lost = false; lastBeat = performance.now(); fine = m.text || fine; status(fine, 'on'); },
     beat() { lastBeat = performance.now(); if (lost) { lost = false; status(fine, 'on'); } },
     shot(m) { pics.set(shotKey(m.option, m.vals, m.camera, m.frame), m.src); },
+    arrived(m) { loaded.delete(m.src); }, // a picture of a shot that was still on its way
+    invite(m) { code = m.code; invite(m.me); },
+    people(m) { people = m.names; connected = people.length > 0; open_ = m.open; together(); },
+    live(m) {
+      const had = links.get(m.id);
+      if (m.do === 'got') { if (had) had.got(m.s); return; }
+      if (had) { links.delete(m.id); current.delete(m.id); had.gone(m.do === 'join'); }
+      if (m.do !== 'join') return;
+      const turn = ++turns; // words of a connection that was made anew since are not sent
+      current.set(m.id, turn);
+      const link = window.ReviewKit.liveOver((s) => { if (current.get(m.id) === turn && !(window.RKLink.slow() && s.indexOf('{"t":"ptr"') === 0)) tell('live', { id: m.id, s }); }, m.hosting);
+      links.set(m.id, link);
+    },
     forget() { pics.clear(); still = performance.now(); wantKey = ''; }, // something else in the level changed
     status(m) { status(m.text, m.kind); },
     say(m) { window.ReviewKit.say(m.text, m.ms || 6000); },
@@ -111,10 +126,11 @@
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
     bar = el('div', 'ue-bar', button('home', '‹ Reviews', 'All reviews. This one is kept') + '<span class="ue-status" role="status"></span>'
-      + (GAME ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
-      + button('settings', 'Set up', 'Frames, cameras and the values that may change')
-      + button('share', 'Share', 'One web page with every frame from every camera, for people without Unreal')
-      + button('apply', 'Apply', 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'));
+      + (GAME && !HOST ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
+      + button('live', '', '')
+      + (HOST ? '' : button('settings', 'Set up', 'Frames, cameras and the values that may change')
+        + button('share', 'Share', 'One web page with every frame from every camera, for people without Unreal')
+        + button('apply', 'Apply', 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main')));
     statusEl = bar.querySelector('.ue-status');
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
@@ -122,11 +138,13 @@
       const tab = e.target.closest && e.target.closest('[data-panel]');
       if (tab) document.documentElement.classList.toggle('ue-values', tab.dataset.panel === 'tweak');
     });
+    together();
     status('Connecting to the editor', '');
     bar.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ue]'); if (!b) return;
       const id = b.dataset.ue;
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
+      if (id === 'live') return window.ReviewKit.live().on ? document.querySelector('[data-act="live"]').click() : invite(U.me);
       if (id === 'apply') return tell('apply', { versions: versions(), pick: (versions().find((v) => v.picked) || { id: (Array.from(views).find((x) => x.ctx.active()) || {}).opt }).id }); // the pick, or without one the version on screen
       if (id === 'share') return tell('share', { versions: versions() });
       if (id === 'catch') { // the shot you changed goes back to what was caught: the new values get a shot of their own
@@ -151,6 +169,53 @@
     document.body.append(sheet);
     const first = sheet.querySelector('input,button,select'); if (first) first.focus();
     return sheet.querySelector('form');
+  }
+
+  /* ---------- together: a colleague in another Unreal sees the same frame, notes and pointer ---------- */
+  const links = new Map(), current = new Map();
+  let turns = 0;
+  let connected = false, open_ = false, people = [], code = '';
+  function together() {
+    const b = bar && bar.querySelector('[data-ue="live"]');
+    if (!b) return;
+    b.hidden = !!HOST && !connected;
+    b.textContent = connected ? 'Live · ' + (people.length + 1) : open_ ? 'Waiting for others' : 'Review together';
+    b.title = connected ? 'Live with ' + people.join(', ') : 'A colleague in their own Unreal sees the same frame, your notes and your pointer';
+    b.classList.toggle('ue-onair', connected);
+    if (!connected && !open_) code = '';
+    if (sheet && sheet.dataset.invite) { if (connected && !shownWith) close(); else who(); }
+  }
+  let shownWith = false; // whether someone was here already when the code was asked for
+  function who() { const p = sheet.querySelector('.ue-who'); if (p) p.textContent = connected ? 'Here now: ' + people.join(', ') : 'Nobody has joined yet. This closes when someone does.'; }
+  function invite(me) {
+    if (HOST) return window.ReviewKit.say(HOST + ' can invite more people');
+    shownWith = connected;
+    const body = el('div', '', code
+      ? '<p>Send this code to your colleague, in any chat. In their Unreal they open Review, paste it under <b>Join a colleague\'s review</b> and press Join.</p>'
+        + '<textarea readonly rows="2" aria-label="The code"></textarea><p class="ue-row"><button type="button" class="ue-copy ue-main">Copy the code</button></p>'
+        + '<p class="ue-hint ue-who"></p><p class="ue-hint">It works for everyone you give it to, until you stop. Windows may ask once whether Unreal may be reached: allow it for private networks.</p>'
+        + '<p class="ue-row"><button type="button" class="ue-stop">Stop</button><button type="button" class="ue-cancel">Close</button></p>'
+      : '<p>A colleague in their own Unreal sees the same frame, your notes and your pointer as it happens. You see theirs.</p>'
+        + '<label>Your name <input name="me" maxlength="40" required></label>'
+        + '<p class="ue-hint">Your two editors connect directly, over your network or VPN, and what goes between them is encrypted. Nothing listens before you make a code.</p>'
+        + '<p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Make a code</button></p>');
+    const form = open('Review together', body), q = (s) => form.querySelector(s);
+    sheet.dataset.invite = '1';
+    q('.ue-cancel').onclick = close;
+    if (!code) {
+      form.elements.me.value = window.ReviewKit.me() || me || '';
+      form.onsubmit = (e) => { e.preventDefault(); const name = window.ReviewKit.me(form.elements.me.value); tell('invite', { name, doc: window.ReviewKit.feedback() }); };
+      return;
+    }
+    form.onsubmit = (e) => e.preventDefault();
+    const box = q('textarea'); box.value = code; who();
+    q('.ue-copy').onclick = (e) => {
+      box.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (x) { /* not allowed here */ }
+      e.target.textContent = ok ? 'Copied' : 'Press Ctrl+C to copy';
+    };
+    q('.ue-stop').onclick = () => { tell('leave'); close(); };
   }
   function progress(m) {
     if (m.done) { close(); window.ReviewKit.say(m.text, 9000); return; }
@@ -212,16 +277,19 @@
     let keepTimer = 0;
     window.ReviewKit.host = {
       name: 'Unreal',
+      store: U.store,
+      live: { open() { invite(U.me); }, leave() { links.clear(); current.clear(); tell('leave'); } },
       save(name, data, type) { b64(data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }), (text) => tell('save', { name, data: text })); },
       sent(doc) { tell('sent', { doc }); },
       changed() { clearTimeout(keepTimer); keepTimer = setTimeout(() => tell('keep', { doc: window.ReviewKit.feedback() }), 1500); }, // the editor keeps a copy on disk
     };
     addEventListener('DOMContentLoaded', () => {
       buildBar();
+      if (HOST && U.me) window.ReviewKit.me(U.me); // the name you joined with
       window.RKLink.start({ page: 'review', kit: window.ReviewKit.version }, () => status('Unreal is not answering. Close this tab and open the review again.', 'bad'));
       setInterval(() => { if (window.RKLink.heard && !lost && performance.now() - lastBeat > 6000) { lost = true; status('Unreal is busy', 'bad'); } }, 1000);
       // The browser keeps the notes by itself. Where it can't, or on another computer, the editor's copy comes back.
-      const mark = 'rk-unreal:' + cfg.review;
+      const mark = 'rk-unreal:' + (U.store || cfg.review);
       let had = null;
       try { had = localStorage.getItem(mark); localStorage.setItem(mark, '1'); } catch (e) { /* no storage: ask */ }
       if (!had) tell('restore');

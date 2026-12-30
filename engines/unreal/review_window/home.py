@@ -12,6 +12,7 @@ from .check import Check
 from .editor import quiet, selection
 from .game import APART, Catch, Watch, apart, describe, path_of, worlds
 from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
+from .together import LIVE
 
 LOOK_EVERY = 0.5
 
@@ -80,15 +81,26 @@ class Home:
         kept = read_json(os.path.join(folder(os.path.basename(str(m.get("id")))), "setup.json"))
         if not kept:
             raise S.Problem("That review is not on this computer any more.")
-        self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page))
+        host = kept.get("with")
+        self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host,
+                           remote=bool(host) and kept["source"] != "game" and not unreal.EditorAssetLibrary.does_asset_exist(kept["asset"])))
 
     def start(self, session):
+        LIVE.close()  # one that was being joined
         try:
             session.open()
         except Exception:
             quiet(session.close)
             raise
         self.next, self.reload = session, True
+
+    # ---------- a colleague's review ----------
+    def on_join(self, m):
+        LIVE.join(m.get("name"), m.get("code"))
+        self.tell("Connecting")
+
+    def live_over(self, why):
+        self.tell(why)
 
     def on_play(self, m):
         from .editor import subsystem
@@ -143,7 +155,7 @@ class Home:
                 self.heard = {}
         state = {"is": "home", "selected": self.selected(), "game": describe(self.running), "waiting": bool(self.wants),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "folder": "ReviewKit"}
+                 "reviews": self.reviews(), "folder": "ReviewKit", "me": LIVE.me(), "joining": bool(LIVE.visiting)}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)
@@ -168,7 +180,7 @@ class Home:
             if not kept or not kept.get("review"):
                 continue
             files = glob.glob(os.path.join(sent, "%s-r*.feedback.json" % glob.escape(kept["review"])))
-            out.append({"id": os.path.basename(os.path.dirname(path)), "name": kept["name"], "source": kept["source"], "versions": len(kept.get("shots") or []),
+            out.append({"id": os.path.basename(os.path.dirname(path)), "name": kept["name"], "source": kept["source"], "versions": len(kept.get("shots") or []), "with": kept.get("with") or "",
                         "at": int(os.path.getmtime(path)), "sent": len(files)})
         return sorted(out, key=lambda r: -r["at"])[:40]
 

@@ -1,0 +1,284 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""A review that two or more people look at together, each in their own Unreal.
+
+The pages do the reviewing: marks, notes, pointers and who presents go from page to page as they do between two browsers
+(kit/review-kit.js, "live review together"). This carries their words over the editors' own connection (live.py) and adds
+what only an editor has: the review itself, the pictures of a shot, and pictures of the effect for a colleague whose copy of
+it is not the same. Nothing is open before someone makes a code or joins with one.
+"""
+import getpass
+import json
+import os
+
+import unreal
+
+from . import setup as S
+from .editor import quiet
+from .live import Guest, Host, Refused, clean_name
+
+MOST_FILE = 64 * 1024 * 1024
+MOST_ASKED = 24
+
+
+class Together:
+    def __init__(self):
+        self.inviting = self.visiting = None
+        self.page, self.name = False, ""
+        self.reset()
+
+    def reset(self):
+        self.up, self.given, self.asked, self.parts, self.last, self.home, self.wont = set(), {}, {}, {}, None, None, False
+
+    @property
+    def on(self):
+        return bool(self.inviting or self.visiting)
+
+    def people(self):
+        if self.inviting:
+            return list(self.inviting.names.values())
+        return [self.visiting.host] if self.visiting and self.visiting.host else []
+
+    # ---------- your name ----------
+    def file(self):
+        from .session import folder
+        return os.path.join(folder(), "you.json")
+
+    def me(self):
+        """The name you gave last time, or the one you signed in to this computer with."""
+        if not self.name:
+            self.name = self.last_name()
+        return self.name
+
+    def last_name(self):
+        from .session import read_json
+        kept = read_json(self.file())
+        if kept and kept.get("name"):
+            return clean_name(kept["name"])
+        login = str(quiet(lambda: unreal.SystemLibrary.get_platform_user_name()) or quiet(getpass.getuser) or "")
+        return " ".join(w[:1].upper() + w[1:] for w in login.replace("_", ".").split(".") if w)[:40]
+
+    def called(self, name):
+        from .session import write
+        if not str(name or "").strip():
+            raise S.Problem("Put your name first, so the others know who is who.")
+        self.name = clean_name(name)
+        write(self.file(), json.dumps({"name": self.name}))
+        return self.name
+
+    # ---------- start and stop ----------
+    def invite(self, name):
+        """The code for the review that is open. The same one for everybody, until you leave."""
+        if self.visiting:
+            raise S.Problem("You are in %s's review. %s can invite more people." % ((self.visiting.host or "a colleague",) * 2))
+        if not self.inviting:
+            try:
+                self.inviting = Host(self.called(name))
+            except Refused as why:
+                raise S.Problem(str(why))
+            self.reset()
+        return self.inviting.code
+
+    def join(self, name, code):
+        name = self.called(name)
+        self.close()
+        try:
+            self.visiting = Guest(name, code)
+        except Refused as why:
+            raise S.Problem(str(why))
+
+    def close(self):
+        for end in (self.inviting, self.visiting):
+            if end:
+                quiet(end.close)
+        self.inviting = self.visiting = None
+        self.reset()
+
+    # ---------- the page in this window ----------
+    def page_gone(self):
+        self.page, self.up = False, set()
+
+    def page_up(self, who):
+        """The review's page is there, for the first time or anew: the pages say hello to each other again."""
+        self.page = True
+        if self.inviting:
+            for id_ in list(self.inviting.names):
+                self.inviting.send(id_, {"k": "again"})
+        elif self.visiting and self.visiting.host:
+            self.greet(who)
+
+    def greet(self, who):
+        who.say_to_page({"is": "live", "do": "join", "id": 0, "hosting": False})
+        self.visiting.send({"k": "fresh"})
+
+    def from_page(self, m):
+        text = m.get("s")
+        if not isinstance(text, str):
+            return
+        if self.inviting and m.get("id") in self.up:
+            self.inviting.send(m["id"], {"k": "page", "s": text})
+        elif self.visiting:
+            self.visiting.send({"k": "page", "s": text})
+
+    # ---------- every tick ----------
+    def tick(self, who):
+        """who: the page's other half, a Session or Home."""
+        if self.inviting:
+            for x in self.inviting.poll():
+                self.careful(self.from_guest, who, *x)
+        elif self.visiting:
+            for x in self.visiting.poll():
+                self.careful(self.from_host, who, *x)
+
+    def careful(self, do, who, *x):
+        """What comes from another computer is never a reason for this window to stop."""
+        try:
+            do(who, *x)
+        except S.Problem as p:
+            who.tell(str(p))
+        except Exception as error:
+            unreal.log_error(f"Review: live: {x[0]}: {error}")
+
+    # ---------- the one who invites ----------
+    def welcome(self, who, id_):
+        """Gives a guest the review as it is now, and the pictures of its shots."""
+        self.inviting.send(id_, {"k": "review", "setup": S.for_others(who.setup, who.stage.view_of), "print": who.mark})
+        have = self.given.setdefault(id_, set())
+        for x in who.setup["shots"]:
+            for name in x["files"].values():
+                if (x["id"], name) not in have:
+                    have.add((x["id"], name))
+                    self.inviting.send_file(id_, "game:%s/%s" % (x["id"], name), os.path.join(who.dir, x["id"], name))
+
+    def changed(self, who):
+        """The setup changed or a shot came in: everybody gets the review again."""
+        if self.inviting:
+            self.asked = {}
+            for id_ in list(self.inviting.names):
+                self.welcome(who, id_)
+
+    def other_effect(self, who):
+        """The effect was changed or saved: the pictures so far are old, and a guest's own copy may be another one now."""
+        if self.inviting:
+            for id_ in list(self.inviting.names):
+                self.inviting.send(id_, {"k": "print", "print": who.mark})
+
+    def from_guest(self, who, what, id_, *x):
+        if what == "in":
+            self.welcome(who, id_)
+            who.live_people()
+        elif what == "out":
+            self.up.discard(id_)
+            for d in (self.given, self.asked):
+                d.pop(id_, None)
+            who.say_to_page({"is": "live", "do": "gone", "id": id_})
+            who.live_people()
+        elif what == "file":
+            name, data, last = x
+            got = self.gather((id_, name), data, last)
+            if got is not None and name == "sent":
+                who.sent_by(self.inviting.names.get(id_, "Guest"), json.loads(got.decode("utf-8")))
+        elif x[0]["k"] == "fresh":
+            if self.page:
+                self.up.add(id_)
+                who.say_to_page({"is": "live", "do": "join", "id": id_, "hosting": True})
+        elif x[0]["k"] == "page":
+            if id_ in self.up and isinstance(x[0].get("s"), str):
+                who.say_to_page({"is": "live", "do": "got", "id": id_, "s": x[0]["s"]})
+        elif x[0]["k"] == "shoot":
+            shots = [dict(y, to=id_) for y in x[0].get("shots") or [] if isinstance(y, dict) and isinstance(y.get("n"), int) and isinstance(y.get("values"), dict)]
+            self.asked[id_] = shots[:MOST_ASKED]  # only where they are now matters
+            self.inviting.lines[id_].drop_files(lambda name: name.startswith("shot:"))
+
+    def next_asked(self):
+        """The next picture a guest waits for."""
+        for id_, shots in list(self.asked.items()):
+            if shots:
+                del self.asked[id_]
+                self.asked[id_] = shots[1:]  # last in line now: the others first, next time
+                return shots[0]
+        return None
+
+    def give_picture(self, x, path):
+        if self.inviting:
+            self.inviting.send_file(x["to"], "shot:%d" % x["n"], path)
+
+    def gather(self, key, data, last):
+        """A file that comes in pieces. Its bytes when all are here."""
+        have = self.parts.setdefault(key, bytearray())
+        have += data
+        if len(have) > MOST_FILE:
+            del self.parts[key]
+            raise S.Problem("A file came that is too big to take")
+        return bytes(self.parts.pop(key)) if last else None
+
+    # ---------- the one who joins ----------
+    def ask(self, shots):
+        if self.visiting:
+            self.visiting.send({"k": "shoot", "shots": shots})
+
+    def give_feedback(self, path):
+        """The feedback a guest sends goes to the one who invited as well: that is where the pick is applied."""
+        if self.visiting and self.visiting.host:
+            self.visiting.send_file("sent", path)
+            return self.visiting.host
+        return None
+
+    def from_host(self, who, what, *x):
+        if what == "in":
+            who.tell("Connected to %s. Getting the review." % x[0])
+        elif what == "out":
+            self.visiting = None
+            self.reset()
+            who.say_to_page({"is": "live", "do": "gone", "id": 0})
+            who.live_over(x[0])
+        elif what == "file":
+            name, data, last = x
+            got = self.gather(name, data, last)
+            if got is not None and self.home:
+                self.home.file_came(name, got)
+        elif x[0]["k"] == "review":
+            self.last = x[0]
+            self.visit(who)
+        elif x[0]["k"] == "print" and self.last:
+            self.last = dict(self.last, print=x[0].get("print"))
+            if self.home and self.same(self.home.setup) != (not self.home.remote):
+                self.visit(who)
+            else:
+                who.say_to_page({"is": "forget"})
+        elif x[0]["k"] == "again":
+            if self.page and who is self.home:
+                self.greet(who)
+        elif x[0]["k"] == "page":
+            if self.page and isinstance(x[0].get("s"), str):
+                who.say_to_page({"is": "live", "do": "got", "id": 0, "s": x[0]["s"]})
+        elif x[0]["k"] == "say":
+            who.tell(str(x[0].get("text"))[:300])
+
+    def same(self, setup):
+        """Whether this editor would show exactly what the other one shows: the same files, and the same level open."""
+        from .editor import fingerprint
+        mark = self.last.get("print")
+        return bool(mark) and not self.wont and setup["source"] != "game" and unreal.EditorAssetLibrary.does_asset_exist(setup["asset"]) and quiet(fingerprint, setup["asset"]) == mark
+
+    def visit(self, who):
+        """Opens the review that came: with the effect in this editor's own viewport where it is the same, and with pictures
+        from the other one where it isn't."""
+        from .session import Session
+        setup = S.from_other(self.last.get("setup"))
+        if who is self.home:
+            who.close()  # its effect goes before the new one comes
+        s = Session(setup["source"], setup["asset"], setup["name"], setup["at"], setup["turn"], say=who.say_to_page, host=self.visiting.host, setup=setup, remote=setup["source"] != "game" and not self.same(setup))
+        try:
+            s.open()
+        except Exception as error:
+            quiet(s.close)
+            if s.remote:
+                raise
+            unreal.log_error(f"Review: live: {error}")  # it won't play here: look at the other editor's pictures
+            s.remote = self.wont = True
+            s.open()
+        self.home, who.next, who.reload = s, s, True
+
+
+LIVE = Together()
+

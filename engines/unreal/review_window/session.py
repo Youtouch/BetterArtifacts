@@ -18,14 +18,16 @@ import review_kit_bridge as rk
 
 from . import setup as S
 from . import toolset
-from .editor import Stage, as_text, effect_names, level_cameras, quiet, subsystem, usual_cameras, viewport_view
+from .editor import Stage, as_text, effect_names, fingerprint, level_cameras, quiet, subsystem, usual_cameras, viewport_view
 from .game import APART, Catch, apart, worlds
+from .together import LIVE
 
 LIVE_SIZE, PAGE_SIZE = (1280, 720), (960, 540)
 SETTLE = 2      # editor ticks between moving the effect and taking its picture
 WAIT = 8.0      # seconds for one picture before it is taken another way
 KEEP_SHOTS = 400
 MOST_PICTURES = 4000
+SAME_EVERY = 3.0  # seconds between looks at whether the effect was changed or saved
 
 
 def folder(*parts):
@@ -78,19 +80,23 @@ def review_folder(source, asset, name):
 class Session:
     """source: "effect" (by itself in the level), "sequence", or "game" (shots caught while someone played)."""
 
-    def __init__(self, source, asset, name, at, turn, say):
-        """say(message) hands a message to the page."""
-        self.say_to_page = say
-        self.dir = review_folder(source, asset, name)
-        kept = read_json(os.path.join(self.dir, "setup.json"))
+    def __init__(self, source, asset, name, at, turn, say, host=None, setup=None, remote=False):
+        """say(message) hands a message to the page. host: whose review this is, if it isn't yours, with the setup that came
+        from there. remote: the effect plays in their Unreal only, because yours has another one."""
+        self.say_to_page, self.host, self.remote = say, host, remote
+        self.dir = review_folder(source, asset, name) + ("-with-" + S.slug(host, 24) if host else "")
+        kept = setup or read_json(os.path.join(self.dir, "setup.json"))
         self.fresh = not (kept and kept.get("v") == 1 and kept.get("asset") == asset)
         self.setup = S.new_setup(source, asset, name) if self.fresh else kept
+        if host:
+            self.setup["with"] = host
         self.setup.update(source=source, asset=asset, at=at, turn=turn)
         if self.fresh and source == "game":
             self.setup.update(frames=30, review=self.setup["review"] + "-in-game")
         self.stage = Stage(self.setup)
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
         self.beat, self.reload, self.home, self.n, self.new, self.plain = 0.0, False, False, 0, None, False
+        self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
 
     @property
     def game(self):
@@ -98,12 +104,12 @@ class Session:
 
     @property
     def in_level(self):
-        return not self.game
+        return not self.game and not self.remote
 
     # ---------- open and close ----------
     def open(self):
         s = self.setup
-        if not self.game:
+        if self.in_level:
             self.stage.open()
         if self.fresh and not self.game:
             if s["source"] == "sequence":
@@ -134,7 +140,10 @@ class Session:
         for x in self.setup["shots"]:
             versions.append({"id": x["id"]})
             shots.update({key.replace("-%03d" % f, "-%s-%03d" % (x["id"], f)): "%s/%s" % (x["id"], name) for key, name in x["files"].items() for f in [int(key.rsplit("-", 1)[1])]})
-        write(self.page_file(), S.page(self.setup, {"live": True, "shots": shots, "versions": versions, "show": self.new}))
+        about = {"live": True, "shots": shots, "versions": versions, "show": self.new, "me": LIVE.me()}
+        if self.host:
+            about.update(host=self.host, remote=self.remote, store="%s-with-%s" % (self.setup["review"], S.slug(self.host, 24)))
+        write(self.page_file(), S.page(self.setup, about))
 
     def page_file(self):
         return os.path.join(self.dir, "review.html")
@@ -215,6 +224,7 @@ class Session:
             c.forget()
             self.stage.restore_properties()
             self.save()
+            LIVE.changed(self)
             self.reload = True
 
     def stop_catch(self):
@@ -248,8 +258,10 @@ class Session:
 
     def on_hello(self, m):
         self.beat = 0.0
-        text = "Shots from the game" if self.game else "Live in the viewport"
+        text = "Shots from the game" if self.game else "Pictures from %s's Unreal" % self.host if self.remote else "Live in the viewport"
         self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
+        LIVE.page_up(self)
+        self.live_people()
         unreal.log("Review: the page is up (%s)" % str(m.get("agent"))[:200])
         if self.fresh:
             self.fresh = False
@@ -261,13 +273,98 @@ class Session:
         self.home = True
 
     def on_at(self, m):
+        if self.remote:
+            if self.due:
+                self.due = {}
+                LIVE.ask([])  # moved on: those pictures are not wanted any more
+            return
         if self.run:
             return  # taking the pictures of a page: the viewport is busy
         self.want, self.shots = m, []
 
     def on_shoot(self, m):
-        if not self.run:
-            self.shots = [x for x in m.get("shots") or [] if isinstance(x, dict)][:24]
+        shots = [x for x in m.get("shots") or [] if isinstance(x, dict)][:24]
+        if self.remote:
+            self.due = {}
+            for x in shots:
+                self.n += 1
+                self.due[self.n] = x
+            LIVE.ask([{"n": n, "values": x.get("values"), "camera": x.get("camera"), "frame": x.get("frame")} for n, x in self.due.items()])
+        elif not self.run:
+            self.shots = shots
+
+    # ---------- together with others ----------
+    def on_invite(self, m):
+        self.on_keep(m)
+        code = LIVE.invite(m.get("name"))
+        self.look_again()
+        self.say_to_page({"is": "invite", "code": code, "me": LIVE.me()})
+        self.live_people()
+
+    def on_leave(self, m):
+        LIVE.close()
+        self.live_people()
+
+    def on_live(self, m):
+        LIVE.from_page(m)
+
+    def live_people(self):
+        self.say_to_page({"is": "people", "names": LIVE.people(), "open": bool(LIVE.inviting)})
+
+    def live_over(self, why):
+        """The other editor went away. What is here stays here."""
+        self.tell("%s Your notes are kept." % why, 12000)
+        self.live_people()
+
+    def file_came(self, name, data):
+        """A picture from the other editor, in the place this review has for it. Any other name is nothing we asked for."""
+        kind, _, rest = name.partition(":")
+        if kind == "shot" and rest.isdigit() and int(rest) in self.due:
+            x = self.due.pop(int(rest))
+            file = os.path.join(self.dir, "shots", "%06d.jpg" % int(rest))
+            put(file, data)
+            self.tidy()
+            self.say_to_page({"is": "shot", "option": x["option"], "vals": x["vals"], "camera": x["camera"], "frame": x["frame"], "src": "shots/" + os.path.basename(file)})
+        elif kind == "game" and rest in {"%s/%s" % (s["id"], f) for s in self.setup["shots"] for f in s["files"].values()}:
+            put(os.path.join(self.dir, *rest.split("/")), data)
+            self.say_to_page({"is": "arrived", "src": rest})
+
+    def sent_by(self, name, doc):
+        """A guest pressed Send: their feedback is as good as one sent here."""
+        if not isinstance(doc, dict):
+            return
+        file = "%s-r%s-%s.feedback.json" % (self.setup["review"], self.setup["round"], S.slug(name, 24))
+        write(os.path.join(results_folder(), file), json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False))
+        self.tell("%s sent feedback. It's in the project's ReviewKit folder as %s" % (name, file), 9000)
+
+    def look_again(self):
+        """Is the effect still the one the pictures were taken of? Someone may work on it while it is under review."""
+        self.marked = time.monotonic()
+        if self.host:  # got the latest, or changed your own: from here on it plays in your viewport, or in theirs
+            if LIVE.visiting and LIVE.last and not self.game and LIVE.same(self.setup) == self.remote:
+                LIVE.visit(self)
+            return
+        if not self.in_level:
+            return
+        mark = quiet(fingerprint, self.setup["asset"])
+        if not mark:
+            self.have = {}  # not saved, so it may change at any moment without a sign: guests get new pictures
+        if mark != self.mark:
+            self.mark, self.have = mark, {}
+            self.say_to_page({"is": "forget"})
+            LIVE.other_effect(self)
+
+    def key(self, x):
+        """What a picture shows: the values as this review understands them, the camera and the frame."""
+        return json.dumps([S.values_from(self.setup, x.get("values") or {}), str(x.get("camera")), self.frame(x)], sort_keys=True)
+
+    def give(self, x):
+        """A picture for a guest: one that is there already, or a new one. Returns whether it is on its way."""
+        file = self.have.get(self.key(x))
+        if not file or not os.path.exists(file):
+            return False
+        LIVE.give_picture(x, light(file))
+        return True
 
     def on_settings(self, m):
         s = self.setup
@@ -293,6 +390,8 @@ class Session:
         self.want, self.shots = None, []
         self.on_keep(m)
         self.save()
+        self.have = {}
+        LIVE.changed(self)
         self.reload = True
 
     def on_keep(self, m):
@@ -317,6 +416,10 @@ class Session:
         name = "%s-r%s%s.feedback.json" % (self.setup["review"], self.setup["round"], who)
         write(os.path.join(results_folder(), name), json.dumps(doc, indent=1, ensure_ascii=False))
         self.on_keep(m)
+        if self.host:
+            to = LIVE.give_feedback(os.path.join(results_folder(), name))
+            self.tell("Sent to %s, and kept in your project's ReviewKit folder as %s" % (to, name) if to else "%s isn't connected, so it's kept here: send them %s from your project's ReviewKit folder." % (self.host, name), 12000)
+            return
         self.tell("Sent. It's in the project's ReviewKit folder as %s. Apply writes its values into the project." % name, 9000)
 
     # ---------- the pick, into the project ----------
@@ -451,9 +554,13 @@ class Session:
         if now - self.beat > 2.0:
             self.beat = now
             self.say_to_page({"is": "beat"})
+        if now - self.marked > SAME_EVERY:
+            self.look_again()
         try:
             if self.game:
                 self.catch_tick()
+            elif self.remote:
+                pass
             elif self.job:
                 self.job_tick(now)
             elif self.run:
@@ -465,6 +572,10 @@ class Session:
             elif self.shots:
                 x = self.shots.pop(0)
                 self.start(x, LIVE_SIZE, now)
+            elif LIVE.inviting:
+                x = LIVE.next_asked()
+                if x and any(c["id"] == x.get("camera") for c in S.cameras_on(self.setup)) and not self.give(x):
+                    self.start(x, LIVE_SIZE, now)
         except S.Problem as p:
             self.fail(str(p))
         except Exception as error:
@@ -473,6 +584,7 @@ class Session:
 
     def fail(self, text):
         self.job, self.shots = None, []
+        LIVE.asked = {}
         self.stop_catch()
         if self.run:
             self.run = None
@@ -528,12 +640,18 @@ class Session:
             if self.run["at"] % 5 == 0:
                 self.progress()
             return
-        self.say_to_page({"is": "shot", "option": x["option"], "vals": x["vals"], "camera": x["camera"], "frame": x["frame"], "src": "shots/" + os.path.basename(j["file"])})
-        old = sorted(glob.glob(os.path.join(self.dir, "shots", "*.png")))[:-KEEP_SHOTS]
-        for f in old:
-            quiet(os.remove, f)
-        if not self.shots and self.now:
+        self.have[self.key(x)] = j["file"]
+        if x.get("to"):
+            self.give(x)
+        else:
+            self.say_to_page({"is": "shot", "option": x["option"], "vals": x["vals"], "camera": x["camera"], "frame": x["frame"], "src": "shots/" + os.path.basename(j["file"])})
+        self.tidy()
+        if not self.shots and not any(LIVE.asked.values()) and self.now:
             self.want = dict(self.now, again=True)  # taking a picture moves the viewport's camera: give the person theirs back
+
+    def tidy(self):
+        for f in sorted(glob.glob(os.path.join(self.dir, "shots", "*")))[:-KEEP_SHOTS]:
+            quiet(os.remove, f)
 
     def run_tick(self, now):
         r = self.run
@@ -550,7 +668,19 @@ def hash_of(data):
     return zlib.crc32(data if isinstance(data, bytes) else str(data).encode("utf-8")) & 0xffffffff
 
 
-def smaller(png):
+def put(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".part", "wb") as f:
+        f.write(data)
+    os.replace(path + ".part", path)
+
+
+def light(png):
+    """The picture for another computer: the JPEG where Unreal can make one. The PNG stays, this page shows it."""
+    return png[:-4] + ".jpg" if os.path.exists(png[:-4] + ".jpg") else smaller(png, keep=True)
+
+
+def smaller(png, keep=False):
     """The picture as a JPEG beside it, a tenth of the size, or the PNG where Unreal can't."""
     jpg = png[:-4] + ".jpg"
 
@@ -561,6 +691,7 @@ def smaller(png):
         unreal.ImageWriteBlueprintLibrary.export_to_disk(texture, jpg, options)
     quiet(make)
     if os.path.exists(jpg) and os.path.getsize(jpg) > 0:
-        quiet(os.remove, png)
+        if not keep:
+            quiet(os.remove, png)
         return jpg
     return png

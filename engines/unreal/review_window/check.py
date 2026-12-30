@@ -17,6 +17,7 @@ from . import editor as E
 from . import setup as S
 from . import toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
+from .live import Guest, Host, write_code
 
 STOCK = ("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion", "/Niagara/DefaultAssets/Templates/Systems/FountainLightweight", "/Niagara/DefaultAssets/DefaultSystem")
 SIZE = (640, 360)
@@ -130,6 +131,7 @@ class Check:
         self.add(True, "the page talks to Unreal, in Chromium", chrome.group(1) if chrome else "version unknown")
         yield
         yield from self.effect()
+        yield from self.together()
         yield from self.game()
 
     def effect(self):
@@ -186,6 +188,22 @@ class Check:
         self.stage.close()
         self.stage = None
         yield
+
+    def together(self):
+        """Two ends of a live review, both on this computer: no other one is asked, and none is let in."""
+        host = guest = None
+        try:
+            host = Host("Check", reach="127.0.0.1")
+            guest = Guest("Guest", write_code(["127.0.0.1"], host.port, host.key))
+            came = []
+            met = yield from self.waits(lambda: came.extend(host.poll()) or came.extend(guest.poll()) or len(came) >= 2, 5)
+            self.add(met, "two editors can connect", "tried on this computer only" if met else guest.why or "no answer in 5 seconds")
+        except Exception as error:
+            self.add(False, "two editors can connect", hidden(error))
+        finally:
+            for end in (guest, host):
+                if end:
+                    E.quiet(end.close)
 
     def colors(self):
         """The game's pictures are drawn another way than the viewport's. They should be as bright."""

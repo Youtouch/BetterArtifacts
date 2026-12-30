@@ -8,6 +8,7 @@
   const queue = [];
   const L = window.RKLink = {
     heard: false,
+    slow: () => byHash, // one small piece at a time: leave out what can be left out
     on(h) { handlers = Object.assign(handlers, h); },
     got(m) {
       L.heard = true;

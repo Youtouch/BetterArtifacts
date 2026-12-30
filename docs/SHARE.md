@@ -68,3 +68,5 @@ Live review needs a network. On the same network, both people can turn off **Con
 making codes. With the default setting, a public address lookup service sees your IP address. Invite codes
 contain network addresses. See [what live review shares](TRUST.md) for details. Blind reviews and pages with
 `"live": false` hide this option.
+
+Inside Unreal, [the review window](UNREAL-EFFECTS.md#look-at-it-together-each-in-your-own-unreal) connects two editors with one code.

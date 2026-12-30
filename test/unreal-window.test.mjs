@@ -1,112 +1,10 @@
 // The review window for Unreal (engines/unreal/review_window), whole: the real pages in jsdom on one side, the real Python on
 // the other, and a stand-in for the `unreal` module under it (test/py/window/unreal.py). What it can't show is Unreal itself.
-import { test, before, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, execFileSync } from 'node:child_process';
-import { createInterface } from 'node:readline';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { stageUnrealPython } from '../tools/engines.mjs';
-
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { JSDOM, VirtualConsole } = await import('jsdom').catch(() => ({}));
-const py = ['python3', 'python'].find((p) => { try { execFileSync(p, ['-c', 'import sys; sys.exit(sys.version_info < (3, 9))']); return true; } catch { return false; } });
-const skip = !JSDOM ? 'jsdom not installed' : !py ? 'no Python 3.9' : false;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const running = new Set();
-let out, python;
-before(() => { if (skip) return; out = mkdtempSync(join(tmpdir(), 'rk-window-')); python = join(stageUnrealPython(out), 'BetterArtifacts/Content/Python'); });
-after(() => { for (const c of running) c.kill(); if (out) rmSync(out, { recursive: true, force: true }); });
-
-/** An editor with its review window: py() runs Python in it, turn() lets the engine run and the page answer. */
-class Editor {
-  constructor(name) {
-    this.project = join(out, name); mkdirSync(this.project);
-    this.child = spawn(py, [join(root, 'test/py/window/run.py'), python], { env: { ...process.env, RK_PROJECT: this.project, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' }, stdio: ['pipe', 'pipe', 'inherit'] });
-    running.add(this.child); this.child.on('close', () => running.delete(this.child));
-    this.answers = []; this.waiting = [];
-    createInterface({ input: this.child.stdout }).on('line', (l) => { const a = JSON.parse(l), w = this.waiting.shift(); w ? w(a) : this.answers.push(a); });
-    this.lines = []; this.said = []; this.storage = {}; this.loads = 0; this.pageErrors = [];
-  }
-  async ask(c) {
-    this.child.stdin.write(JSON.stringify(c) + '\n');
-    const a = this.answers.shift() || await new Promise((r) => this.waiting.push(r));
-    assert.equal(a.failed, undefined, a.failed);
-    assert.deepEqual(a.errors, []);
-    for (const x of a.browser) x.load ? await this.load(x.load) : this.run(x.run);
-    return a.out;
-  }
-  py(code) { return this.ask({ py: code }); }
-  run(script) {
-    const m = /RKLink\.got\(([\s\S]*)\)$/.exec(script); this.said.push(JSON.parse(m[1]));
-    this.w.eval(script);
-  }
-  async load(url) {
-    this.close(); this.loads++;
-    const file = fileURLToPath(url), lines = this.lines, storage = this.storage, vc = new VirtualConsole();
-    vc.on('jsdomError', (e) => { if (e.type !== 'not implemented' && !/^Not implemented/.test(e.message)) this.pageErrors.push(e.message); });
-    vc.on('log', (t) => { if (String(t).startsWith('RKW ')) lines.push(String(t)); });
-    this.w = new JSDOM(readFileSync(file, 'utf8'), { runScripts: 'dangerously', pretendToBeVisual: true, url, virtualConsole: vc, beforeParse(w) {
-      w.ResizeObserver = class { observe() {} disconnect() {} };
-      w.Element.prototype.setPointerCapture = () => {};
-      w.CSS ||= {}; w.CSS.escape ||= (s) => String(s).replace(/["\\]/g, '\\$&'); w.CSS.supports = () => true;
-      Object.defineProperty(w.HTMLElement.prototype, 'offsetParent', { get() { return this.closest('.rk-off,[hidden]') ? null : this.parentNode; } });
-      w.Image = class { set src(v) { this._s = v; } get src() { return this._s; } get complete() { return true; } get naturalWidth() { return 1280; } get naturalHeight() { return 720; } };
-      w.HTMLCanvasElement.prototype.getContext = function () { const c = this; return new Proxy({}, { get: (_, k) => (k === 'drawImage' ? (im) => { c.shows = im.src; } : () => ({ data: [], addColorStop() {}, width: 0 })), set: () => true }); };
-      const kept = { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; }, key: (i) => Object.keys(storage)[i] ?? null, get length() { return Object.keys(storage).length; }, clear() {} };
-      Object.defineProperty(w, 'localStorage', { value: kept });
-    } }).window;
-    this.file = file;
-    await sleep(80);
-  }
-  get d() { return this.w.document; }
-  close() { this.w?.close(); }
-  /** Lets both sides run until f() holds. */
-  async until(f, what, ms = 9000) {
-    for (const t = Date.now(); Date.now() - t < ms;) {
-      while (this.lines.length) await this.ask({ line: this.lines.shift() });
-      await this.ask({ tick: 2 });
-      const got = await f(); if (got) return got;
-      await sleep(15);
-    }
-    assert.fail(`never: ${what}. The window said ${JSON.stringify(this.said.slice(-4)).slice(0, 700)}`);
-  }
-  click(sel) { const e = this.d.querySelector(sel); assert.ok(e, `no ${sel} on the page`); e.click(); }
-  /** The picture the page shows for a camera, as the words the stand-in wrote in it. */
-  shows(cam) {
-    const c = [...this.d.querySelectorAll(`.rk-stage .ue-cam[data-cam="${cam}"] canvas`)].find((x) => x.offsetParent); if (!c?.shows || c.closest('.ue-old')) return null;
-    const raw = c.shows.startsWith('data:') ? Buffer.from(c.shows.split(',')[1], 'base64') : readFileSync(join(dirname(this.file), c.shows)), t = raw.toString('latin1');
-    return JSON.parse(t.slice(t.indexOf('{')));
-  }
-  async end() { this.close(); this.child.stdin.end(); await new Promise((r) => this.child.on('close', r)); }
-  get bar() { return this.d.querySelector('.ue-status')?.textContent || ''; }
-  files(...at) { const p = join(this.project, 'ReviewKit', ...at); return existsSync(p) ? readdirSync(p) : []; }
-}
-const EFFECT = `
-unreal.TRAIL = unreal.NiagaraSystem("/Game/FX/NS_Trail", {"User.Width": 3.0, "User.Color": unreal.LinearColor(1, .5, .1, 1), "User.Smoke": True, "User.Drift": unreal.Vector(0, 0, 1)})
-unreal.DATA = unreal.DataAsset("/Game/Weapons/DA_Trail"); unreal.DATA.props.update(speed=400.0, brightness=1)
-S["selected_assets"] = [unreal.TRAIL]
-`;
-const key = (e, k) => e.d.body.dispatchEvent(new e.w.KeyboardEvent('keydown', { key: k, bubbles: true }));
-async function openEffect(e) {
-  await e.py(EFFECT + 'review_window.open_window()');
-  await e.until(() => /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the selected effect on the first page');
-  e.click('#sel');
-  await e.until(() => /Live in the viewport/.test(e.bar), 'the review page');
-}
-function slide(e, k, v) {
-  e.click('[data-panel="tweak"]');
-  const r = e.d.querySelector(`.rk-range[data-k="${k}"]`); assert.ok(r, `${k} has a slider`);
-  r.value = v; for (const t of ['input', 'change']) r.dispatchEvent(new e.w.Event(t, { bubbles: true }));
-}
-const frameNow = (e) => +/frame (\d+)/.exec(e.d.querySelector('.rk-time').textContent)?.[1];
-async function stopAt(e, n) {
-  if (e.w.ReviewKit.playing()) e.click('[data-act="play"]');
-  for (let i = 0; i < 80 && frameNow(e) !== n; i++) e.click(`[data-act="step${frameNow(e) > n ? '-' : '+'}"]`);
-  assert.equal(frameNow(e), n);
-}
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { skip, EFFECT, key, Editor, openEffect, slide, stopAt } from './py/window/editor.mjs';
 
 test('an effect by itself: every frame, camera and value on the page is the one in the level', { skip, timeout: 60000 }, async () => {
   const e = new Editor('effect');
@@ -269,7 +167,7 @@ test('Check this Unreal: a line for each thing the window needs, with no name fr
   await e.py(GAME(['server', 'client', 'client']));
   const report = await e.until(() => e.files().includes('unreal-check.txt') && readFileSync(join(e.project, 'ReviewKit/unreal-check.txt'), 'utf8'), 'the report', 20000);
   assert.doesNotMatch(report, /^NO/m, report);
-  for (const line of [/^ok +Unreal: 5\.8\.1/m, /^ok +values read: 4 of 4/m, /^ok +the same frame looks the same twice/m, /^ok +every game moves on by one frame: 0\.0167, 0\.0167, 0\.0167 s/m, /^ok +a picture from a player's screen/m]) assert.match(report, line);
+  for (const line of [/^ok +Unreal: 5\.8\.1/m, /^ok +values read: 4 of 4/m, /^ok +the same frame looks the same twice/m, /^ok +every game moves on by one frame: 0\.0167, 0\.0167, 0\.0167 s/m, /^ok +a picture from a player's screen/m, /^ok +two editors can connect/m]) assert.match(report, line);
   assert.doesNotMatch(report, /Trail|\/Game|Weapons/);
   assert.equal(await e.py('out = len(unreal.WORLDS)'), 0, 'the game it started is stopped again');
   assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors]'), []);

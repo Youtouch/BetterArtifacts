@@ -16,7 +16,8 @@
       addEventListener('pagehide', () => sock.close());
       return sock;
     };
-    document.open(); document.write(P.join); document.close();
+    document.documentElement.style.visibility = 'hidden';
+    addEventListener('load', () => setTimeout(() => { document.open(); document.write(P.join); document.close(); document.documentElement.style.visibility = ''; }, 0)); // not while this page is still being read
     return;
   }
   const NAMES = { speed: 'speed', length: 'length', lead: 'lead', width: 'width', fade: 'fade', bright: 'bright', color: 'color', smoke: 'smoke', 'smoke-life': 'smoke-life' };

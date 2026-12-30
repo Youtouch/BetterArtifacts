@@ -75,7 +75,7 @@ class Home:
             self.note = None
 
     def on_selected(self, m):
-        x = E.chosen()
+        x = E.chosen(m.get("source"))
         self.start(Session(x["source"], x["asset"], x["title"], x["at"], x["turn"], x["more"], say=self.say_to_page))
 
     def on_open(self, m):
@@ -91,7 +91,7 @@ class Home:
         if kept["source"] in ("page", "text"):
             return pages.open_kept(kept, self.say_to_page)
         host = kept.get("with")
-        return Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"),
+        return Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"), group=kept.get("group"),
                            remote=bool(host) and kept["source"] != "game" and not E.exists(kept["asset"]))
 
     def on_team(self, m):
@@ -206,12 +206,14 @@ class Home:
             self.say_to_page(state)
 
     def selected(self):
-        if self.game["running"]:
-            return None
         try:
             got = E.selected()
-            more = got["more"]
-            return {"name": got["title"], "source": got["source"], "count": len(more.get("sheet") or more.get("compare") or [0]), "sheet": bool(more.get("sheet"))}
+            more, source, also = got["more"], got["source"], list(got.get("also") or [])
+            if self.game["running"] and source != "data":  # only values can be reviewed while a game runs
+                if "data" not in also:
+                    return None
+                return {"name": got["name"], "source": "data", "count": 1, "sheet": False, "also": []}
+            return {"name": got["title"], "source": source, "count": len(more.get("sheet") or more.get("compare") or more.get("group") or [0]), "sheet": bool(more.get("sheet")), "also": also}
         except S.Problem:
             return None
         except Exception as error:

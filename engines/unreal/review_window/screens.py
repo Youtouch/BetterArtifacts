@@ -16,7 +16,7 @@ import review_kit_bridge as rk
 
 from . import editor as E
 from review_kit_core import setup as S, studio
-from .editor import quiet, subsystem
+from .editor import load, quiet
 from review_kit_core.setup import OWN, Problem
 from .things import KINDS, Thing
 
@@ -102,11 +102,11 @@ class Screen(Thing):
 
     def spawn(self):
         self.remove()
-        self.asset = unreal.EditorAssetLibrary.load_asset(self.path) or quiet(unreal.find_asset, self.path)
+        self.asset = load(self.path) or quiet(unreal.find_asset, self.path)
         self.cls = quiet(unreal.BlueprintEditorLibrary.generated_class, self.asset) if self.asset else None
         if not self.asset or not self.cls:
             raise Problem(f"{self.path} is not in this project any more, or it has an error. Compile it in Unreal first")
-        actor = subsystem("EditorActorSubsystem").spawn_actor_from_class(unreal.Actor, E.vector(FAR), E.rotator(0, 0), transient=True)
+        actor = E.put_in_level(unreal.Actor, FAR, (0, 0))
         if not actor:
             raise Problem("Unreal could not make room to draw %s" % self.asset.get_name())
         self.actors.append(actor)

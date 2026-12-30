@@ -91,7 +91,7 @@ def get_latest():
 # ---------- the version somebody looked at ----------
 
 def shown(setup):
-    return [x["asset"] for x in S.compared(setup)] or list(setup.get("sheet") or []) or [setup["asset"]]
+    return [x["asset"] for x in S.compared(setup)] or list(setup.get("sheet") or []) or [setup["asset"]] + list(setup.get("group") or [])
 
 
 def mark_of(setup):

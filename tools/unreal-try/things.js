@@ -151,11 +151,11 @@ void main() {
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(p); gl.useProgram(p);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(p, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(p, 'a'), 2, gl.FLOAT, false, 0, 0);
     const at = (n) => gl.getUniformLocation(p, n);
-    return (source, cam, frame, frames, t, w, h) => {
-      const [eye, to, fov] = CAMS[source][cam] || Object.values(CAMS[source])[0];
+    return (source, cam, frame, frames, t, w, h, joints) => {
+      const [eye, to, fov] = Array.isArray(cam) ? cam : CAMS[source][cam] || Object.values(CAMS[source])[0];
       gl.viewport(0, 0, w, h); gl.uniform2f(at('uRes'), w, h); gl.uniform3fv(at('uEye'), eye); gl.uniform3fv(at('uTo'), to); gl.uniform1f(at('uFov'), fov * rad); gl.uniform1f(at('uKind'), KIND[source]);
       gl.uniform1f(at('uYaw'), -2 * Math.PI * frame / frames); gl.uniform1f(at('uLod'), +t.lod || 0); gl.uniform1f(at('uRough'), +(t.roughness ?? 0.35)); gl.uniform1f(at('uWear'), +(t.wear ?? 0.4)); gl.uniform3fv(at('uTint'), linear(t.tint || '#b8531f'));
-      gl.uniform3fv(at('J[0]'), pose(frame % RUN).flat()); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.uniform3fv(at('J[0]'), (joints || pose(frame % RUN)).flat()); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   }
   let canvas = null, paint = null, said = null;
@@ -173,6 +173,30 @@ void main() {
     paint(source, cam, frame, frames, tokens, 1280, 720);
     return canvas;
   }
-  return { see, painter, pose, RUN, get drawn() { return !!paint; } };
+  /* ---------- a game: the soldier runs across the yard and jumps, with the values as they are at every moment ---------- */
+  const run = { x: -4.4, z: 0, vx: 0, vz: 0, step: 0, jumps: 0 };
+  function play(t, seconds) {
+    const n = Math.max(1, Math.ceil(seconds / 0.01)), dt = seconds / n;
+    for (let i = 0; i < n; i++) {
+      const top = t['run-speed'] / 100, ground = run.z <= 0 && run.vz <= 0;
+      run.vx += Math.max(-1, Math.min(1, (top - run.vx) * 20)) * Math.min(Math.abs(top - run.vx), (ground ? 1 : 0.25) * t['run-acceleration'] / 100 * dt);
+      const was = run.x; run.x += run.vx * dt; if (ground) run.step += run.vx * dt * 8.6;
+      if (ground) { run.z = run.vz = 0; run.jumps = 0; if (was < -1.4 && run.x >= -1.4 && t['jump-speed'] > 0) { run.vz = t['jump-speed'] / 100; run.jumps = 1; run.vx *= 0.92; } }
+      if (run.vz !== 0 || run.z > 0) {
+        run.vz -= 9.8 * t['jump-gravity'] * dt; run.z += run.vz * dt;
+        if (run.jumps === 1 && run.vz < 0 && String(t['jump-double']) === 'true') { run.vz = t['jump-speed'] / 100 * 0.85; run.jumps = 2; }
+        if (run.z <= 0) { run.z = run.vz = 0; run.vx *= 0.8; }
+      }
+      if (run.x > 4.6) { run.x = -4.6; run.vx *= 0.3; }
+    }
+    return look();
+  }
+  function look() {
+    if (!canvas) see('animation', 'side', 0, RUN, {});
+    if (!paint) return said;
+    paint('animation', [[0.2, -7.6, 1.7], [0, 0, 1.25], 62], 0, RUN, {}, 1280, 720, pose(run.z > 0 ? 6 : run.step % RUN).map((p) => [p[0] + run.x, p[1], p[2] + run.z]));
+    return canvas;
+  }
+  return { see, play, look, run, painter, pose, RUN, get drawn() { return !!paint; } };
 })();
 if (typeof module !== 'undefined') module.exports = RKThings;

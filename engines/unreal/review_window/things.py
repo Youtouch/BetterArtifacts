@@ -11,7 +11,7 @@ import unreal
 
 import review_kit_bridge as rk
 
-from .editor import M, forward, look_at, quiet, rotator, subsystem, vector
+from .editor import M, destroy, forward, load, look_at, put_in_level, quiet, rotator, subsystem, vector
 from review_kit_core.setup import FLAT, OWN, Problem
 
 TURN = (36, 12)          # a model turns once in 36 frames, ten degrees each
@@ -50,7 +50,7 @@ class Thing:
     # ---------- in and out of the level ----------
     def spawn(self):
         self.remove()
-        self.asset = unreal.EditorAssetLibrary.load_asset(self.path)
+        self.asset = load(self.path)
         if not self.asset:
             raise Problem(f"{self.path} is not in this project any more")
         original = quiet(unreal.find_object, None, self.more["instead"]) if self.more.get("instead") else None
@@ -65,7 +65,7 @@ class Thing:
         self.measure()
 
     def put(self, asset, at, turn):
-        actor = subsystem("EditorActorSubsystem").spawn_actor_from_object(asset, vector(at), rotator(*turn), transient=True)
+        actor = put_in_level(asset, at, turn)
         if not actor:
             raise Problem(f"Unreal could not put {asset.get_name()} in the level")
         self.actors.append(actor)
@@ -78,7 +78,7 @@ class Thing:
 
     def remove(self):
         for a in self.actors:
-            quiet(subsystem("EditorActorSubsystem").destroy_actor, a)
+            destroy(a)
         if self.hidden:
             quiet(self.hidden.set_is_temporarily_hidden_in_editor, False)
         self.actors, self.hidden, self.frame = [], None, None
@@ -195,7 +195,7 @@ class Animation(Thing):
         self.body = actor.get_component_by_class(unreal.SkeletalMeshComponent)
         if not self.body:
             raise Problem(f"{self.asset.get_name()} has no character to show it on. Open it in Unreal and choose one under Preview Mesh")
-        mesh = quiet(unreal.EditorAssetLibrary.load_asset, self.more["mesh"]) if self.more.get("mesh") else None
+        mesh = load(self.more["mesh"]) if self.more.get("mesh") else None
         if mesh:
             quiet(self.body.set_skinned_asset_and_update, mesh, True)  # not as a property: that crashes Unreal at the next pose
         if self.more.get("scale"):
@@ -264,7 +264,7 @@ class Material(Thing):
             raise Problem(f"{self.asset.get_name()} is not made for surfaces, so it can't be shown on a ball. Review it where it is used")
         across, self.copies = right_of(self.turn[1]), []
         for i, (_, _, shape) in enumerate(SHAPES):
-            mesh = unreal.EditorAssetLibrary.load_asset(shape)
+            mesh = load(shape)
             if not mesh:
                 raise Problem("Unreal's own basic shapes are not here to show it on")
             at = [self.at[k] + across[k] * APART * i for k in range(3)]
@@ -378,7 +378,7 @@ def of_actor(actor):
     else:  # a Blueprint in the level with a model in it, and no effect: selection() looks for those first
         made_by = actor.get_class().get_path_name()
         has = made_by.endswith("_C") and actor.get_components_by_class(unreal.MeshComponent)
-        source, asset, more = "model", quiet(unreal.EditorAssetLibrary.load_asset, made_by.split(".")[0]) if has else None, {}
+        source, asset, more = "model", load(made_by.split(".")[0]) if has else None, {}
     if not asset:
         return None
     size = actor.get_actor_scale3d()
@@ -399,6 +399,8 @@ def of_asset(asset):
         return "picture"
     if isinstance(asset, unreal.WidgetBlueprint):
         return "screen"
+    if isinstance(asset, (unreal.DataAsset, unreal.DataTable)):
+        return "data"
     return None
 
 
@@ -412,11 +414,10 @@ def facing(source, asset, yaw):
 
 def blueprint_source(asset):
     """A Blueprint is reviewed for its effects, or as a model when it has none. Only a copy in the level can tell."""
-    actors = subsystem("EditorActorSubsystem")
-    actor = actors.spawn_actor_from_object(asset, vector((0, 0, 0)), rotator(0, 0), transient=True)
+    actor = put_in_level(asset, (0, 0, 0), (0, 0))
     if not actor:
         return "effect"
     try:
         return "model" if not actor.get_components_by_class(unreal.NiagaraComponent) and actor.get_components_by_class(unreal.MeshComponent) else "effect"
     finally:
-        actors.destroy_actor(actor)
+        destroy(actor)

@@ -15,7 +15,7 @@ import unreal
 from review_kit_core import conform, engine, pages, pictures, setup as S, studio, team, waves
 
 from . import editor as E
-from . import flats, names, things, toolset
+from . import data, flats, names, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .stage import Stage
 from review_kit_core.live import Guest, Host, write_code
@@ -24,6 +24,7 @@ WALK = "/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd"
 STOCK = ("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion", "/Niagara/DefaultAssets/Templates/Systems/FountainLightweight", "/Niagara/DefaultAssets/DefaultSystem")
 FILES = (("picture", "a texture written out as a picture", "/Engine/EngineResources/DefaultTexture"), ("sound", "a sound wave written out", "/Engine/EditorSounds/Notifications/CompileSuccess"),
          ("sound", "a Sound Cue or MetaSound, played once and recorded", "/Engine/EditorSounds/Notifications/CompileSuccess_Cue"))
+SKY = "/Engine/EngineSky/BP_Sky_Sphere"
 SIZE = (640, 360)
 
 
@@ -113,6 +114,7 @@ class Check:
         yield from self.others()
         yield from self.files()
         yield from self.screen()
+        self.values()
         self.text()
         yield
         yield from self.together()
@@ -140,7 +142,7 @@ class Check:
         self.add(os.access(at, os.W_OK), "reviews can be handed over", "with %s" % how)
         there = os.path.exists(studio.path())
         self.add(not studio.wrong() if there else None, "the studio's settings file", "it has a mistake, the window's first page says where" if studio.wrong() else "" if there else "there is none, and none is needed")
-        valid = E.quiet(lambda: unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem).is_object_valid(unreal.EditorAssetLibrary.load_asset(FILES[0][2]), unreal.DataValidationUsecase.MANUAL))
+        valid = E.quiet(lambda: unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem).is_object_valid(E.load(FILES[0][2]), unreal.DataValidationUsecase.MANUAL))
         self.add(bool(valid) and len(valid) == 3, "Unreal's Data Validation answers", "" if valid else "is the Data Validation plugin on?")
 
     def effect(self):
@@ -153,7 +155,7 @@ class Check:
             pass
         if not path:
             own = False
-            path = next((p for p in STOCK if E.quiet(unreal.EditorAssetLibrary.does_asset_exist, p)), None)
+            path = next((p for p in STOCK if E.exists(p)), None)
             view = E.quiet(E.viewport_view) or {"at": [0.0, 0.0, 200.0]}
             at, turn = [view["at"][0] + 300.0, view["at"][1], view["at"][2]], [0.0, 0.0, 0.0]
         if not path:
@@ -235,7 +237,7 @@ class Check:
             picked = E._selection()[:2]
         except S.Problem:
             picked = (None, None)
-        exists = lambda p: E.quiet(unreal.EditorAssetLibrary.does_asset_exist, p)
+        exists = E.exists
         for source, words, stock, check in (("animation", "an animation frame by frame", (WALK,), self.animation), ("model", "a model", ("/Engine/BasicShapes/Cube",), self.model),
                                             ("material", "a material", ("/Engine/BasicShapes/BasicShapeMaterial",), self.material)):
             path = picked[1] if picked[0] == source else next((p for p in stock if exists(p)), None)
@@ -263,7 +265,7 @@ class Check:
             path, recorder = stock, None
             if picked[0] == source and (source == "picture" or things.KINDS["sound"].needs_playing(picked[1]) == ("played" in words)):
                 path = picked[1]
-            if not E.quiet(unreal.EditorAssetLibrary.does_asset_exist, path):
+            if not E.exists(path):
                 self.add(None, words, "select one and check again")
                 continue
             try:
@@ -280,6 +282,24 @@ class Check:
             except Exception as error:
                 self.add(False, words, hidden(error).replace(path.rsplit("/", 1)[-1], "it"))
             yield
+
+    def values(self):
+        """Gameplay values: of the data that is selected, or of the sky that comes with Unreal, which is a Blueprint with numbers of its own."""
+        words = "gameplay values, found and tried without a change in the project"
+        path = next(iter(E.quiet(E.data_selected) or []), SKY)
+        try:
+            found = [v for v in data.Data(path, {}).found(self.folder) if v["kind"] == "float"]
+            if not found:
+                return self.add(None if path == SKY else False, words, "no number was found" + (". Select a data asset, a data table or a Blueprint and check again" if path == SKY else ""))
+            name, was, dirty = found[0]["name"], found[0]["value"], E.unsaved()
+            now = lambda: (E.property_value(name) or (0, None))[1]
+            old = E.set_quietly(name, was + 1, True)
+            tried = now()
+            E.set_quietly(name, old, True)
+            self.add(tried is not None and abs(tried - was - 1) < 1e-3 and abs(now() - was) < 1e-3, words, "%d numbers" % len(found))
+            self.add(E.unsaved() == dirty, "nothing counts as changed after that")
+        except Exception as error:
+            self.add(False, words, hidden(error).replace(path, "it"))
 
     def text(self):
         """A text that is read for a review, and written back with an edit in it."""

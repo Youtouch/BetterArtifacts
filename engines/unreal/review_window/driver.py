@@ -71,11 +71,11 @@ class Unreal(engine.Engine):
     def selected(self):
         return editor.selection()
 
-    def chosen(self):
-        return editor.chosen()
+    def chosen(self, source=None):
+        return editor.chosen(source)
 
     def exists(self, asset):
-        return unreal.EditorAssetLibrary.does_asset_exist(asset)
+        return editor.exists(asset)
 
     def level(self):
         return dict(zip(("asset", "name"), open_level()))
@@ -120,7 +120,7 @@ class Unreal(engine.Engine):
         jpg = png[:-4] + ".jpg"
 
         def make():
-            world = subsystem("UnrealEditorSubsystem").get_editor_world()
+            world = editor.any_world()
             texture = unreal.RenderingLibrary.import_file_as_texture2d(world, png)
             options = unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=82, overwrite_file=True, async_=False)
             unreal.ImageWriteBlueprintLibrary.export_to_disk(texture, jpg, options)
@@ -161,7 +161,7 @@ class Unreal(engine.Engine):
         return SourceControl(it) if it and quiet(it.is_enabled) and quiet(it.is_available) else None
 
     def measured(self, path):
-        asset = unreal.EditorAssetLibrary.load_asset(path)
+        asset = editor.load(path)
         if isinstance(asset, unreal.StaticMesh):
             lib = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
             return {"triangles": quiet(asset.get_num_triangles, 0), "vertices": quiet(lib.get_number_verts, asset, 0), "materials": quiet(lib.get_number_materials, asset)}
@@ -173,7 +173,7 @@ class Unreal(engine.Engine):
 
     def validate(self, path):
         """Unreal's own Data Validation, with the rules a studio wrote for it."""
-        asset = unreal.EditorAssetLibrary.load_asset(path)
+        asset = editor.load(path)
         if not asset:
             return None
         validator = quiet(unreal.get_editor_subsystem, unreal.EditorValidatorSubsystem) if hasattr(unreal, "EditorValidatorSubsystem") else None

@@ -29,27 +29,28 @@ SAME_EVERY = 3.0  # seconds between looks at whether the effect was changed or s
 
 
 def review_folder(source, asset, name):
-    return folder("%s-%08x%s" % (S.slug(name), hash_of(asset), "-game" if source == "game" else ""))
+    return folder("%s-%08x%s" % (S.slug(name), hash_of(asset), "-" + source if source in ("game", "data") else ""))
 
 
 class Session(Handed):
     """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "level" (the one that is open, as it is), "sequence", or "game" (shots caught
     while someone played)."""
 
-    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None, sheet=None):
+    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None, sheet=None, group=None):
         """more: what else is known of what was selected. say(message) hands a message to the page. host: whose review this is, if it isn't yours, with the setup that came
         from there. remote: the effect plays in their editor only, because yours has another one."""
         self.say_to_page, self.host, self.remote = say, host, remote
         compare = (more or {}).get("compare") or compare or S.compared(setup or {})
         sheet = (more or {}).get("sheet") or sheet or (setup or {}).get("sheet") or []
-        self.dir = review_folder(source, "+".join([x["asset"] for x in compare] or sheet) or asset, name) + ("-with-" + S.slug(host, 24) if host else "")
+        group = (more or {}).get("group") or (setup or {}).get("group") or group or []
+        self.dir = review_folder(source, "+".join([x["asset"] for x in compare] or sheet or [asset] * bool(group) + group) or asset, name) + ("-with-" + S.slug(host, 24) if host else "")
         kept = setup or read_json(os.path.join(self.dir, "setup.json"))
         self.fresh = not (kept and kept.get("v") == 1 and kept.get("asset") == asset)
         self.setup = S.new_setup(source, asset, name) if self.fresh else kept
         if host:
             self.setup["with"] = host
         self.moved = not self.fresh and not host and (self.setup.get("at"), self.setup.get("turn")) != (at, turn)
-        for k in ("instead", "scale", "mesh", "sheet"):  # another one of it may be selected this time
+        for k in ("instead", "scale", "mesh", "sheet", "group"):  # another one of it may be selected this time
             if more is not None:
                 self.setup.pop(k, None)
         if S.compared(self.setup):  # what was found out about them the last time is still there
@@ -57,11 +58,15 @@ class Session(Handed):
         self.setup.update(more or {}, source=source, asset=asset, at=at, turn=turn)
         if self.fresh and source == "game":
             self.setup.update(frames=30, review=self.setup["review"] + "-in-game")
+        if self.fresh and source == "data":  # the same Blueprint can have a review of how it looks
+            self.setup["review"] += "-values"
         self.stage, self.pieces = E.stage(self.setup), []
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
         self.beat, self.reload, self.home, self.n, self.new, self.plain = 0.0, False, False, 0, None, False
         self.tried = {}  # the recordings for other values, for someone who joins later
         self.recorder, self.playing, self.toplay, self.note = None, None, [], None  # a sound that is being recorded, and the ones to come
+        self.ended = 0.0  # when the last game ended
+        self.why = ""  # why the running game doesn't have the values yet
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
 
     @property
@@ -341,6 +346,8 @@ class Session(Handed):
         if self.catcher:
             self.stop_catch()
             self.say_to_page({"is": "caught", "text": "The game was stopped before a shot", "kind": "bad"})
+        if self.setup["source"] == "data":
+            self.ended = time.monotonic()
 
     # ---------- messages ----------
     def got(self, m):
@@ -367,7 +374,7 @@ class Session(Handed):
 
     def on_hello(self, m):
         self.beat = 0.0
-        text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Drawn by %s" % E.name if self.setup["source"] == "screen" and not self.remote else "Pictures from %s's %s" % (self.host, E.name) if self.remote else "Live in the viewport"
+        text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Drawn by %s" % E.name if self.setup["source"] == "screen" and not self.remote else "Pictures from %s's %s" % (self.host, E.name) if self.remote else "The game has these values at once" if self.setup["source"] == "data" else "Live in the viewport"
         self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
         LIVE.page_up(self)
         self.live_people()
@@ -391,6 +398,9 @@ class Session(Handed):
             return "Press the waveform to go there, or drag along it to loop a stretch. Volume and pitch are under Tweak."
         if S.compared(s) and not self.flat:
             return "%d side by side. The tabs or the number keys go from one to the next, on the same frame and camera." % len(S.compared(s))
+        if s["source"] == "data":
+            more = len(s["values"]) - n
+            return "%s Play while you change them: the game has them at once.%s" % ("%s has %d values here." % (s["name"], n) if n else "Unreal showed no values of it. Add them under Set up.".replace("Unreal", E.name), " %d more are under Set up." % more if more else "")
         if s["source"] == "level":
             return "Look through its cameras, and leave notes on what you see. Set up adds the view you have now."
         if s["source"] == "screen":
@@ -721,6 +731,8 @@ class Session(Handed):
                 self.job_tick(now)
             elif self.run:
                 self.run_tick(now)
+            elif self.want is None and self.ended and self.now and now - self.ended > 1.0 and not E.game()["running"]:  # what had to wait for the game to end
+                self.ended, self.want = 0.0, self.now
             elif self.want:
                 m, self.want = self.want, None
                 self.now = m
@@ -752,6 +764,10 @@ class Session(Handed):
         cams = [c for c in m.get("cameras") or [] if isinstance(c, str)]
         values, flight = S.values_from(self.setup, m.get("values") or {})
         self.stage.go(self.frame(m), values, flight, m.get("of"))
+        why = self.stage.waits()
+        if why != self.why:
+            self.why = why
+            self.say_to_page({"is": "status", "text": why or "The game has these values", "kind": "" if why else "on"})
         if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
             self.stage.look(cams[0], again=bool(m.get("again")))
 

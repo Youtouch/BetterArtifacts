@@ -3,7 +3,7 @@
 For whoever brings the [review window](UNREAL-EFFECTS.md) to another engine or editor. Unreal's add-on is the first one. The
 review process itself doesn't know which engine it runs in: it asks for about forty small things, and this page says what they are.
 
-> **State of it:** a real Godot 4.6 editor keeps to the contract for effects and scenes, checked with every change to this
+> **State of it:** a real Godot 4.6 editor keeps to the contract for effects, scenes and gameplay values, checked with every change to this
 > repository. Unreal's side keeps to all of it on a stand-in for Unreal's Python, not yet in a real editor. There is no window
 > for Unity or Godot yet.
 
@@ -55,6 +55,12 @@ complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of
 5. **Only plain data goes in and out**: texts, numbers, lists and dictionaries, and the bytes of a recording. So an add-on doesn't have to be in Python.
 6. **Units and axes are yours.** A view is `{ at, turn, fov }`, or `{ at, turn, wide }` for a camera without perspective. The process stores it, sends it to a colleague's editor of the same kind, and never looks inside.
 7. **What you don't have, you leave out.** No source control, no game to catch a shot from, no sounds: the window has no button for it.
+
+### Gameplay values
+
+`source: "data"` is a review of numbers, switches and colors: nothing stands in the level, and the running game shows what they do. `values()` finds them, each by its full
+address, and `try_values()` puts them where the game reads them. Where a game can't have them yet, `waits()` says why and what to do. `selected()` is asked while a game
+runs too, and `also: ["data"]` offers the values of something that can be looked at as well.
 
 ### Addresses
 
@@ -108,6 +114,7 @@ From their own documentation, to be sure that nothing here only makes sense in U
 | One undo step | `ScopedEditorTransaction` | `Undo.RecordObject`, `Undo.CollapseUndoOperations` | `EditorUndoRedoManager.create_action` |
 | What an asset uses | The asset registry | `AssetDatabase.GetDependencies` | `ResourceLoader.get_dependencies` |
 | Every player of a running game | All of them in the editor's process, stepped together | Up to four with Multiplayer Play Mode, each in an editor instance of its own | Each game is a program of its own, which talks to the editor through `EditorDebuggerPlugin` |
+| A value that the running game reads | The same asset in memory; a data table only between two games | A `ScriptableObject` is the same object in Play mode; `EditorUtility.SetDirty` stays out of it | A message to the game with `EditorDebuggerSession.send_message` |
 | A question | A dialog that waits | `EditorUtility.DisplayDialog`, which waits | A dialog that answers later: so `ask()` takes what to do then |
 | The page beside the viewport | The Web Browser widget | No web view of its own: the page opens in a browser | No web view of its own: the page opens in a browser |
 | Python in the editor | Built in | Its Python package is deprecated since Unity 6.1 | None |
@@ -115,7 +122,7 @@ From their own documentation, to be sure that nothing here only makes sense in U
 ## What a window for Unity or Godot would take
 
 - **For both:** a place for the shared part to run. The add-on would start it beside the editor, with a small Python that comes along, and talk to it over the line above. The page opens in a web browser next to the editor, as neither has a web view of its own.
-- **Godot:** effects and scenes are answered already, by the test. To add: animations, materials, textures and sounds, values in scenes that aren't open, and shots from the running game, which is a program of its own and would talk to the editor through its debugger.
+- **Godot:** effects, scenes and the values of a resource are answered already, by the test. To add: those values in the running game, animations, materials, textures and sounds, values in scenes that aren't open, and shots from the running game, which is a program of its own and would talk to the editor through its debugger.
 - **Unity:** the same list in C#. Values, undo and pictures are in the [Unity package](../engines/unity) already. Shots from more than one player need each player's editor instance to take its own pictures.
 
 Two things that only a real Godot told us: with no time at all to process, sparks from the frame before stay on screen, and an

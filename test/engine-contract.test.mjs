@@ -56,16 +56,22 @@ unreal.StaticMesh("/Game/Props/SM_Crate", lods=3, verts=1204, middle=(40, 0, 50)
 unreal.MaterialInstanceConstant("/Game/M/MI_Metal", unreal.Material("/Game/M/M_Master", {"Roughness": 0.4}), {"Roughness": 0.4})
 unreal.SoundWave("/Game/Audio/S_Shot", volume=0.5, seconds=0.2, tone=0.9)
 unreal.Texture2D("/Game/T/T_Crate")
+class Rifle(unreal.DataAsset):
+    """
+    - \`\`damage\`\` (float):  [Read-Write] Taken for each hit
+    """
+unreal.new_rifle = Rifle("/Game/Weapons/DA_Rifle"); unreal.new_rifle.props.update(damage=24.0)
 unreal.WidgetBlueprint("/Game/UI/WBP_HUD", [unreal.CanvasPanel(None, "Root"), unreal.ProgressBar(None, "Health", percent=0.5)], {"Ammo": 24}, {"Intro": 0.5})
 
 class Bench(conform.Bench):
     samples = {"effect": {"asset": "/Game/FX/NS_Trail", "own": "User.Width", "outside": "/Game/Weapons/DA_Trail.speed", "at": [0.0, 0.0, 100.0]},
                "animation": {"asset": "/Game/Chars/A_Reload"}, "model": {"asset": "/Game/Props/SM_Crate"}, "material": {"asset": "/Game/M/MI_Metal", "own": "Material.Roughness"},
-               "screen": {"asset": "/Game/UI/WBP_HUD", "own": "Screen.Ammo"}, "level": {"asset": engine.ENGINE.level()["asset"]}, "sound": {"asset": "/Game/Audio/S_Shot", "own": "Sound.Volume"}, "picture": {"asset": "/Game/T/T_Crate"}}
+               "screen": {"asset": "/Game/UI/WBP_HUD", "own": "Screen.Ammo"}, "level": {"asset": engine.ENGINE.level()["asset"]}, "data": {"asset": "/Game/Weapons/DA_Rifle", "outside": "/Game/Weapons/DA_Rifle.Damage"}, "sound": {"asset": "/Game/Audio/S_Shot", "own": "Sound.Volume"}, "picture": {"asset": "/Game/T/T_Crate"}}
     answers, folder = True, unreal.Paths.project_saved_dir() + "check"
     def scene(self): return [a.label for a in unreal.EDITOR.actors]
     def fire(self, asset): unreal.fire(unreal.WORLDS[1], unreal.TRAIL, life=9)
     def end_game(self): unreal.end_play()
+    def felt(self, address): return unreal.ASSETS["/Game/Weapons/DA_Rifle"].props["damage"]
 
 def turn():
     if S["play"] == "asked":

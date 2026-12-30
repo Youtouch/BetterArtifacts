@@ -16,7 +16,7 @@ import time
 from . import setup as S
 from . import pictures, waves
 
-KINDS = {"effect": "an effect", "sequence": "a sequence", "animation": "an animation", "model": "a model", "material": "a material", "screen": "an interface screen", "level": "the open level", "sound": "a sound", "picture": "a texture"}
+KINDS = {"effect": "an effect", "sequence": "a sequence", "animation": "an animation", "model": "a model", "material": "a material", "screen": "an interface screen", "level": "the open level", "sound": "a sound", "picture": "a texture", "data": "gameplay data"}
 PATIENCE = 20.0  # seconds for one picture, a recording or a shot
 SIZE = (640, 360)
 
@@ -45,6 +45,10 @@ class Bench:
 
     def end_game(self):
         """Stops the running game."""
+
+    def felt(self, address):
+        """The value that a running game reads at this address right now. None where nobody can tell."""
+        return None
 
 
 class Missing(Exception):
@@ -195,7 +199,9 @@ def review(engine, bench, source, x, one, add, true):
     try:
         s.update({k: v for k, v in (one(says("what there is to know about it"), lambda: plain(stage.settle(True))) or {}).items() if k != "compare"})
         stage.know(s)
-        if source in S.FLAT:
+        if source == "data":
+            yield from data(stage, bench, s, outside, one, add, says, true)
+        elif source in S.FLAT:
             yield from flat(stage, bench, source, one, says, true)
         else:
             yield from moving(stage, bench, source, s, own, outside, one, add, says, true)
@@ -288,6 +294,29 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
         if name == outside:
             one(says("the project's own value is still known"), lambda: true(abs(float(stage.now(outside, -1)) - float(v["value"])) < 1e-3, "now() gave the one being tried"))
         yield from pair("and back is the picture from before", (looks[0], late, today), (looks[0], late, today), True, "it is another one")
+
+
+def data(stage, bench, s, address, one, add, says, true):
+    """Values that no picture has to show: the running game has them."""
+    found = one(says("its values, found without typing"), lambda: true([S.clean_value(plain(v)) for v in stage.values(None, bench.folder)], "none"), len) or []
+    v = next((v for v in found if v["name"] == address), None)
+    one(says("each by its full address"), lambda: true(not [v for v in found if S.effect_name(v["name"])] and v, "values() has no %s" % S.short(address)))
+    if not v:
+        return
+    s["values"], s["cameras"] = found, one(says("something to look at while it changes"), lambda: true(cameras_are(stage.cameras()), "no camera")) or []
+    stage.know(s)
+    other = v["max"] if v["max"] != v["value"] else v["min"]
+    one(says("other values, tried"), lambda: stage.go(0, dict({x["name"]: x["value"] for x in found}, **{address: other}), None, None))
+    yield
+    one(says("the project's own value is still known"), lambda: true(abs(float(stage.now(address, -1)) - float(v["value"])) < 1e-3, "now() gave the one being tried"))
+    one(says("why a game would have to wait for them"), lambda: true(isinstance(stage.waits(), str), "a text, which may be empty"))
+    if bench.felt(address) is None:
+        add(None, says("a running game has it"), "nobody here can tell")
+    else:
+        one(says("a running game has it"), lambda: true(abs(float(bench.felt(address)) - float(other)) < 1e-3 or stage.waits(), "it has another one, and waits() says nothing"))
+    stage.restore()
+    yield
+    one(says("and the project's own afterwards"), lambda: true(abs(float((stage.read(address) or (0, float("nan")))[1]) - float(v["value"])) < 1e-3, "read() gave another one"))
 
 
 def quietly(steps_):

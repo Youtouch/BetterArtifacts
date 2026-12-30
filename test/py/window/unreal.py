@@ -214,7 +214,14 @@ class NiagaraSystem(Asset):
 
 
 class Blueprint(Asset):
-    pass
+    cls = None
+
+    def generated_class(self):
+        return self.cls
+
+    def has(self, props, moves=None):
+        self.cls = Class(self, props, moves)
+        return self
 
 
 class StaticMesh(Asset):
@@ -508,23 +515,152 @@ class LevelSequence(Asset):
     first, last, rate = 100, 220, 60
 
 
+class StructBase:
+    """A struct comes out of a property as a copy."""
+
+    def __init__(self, **props):
+        self.props = props
+
+    def get_editor_property(self, name):
+        import copy
+        v = self.props[name]
+        return copy.deepcopy(v) if isinstance(v, StructBase) else v
+
+    def set_editor_property(self, name, value, notify_mode=None):
+        if name not in self.props:
+            raise Exception("%s: no property %s" % (type(self).__name__, name))
+        self.props[name] = value
+
+
 class DataAsset(Asset):
-    pass
+    def get_editor_property(self, name):
+        import copy
+        v = super().get_editor_property(name)
+        return copy.deepcopy(v) if isinstance(v, StructBase) else v
+
+
+class DataTable(Asset):
+    """rows: { row: { column: value } }. asked: how often it was filled again, which throws away the rows a game may hold on to."""
+
+    def __init__(self, path, rows):
+        super().__init__(path)
+        self.rows, self.filled = rows, 0
+
+
+def as_text(v):
+    if isinstance(v, bool):
+        return str(v)
+    if isinstance(v, float):
+        return "%f" % v
+    if isinstance(v, LinearColor):
+        return "(R=%f,G=%f,B=%f,A=%f)" % (v.r, v.g, v.b, v.a)
+    return str(v)
+
+
+class DataTableFunctionLibrary:
+    @staticmethod
+    def get_data_table_row_names(table):
+        return [Name(r) for r in table.rows]
+
+    @staticmethod
+    def get_data_table_column_export_names(table):
+        return list(next(iter(table.rows.values())))
+
+    @staticmethod
+    def get_data_table_column_name_from_export_name(table, column_export_name):
+        return Name(column_export_name + "_2_0A1B")  # what it is called inside, for a struct that was made in the editor
+
+    @staticmethod
+    def get_data_table_column_as_string(data_table, property_name):
+        return [as_text(r[property_name[:-7]]) for r in data_table.rows.values()]
+
+    @staticmethod
+    def export_data_table_to_json_string(data_table):
+        return json.dumps([dict({"Name": n}, **{k: as_text(v) if isinstance(v, LinearColor) else v for k, v in r.items()}) for n, r in data_table.rows.items()])
+
+    @staticmethod
+    def fill_data_table_from_json_string(data_table, json_string, import_row_struct=None):
+        assert not WORLDS, "a game may hold on to a row"
+        for r in json.loads(json_string):
+            row = data_table.rows[r.pop("Name")]
+            for k, v in r.items():
+                was = row[k]
+                if isinstance(was, LinearColor):
+                    import re
+                    v = LinearColor(*[float(x) for x in re.findall(r"=([-\d.]+)", v)])
+                row[k] = v if isinstance(was, (LinearColor, str, bool)) else type(was)(v)
+        data_table.filled += 1
+        return True
+
+
+class ActorComponent:
+    """Listed so that what every component has can be told from what this one adds."""
+
+
+class Class:
+    """What a Blueprint makes: its defaults, and a new actor that starts with a copy of them."""
+
+    def __init__(self, blueprint, props, moves):
+        self.blueprint, self.defaults = blueprint, Object(None, "Default__" + blueprint.get_name())
+        self.defaults.props = dict(props)
+        if moves:
+            self.defaults.props["character_movement"] = Movement(self.defaults)
+            self.defaults.props["character_movement"].props.update(moves)
+        self.fixed = ()
+
+    def get_path_name(self):
+        return self.blueprint.get_path_name() + "_C"
+
+    def in_game(self, world):
+        a = Actor(world)
+        a.made, a.props = self, dict(self.defaults.props)
+        if "character_movement" in a.props:
+            a.props["character_movement"] = Movement(a)
+            a.props["character_movement"].props.update(self.defaults.props["character_movement"].props)
+        return a
+
+
+class Movement(Object):
+    """
+    **Editor Properties:** (see get_editor_property/set_editor_property)
+
+    - ``max_walk_speed`` (float):  [Read-Write] The maximum ground speed when walking.
+      Also determines maximum lateral speed when falling.
+    - ``jump_z_velocity`` (float):  [Read-Write] Initial velocity (instantaneous vertical acceleration) when jumping.
+    - ``velocity`` (Vector):  [Read-Only] Current velocity.
+    """
+
+
+def not_in_play(f):
+    """Unreal's editor libraries answer nothing while a game runs, and write an error for each try."""
+    def asked(*args, **kwargs):
+        if WORLDS:
+            log_error("%s: The Editor is currently in a play mode." % f.__name__)
+            return None
+        return f(*args, **kwargs)
+    return asked
 
 
 class EditorAssetLibrary:
     @staticmethod
+    @not_in_play
     def does_asset_exist(asset_path):
         return asset_path in ASSETS
 
     @staticmethod
+    @not_in_play
     def load_asset(asset_path):
         return ASSETS.get(asset_path.split(".")[0])
 
     @staticmethod
+    @not_in_play
     def save_asset(asset_to_save, only_if_is_dirty=True):
         STATE["dirty"].discard(asset_to_save.split(".")[0])
         return True
+
+
+def load_asset(name):
+    return ASSETS.get(name.split(".")[0])
 
 
 def find_asset(path):
@@ -551,6 +687,8 @@ def load_class(outer, name):
 
 
 def get_default_object(cls):
+    if isinstance(cls, Class):
+        return cls.defaults
     if isinstance(cls, WidgetClass):
         return CDOS.setdefault(cls, Defaults(cls))
     return MISC if cls is _MiscSettings else PLAY
@@ -1016,6 +1154,9 @@ class Actor(Object):
     def get_actor_label(self):
         return self.label
 
+    def destroy_actor(self):
+        take_out(self)
+
     def set_actor_label(self, new_actor_label, mark_dirty=True):
         self.label = new_actor_label
 
@@ -1209,7 +1350,17 @@ class RenderingLibrary:
 
 # ---------- the editor ----------
 
+def take_out(actor):
+    actor.dead = True
+    actor.outer.actors.remove(actor)
+    for c in actor.parts:
+        c.dead = True
+        if c in actor.outer.effects:
+            actor.outer.effects.remove(c)
+
+
 class EditorActorSubsystem:
+    @not_in_play
     def spawn_actor_from_object(self, object_to_use, location, rotation=None, transient=False):
         assert transient, "a review must never leave an actor in the level"
         a = {StaticMesh: StaticMeshActor, SkeletalMesh: SkeletalMeshActor, AnimSequence: SkeletalMeshActor}.get(type(object_to_use), NiagaraActor)(EDITOR)
@@ -1226,26 +1377,25 @@ class EditorActorSubsystem:
             a.parts.append(NiagaraComponent(a, object_to_use, EDITOR))
         return a
 
+    @not_in_play
     def spawn_actor_from_class(self, actor_class, location, rotation=None, transient=False):
         assert transient
         a = actor_class(EDITOR)
         a.at, a.turn = location, rotation
         return a
 
+    @not_in_play
     def destroy_actor(self, actor_to_destroy):
-        actor_to_destroy.dead = True
-        EDITOR.actors.remove(actor_to_destroy)
-        for c in actor_to_destroy.parts:
-            c.dead = True
-            if c in EDITOR.effects:
-                EDITOR.effects.remove(c)
+        take_out(actor_to_destroy)
         return True
 
+    @not_in_play
     def get_all_level_actors(self):
         return list(EDITOR.actors)
 
+    @not_in_play
     def get_selected_level_actors(self):
-        return [] if WORLDS else list(STATE["selected_actors"])
+        return list(STATE["selected_actors"])
 
 
 class UnrealEditorSubsystem:
@@ -1257,6 +1407,7 @@ class UnrealEditorSubsystem:
     def set_level_viewport_camera_info(self, camera_location, camera_rotation):
         UnrealEditorSubsystem.view = (camera_location, camera_rotation)
 
+    @not_in_play
     def get_editor_world(self):
         return EDITOR
 
@@ -1312,6 +1463,9 @@ class LevelEditorSubsystem:
 
     def __init__(self):
         self.on_map_opened = STATE["on_map_opened"]
+
+    def is_in_play_in_editor(self):
+        return bool(WORLDS)
 
     def editor_request_end_play(self):
         end_play()
@@ -1421,6 +1575,9 @@ class AssetRegistryDependencyOptions:
 
 
 class AssetRegistry:
+    def get_assets_by_package_name(self, package_name, include_only_on_disk_assets=False, skip_ar_filtered_assets=True):
+        return [ASSETS[package_name]] if package_name in ASSETS else []
+
     def get_dependencies(self, package_name, dependency_options):
         assert dependency_options.hard
         return STATE.get("uses", {}).get(package_name)
@@ -1459,7 +1616,7 @@ class GameplayStatics:
 
     @staticmethod
     def get_all_actors_of_class(world_context_object, actor_class):
-        return [a for a in world_context_object.actors if isinstance(a, actor_class)]
+        return [a for a in world_context_object.actors if (getattr(a, "made", None) is actor_class if isinstance(actor_class, Class) else isinstance(a, actor_class))]
 
 
 class LevelSequenceEditorBlueprintLibrary:
@@ -1610,9 +1767,10 @@ class Exporter:
             return True
         if not STATE["t3d"]:
             return False
-        if isinstance(asset, WidgetBlueprint):
+        if isinstance(asset, WidgetBlueprint) or getattr(asset, "cls", None):
+            names = asset.variables if isinstance(asset, WidgetBlueprint) else [n for n in asset.cls.defaults.props if n != "character_movement"]
             with open(task.props["filename"], "wb") as f:
-                f.write("".join('NewVariables(%d)=(VarName="%s",VarGuid=00)\r\n' % (i, n) for i, n in enumerate(asset.variables)).encode("utf-16"))
+                f.write("".join('NewVariables(%d)=(VarName="%s",VarGuid=00)\r\n' % (i, n) for i, n in enumerate(names)).encode("utf-16"))
             return True
         names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
         with open(task.props["filename"], "wb") as f:
@@ -1907,7 +2065,7 @@ SoundCue("/Engine/EditorSounds/Notifications/CompileSuccess_Cue", seconds=0.3)
 EDITOR = World("Level")
 
 # the classes Unreal has these methods from
-_ObjectBase = StructBase = Object
+_ObjectBase = Object
 SceneComponent = ActorComponent = Component
 SkinnedMeshComponent, SceneCaptureComponent = SkeletalMeshComponent, SceneCaptureComponent2D
 MulticastDelegateBase, Controller = Delegate, PlayerController

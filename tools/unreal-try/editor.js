@@ -45,7 +45,7 @@
     return m.el.querySelector('canvas');
   }
   const alone = () => at in setups && at !== 'game'; // something by itself in the level, not a shot from the game
-  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : at === 'screen' ? RKScreens.see(setups.screen.cameras.find((c) => c.id === cam).laid, frame, tokens) : RKThings.see(setups[at].source, cam, frame, setups[at].frames, tokens));
+  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : at === 'data' ? RKThings.look() : at === 'screen' ? RKScreens.see(setups.screen.cameras.find((c) => c.id === cam).laid, frame, tokens) : RKThings.see(setups[at].source, cam, frame, setups[at].frames, tokens));
   const onScreen = [{ cv: $('view-1'), tag: $('tag-1') }, { cv: $('view-2'), tag: $('tag-2') }];
   function paint(i, from, name) { const g = onScreen[i].cv.getContext('2d'); g.drawImage(from, 0, 0, 1280, 720); onScreen[i].tag.textContent = name; }
 
@@ -64,17 +64,17 @@
   setInterval(() => { say({ is: 'beat' }); if (room) for (const l of room.web.values()) l.send({ k: 'here' }); }, 2000);
 
   /* ---------- the editor ---------- */
-  const CONTENT = ['effect', 'animation', 'model', 'material', 'material-b', 'sound', 'screen'], PAIR = ['material', 'material-b']; // the two that can be compared
+  const CONTENT = ['effect', 'animation', 'model', 'material', 'material-b', 'sound', 'screen', 'data'], PAIR = ['material', 'material-b']; // the two that can be compared
   let selected = 'effect', playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
   const versions = []; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
-    say({ is: 'home', selected: selected && !playing ? { name: setups[selected].name, source: setups[selected].source, count: selected === 'pair' ? 2 : 1 } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting,
+    say({ is: 'home', selected: selected && (!playing || selected === 'data') ? { name: setups[selected].name, source: setups[selected].source, count: selected === 'pair' ? 2 : 1 } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting,
       heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews: reviews.filter((x) => !team.has(x.id) || !same(team.get(x.id).from, ME())), me: ME(), team: rows(), sync: 'Perforce', joining: !!room && !room.host && !room.hosting });
   }
   function kept(source, more) { reviews = reviews.filter((r) => r.id !== source); reviews.unshift({ id: source, name: setups[source].name, source: setups[source].source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
   function look() {
-    $('split').dataset.two = playing; $('play').textContent = playing ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', playing); $('fire').hidden = !playing;
-    for (const b of $('drawer').children) b.setAttribute('aria-pressed', b.dataset.source === selected || (selected === 'pair' && PAIR.includes(b.dataset.source))); $('hint').textContent = playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
+    $('split').dataset.two = playing && at !== 'data'; $('play').textContent = playing ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', playing); $('fire').hidden = !playing || at === 'data';
+    for (const b of $('drawer').children) b.setAttribute('aria-pressed', b.dataset.source === selected || (selected === 'pair' && PAIR.includes(b.dataset.source))); $('hint').textContent = at === 'data' ? (playing ? 'The soldier runs and jumps with the values on the right. Change them, and it does at once.' : 'Press Play, then change the values while the game runs.') : playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
   }
   function say2(text) { say({ is: 'say', text, ms: 9000 }); }
   let fired = false;
@@ -82,7 +82,14 @@
     if (busy) return;
     playing = go; fired = false; if (!go) waiting = null; look(); await idle(); if (at === 'home') homeState(); else if (!go) say({ is: 'caught', text: 'Shots from the game', kind: 'on' });
   }
-  async function idle() { await ready; paint(0, await see('shooter', today, 0), playing ? 'Client 1' : 'Perspective'); if (playing) paint(1, await see('target', today, 0), 'Client 2'); }
+  // gameplay values: the game goes on by itself and reads them at every moment
+  let tuned = null, last = 0;
+  const live = () => at === 'data' && playing && tuned;
+  function run() {
+    if (!live()) { last = 0; return; }
+    const t = performance.now(); if (last) paint(0, RKThings.play(tuned, Math.min(0.1, (t - last) / 1000)), 'The game'); last = t; requestAnimationFrame(run);
+  }
+  async function idle() { await ready; if (at === 'data') { paint(0, RKThings.look(), playing ? 'The game' : 'Perspective'); if (playing && !last) { last = performance.now(); run(); } return; } paint(0, await see('shooter', today, 0), playing ? 'Client 1' : 'Perspective'); if (playing) paint(1, await see('target', today, 0), 'Client 2'); }
   async function fire() {
     if (busy || !playing) return;
     busy = true; fired = true; $('fire').disabled = true;
@@ -136,7 +143,7 @@
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_WINDOW=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_WINDOW,' + JSON.stringify(info) + ');' + z);
   const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
-  const openAlone = (source) => { if (['sound', 'screen', 'text'].includes(source)) idle(); show(source, withTeam(source, dress(pageOf(source), about()))); };
+  const openAlone = (source) => { if (['sound', 'screen', 'text'].includes(source)) idle(); if (source === 'data') setTimeout(() => { look(); idle(); }, 0); show(source, withTeam(source, dress(pageOf(source), about()))); };
   const gamePage = () => P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame() {
     const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
@@ -244,7 +251,7 @@
     },
     record: (m) => { const wav = RKScreens.sound(m.values); say({ is: 'heard', key: m.key, name: 'values-' + (++takes), data: RKScreens.url(wav) }); if (room) for (const l of room.web.values()) l.sendFile('heard:' + m.key, wav); },
     hello: () => {
-      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' || at === 'text' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : 'Live in the viewport'}. Nothing in your project has changed` });
+      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' || at === 'text' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : at === 'data' ? 'The game has these values at once' : 'Live in the viewport'}. Nothing in your project has changed` });
       if (room?.hosting) { room.up.clear(); post({ k: 'again' }); } else if (room?.host) greet();
       people(); teamState(); if (here(at) && !theirs()) for (const [n, d] of Object.entries(here(at).answers)) say({ is: 'open', doc: d, name: n });
     },
@@ -258,6 +265,8 @@
     restore: () => { if (doc[at]) say({ is: 'open', doc: doc[at], name: 'the editor' }); },
     keep: (m) => { doc[at] = m.doc; },
     home: (m) => { doc[at] = m.doc; waiting = null; leave(); show('home', P.home); look(); },
+    'data:at': (m) => { tuned = m.values; if (!playing) idle(); },
+    'data:fresh': () => {},
     at: (m) => { if (alone() && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },
@@ -287,7 +296,7 @@
       const more = (e.ctrlKey || e.metaKey || e.shiftKey || matchMedia('(pointer:coarse)').matches) && PAIR.includes(source) && PAIR.includes(selected) && selected !== source;
       selected = more ? 'pair' : selected === source ? null : source; look(); if (at === 'home') homeState(); }; $('drawer').append(b);
   }
-  $('drawer').append(Object.assign(document.createElement('small'), { textContent: 'Click one to review it. Ctrl+click the second paint to compare the two.' }));
+  $('drawer').append(Object.assign(document.createElement('small'), { textContent: 'Click one to review it. Ctrl+click the second paint to compare the two. The last one holds values: press Play and change them.' }));
   $('review').onclick = () => { waiting = null; leave(); show('home', P.home); look(); };
   look(); idle(); show('home', P.home);
 })();

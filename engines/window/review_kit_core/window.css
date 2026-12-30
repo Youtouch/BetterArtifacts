@@ -32,6 +32,7 @@
 .ue-sheet input[type=number]{width:86px}
 .ue-sheet input[type=checkbox]{min-height:0;width:16px;height:16px}
 .ue-item{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.ue-item[hidden]{display:none}.ue-find{display:flex;gap:6px;margin:0 0 8px}.ue-find[hidden]{display:none}.ue-find input{flex:1;min-width:60px}
 .ue-item input[type=text]{flex:1;min-width:60px}
 .ue-item small{color:#a9a9a9;min-width:9em}.ue-val input[type=text]{flex:1 1 9em}.ue-item input:read-only[type=text]{border-color:transparent;background:none}
 .ue-hint{margin:8px 0 0;color:#bdbdbd}

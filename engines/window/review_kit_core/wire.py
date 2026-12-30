@@ -171,7 +171,7 @@ class Bench(conform.Bench):
         for k, v in (hello.get("bench") or {}).items():
             if k in ("samples", "writes", "plays", "answers"):
                 setattr(self, k, v)
-        for name in ("scene", "undo", "fire", "end_game"):
+        for name in ("scene", "undo", "fire", "end_game", "felt"):
             if "bench." + name in far.line.has:
                 setattr(self, name, lambda *a, _do="bench." + name: _call(far.line, _do, None, a))
 

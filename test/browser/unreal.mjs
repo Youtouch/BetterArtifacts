@@ -109,6 +109,13 @@ try {
     await opened('sound', 'MS_RifleShot'); await wait(1200); await shot('sound'); await click('[data-panel="tweak"]'); await set('tail', 0.9);
     await until((d) => /Not recorded/.test(d.querySelector('.ue-status').textContent), 'that it has to be recorded'); await until(live, 'the recording'); await wait(600); await shot('sound-next');
   });
+  await step('gameplay values: the running game follows a slider', async () => {
+    await opened('data', 'DA_SoldierMovement'); await until(seen, 'a picture of the level', 'view'); await wait(400); await shot('data');
+    await page.click('#play'); await click('[data-panel="tweak"]'); await set('jump-speed', 760); await wait(2500); await shot('data-game');
+    const at = () => page.evaluate(() => RKThings.run.x), a = await at(); await wait(400); if (await at() === a) throw new Error('the game stands still');
+    await click('[data-ue="settings"]'); await until((d) => d.querySelectorAll('.ue-val').length === 5, 'the values'); await shot('data-setup'); await click('.ue-cancel');
+    await page.click('#play'); await wait(600);
+  });
   await step('a text: strike some words, and Apply asks before it writes', async () => {
     await click('[data-ue="home"]'); await until((d) => d.getElementById('path'), 'the first page'); await inside((d) => { d.getElementById('path').focus(); return true; }); await until((d) => d.querySelector('#texts button'), 'the texts'); await shot('texts');
     await click('#texts button'); await until(live, 'the text'); await until((d) => d.querySelector('.rk-doc'), 'its words');

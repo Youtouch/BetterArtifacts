@@ -5,7 +5,7 @@
    Written for the browser built into an editor: Unreal's was Chromium 90 for years: no newer syntax here. */
 (function () {
   'use strict';
-  const U = window.RK_WINDOW || {}, ENGINE = U.engine || 'the editor', LIVE = !!U.live, GAME = U.source === 'game', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, OFF = U.off || [], FPS = U.fps || 60, FRAMES = U.frames || 1;
+  const U = window.RK_WINDOW || {}, ENGINE = U.engine || 'the editor', LIVE = !!U.live, GAME = U.source === 'game', DATA = U.source === 'data', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, OFF = U.off || [], FPS = U.fps || 60, FRAMES = U.frames || 1;
   const PAGE = U.source === 'page' || U.source === 'text'; // a page that was made elsewhere, or a text: the window only adds its bar
   const SCREEN = U.source === 'screen', PICS = REMOTE || SCREEN; // PICS: nothing to see in the viewport, so the page asks for its pictures
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
@@ -196,12 +196,13 @@
 
   /* ---------- the bar over the review: what is under review, and what only the editor can do ---------- */
   let bar = null, statusEl = null;
-  let fine = FLAT ? 'From the project' : SCREEN ? 'Drawn by ' + ENGINE : 'In the viewport'; // what the bar says when all is well
+  let fine = FLAT ? 'From the project' : DATA ? 'The game has these values at once' : SCREEN ? 'Drawn by ' + ENGINE : 'In the viewport'; // what the bar says when all is well
   function status(text, kind) { if (statusEl) { statusEl.textContent = text; statusEl.dataset.kind = kind || ''; } }
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
       + (GAME && !HOST ? button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot') : '')
+      + (DATA && !REMOTE ? button('fresh', 'New picture', 'Takes the picture again, of the game as it is now') : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
       + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
@@ -238,6 +239,7 @@
       if (id === 'line') return lineForm();
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
+      if (id === 'fresh') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) for (const k of Array.from(pics.keys())) if (k.indexOf(v.opt + '|' + v.vals + '|') === 0) pics.delete(k); still = performance.now(); return; }
       if (id === 'live') return window.ReviewKit.live().on ? document.querySelector('[data-act="live"]').click() : invite(U.me);
       if (id === 'apply' && PAGE) return tell('apply', { doc: window.ReviewKit.feedback(), texts: window.ReviewKit.texts ? window.ReviewKit.texts() : [] });
       if (id === 'apply') return tell('apply', { versions: versions(), pick: (versions().find((v) => v.picked) || shown() || {}).id }); // the pick, or without one the version on screen
@@ -414,7 +416,7 @@
       + '<fieldset class="ue-path"><legend>Movement</legend><label class="ue-check"><input name="flies" type="checkbox"> The effect flies along a line, like a bullet</label>'
       + '<label>Speed (m/s) <input name="speed" type="number" min="1" max="5000" step="any"></label><label>Distance (m) <input name="distance" type="number" min="0.5" max="5000" step="any"></label></fieldset>'
       + '<fieldset class="ue-level"><legend>Cameras</legend><div class="ue-cams"></div><button type="button" class="ue-addcam">Add the viewport\'s view</button></fieldset>'
-      + '<fieldset><legend>Values that may change</legend><div class="ue-vals"></div><button type="button" class="ue-addval">Add a value</button><p class="ue-hint"></p></fieldset>'
+      + '<fieldset><legend>Values that may change</legend><p class="ue-find" hidden><input type="search" aria-label="Find a value" placeholder="Find a value"><button type="button">All of these</button><button type="button">None of these</button></p><div class="ue-vals"></div><button type="button" class="ue-addval">Add a value</button><p class="ue-hint"></p></fieldset>'
       + '<p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Save</button></p>');
     const form = open('Set up this review', body), q = (s) => form.querySelector(s), named = (n) => form.elements[n];
     named('frames').value = m.frames; named('fps').value = m.fps; named('flies').checked = !!m.path;
@@ -424,7 +426,7 @@
     q('.ue-long').hidden = !m.flat; form.querySelectorAll('.ue-level').forEach((f) => { f.hidden = !!m.flat; }); named('longest').value = m.longest || 30;
     q('.ue-hint').textContent = m.hint || '';
     const sizes = m.source === 'screen', levels = form.querySelectorAll('.ue-level');
-    if (m.source === 'level') levels[0].hidden = true;
+    if (m.source === 'level' || DATA) levels[0].hidden = true;
     if (sizes) { levels[0].hidden = true; levels[1].querySelector('legend').textContent = 'Sizes of screen'; q('.ue-addcam').textContent = 'Add a size'; }
     const cams = q('.ue-cams'), vals = q('.ue-vals');
     const addCam = (c) => { const r = el('div', 'ue-item', '<input type="checkbox" aria-label="Use this camera"><input type="text" aria-label="Name" maxlength="24"><small></small>'); r._cam = c; r.children[0].checked = c.on !== false; r.children[1].value = c.name; r.children[2].textContent = c.from || ''; cams.append(r); };
@@ -432,13 +434,17 @@
       const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Its name in the project" placeholder="Width"><small></small>'
         + '<input type="number" step="any" aria-label="Lowest"><span>to</span><input type="number" step="any" aria-label="Highest">');
       const c = r.children, known = !!x.kind, range = !known || /^(float|int|vec3)$/.test(x.kind);
-      c[0].checked = x.on !== false; c[1].value = x.name || ''; c[1].readOnly = known;
+      c[0].checked = x.on !== false; c[1].value = DATA && known ? x.name.split('/').pop() : x.name || ''; c[1].title = x.help || x.name || ''; c[1].readOnly = known;
       c[2].textContent = known ? KINDS[x.kind] + ', now ' + x.shown : 'read from ' + ENGINE + ' when you save';
       c[3].value = x.min == null ? '' : x.min; c[5].value = x.max == null ? '' : x.max;
       if (!range) for (const i of [3, 4, 5]) c[i].hidden = true;
       r._val = x; vals.append(r); return r;
     };
     (m.cameras || []).forEach(addCam); (m.values || []).forEach(addVal);
+    const find = q('.ue-find'), rows = () => Array.from(vals.children), plain = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    find.hidden = (m.values || []).length < 16; // a table can have hundreds
+    find.children[0].oninput = () => { const t = find.children[0].value.split(/\s+/).map(plain); rows().forEach((r) => { const n = plain(r.children[1].value.split('/').pop()); r.hidden = !t.every((x) => n.indexOf(x) >= 0); }); };
+    [1, 2].forEach((i) => { find.children[i].onclick = () => rows().forEach((r) => { if (!r.hidden) r.children[0].checked = i === 1; }); });
     q('.ue-addval').onclick = () => addVal({}).children[1].focus();
     q('.ue-addcam').onclick = () => { if (sizes) { addCam({ name: '', from: 'width x height' }); const r = cams.lastChild.children[1]; r.placeholder = '2560 x 1440'; r.focus(); return; } addCam({ name: 'View ' + (cams.children.length + 1), viewport: true, from: 'where the viewport is now' }); };
     q('.ue-cancel').onclick = close;
@@ -450,7 +456,7 @@
         frames: +named('frames').value, fps: +named('fps').value,
         path: named('flies').checked && m.source === 'effect' ? { speed: +named('speed').value, distance: +named('distance').value } : null,
         cameras: Array.from(cams.children).map((r) => Object.assign({}, r._cam, { on: r.children[0].checked, name: r.children[1].value.trim() || r._cam.name })).filter((c) => c.name),
-        values: Array.from(vals.children).map((r) => { const c = r.children; return Object.assign({}, r._val, { on: c[0].checked, name: c[1].value.trim(), min: num(c[3]), max: num(c[5]) }); }).filter((x) => x.name),
+        values: Array.from(vals.children).map((r) => { const c = r.children; return Object.assign({}, r._val, { on: c[0].checked, name: r._val.kind ? r._val.name : c[1].value.trim(), min: num(c[3]), max: num(c[5]) }); }).filter((x) => x.name),
         doc: window.ReviewKit.feedback(),
       });
       close();

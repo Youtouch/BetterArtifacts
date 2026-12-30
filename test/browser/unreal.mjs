@@ -99,7 +99,7 @@ try {
     await click('[data-screenpick="side"]');
     const frame = () => inside((d) => +/frame (\d+)/.exec(d.querySelector('.rk-time').textContent)[1]);
     for (let i = 0; i < 40 && await frame() !== 5; i++) await click(`[data-act="step${await frame() > 5 ? '-' : '+'}"]`);
-    cur = third; await third.bringToFront(); await until((d) => /frame 5\b/.test(d.querySelector('.rk-time').textContent), 'the same frame');
+    cur = third; await third.bringToFront(); await until((d) => /frame 5\b/.test(d.querySelector('.rk-time').textContent), 'the same frame'); await wait(800);
     cur = page; await page.bringToFront(); await wait(1500); cur = third; await third.bringToFront(); // a window at the back draws nothing
     await until(seen, 'its picture', 'side'); await wait(400); await shot('browser');
     await click('[data-ue="film"]'); await wait(300); cur = page; await page.bringToFront();

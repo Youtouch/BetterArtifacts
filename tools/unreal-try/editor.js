@@ -20,6 +20,10 @@
     addEventListener('load', () => setTimeout(() => { document.open(); document.write(P.join); document.close(); document.documentElement.style.visibility = ''; }, 0)); // not while this page is still being read
     return;
   }
+  // A window behind another one gets no frames to draw in, and a colleague may be waiting for a picture: then a timer does it.
+  const raf = requestAnimationFrame.bind(window), caf = cancelAnimationFrame.bind(window), off = new Set();
+  window.requestAnimationFrame = (f) => { let done = false, id = 0; const go = (t) => { if (done) return; done = true; if (!off.delete(id)) f(t); }; id = raf(go); if (document.hidden) setTimeout(() => go(performance.now()), 16); else setTimeout(() => go(performance.now()), 400); return id; };
+  window.cancelAnimationFrame = (id) => { off.add(id); caf(id); };
   const NAMES = { speed: 'speed', length: 'length', lead: 'lead', width: 'width', fade: 'fade', bright: 'bright', color: 'color', smoke: 'smoke', 'smoke-life': 'smoke-life' };
   const today = { speed: 400, length: 2.5, lead: 0, width: 3, fade: 1.6, bright: 1, color: '#ffc46b', smoke: 0, 'smoke-life': 0.3 };
   const VIEW = { shooter: 'shooter', side: 'side', target: 'target', muzzle: 'muzzle', 'client-1': 'shooter', 'client-2': 'target' };
@@ -56,7 +60,7 @@
     if (Object.keys(have).length < +m[3]) return;
     pieces.delete(m[1]); const msg = JSON.parse(have.join('')); (on[at + ':' + msg.is] || on[msg.is] || (() => {}))(msg);
   });
-  setInterval(() => say({ is: 'beat' }), 2000);
+  setInterval(() => { say({ is: 'beat' }); if (room) for (const l of room.web.values()) l.send({ k: 'here' }); }, 2000);
 
   /* ---------- the editor ---------- */
   let selected = true, playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
@@ -200,7 +204,7 @@
     invite: (m) => {
       if (!room) enter('RKU-' + btoa(String.fromCharCode(1, 0, 0, ...crypto.getRandomValues(new Uint8Array(16)), 0, 0, 0, 0, 0, 0)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), m.name, true);
       say({ is: 'invite', code: room.code, links: [location.href.split('#')[0] + '#' + room.code], me: room.name }); people();
-      $('hint').textContent = 'To try it here, open the link in a second window of this browser. In Unreal it works between two computers.';
+      $('hint').textContent = 'To try it here, open the link in a second window of this browser, beside this one. In Unreal it works between two computers.';
     },
     leave: () => { leave(); people(); },
     live: (m) => { if (room) post({ to: room.hosting ? [...ids].find(([, n]) => n === m.id)?.[0] : room.boss, k: 'page', s: m.s }); },

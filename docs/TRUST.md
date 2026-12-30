@@ -61,7 +61,8 @@ browser. jsDelivr sees that someone fetched the reader, as any site would.
   is HTML that anyone can edit, and a screenshot of an edited page carries no name.
 - **Live review** (More, then Review together) connects only when you make or paste a code. The browsers then talk directly
   (WebRTC, encrypted by the browser), with no BetterArtifacts server: what goes across is each person's feedback as
-  they write it (without recordings and pictures), their pointer, and the presenter's option, view, playhead and values (each follower's picture shows them; their own values stay theirs).
+  they write it (without recordings and pictures), their pointer, and the presenter's option, view, playhead and values (each follower's picture shows them; their own values stay theirs). After somebody
+  presses **Change values together** there is one version more, whose values everybody in the review can move, on every page.
   The codes hold your browser's network addresses, so send them only to the people you mean to review with. To
   find each other across two networks, each browser asks a public STUN server for its public address: Google's
   (stun.l.google.com) unless the page names its own in `"live": { "ice": [...] }`. That server sees your IP

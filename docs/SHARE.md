@@ -62,7 +62,7 @@ send the feedback file later.
 2. Choose **Invite someone**. Send the code privately. The other person chooses **Join with a code**,
    pastes the invite and selects **Make my answer**. Paste their answer into your window and press **Connect**.
 3. Pin a note, reply to it or pick an option. The connected browsers share these changes as you work.
-   Choose **Present** to let others follow your view. Save the feedback file to keep a record.
+   Choose **Present** to let others follow your view, or **Change values together** for one version that everybody's sliders move; each of you keeps it afterwards. Save the feedback file to keep a record.
 
 Live review needs a network. On the same network, both people can turn off **Connect across networks** before
 making codes. With the default setting, a public address lookup service sees your IP address. Invite codes

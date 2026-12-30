@@ -159,7 +159,8 @@ back. **Share**, **Bring in feedback** finds it in your Downloads or in `ReviewK
    - **Without Unreal:** they open the link in a web browser and type their name. There is nothing to install.
 
 You are both on the same frame, camera and values, and see each other's notes, drawings and pointer as they happen. Who made
-the code presents: the others follow, look around on their own when they untick **Follow**, or press **Present instead**. The
+the code presents: the others follow, look around on their own when they untick **Follow**, or press **Present instead**. **Change values together**
+in the same place starts one version that all of you change: every slider moves on every page, in each viewport, and in each game that runs with gameplay values. Each of you keeps it afterwards. The
 code works for up to eight people until you leave the review.
 
 - **Same effect on both computers:** it plays in your colleague's own viewport too.

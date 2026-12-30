@@ -14,7 +14,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.39.0';
+const VERSION = '0.40.0';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -3816,6 +3816,7 @@ function cleanMine(so, here) {
   const keys = (l) => listOf(l).filter((k) => own(cfg.tokens, k)), rv = isObj(so.reviewed) && Array.isArray(so.reviewed.keys) ? so.reviewed : null;
   return {
     ...src, id: cleanText(so.id, 200), label: cleanText(so.label, 200) || 'My version', summary: cleanText(so.summary, 2000), mine: true, fam: cleanText(so.fam, 40) || undefined, made: cleanText(so.made, 200) || undefined, guest: undefined, real: undefined, from: from || src.id,
+    ...(/^[a-z0-9]{6,12}$/.test(so.joint) ? { joint: so.joint } : {}),
     was: isObj(so.was) ? cleanTokens(so.was, here) : null, changes: listOf(so.changes).map((c) => cleanText(c, 1000)), isNew: !!so.isNew,
     tokens: { ...fullTokens(), ...tokens }, base: { ...fullTokens(), ...cleanTokens(so.base, here) }, layout: cleanLayoutIn(so.layout),
     ...(so.byClaude ? { byClaude: cleanText(so.byClaude, 500) } : {}), ...(rv ? { reviewed: { from: cleanText(rv.from, 200), keys: keys(rv.keys), acc: keys(rv.acc), rej: keys(rv.rej) } } : {}),
@@ -11976,6 +11977,7 @@ function liveMessage(peer, m) {
     if (!was) toast(`${peer.name} joined the live review`);
     LV.step = 'on'; LV.code = ''; LV.err = '';
     liveRender();
+    if (LV.host && jointOpt()) liveSend(peer, jointAll());
     return;
   }
   if (m.t === 'taken' && !LV.host) { LV.taken = true; LV.clash = true; LV.err = liveSameName(cleanText(m.name, 40) || liveMe()); LV.step = 'join'; LV.code = ''; liveRender(); return; }
@@ -11983,10 +11985,11 @@ function liveMessage(peer, m) {
   // The host passes each message on to everyone else, saying who it is from; a guest can only speak for itself.
   const from = LV.host || !m.from ? peer.name : cutAt(cleanText(m.from).trim(), 40);
   if (!from) return;
-  if (LV.host && ['fb', 'view', 'ptr', 'present'].includes(m.t)) liveCast({ ...m, from }, peer);
+  if (LV.host && ['fb', 'view', 'ptr', 'present', 'joint'].includes(m.t)) liveCast({ ...m, from }, peer);
   if (m.t === 'fb' && m.doc && typeof m.doc === 'object') liveFb(from, m.doc);
   else if (m.t === 'view') { if (LV.presenter === from && LV.follow) liveFollow(m); }
   else if (m.t === 'ptr') livePtr(from, m);
+  else if (m.t === 'joint') jointGot(from, m);
   else if (m.t === 'present') {
     if (m.on) LV.presenter = from; else if (LV.presenter === from) LV.presenter = null;
     toast(m.on ? `${from} is presenting${LV.follow ? ': you follow their option, view, playhead and values' : ''}` : `${from} stopped presenting`);
@@ -12012,11 +12015,13 @@ function liveFb(name, doc) {
    on it or pick it, and it goes when they move on, stop presenting or you stop following. */
 const guestId = (name, id) => `live-${slug(name)}-${String(id).slice(0, 40)}`;
 // An option id as someone else's page has it, on this page: a shared option, a version of theirs, or yours that they have as a guest.
-const theirOpt = (name, id) => S.opts.find((o) => o.mine && guestId(liveMe(), o.id) === id)?.id || (opt(id) && !opt(id).mine && !opt(id).guest ? id : guestId(name, id));
+const jointOf = (name, id) => { const k = listOf(LV.docs[name]?.state?.opts).find((x) => isObj(x) && x.id === id)?.joint; return k && S.opts.find((o) => o.mine && o.joint === k)?.id; };
+const theirOpt = (name, id) => jointOf(name, id) || S.opts.find((o) => o.mine && guestId(liveMe(), o.id) === id)?.id || (opt(id) && !opt(id).mine && !opt(id).guest ? id : guestId(name, id));
 function liveGuests() {
   const name = LV.follow && LV.presenter && LV.presenter !== liveMe() && liveOn() ? LV.presenter : null;
   const st = name ? LV.docs[name]?.state : null;
-  const so = listOf(st?.opts).find((x) => isObj(x) && x.mine && typeof x.id === 'string' && x.id === (LV.wantCur || st.cur)) || null;
+  const so = listOf(st?.opts).find((x) => isObj(x) && x.mine && typeof x.id === 'string' && x.id === (LV.wantCur || st.cur) && !jointOf(name, x.id)) || null;
+  if (LV.wantCur && name && jointOf(name, LV.wantCur)) { const id = jointOf(name, LV.wantCur); LV.wantCur = ''; if (S.cur !== id) selectOpt(id); }
   const want = so ? guestId(name, so.id) : null;
   let changed = false;
   for (const o of S.opts.filter((x) => x.guest && x.id !== want)) { S.opts.splice(S.opts.indexOf(o), 1); changed = true; if (S.cur === o.id) S.cur = (opt(o.from) || S.opts[0]).id; if (S.cmp === o.id) S.cmp = S.opts.find((x) => x.id !== S.cur)?.id; }
@@ -12043,6 +12048,64 @@ function liveShowPresenter() { // a new look from the presenter redraws the pict
   return true;
 }
 const presenterShown = (id) => { const p = presenterTokens(id), o = opt(id); return !!p && !!o && (tokDefs().some(([k]) => k in p.tokens && !same(p.tokens[k], o.tokens[k])) || JSON.stringify(p.layout) !== JSON.stringify(o.layout || {}) || p.words.some((m) => m.opt === id || m.also?.options?.includes(id))); };
+/* Values that everybody changes: one version, "Together", that each page has as a version of its own, with the sliders of all
+   of them on it. What changes on one page goes to whoever started the live review, and from there to the others, in one
+   order; a moment after the last change that page says all of them again, so nobody is left with an older one. When it is
+   over everyone keeps the version, like any they made themselves. */
+const jointOpt = () => (LV.joint && S.opts.find((o) => o.mine && o.joint === LV.joint)) || null;
+const jointSaid = (o) => Object.fromEntries(tokDefs().map(([k]) => [k, o.tokens[k]]));
+const jointAll = () => { const o = jointOpt(); return { t: 'joint', do: 'start', key: LV.joint, base: o.from, label: o.label, vals: jointSaid(o) }; };
+function jointMake(key, from, label, vals) {
+  let o = S.opts.find((x) => x.mine && x.joint === key);
+  if (!o) {
+    const src = S.opts.find((x) => x.id === from && !x.mine && !x.guest) || S.opts.find((x) => !x.mine && !x.guest) || S.opts[0];
+    pushUndo(); S.seq = (S.seq || 0) + 1;
+    o = { ...clone(src), id: `mine-${S.seq}`, label, joint: key, made: src.id, mine: true, fam: undefined, guest: undefined, from: src.id, summary: 'Changed by everyone in a live review.', real: undefined, base: { ...src.base } };
+    S.opts.push(o);
+  }
+  Object.assign(o.tokens, cleanTokens(vals));
+  LV.joint = key; LV.jointSeen = jointSaid(o); LV.jointMine = {}; LV.wantCur = '';
+  S.cur = o.id;
+  renderAll(); changed(); liveRender();
+}
+function jointStart() {
+  const o = opt(S.cur), n = S.opts.filter((x) => x.joint).length;
+  jointMake(newId().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8).padEnd(6, '0'), o.from || o.id, n ? `Together ${n + 1}` : 'Together', { ...o.tokens });
+  liveCast(jointAll());
+  toast('Everybody’s sliders move this version now. Each of you keeps it afterwards.', 5000);
+}
+function jointStop(say) {
+  if (!LV.joint) return;
+  if (say) liveCast({ t: 'joint', do: 'stop', key: LV.joint });
+  LV.joint = null; clearTimeout(LV.jointTimer); liveRender();
+}
+function jointGot(from, m) {
+  if (typeof m.key !== 'string' || !/^[a-z0-9]{6,12}$/.test(m.key)) return;
+  if (m.do === 'start') {
+    if (m.key !== LV.joint) { jointMake(m.key, cleanText(m.base, 200), cleanText(m.label, 40) || 'Together', isObj(m.vals) ? m.vals : {}); toast(`${from} started a version that all of you change`, 5000); return; }
+  } else if (m.key !== LV.joint) return;
+  if (m.do === 'stop') { jointStop(); return toast('That version is yours to go on with now'); }
+  const o = jointOpt(), vals = isObj(m.vals) ? cleanTokens(m.vals) : {}, now = Date.now(), all = m.do === 'all', ch = [];
+  if (!o) return;
+  for (const k of Object.keys(vals)) {
+    if (all && now - (LV.jointMine[k] || 0) < 600) continue; // you are changing it right now: yours is on its way
+    LV.jointSeen[k] = vals[k];
+    if (!same(o.tokens[k], vals[k])) { o.tokens[k] = vals[k]; ch.push(k); }
+  }
+  if (LV.host && !all) jointLater();
+  if (!ch.length) return;
+  updateTokensLive(o); changed();
+  if (S.cur === o.id) for (const k of ch) { const row = $(`.rk-tok[data-tok="${cssEsc(k)}"]`, els.pbody); if (row) rowSync(row, o); }
+}
+const jointLater = () => { clearTimeout(LV.jointTimer); LV.jointTimer = setTimeout(() => { const o = jointOpt(); if (o && liveOn()) liveCast({ t: 'joint', do: 'all', key: LV.joint, vals: jointSaid(o) }); }, 1000); };
+function jointTick() { // whatever changed it here (a slider, a reset, an undo) goes to the others
+  const o = LV.joint && liveOn() && jointOpt(); if (!o) return;
+  const vals = {}, now = Date.now();
+  for (const [k] of tokDefs()) if (!same(o.tokens[k], LV.jointSeen[k])) { vals[k] = LV.jointSeen[k] = o.tokens[k]; LV.jointMine[k] = now; }
+  if (!Object.keys(vals).length) return;
+  liveCast({ t: 'joint', do: 'set', key: LV.joint, vals });
+  if (LV.host) jointLater();
+}
 // Their notes land in the panel as they type, but never while you are typing in it.
 function livePanel() {
   const a = document.activeElement;
@@ -12071,7 +12134,7 @@ function liveGone(peer, quiet) {
     if (LV.taken) { LV.taken = false; return; }
     for (const n of [peer.name, ...LV.names]) { const r = others.find((x) => x.name === n); if (r) r.live = false; LV.ptrs[n]?.remove(); delete LV.ptrs[n]; }
     LV.names = []; LV.presenter = null; LV.step = 'idle';
-    LV.docs = Object.create(null);
+    LV.docs = Object.create(null); jointStop();
     if (!quiet) toast(`The live review ended: ${peer.name} left. Your feedback is all still here.`, 5000);
     liveRender(); livePanel(); liveGuests(); liveShowPresenter();
   }
@@ -12085,7 +12148,7 @@ function liveLeave() {
   for (const r of others) r.live = false;
   for (const el of Object.values(LV.ptrs)) el.remove();
   Object.assign(LV, { peers: [], pending: {}, host: false, hostName: '', names: [], presenter: null, step: 'idle', code: '', err: '', busy: '', ptrs: Object.create(null), pc: null, docs: Object.create(null) });
-  liveRender(); livePanel(); liveGuests(); liveShowPresenter();
+  jointStop(); liveRender(); livePanel(); liveGuests(); liveShowPresenter();
 }
 
 // Your feedback as it stands, for the others: what Send would say, without recordings and pictures (too big to stream).
@@ -12210,6 +12273,8 @@ function liveBox() {
     h += `<ul class="rk-lwho">${[me, ...who].map((n, i) => `<li style="--c:${i ? liveColor(n) : 'var(--rk-acc)'}"><i>${esc(initial(n))}</i><b>${esc(n)}${i ? '' : ' (you)'}</b>${pres === n ? '<small>presenting</small>' : ''}</li>`).join('')}</ul>`
       + (pres === me ? `<p class="rk-hint">Everyone who follows sees your option, view, playhead and values.</p><div class="rk-lacts"><button class="rk-btn rk-tinted" data-live="unpresent">Stop presenting</button></div>`
         : `${pres ? `<label class="rk-lcheck"><input type="checkbox" data-livefollow ${LV.follow ? 'checked' : ''}><span><b>Follow ${esc(pres)}</b> See the option, view and values they show. Untick to look around on your own.</span></label>` : ''}<div class="rk-lacts"><button class="rk-btn" data-live="present" title="Everyone who follows sees your option, view, playhead and values">${pres ? 'Present instead' : 'Present: others follow you'}</button></div>`)
+      + (LV.joint ? `<p class="rk-hint"><b>${esc(jointOpt()?.label || 'Together')}</b> is a version that all of you change. Each of you keeps it afterwards.</p><div class="rk-lacts"><button class="rk-btn" data-live="unjoint">Stop changing it together</button></div>`
+        : tokDefs().some(([, d]) => d.type !== 'image') ? `<div class="rk-lacts"><button class="rk-btn" data-live="joint" title="One version, from the one on screen, that everybody’s sliders move">Change values together</button></div>` : '')
       + `${err}${busy}<div class="rk-lacts rk-lfoot">${LV.host ? `<button class="rk-btn" data-live="invite" ${wait}>Invite someone else</button>` : `<span class="rk-hint">${esc(LV.hostName)} can invite more people.</span>`}<button class="rk-btn" data-live="leave">Leave</button></div>`;
   }
   return h;
@@ -12258,6 +12323,8 @@ async function liveDo(act) {
   if (act === 'answer') { if (needName()) return; const v = $('[data-livein]', els.live)?.value; LV.links = unrealLinks(v); if (LV.links.length) { LV.step = 'unreal'; LV.err = ''; return liveRender(); } return run('Making your answer (a few seconds)…', async () => { LV.code = await liveJoin(v); LV.step = 'answer'; }); }
   if (act === 'present') return livePresent(true);
   if (act === 'unpresent') return livePresent(false);
+  if (act === 'joint') { jointStart(); return liveToggle(false); }
+  if (act === 'unjoint') return jointStop(true);
   if (act === 'leave') return liveLeave();
 }
 function liveBind() {
@@ -12273,6 +12340,7 @@ function liveBind() {
   els.stages.addEventListener('pointermove', livePtrSend);
   els.stages.addEventListener('pointerleave', livePtrSend);
   LV.tick = setInterval(liveTick, 250);
+  LV.jointTick = setInterval(jointTick, 80);
   addEventListener('pagehide', () => { if (liveOn()) liveCast({ t: 'bye' }); });
   liveRender();
 }

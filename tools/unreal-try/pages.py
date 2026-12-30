@@ -47,6 +47,14 @@ for source, (path, frames, fps, cams, about) in BESIDES.items():
 setups["model"]["lods"] = 3
 setups["material"]["values"] = [S.clean_value(v) for v in (
     {"name": "Material.Tint", "kind": "color", "value": "#b8531f"}, {"name": "Material.Roughness", "kind": "float", "value": 0.35, "min": 0.05, "max": 1}, {"name": "Material.Wear", "kind": "float", "value": 0.4, "min": 0, "max": 1})]
+# a second paint, alone and beside the first one
+other = setups["material-b"] = json.loads(json.dumps(setups["material"]))
+other.update(asset="/Game/Materials/MI_PaintedMetal_B", name="MI_PaintedMetal_B", review="mi-painted-metal-b")
+for v, new in zip(other["values"], ("#27658c", 0.12, 0.7)):
+    v["value"] = new
+both = setups["pair"] = json.loads(json.dumps(setups["material"]))
+both.update(name="MI_PaintedMetal and MI_PaintedMetal_B", review="mi-painted-metal-pair", compare=[
+    {"id": id_, "label": s["name"], "asset": s["asset"], "about": s["about"], "values": {v["name"]: v["value"] for v in s["values"]}} for id_, s in (("first", setups["material"]), ("second", other))])
 with open(os.path.join(here, "home.html"), encoding="utf-8") as f:
     home = f.read()
 with open(os.path.join(here, "link.js"), encoding="utf-8") as f:

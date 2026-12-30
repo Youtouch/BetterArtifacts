@@ -86,6 +86,15 @@ try {
       await wait(300); await shot(source + '-next');
     }
   });
+  await step('two materials side by side, on the same frame', async () => {
+    await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); await page.click('.asset[data-source=effect]'); await page.click('.asset[data-source=material]');
+    await page.keyboard.down('Control'); await page.click('.asset[data-source=material-b]'); await page.keyboard.up('Control');
+    await until((d) => /MI_PaintedMetal and MI_PaintedMetal_B/.test(d.getElementById('sel-name')?.textContent), 'both'); await shot('pair-home'); await click('#sel'); await until(live, 'their review');
+    if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
+    if (await inside((d, w) => w.ReviewKit.versions().map((v) => v.label).join()) !== 'MI_PaintedMetal,MI_PaintedMetal_B') throw new Error('not both of them'); await inside((d, w) => { w.ReviewKit.show('second'); return true; });
+    await click('[data-screenpick="ball"]'); await until(seen, 'its picture', 'ball'); await wait(300); await shot('pair');
+    await page.click('.asset[data-source=effect]');
+  });
   await step('a colleague joins with a code and sees the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.querySelector('#list li button'), 'the list');
     await inside((d) => { [...d.querySelectorAll('#list button')].find((b) => /Effect by itself/.test(b.textContent)).click(); return true; }); await until(live, 'the effect again');

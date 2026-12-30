@@ -45,7 +45,7 @@
     return m.el.querySelector('canvas');
   }
   const alone = () => at in setups && at !== 'game'; // something by itself in the level, not a shot from the game
-  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : RKThings.see(at, cam, frame, setups[at].frames, tokens));
+  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : RKThings.see(setups[at].source, cam, frame, setups[at].frames, tokens));
   const onScreen = [{ cv: $('view-1'), tag: $('tag-1') }, { cv: $('view-2'), tag: $('tag-2') }];
   function paint(i, from, name) { const g = onScreen[i].cv.getContext('2d'); g.drawImage(from, 0, 0, 1280, 720); onScreen[i].tag.textContent = name; }
 
@@ -64,17 +64,17 @@
   setInterval(() => { say({ is: 'beat' }); if (room) for (const l of room.web.values()) l.send({ k: 'here' }); }, 2000);
 
   /* ---------- the editor ---------- */
-  const CONTENT = ['effect', 'animation', 'model', 'material'];
+  const CONTENT = ['effect', 'animation', 'model', 'material', 'material-b'], PAIR = ['material', 'material-b']; // the two that can be compared
   let selected = 'effect', playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
   const versions = []; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
-    say({ is: 'home', selected: selected && !playing ? { name: setups[selected].name, source: selected } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting,
+    say({ is: 'home', selected: selected && !playing ? { name: setups[selected].name, source: setups[selected].source, count: selected === 'pair' ? 2 : 1 } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting,
       heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews, joining: !!room && !room.host && !room.hosting });
   }
-  function kept(source, more) { reviews = reviews.filter((r) => r.source !== source); reviews.unshift({ id: source, name: setups[source].name, source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
+  function kept(source, more) { reviews = reviews.filter((r) => r.id !== source); reviews.unshift({ id: source, name: setups[source].name, source: setups[source].source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
   function look() {
     $('split').dataset.two = playing; $('play').textContent = playing ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', playing); $('fire').hidden = !playing;
-    for (const b of $('drawer').children) b.setAttribute('aria-pressed', b.dataset.source === selected); $('hint').textContent = playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
+    for (const b of $('drawer').children) b.setAttribute('aria-pressed', b.dataset.source === selected || (selected === 'pair' && PAIR.includes(b.dataset.source))); $('hint').textContent = playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
   }
   function say2(text) { say({ is: 'say', text, ms: 9000 }); }
   let fired = false;
@@ -164,7 +164,7 @@
   };
   const GUEST = {
     no(m) { leave(); say2(m.why); homeState(); },
-    review(m) { room.boss = m.from; room.host = m.name; versions.splice(0, versions.length, ...m.versions); if (m.at === 'game') openGame(); else openAlone(CONTENT.includes(m.at) ? m.at : 'effect'); },
+    review(m) { room.boss = m.from; room.host = m.name; versions.splice(0, versions.length, ...m.versions); if (m.at === 'game') openGame(); else openAlone(m.at in setups ? m.at : 'effect'); },
     again() { greet(); },
     page(m) { say({ is: 'live', do: 'got', id: 0, s: m.s }); },
     bye(m) { const n = room.host; if (!n) return; room.ch.close(); room = null; say({ is: 'live', do: 'gone', id: 0 }); people(); say2(`${n} ended the live review. Your notes are kept.`); },
@@ -216,7 +216,7 @@
     at: (m) => { if (alone() && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },
-    settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${at === 'material' ? 'material' : 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',
+    settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${s.source === 'material' ? 'material' : 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',
       values: s.values.map((v) => ({ ...v, shown: String(v.value) })) }); },
     setup: () => say2('Unreal would save that and open the review again. This stand-in keeps its own cameras and values.'),
     sent: (m) => { doc[at] = m.doc; const r = reviews.find((x) => x.id === at); if (r) r.sent = 1; if (room?.host) { post({ to: room.boss, k: 'sent', name: room.name }); return say2(`Sent to ${room.host}.`); } say2(`Sent. In Unreal it's in the project's ReviewKit folder. Apply writes its values into the project.`); },
@@ -233,8 +233,11 @@
   $('play').onclick = () => play(!playing); $('fire').onclick = fire;
   for (const source of CONTENT) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'asset'; b.dataset.source = source; b.append(document.createElement('i'), setups[source].name);
-    b.onclick = () => { selected = selected === source ? null : source; look(); if (at === 'home') homeState(); }; $('drawer').append(b);
+    b.onclick = (e) => { // as in Unreal: with Ctrl or Shift the second one joins the first
+      const more = (e.ctrlKey || e.metaKey || e.shiftKey || matchMedia('(pointer:coarse)').matches) && PAIR.includes(source) && PAIR.includes(selected) && selected !== source;
+      selected = more ? 'pair' : selected === source ? null : source; look(); if (at === 'home') homeState(); }; $('drawer').append(b);
   }
+  $('drawer').append(Object.assign(document.createElement('small'), { textContent: 'Click one to review it. Ctrl+click the second paint to compare the two.' }));
   $('review').onclick = () => { waiting = null; leave(); show('home', P.home); look(); };
   look(); idle(); show('home', P.home);
 })();

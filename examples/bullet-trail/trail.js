@@ -31,7 +31,8 @@
   const hitAt = (v) => Math.max(0, Math.ceil(Math.max(0, RANGE - v.lead) / v.speed * FPS) - 1) / FPS; // a game shows the hit on the first frame after it
 
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
-  const full = (o) => ({ ...cfg.options[0].tokens, ...o.tokens });
+  const today = Object.fromEntries(Object.entries(cfg.tokens).map(([k, spec]) => [k, /(?:^|\s)=(\S+)/.exec(spec)[1]])); // the "=" of each value is what the project has now
+  const full = (o) => ({ ...today, ...o.tokens });
   const captured = (t) => cfg.options.find((o) => VALUES.every((k) => String(full(o)[k]) === String(t[k])))?.id || null;
   const pictures = {};
   const picture = (key, src) => { if (!src) return null; const p = pictures[key] ||= Object.assign(new Image(), { src, decoding: 'async' }); return p; };

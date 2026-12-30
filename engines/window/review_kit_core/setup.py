@@ -255,7 +255,7 @@ def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor", "screen")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
-    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist")), cameras=cams, values=s["values"],
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist", "moment")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames", "of", "size", "round")) for x in s["shots"]])
 
 
@@ -275,6 +275,8 @@ def from_other(raw):
         s["frames"], s["fps"] = max(1, min(600, int(number(raw.get("frames"), 60)))), max(1, min(240, int(number(raw.get("fps"), 60))))
         p = raw.get("path")
         s["path"] = {"speed": max(0.01, number(p.get("speed"), 400)), "distance": max(0.01, number(p.get("distance"), 40))} if isinstance(p, dict) else None
+        if raw.get("moment"):
+            s["moment"] = max(1, min(4, int(number(raw["moment"], 1))))
         if raw.get("scale"):
             s["scale"] = three(raw["scale"])
         if raw.get("lods"):
@@ -506,7 +508,7 @@ def config_of(s, options=None, media=None):
         options = [{k: x[k] for k in ("id", "label", "summary", "tokens") if x.get(k)} for x in s["shots"]]
     if not given:
         options = with_kept(s, specs, options or [{"id": "today", "label": "Today", "summary": today_words(s)}])
-    question = ASKS.get(s["source"], ASKS["effect"])[0]
+    question = MOMENT if s.get("moment") else ASKS.get(s["source"], ASKS["effect"])[0]
     return {
         "format": FORMAT, "review": s["review"], "round": s["round"], "title": s["name"],
         "question": s.get("question") or (WHICH[s["source"]] if compared(s) else question),
@@ -516,6 +518,9 @@ def config_of(s, options=None, media=None):
         "controls": {"sound": False, "move": False},
         "tokens": specs, "options": [dict(o, template="view") for o in options],
     }
+
+
+MOMENT = "Is this how the game should play here? Step through it, and say what to change."
 
 
 def today_words(s):
@@ -576,7 +581,7 @@ def page(s, data, options=None):
     config = dict(config_of(s, options, data.get("media")), **(s.get("extra") or {} if data.get("live") and not data.get("web") else {}))  # what colleagues said in earlier rounds stays in the studio
     if s.get("checklist"):
         config["checklist"] = s["checklist"]
-    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT, "sheet": bool(s.get("sheet")),
+    info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT, "moment": bool(s.get("moment")), "sheet": bool(s.get("sheet")),
                  "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
     info.pop("media", None)  # the page's config has them
     return dress(empty_page(s["name"], config), info, views_html(s))

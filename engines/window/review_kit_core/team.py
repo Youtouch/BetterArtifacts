@@ -102,7 +102,7 @@ def mark_of(setup):
         path = os.path.join(project(), setup["asset"])
         with open(path, "rb") as f:
             return "%08x" % hash_of(f.read().replace(b"\r\n", b"\n"))
-    if setup["source"] == "level":
+    if setup["source"] == "level" or setup.get("moment"):
         return None
     marks = [E.mark(a) for a in shown(setup)]
     return "+".join(marks) if all(marks) else None

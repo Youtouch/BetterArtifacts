@@ -1,0 +1,127 @@
+ok   chrome desk /audio/: opens, 804 ms, 1616 KB, title "Audio review · BetterArtifacts" 
+ok   chrome desk /audio/: nothing wider than the screen 
+chrome desk vault clock 00:06.08 | msg The door filters the boots. Try Footstep first at 6.20 s.
+ok   chrome desk /examples/vault-09/: opens, 1146 ms, 9367 KB, title "Vault 09 · Audio Desk" 
+ok   chrome desk /examples/vault-09/: nothing wider than the screen 
+ok   chrome desk /examples/music-loop/: opens, 542 ms, 1214 KB, title "Exploration theme" 
+ok   chrome desk /examples/music-loop/: nothing wider than the screen 
+ok   chrome desk /examples/unity-hud/: opens, 508 ms, 1480 KB, title "Combat HUD review" 
+ok   chrome desk /examples/unity-hud/: nothing wider than the screen 
+ok   chrome desk /examples/web-checkout/: opens, 464 ms, 1197 KB, title "Checkout form" 
+ok   chrome desk /examples/web-checkout/: nothing wider than the screen 
+ok   chrome desk /examples/torch-vfx/: opens, 464 ms, 1360 KB, title "Wall torch effect review" 
+ok   chrome desk /examples/torch-vfx/: nothing wider than the screen 
+ok   chrome desk /examples/color-grade/: opens, 469 ms, 1373 KB, title "Color grade" 
+ok   chrome desk /examples/color-grade/: nothing wider than the screen 
+ok   chrome desk /examples/dash-clips/: opens, 1594 ms, 1175 KB, title "Dash feel, from recorded clips" 
+ok   chrome desk /examples/dash-clips/: nothing wider than the screen 
+ok   chrome desk /make/: opens, 649 ms, 3500 KB, title "Review maker: show the options, get a clear answer" 
+ok   chrome desk /make/: nothing wider than the screen 
+ok   chrome desk /connect/: opens, 391 ms, 1529 KB, title "Take your review notes to another app" 
+ok   chrome desk /connect/: nothing wider than the screen 
+ok   chrome phone /audio/: opens, 192 ms, 1616 KB, title "Audio review · BetterArtifacts" 
+ok   chrome phone /audio/: nothing wider than the screen 
+chrome phone vault clock 00:06.10 | msg The door filters the boots. Try Footstep first at 6.20 s.
+ok   chrome phone /examples/vault-09/: opens, 711 ms, 9367 KB, title "Vault 09 · Audio Desk" 
+ok   chrome phone /examples/vault-09/: nothing wider than the screen 
+ok   chrome phone /examples/music-loop/: opens, 221 ms, 1214 KB, title "Exploration theme" 
+ok   chrome phone /examples/music-loop/: nothing wider than the screen 
+ok   chrome phone /examples/unity-hud/: opens, 228 ms, 1480 KB, title "Combat HUD review" 
+ok   chrome phone /examples/unity-hud/: nothing wider than the screen 
+ok   chrome phone /examples/web-checkout/: opens, 227 ms, 1197 KB, title "Checkout form" 
+ok   chrome phone /examples/web-checkout/: nothing wider than the screen 
+ok   chrome phone /examples/torch-vfx/: opens, 269 ms, 1360 KB, title "Wall torch effect review" 
+ok   chrome phone /examples/torch-vfx/: nothing wider than the screen 
+ok   chrome phone /examples/color-grade/: opens, 304 ms, 1373 KB, title "Color grade" 
+ok   chrome phone /examples/color-grade/: nothing wider than the screen 
+ok   chrome phone /examples/dash-clips/: opens, 239 ms, 1174 KB, title "Dash feel, from recorded clips" 
+ok   chrome phone /examples/dash-clips/: nothing wider than the screen 
+ok   chrome phone /make/: opens, 290 ms, 3500 KB, title "Review maker: show the options, get a clear answer" 
+ok   chrome phone /make/: nothing wider than the screen 
+ok   chrome phone /connect/: opens, 105 ms, 1529 KB, title "Take your review notes to another app" 
+ok   chrome phone /connect/: nothing wider than the screen 
+ok   firefox desk /audio/: opens, 402 ms, 1630 KB, title "Audio review · BetterArtifacts" 
+ok   firefox desk /audio/: nothing wider than the screen 
+firefox desk vault clock 00:04.46 | msg The door filters the boots. Try Footstep first at 6.20 s.
+ok   firefox desk /examples/vault-09/: opens, 1176 ms, 9381 KB, title "Vault 09 · Audio Desk" 
+ok   firefox desk /examples/vault-09/: nothing wider than the screen 
+ok   firefox desk /examples/music-loop/: opens, 271 ms, 1229 KB, title "Exploration theme" 
+ok   firefox desk /examples/music-loop/: nothing wider than the screen 
+ok   firefox desk /examples/unity-hud/: opens, 274 ms, 1494 KB, title "Combat HUD review" 
+ok   firefox desk /examples/unity-hud/: nothing wider than the screen 
+ok   firefox desk /examples/web-checkout/: opens, 310 ms, 1211 KB, title "Checkout form" 
+ok   firefox desk /examples/web-checkout/: nothing wider than the screen 
+ok   firefox desk /examples/torch-vfx/: opens, 349 ms, 1374 KB, title "Wall torch effect review" 
+ok   firefox desk /examples/torch-vfx/: nothing wider than the screen 
+ok   firefox desk /examples/color-grade/: opens, 346 ms, 1387 KB, title "Color grade" 
+ok   firefox desk /examples/color-grade/: nothing wider than the screen 
+ok   firefox desk /examples/dash-clips/: opens, 312 ms, 1241 KB, title "Dash feel, from recorded clips" 
+ok   firefox desk /examples/dash-clips/: nothing wider than the screen 
+ok   firefox desk /make/: opens, 472 ms, 3514 KB, title "Review maker: show the options, get a clear answer" 
+ok   firefox desk /make/: nothing wider than the screen 
+ok   firefox desk /connect/: opens, 237 ms, 1543 KB, title "Take your review notes to another app" 
+ok   firefox desk /connect/: nothing wider than the screen 
+ok   firefox phone /audio/: opens, 209 ms, 1630 KB, title "Audio review · BetterArtifacts" 
+ok   firefox phone /audio/: nothing wider than the screen 
+firefox phone vault clock 00:04.46 | msg The door filters the boots. Try Footstep first at 6.20 s.
+ok   firefox phone /examples/vault-09/: opens, 1064 ms, 9381 KB, title "Vault 09 · Audio Desk" 
+ok   firefox phone /examples/vault-09/: nothing wider than the screen 
+ok   firefox phone /examples/music-loop/: opens, 198 ms, 1229 KB, title "Exploration theme" 
+ok   firefox phone /examples/music-loop/: nothing wider than the screen 
+ok   firefox phone /examples/unity-hud/: opens, 233 ms, 1494 KB, title "Combat HUD review" 
+ok   firefox phone /examples/unity-hud/: nothing wider than the screen 
+ok   firefox phone /examples/web-checkout/: opens, 202 ms, 1211 KB, title "Checkout form" 
+ok   firefox phone /examples/web-checkout/: nothing wider than the screen 
+ok   firefox phone /examples/torch-vfx/: opens, 229 ms, 1374 KB, title "Wall torch effect review" 
+ok   firefox phone /examples/torch-vfx/: nothing wider than the screen 
+ok   firefox phone /examples/color-grade/: opens, 253 ms, 1387 KB, title "Color grade" 
+ok   firefox phone /examples/color-grade/: nothing wider than the screen 
+ok   firefox phone /examples/dash-clips/: opens, 277 ms, 1188 KB, title "Dash feel, from recorded clips" 
+ok   firefox phone /examples/dash-clips/: nothing wider than the screen 
+ok   firefox phone /make/: opens, 394 ms, 3514 KB, title "Review maker: show the options, get a clear answer" 
+ok   firefox phone /make/: nothing wider than the screen 
+ok   firefox phone /connect/: opens, 182 ms, 1543 KB, title "Take your review notes to another app" 
+ok   firefox phone /connect/: nothing wider than the screen 
+ok   webkit desk /audio/: opens, 155 ms, 1616 KB, title "Audio review · BetterArtifacts" 
+ok   webkit desk /audio/: nothing wider than the screen 
+webkit desk vault clock 00:06.11 | msg The door filters the boots. Try Footstep first at 6.20 s.
+ok   webkit desk /examples/vault-09/: opens, 996 ms, 9367 KB, title "Vault 09 · Audio Desk" 
+ok   webkit desk /examples/vault-09/: nothing wider than the screen 
+ok   webkit desk /examples/music-loop/: opens, 224 ms, 1214 KB, title "Exploration theme" 
+ok   webkit desk /examples/music-loop/: nothing wider than the screen 
+ok   webkit desk /examples/unity-hud/: opens, 265 ms, 1480 KB, title "Combat HUD review" 
+ok   webkit desk /examples/unity-hud/: nothing wider than the screen 
+ok   webkit desk /examples/web-checkout/: opens, 242 ms, 1197 KB, title "Checkout form" 
+ok   webkit desk /examples/web-checkout/: nothing wider than the screen 
+ok   webkit desk /examples/torch-vfx/: opens, 1487 ms, 1360 KB, title "Wall torch effect review" 
+ok   webkit desk /examples/torch-vfx/: nothing wider than the screen 
+ok   webkit desk /examples/color-grade/: opens, 255 ms, 1373 KB, title "Color grade" 
+ok   webkit desk /examples/color-grade/: nothing wider than the screen 
+ok   webkit desk /examples/dash-clips/: opens, 336 ms, 1202 KB, title "Dash feel, from recorded clips" 
+ok   webkit desk /examples/dash-clips/: nothing wider than the screen 
+ok   webkit desk /make/: opens, 322 ms, 3500 KB, title "Review maker: show the options, get a clear answer" 
+ok   webkit desk /make/: nothing wider than the screen 
+ok   webkit desk /connect/: opens, 143 ms, 1529 KB, title "Take your review notes to another app" 
+ok   webkit desk /connect/: nothing wider than the screen 
+ok   webkit phone /audio/: opens, 94 ms, 1616 KB, title "Audio review · BetterArtifacts" 
+ok   webkit phone /audio/: nothing wider than the screen 
+webkit phone vault clock 00:06.08 | msg The door filters the boots. Try Footstep first at 6.20 s.
+ok   webkit phone /examples/vault-09/: opens, 361 ms, 9367 KB, title "Vault 09 · Audio Desk" 
+ok   webkit phone /examples/vault-09/: nothing wider than the screen 
+ok   webkit phone /examples/music-loop/: opens, 242 ms, 1214 KB, title "Exploration theme" 
+ok   webkit phone /examples/music-loop/: nothing wider than the screen 
+ok   webkit phone /examples/unity-hud/: opens, 174 ms, 1480 KB, title "Combat HUD review" 
+ok   webkit phone /examples/unity-hud/: nothing wider than the screen 
+ok   webkit phone /examples/web-checkout/: opens, 214 ms, 1197 KB, title "Checkout form" 
+ok   webkit phone /examples/web-checkout/: nothing wider than the screen 
+ok   webkit phone /examples/torch-vfx/: opens, 402 ms, 1360 KB, title "Wall torch effect review" 
+ok   webkit phone /examples/torch-vfx/: nothing wider than the screen 
+ok   webkit phone /examples/color-grade/: opens, 248 ms, 1373 KB, title "Color grade" 
+ok   webkit phone /examples/color-grade/: nothing wider than the screen 
+ok   webkit phone /examples/dash-clips/: opens, 266 ms, 1174 KB, title "Dash feel, from recorded clips" 
+ok   webkit phone /examples/dash-clips/: nothing wider than the screen 
+ok   webkit phone /make/: opens, 301 ms, 3500 KB, title "Review maker: show the options, get a clear answer" 
+ok   webkit phone /make/: nothing wider than the screen 
+ok   webkit phone /connect/: opens, 123 ms, 1529 KB, title "Take your review notes to another app" 
+ok   webkit phone /connect/: nothing wider than the screen 
+exit 0

@@ -214,9 +214,13 @@ for w in shooter: unreal.fire(w, unreal.TRAIL, (100, 0, 150), life=0.2)
   const cams = await e.py('out = [c["id"] for c in W.session.setup["cameras"]]'), seen = cams.map((c) => e.shows(c));
   assert.equal(new Set(seen.map((s) => s.effects[0].frame)).size, 1, 'all views show one frame of the effect');
   const one = seen[0].effects[0].frame;
+  // through a player's eyes: the arms and the gun, not the player's own body. From the side: the other way round
+  assert.deepEqual(seen[0].parts, ['arms', 'gun']);
+  assert.deepEqual(e.shows('side').parts, ['body', 'gun for others']);
   await stopAt(e, 6);
   await e.until(() => e.shows('side')?.effects[0]?.frame === one + 1, 'the next frame is exactly one on');
-  // the games got their clocks back
+  // the games got their clocks back, and the arms and the gun are the player's own again
+  assert.equal(await e.py('out = all(c.props["only_owner_see"] == (c.name_ in ("arms", "gun")) for c in unreal.OBJECTS if isinstance(c, unreal.PrimitiveComponent))'), true);
   const clocks = await e.py('out = [[w.dilation, w.settings.props["min_undilated_frame_time"], w.settings.props["max_undilated_frame_time"]] for w in unreal.WORLDS]');
   for (const c of clocks) assert.deepEqual(c, [1, 0.0005, 0.4]);
   assert.equal(await e.py('out = len([o for o in unreal.OBJECTS if isinstance(o, unreal.RenderTarget) and not o.dead])'), 0);
@@ -228,6 +232,7 @@ for w in shooter: unreal.fire(w, unreal.TRAIL, (100, 0, 150), life=0.2)
   await e.py('for w in shooter: unreal.fire(w, unreal.TRAIL, (100, 0, 150), life=0.2)');
   await e.until(async () => (await e.py('out = len(W.session.setup["shots"])')) === 2 && /Shots from the game/.test(e.bar), 'the second shot', 20000);
   assert.equal(await e.py('out = W.session.setup["shots"][1]["tokens"]["width"]'), 8);
+  assert.deepEqual(await e.py('out = [s["label"] for s in W.session.setup["shots"]]'), ['Shot 1', 'Width 8'], 'named after what is different');
   // shared: one file with every picture in it
   e.click('[data-ue="share"]');
   const file = await e.until(() => e.files().find((f) => f.endsWith('.html')), 'the shared page');

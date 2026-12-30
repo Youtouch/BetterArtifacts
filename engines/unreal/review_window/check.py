@@ -14,7 +14,7 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from .game import Clock, Lens, player_view, worlds
+from .game import Clock, Lens, OwnEyes, player_view, worlds
 
 STOCK = ("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion", "/Niagara/DefaultAssets/Templates/Systems/FountainLightweight", "/Niagara/DefaultAssets/DefaultSystem")
 SIZE = (640, 360)
@@ -169,7 +169,7 @@ class Check:
         began = time.monotonic()
         try:
             for _ in range(3):  # its first pictures settle light and exposure
-                lens.picture(view or {"at": [0, 0, 200], "turn": [0, 0, 0], "fov": 90}, file)
+                lens.picture(view or {"at": [0, 0, 200], "turn": [0, 0, 0], "fov": 90}, file, OwnEyes(screen["world"]))
                 yield
             size = os.path.getsize(file)
             self.add(size > 4000, "a picture from a player's screen", "%.1f seconds, %d KB%s" % ((time.monotonic() - began) / 3, size // 1024, "" if size > 4000 else ", so probably one flat color"))

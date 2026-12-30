@@ -115,7 +115,17 @@ class Lens:
                      "capture_source": unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, "texture_target": self.target}.items():
             quiet(self.camera.set_editor_property, k, v)
 
-    def picture(self, view, file):
+    def picture(self, view, file, eyes=None):
+        """eyes: the player whose view it is, if it is one."""
+        try:
+            if eyes:
+                eyes.on(self.camera)
+            self.take(view, file)
+        finally:
+            if eyes:
+                eyes.off(self.camera)
+
+    def take(self, view, file):
         self.camera.set_world_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
         self.camera.set_editor_property("fov_angle", float(view["fov"]))
         self.camera.capture_scene()
@@ -135,6 +145,54 @@ def player_view(world):
         return None
     p, r = m.get_camera_location(), m.get_camera_rotation()
     return {"at": [p.x, p.y, p.z], "turn": [r.pitch, r.yaw, r.roll], "fov": float(m.get_fov_angle())}
+
+
+class OwnEyes:
+    """What only the player sees, like the arms and the gun, and what only the others see, like the player's own body.
+
+    Unreal decides both by who is looking, and a Lens is nobody. So for a picture through a player's eyes the arms and the
+    gun are shown to everyone and the body is hidden from the lens; right after the picture all is as it was.
+    """
+
+    def __init__(self, world):
+        self.shown, self.hidden, self.camera = [], [], None
+        player = quiet(unreal.GameplayStatics.get_player_controller, world, 0)
+        body = player and quiet(player.get_view_target)
+        if not body:
+            return
+        for actor in [body] + list(quiet(body.get_attached_actors, True, True) or []):
+            for c in quiet(actor.get_components_by_class, unreal.PrimitiveComponent) or []:
+                if quiet(c.get_editor_property, "only_owner_see"):
+                    self.shown.append(c)
+                elif quiet(c.get_editor_property, "owner_no_see") or self.for_others(c):
+                    self.hidden.append(c)
+        cameras = quiet(body.get_components_by_class, unreal.CameraComponent) or []
+        self.camera = next((c for c in cameras if quiet(c.is_active)), None)
+
+    @staticmethod
+    def for_others(c):
+        kinds = getattr(unreal, "FirstPersonPrimitiveType", None)  # since 5.6
+        return bool(kinds) and quiet(c.get_editor_property, "first_person_primitive_type") == kinds.WORLD_SPACE_REPRESENTATION
+
+    def on(self, lens):
+        for c in self.shown:
+            quiet(c.set_only_owner_see, False)
+        for c in self.hidden:
+            quiet(lens.hide_component, c)
+        if self.camera:  # the look of the player's own camera, and its angle for the arms and the gun
+            for k in ("post_process_settings", "post_process_blend_weight", "enable_first_person_field_of_view", "first_person_field_of_view", "enable_first_person_scale", "first_person_scale"):
+                value = quiet(self.camera.get_editor_property, k)
+                if value is not None:
+                    quiet(lens.set_editor_property, k, value)
+
+    def off(self, lens):
+        for c in self.shown:
+            quiet(c.set_only_owner_see, True)
+        quiet(lens.clear_hidden_components)
+        if self.camera:
+            for k in ("enable_first_person_field_of_view", "enable_first_person_scale"):
+                quiet(lens.set_editor_property, k, False)
+            quiet(lens.set_editor_property, "post_process_blend_weight", 0.0)
 
 
 class Catch:
@@ -200,7 +258,7 @@ class Catch:
             if key not in self.lenses:
                 self.lenses[key] = Lens(v["world"], self.size)
             name = "%s-%03d.jpg" % (v["id"], self.frame)
-            self.lenses[key].picture(view, os.path.join(self.folder, name))
+            self.lenses[key].picture(view, os.path.join(self.folder, name), OwnEyes(v["world"]) if v.get("player") else None)
             self.files["%s-%03d" % (v["id"], self.frame)] = name
         alive = quiet(self.effect.is_active)
         self.quiet_for = 0 if alive else self.quiet_for + 1  # a few frames more after it has gone, to see it end

@@ -129,6 +129,9 @@ class World(Object):
         self.kind, self.time, self.dilation, self.effects, self.actors = kind, 0.0, 1.0, [], []
         self.settings = WorldSettings(self)
         self.camera = PlayerCameraManager(self)
+        if kind not in ("editor", "server"):
+            self.player = PlayerController(self)
+            self.player.pawn = Pawn(self)
 
     def get_world_settings(self):
         return self.settings
@@ -229,6 +232,19 @@ class CameraComponent(Component):
 
     def set_constraint_aspect_ratio(self, value):
         pass
+
+
+class PrimitiveComponent(Component):
+    def __init__(self, outer=None, name=None, **props):
+        super().__init__(outer, name)
+        self.props = {"only_owner_see": False, "owner_no_see": False, "first_person_primitive_type": 0, **props}
+
+    def set_only_owner_see(self, on):
+        self.props["only_owner_see"] = on
+
+
+class FirstPersonPrimitiveType:
+    NONE, FIRST_PERSON, WORLD_SPACE_REPRESENTATION = 0, 1, 2
 
 
 class NiagaraComponent(Component):
@@ -349,6 +365,24 @@ class NiagaraActor(Actor):
     pass
 
 
+class Pawn(Actor):
+    """A player: a body the player doesn't see, arms and a gun nobody else sees."""
+
+    def __init__(self, world):
+        super().__init__(world)
+        self.parts = [PrimitiveComponent(self, "body", owner_no_see=True), PrimitiveComponent(self, "arms", only_owner_see=True)]
+        self.gun = Actor(world)
+        self.gun.parts = [PrimitiveComponent(self.gun, "gun", only_owner_see=True), PrimitiveComponent(self.gun, "gun for others", first_person_primitive_type=2)]
+
+    def get_attached_actors(self, reset=True, deep=False):
+        return [self.gun]
+
+
+class PlayerController(Object):
+    def get_view_target(self):
+        return self.pawn
+
+
 class CameraActor(Actor):
     def __init__(self, world, label=""):
         super().__init__(world, label)
@@ -374,9 +408,12 @@ class PlayerCameraManager(Actor):
 EDITOR = None  # the level that is open
 
 
-def see(world, at, fov, camera):
+def see(world, at, fov, camera, hidden=()):
     """What a camera sees, in words."""
-    return {"world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5) if world.kind != "editor" else 0,
+    pawn = getattr(getattr(world, "player", None), "pawn", None)
+    parts = pawn.parts + pawn.gun.parts if pawn else []
+    return {"parts": [c.name_ for c in parts if c not in hidden and not c.props["only_owner_see"]],
+            "world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5) if world.kind != "editor" else 0,
             "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "at": c.get_world_location().list(),
                          "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}} for c in world.effects if not c.dead and c.active]}
 
@@ -416,8 +453,14 @@ class RenderTarget(Object):
 
 
 class SceneCaptureComponent2D(Component):
+    def hide_component(self, c):
+        self.props.setdefault("hidden", []).append(c)
+
+    def clear_hidden_components(self):
+        self.props["hidden"] = []
+
     def capture_scene(self):
-        self.props["texture_target"].seen = see(self.get_world(), self.at, self.props["fov_angle"], "capture")
+        self.props["texture_target"].seen = see(self.get_world(), self.at, self.props["fov_angle"], "capture", self.props.get("hidden") or ())
 
 
 class ImageWriteOptions:
@@ -588,6 +631,10 @@ class GameplayStatics:
     @staticmethod
     def set_global_time_dilation(w, by):
         w.dilation = max(0.0001, min(20.0, by))
+
+    @staticmethod
+    def get_player_controller(w, index):
+        return getattr(w, "player", None)
 
     @staticmethod
     def get_player_camera_manager(w, index):

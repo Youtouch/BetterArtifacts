@@ -287,6 +287,38 @@ class Sequence:
         self.frame = frame
 
 
+class Level:
+    """The level that is open, as it is: nothing is put in it, and only the cameras change."""
+
+    def __init__(self, path):
+        self.path, self.frame = path, None
+
+    def spawn(self):
+        if open_level()[0] != self.path:
+            raise Problem("Open %s first, then review it" % self.path.rsplit("/", 1)[-1])
+
+    def names(self, folder):
+        return []
+
+    def read(self, name):
+        return None
+
+    def show(self, on):
+        pass
+
+    def remove(self):
+        pass
+
+    def go(self, frame, fps, values, kinds, flight=None):
+        self.frame = frame
+
+
+def open_level():
+    """(path, name) of the level in the editor."""
+    path = subsystem("UnrealEditorSubsystem").get_editor_world().get_path_name().split(".")[0]
+    return path, path.rsplit("/", 1)[-1]
+
+
 # ---------- cameras and pictures ----------
 
 class Eye:
@@ -380,6 +412,8 @@ class Stage:
         def make(asset):
             if s["source"] == "sequence":
                 return Sequence(asset)
+            if s["source"] == "level":
+                return Level(asset)
             return things.KINDS[s["source"]](asset, s["at"], s["turn"], s) if s["source"] in things.KINDS else Effect(asset, s["at"], s["turn"], s.get("seed", 1))
         for x in S.compared(s):  # all of them in one place, and all but one out of sight
             self.each[x["id"]] = self.source = make(x["asset"])
@@ -435,7 +469,7 @@ class Stage:
 
     def go(self, frame, values, flight, version=None):
         self.turn_to(version)
-        if self.try_properties(values) and not isinstance(self.source, Sequence):
+        if self.try_properties(values) and not isinstance(self.source, (Sequence, Level)):
             for other in self.each.values():
                 other.remove()  # they are made again when it is their turn
             self.source.spawn()  # a Blueprint reads its assets when it is made
@@ -530,6 +564,8 @@ _seen = {}  # file -> (its time and size, its letters)
 
 def fingerprint_of(setup):
     """The same for all a review shows. None when one of them has none."""
+    if setup["source"] == "level":
+        return None  # it uses too much to tell whether two are the same: a colleague gets pictures of this one
     marks = [fingerprint(x["asset"]) for x in S.compared(setup) or [setup]]
     return "+".join(marks) if all(marks) else None
 
@@ -570,8 +606,8 @@ def _asset_path(obj):
 
 
 def selection():
-    """(source, asset path, name, place, turn, more) of what the person has selected. more goes into the setup as it is.
-    Raises Problem with what to do."""
+    """(source, asset path, name, place, turn, more) of what the person has selected, or else of the level that is open.
+    more goes into the setup as it is."""
     from . import things
     picked = subsystem("EditorActorSubsystem").get_selected_level_actors()
     for a in picked:
@@ -608,7 +644,8 @@ def selection():
             return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], beside(assets, asset, source)
         if source:  # its place in front of the person comes once its size is known
             return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, things.facing(source, asset, viewport_view()["turn"][1]), 0.0], dict(beside(assets, asset, source), new=True)
-    raise Problem("Select something to review first: an effect, animation, model, material, sound, texture, interface screen or level sequence in the Content Browser, or an effect or model in the level.")
+    path, name = open_level()  # nothing that can be reviewed by itself: then it is the level
+    return "level", path, name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
 
 
 def beside(assets, first, source):

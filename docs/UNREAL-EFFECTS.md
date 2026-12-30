@@ -74,6 +74,11 @@ because writing it from here would cut it off from its translations.
 
 What the game fills in while it runs isn't here: only what the screen does in Pre Construct. Select two to six screens to compare them.
 
+## Review the level
+
+With nothing selected, **Review** takes the level that is open, as it is: look through its cameras, leave notes and drawings on what each one sees, and
+share the pictures. **Set up** adds the view you have at the moment, or a value of an asset to try, like one your sky or fog reads.
+
 ## Review a page an agent made, or a text
 
 The first page of the window has two more ways in.

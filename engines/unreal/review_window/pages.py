@@ -23,7 +23,7 @@ from .together import LIVE
 
 TEXT = (".md", ".markdown", ".mdown", ".mkd", ".mdx", ".mdc", ".txt", ".text", ".rst", ".adoc", ".org")
 MOST_TEXT = 2 * 1024 * 1024
-MOST_PAGE = 200 * 1024 * 1024
+MOST_PAGE = 60 * 1024 * 1024
 MOST_PICTURE, MOST_PICTURES = 3 * 1024 * 1024, 8 * 1024 * 1024
 PICTURES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "avif": "image/avif", "svg": "image/svg+xml"}
 CONFIG = re.compile(r'<script type="application/json" id="rk-config">(.*?)</script>', re.S)
@@ -60,24 +60,25 @@ def config_in(html):
 
 def pages():
     """[{ path, name }] of the review pages in the project, the newest first. Not the ones this window wrote for others."""
-    out = []
+    there, out = {}, []
     for place in PLACES:
         for path in glob.glob(os.path.join(glob.escape(project()), *place.split("/"))):
             if path.endswith(OPEN):  # left behind when Unreal ended with a page open
                 quiet(os.remove, path)
-                continue
-            about = os.stat(path)
-            mark = (about.st_mtime_ns, about.st_size)
-            if _known.get(path, (None,))[0] != mark:
-                name = None
-                if about.st_size < MOST_PAGE:
-                    html = read(path)
-                    config = config_in(html) if "window.RK_UNREAL=" not in html else None
-                    name = str(config.get("title") or config["review"])[:80] if config else None
-                _known[path] = (mark, name)
-            if _known[path][1]:
-                out.append({"path": in_project(path) or path, "name": _known[path][1], "at": int(about.st_mtime)})
-    return sorted(out, key=lambda p: -p["at"])[:20]
+            else:
+                there[path] = os.stat(path)
+    for path, about in sorted(there.items(), key=lambda x: -x[1].st_mtime)[:30]:
+        mark = (about.st_mtime_ns, about.st_size)
+        if _known.get(path, (None,))[0] != mark:
+            name = None
+            if about.st_size < MOST_PAGE:
+                html = read(path)
+                config = config_in(html) if "window.RK_UNREAL=" not in html else None
+                name = str(config.get("title") or config["review"])[:80] if config else None
+            _known[path] = (mark, name)
+        if _known[path][1]:
+            out.append({"path": in_project(path) or path, "name": _known[path][1], "at": int(about.st_mtime)})
+    return out[:20]
 
 
 def texts():

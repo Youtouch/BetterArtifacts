@@ -22,6 +22,8 @@ Also put `<title>` and, right after it, `<meta name="claude:search" content="...
 | `title`, `question` | Shown in the top bar. The question is what the developer answers. |
 | `view` | `single`, `side`, `wipe`, `overlay` (one over the other, see-through or differences only) or `grid`. Default: grid when there are 4 options or fewer. Phones always start in single. |
 | `loop` | Length of one loop in seconds, for mounts (media use their own length). Turns on the timeline. |
+| `fps` | The rate of a capture from the game, like `60`: one frame step is then one of its frames, and marks name the frame. A step is 1/30 s without it, which skips every second frame of a 60 fps capture. |
+| `screens` | `"views"`: the `data-screen` parts are cameras on the same moment (shooter, side, target), so switching keeps the time and the row above the picture says View from. |
 | `moments` | `[{ "t": 0.55, "label": "Contact" }]`: key beats shown on the timeline and named in marks' times. |
 | `stage` | `{ width, height, backdrop }` in game pixels, 1920x1080 by default (1280x720 for review.json panels). The page scales it to fit. `backdrop` is a template id drawn behind every option, or a CSS background. |
 | `tokens` | The knobs. See below. |

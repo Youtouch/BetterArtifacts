@@ -44,6 +44,8 @@ export function check(html) {
     const dup = parts.filter((p, i) => parts.indexOf(p) !== i);
     if (dup.length) errors.push(`${id === 'panels' ? 'the panels use' : `template "${id}" repeats`} data-part ${[...new Set(dup)].join(', ')}${id === 'panels' ? ' more than once' : ''}: each name is one place to point at${id === 'panels' ? ' (a panel\'s own "part" counts too, so give it another name than what is in it)' : ''}`);
   }
+  if (cfg.fps != null && !(typeof cfg.fps === 'number' && cfg.fps > 0 && cfg.fps <= 240)) errors.push('fps: the frames a second the pictures were made at, a number up to 240, like 60');
+  if (cfg.screens != null && cfg.screens !== 'views') errors.push('screens: only "views" (points of view on the same moment); the screens themselves are the data-screen parts of the template');
   if (cfg.widths != null) {
     const list = Array.isArray(cfg.widths) ? cfg.widths.map((x) => (x && typeof x === 'object' ? x.width : x)) : null;
     if (!list || !list.length) errors.push('widths: give a list, like [390, 768, 1280]');

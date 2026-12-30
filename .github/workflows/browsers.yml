@@ -62,7 +62,7 @@ jobs:
         run: node test/browser/check.mjs --browser ${{ matrix.browser }} --out shots/${{ matrix.browser }} --only "$ONLY"
       - name: Pictures
         if: always() && inputs.only
-        run: sudo apt-get install -y imagemagick >/dev/null; for f in $(find shots -name '*.png' | sort | head -14); do convert "$f" -resize 1100x -quality 70 /tmp/x.jpg; echo "PIC $f"; base64 -w 4000 /tmp/x.jpg | sed 's/^/B64 /'; done
+        run: sudo apt-get install -y imagemagick >/dev/null; for f in $(find shots -name '*.jpg' | sort | head -14); do convert "$f" -resize 1100x -quality 70 /tmp/x.jpg; echo "PIC $f"; base64 -w 4000 /tmp/x.jpg | sed 's/^/B64 /'; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -14,7 +14,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.33.0';
+const VERSION = '0.33.1';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -5132,10 +5132,12 @@ function renderText() {
 const plainOf = (n) => (n.kids ? n.kids.map(plainOf).join('') : n.text).trim();
 function textBar(box, f, many, toc) {
   const d = textDiffOf(f), n = d ? [d.adds.length, d.cuts.length] : null, edits = textMarks(f).filter(isEdit).length;
-  $('.rk-tbar', box).classList.toggle('rk-many', many); // on a phone the row of files says the name already
-  $('.rk-tbar', box).innerHTML = `${toc ? `<button class="rk-icon" data-ttoc aria-pressed="${!!TX.toc}" title="Contents: the headings of this file" aria-label="Contents">${ico('toc')}</button>` : ''}<b title="${esc(f.file)}">${esc(many ? f.file : f.file.split('/').pop())}</b>
-    ${d ? `<button class="rk-chip rk-tdiff" data-tdiff aria-pressed="${TX.diff}" title="Show what is new and what is gone since round ${prevRound()}">Changed<span class="rk-wide"> since round ${prevRound()}</span> <ins>+${n[0]}</ins> <del>−${n[1]}</del></button>${TX.diff ? `<button class="rk-icon" data-tgochange="-1" title="The change before (Shift + N)" aria-label="The change before">${ico('up')}</button><button class="rk-icon" data-tgochange="1" title="The next change (N)" aria-label="The next change">${ico('down')}</button>` : ''}` : f.was != null ? `<small>Same as round ${prevRound()}</small>` : ''}
+  const bar = $('.rk-tbar', box), scroll = $('.rk-tscroll', box), high = narrow() && bar.dataset.of === f.id ? bar.offsetHeight : -1; bar.dataset.of = f.id;
+  bar.classList.toggle('rk-many', many); // on a phone the row of files says the name already
+  bar.innerHTML = `${toc ? `<button class="rk-icon" data-ttoc aria-pressed="${!!TX.toc}" title="Contents: the headings of this file" aria-label="Contents">${ico('toc')}</button>` : ''}<b title="${esc(f.file)}">${esc(many ? f.file : f.file.split('/').pop())}</b>
+    ${d ? `<button class="rk-chip rk-tdiff" data-tdiff aria-pressed="${TX.diff}" title="Show what is new and what is gone since round ${prevRound()}">Changed<span class="rk-wide"> since round ${prevRound()}</span> <ins>+${n[0]}</ins> <del>−${n[1]}</del></button>${TX.diff ? `<span class="rk-tgo"><button class="rk-icon" data-tgochange="-1" title="The change before (Shift + N)" aria-label="The change before">${ico('up')}</button><button class="rk-icon" data-tgochange="1" title="The next change (N)" aria-label="The next change">${ico('down')}</button></span>` : ''}` : f.was != null ? `<small>Same as round ${prevRound()}</small>` : ''}
     ${edits ? `<div class="rk-seg" role="group" aria-label="View"><button data-tresult="" aria-pressed="${!TX.result}" title="The text with your marks on it">Marks</button><button data-tresult="1" aria-pressed="${TX.result}" title="The text as it reads with your edits written in (V)">With my edits</button></div>` : ''}`;
+  if (high >= 0 && bar.offsetHeight !== high) scroll.scrollTop += bar.offsetHeight - high; // the first edit adds a row on a phone: the words stay under the finger
 }
 function textDraw() { // only the blocks that look different are touched, so a long file stays quick
   const doc = $('.rk-doc', els.stages), f = cfg.text && textFile();
@@ -13405,7 +13407,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 /* text reviews: one column of text in the page's own colors, line numbers beside it, marks in it */
 .rk-v-text{display:block;padding:0;overflow:hidden;position:relative}
 .rk-text{height:100%;display:flex;flex-direction:column;position:relative;background:var(--rk-panel);border-top:1px solid var(--rk-line)}
-.rk-tbar{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px;border-bottom:1px solid var(--rk-line);font-size:13px}.rk-tbar>b{flex:0 1 auto;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-tbar>small{color:var(--rk-mute)}.rk-tbar .rk-seg{margin-left:auto}.rk-tbar .rk-icon{flex:none;width:32px;height:32px}.rk-tbar .rk-icon[aria-pressed=true]{color:var(--rk-acc-t);background:var(--rk-tint)}
+.rk-tbar{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px;border-bottom:1px solid var(--rk-line);font-size:13px}.rk-tbar>b{flex:0 1 auto;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-tbar>small{color:var(--rk-mute)}.rk-tbar .rk-seg{margin-left:auto}.rk-tbar .rk-icon{flex:none;width:32px;height:32px}.rk-tgo{display:flex;flex:none;gap:inherit}.rk-tbar .rk-icon[aria-pressed=true]{color:var(--rk-acc-t);background:var(--rk-tint)}
 .rk-tdiff{flex:none;min-height:30px}.rk-tdiff ins,.rk-tdiff del{text-decoration:none;font-weight:600;margin-left:4px}.rk-tdiff ins{color:light-dark(#14692c,#6fdc8c)}.rk-tdiff del{color:light-dark(#b3261e,#ff9a92)}.rk-tdiff[aria-pressed=true]{border-color:var(--rk-acc);background:var(--rk-tint)}
 .rk-tscroll{flex:1 1 0;min-height:0;overflow:auto;display:grid;grid-template-columns:auto minmax(0,1fr);outline-offset:-2px;overscroll-behavior:contain}
 .rk-toc{position:sticky;top:0;align-self:start;width:220px;max-height:100%;overflow:auto;padding:22px 6px 22px 14px;display:grid;gap:1px;font-size:13px}.rk-toc[hidden]{display:none}.rk-toc b{padding:0 8px 6px;font-size:12px;font-weight:600;color:var(--rk-mute)}.rk-toc button{border:0;background:none;border-radius:7px;padding:5px 8px 5px calc(8px + var(--d)*12px);text-align:start;cursor:pointer;color:var(--rk-mute);line-height:1.35;overflow-wrap:anywhere}.rk-toc button:hover{background:var(--rk-hover);color:var(--rk-ink)}
@@ -13435,7 +13437,7 @@ claude-header.rk-top,.rk-top{display:flex;align-items:center;gap:8px;flex-wrap:w
 .rk-tq{margin:0;font-size:13px;overflow-wrap:anywhere}.rk-tq small{color:var(--rk-mute)}.rk-tq span{display:block;margin-top:3px;color:var(--rk-mute)}.rk-tpop .rk-btns{align-items:center;flex-wrap:nowrap;margin:0}.rk-tpop .rk-btns small{flex:1;color:var(--rk-mute);font-size:12px;line-height:1.3}.rk-tpop .rk-btn{min-height:34px;padding:5px 12px;white-space:nowrap}
 .rk-tmeans{display:flex;gap:4px}.rk-tmeans button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;border:1px solid var(--rk-line);border-radius:8px;background:none;font-size:13px;cursor:pointer}.rk-tmeans i{width:12px;height:12px;border-radius:50%;background:var(--c)}.rk-tmeans [aria-checked=true]{background:color-mix(in srgb,var(--c) 18%,transparent);border-color:var(--c);font-weight:600}
 .rk-pwords{font-size:13px;line-height:1.45}.rk-pwords .rk-pq{display:block;color:var(--rk-mute)}.rk-pwords .rk-wfrom{color:color-mix(in srgb,#e5382e 70%,var(--rk-ink))}.rk-marklist .rk-pwords .rk-wto{color:light-dark(#14692c,#7ee29a)}.rk-result{user-select:text}
-@media (max-width:760px){.rk-text{border-top:0}.rk-tbar{gap:6px;padding:3px 8px;overflow-x:auto;scrollbar-width:none}.rk-tbar>b{flex:none;max-width:38vw}.rk-tbar .rk-seg button{white-space:nowrap}.rk-tbar .rk-icon{width:40px;height:40px}.rk-tdiff{min-height:38px;white-space:nowrap}
+@media (max-width:760px){.rk-text{border-top:0}.rk-tbar{gap:6px;padding:3px 8px;flex-wrap:wrap}.rk-tbar>b{flex:1 1 56px;min-width:0}.rk-tbar .rk-seg{flex:1 0 auto;max-width:100%}.rk-tbar .rk-seg button{flex:1 1 auto;justify-content:center;white-space:nowrap}.rk-tbar .rk-icon{width:40px;height:40px}.rk-tdiff{min-height:38px;white-space:nowrap}
   .rk-doc{padding:14px 14px 40vh 34px}.rk-doc [data-l]::before{width:26px;font-size:10px}.rk-doc h1{font-size:24px}.rk-doc h2{font-size:20px}.rk-doc h1[data-l]::before{line-height:30px}.rk-doc h2[data-l]::before{line-height:25px}.rk-tbar.rk-many>b,.rk-tdiff .rk-wide{display:none}.rk-tbar.rk-many:not(:has(button,small)){display:none}
   .rk-tscroll{display:block}.rk-toc{position:static;width:auto;max-height:none;padding:12px 8px;border-bottom:1px solid var(--rk-line)}.rk-toc button{min-height:40px}
   .rk-tsel.rk-dock{left:8px!important;right:8px;bottom:8px;transform:none}.rk-tsel button{flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;min-height:50px;padding:0 2px;font-size:11.5px}

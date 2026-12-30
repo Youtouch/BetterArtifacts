@@ -15,6 +15,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- On a phone, a text review's bar takes a second row in place of running off the screen, so *With my edits* is in sight. The words you are on stay where they are when it appears.
 - Switching views after sending feedback preserves its sent status. Changing the feedback still marks it as edited.
 - Narrow screens fit the front page and app connections. Measuring handles an option moving out of view.
 - The impact effect starts its trail at the angle where the swing begins, keeping gradient stops in range.

@@ -1,5 +1,5 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""What one review is about: the effect, animation, model, material, sound or texture, its frames, cameras and values, and the page made from them.
+"""What one review is about: the effect, animation, model, material, sound, texture or interface screen, its frames, cameras and values, and the page made from them.
 
 Plain Python with nothing from Unreal in it, so it can be tested anywhere.
 """
@@ -10,8 +10,9 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAT = "betterartifacts.review/1.3"
-KINDS = ("float", "int", "bool", "color", "vec3")
+KINDS = ("float", "int", "bool", "color", "vec3", "text")
 AXES = ("x", "y", "z")
+MOST_TEXT = 2000
 STAGE = (1920, 1080)
 WHICH = {
     "effect": "Which of these effects reads best? Step through them, change the camera, and mark what feels wrong.",
@@ -19,12 +20,13 @@ WHICH = {
     "model": "Which of these models looks right? Turn them, change the camera, and mark what feels wrong.",
     "material": "Which of these materials looks right? Turn them, try other values, and mark what feels wrong.",
     "sound": "Which of these sounds fits best? Press Match loudness before you compare, and mark on the waveform what bothers you.",
+    "screen": "Which of these screens reads best? Look at each on every size of screen, step through its animations, and mark what should change.",
     "picture": "Which of these textures is right? Zoom in, lay one over the other, and mark what should change.",
 }
-OWN = {"material": "Material.", "sound": "Sound."}  # what the names of its own values start with; for the rest that is Unreal's own "User."
+OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen."}  # what the names of its own values start with; for the rest that is Unreal's own "User."
 FLAT = ("sound", "picture")  # what is not in the level: the page has the sound or the picture itself
-SOURCES = ("effect", "sequence", "game", "animation", "model", "material") + FLAT
-GROUPS = {"material": "Material", "sound": "Sound"}  # what the page calls its values
+SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen") + FLAT
+GROUPS = {"material": "Material", "sound": "Sound", "screen": "Screen"}  # what the page calls its values
 VOLUME, PITCH, WAVE = "Sound.Volume", "Sound.Pitch", "snd"
 ASKS = {
     "effect": ("Does this effect read well? Step through it, change the camera, try other values, and mark what feels wrong.", "The effect as it is in the project now."),
@@ -33,6 +35,7 @@ ASKS = {
     "model": ("Does this model look right? Turn it, change the camera, and mark what feels wrong.", "The model as it is in the project now."),
     "material": ("Does this material look right? Turn it, try other values, and mark what feels wrong.", "The material as it is in the project now."),
     "sound": ("Does this sound fit? Play it, try it louder or higher, and mark on the waveform what bothers you.", "The sound as it is in the project now."),
+    "screen": ("Does this screen read well? Look at it on every size of screen, step through its animations, and mark what should change.", "The screen as it is in the project now."),
     "picture": ("Is this texture right? Zoom in, and mark what should change.", "The texture as it is in the project now."),
 }
 
@@ -48,7 +51,7 @@ def slug(text, most=40):
 
 def short(name):
     """User.TrailWidth -> TrailWidth; Material.Tint -> Tint; /Game/FX/DA_Trail.Speed -> Speed"""
-    return re.sub(r"^(User|Material|Sound)\.", "", name, flags=re.I) if not name.startswith("/") else name.rsplit("/", 1)[-1].split(".", 1)[-1]
+    return re.sub(r"^(User|Material|Sound|Screen)\.", "", name, flags=re.I) if not name.startswith("/") else name.rsplit("/", 1)[-1].split(".", 1)[-1]
 
 
 def words(name):
@@ -102,7 +105,7 @@ def full_name(name, own=None):
     name = re.sub(r"\s+", " ", name)
     if not re.fullmatch(r"[\w. \-]+", name):
         raise Problem("%s is not a value's name. Copy it from the parameters in Unreal" % (name or "An empty name"))
-    if not own and re.match(r"(user|material|sound)\.", name, flags=re.I):
+    if not own and re.match(r"(user|material|sound|screen)\.", name, flags=re.I):
         return name
     own = own or "User."
     return name if name.lower().startswith(own.lower()) else own + name
@@ -126,6 +129,8 @@ def clean_value(v):
         out["value"] = hex_color(now)
     elif kind == "bool":
         out["value"] = now is True or str(now).strip().lower() in ("true", "1", "yes", "on")
+    elif kind == "text":
+        out["value"] = str("" if now is None else now)[:MOST_TEXT]
     else:
         out["value"] = three(now) if kind == "vec3" else int(round(number(now))) if kind == "int" else number(now)
         low, high = usual_range(kind, out["value"])
@@ -143,7 +148,7 @@ def shown(v):
         return "on" if v else "off"
     if isinstance(v, (list, tuple)):
         return ", ".join(plain(x) for x in v)
-    return plain(v) if isinstance(v, (int, float)) else str(v)
+    return plain(v) if isinstance(v, (int, float)) else str(v) if len(str(v)) < 80 else str(v)[:77] + "..."
 
 
 def new_setup(source, asset, name):
@@ -170,19 +175,26 @@ def clean_setup(s, changes, read):
                 v["name"] = v["name"].replace(" ", "")
                 got = read(v["name"])
             if not got:
-                raise Problem("There is no value called %s. Copy its name from %s, or write another asset's property like /Game/Weapons/DA_Trail.Speed" % (short(v["name"]), "the material's parameters" if s["source"] == "material" else "the effect's User Parameters"))
+                raise Problem("There is no value called %s. Copy its name from %s, or write another asset's property like /Game/Weapons/DA_Trail.Speed" % (short(v["name"]), {"material": "the material's parameters", "screen": "the screen's variables", "sound": "the MetaSound's inputs"}.get(s["source"], "the effect's User Parameters")))
             v["kind"], v["value"] = got
         values.append(clean_value(v))
     out["values"] = values
-    cams, ids = [], set()
+    cams, ids, was = [], set(), {c["id"] for c in s["cameras"]}
     for c in changes.get("cameras") or []:
         c = dict(c)
-        base = c["id"] = slug(c.get("id") or c.get("name"), 24)
+        base = c["id"] = c["id"] if c.get("id") in was else slug(c.get("id") or c.get("name"), 24)  # its buttons are called by it
         n = 2
         while c["id"] in ids or c["id"] == "all":
             c["id"] = "%s-%d" % (base, n)
             n += 1
         ids.add(c["id"])
+        if s["source"] == "screen" and not c.get("screen"):  # a size that somebody typed
+            size = re.fullmatch(r"\s*(\d{3,4})\s*(?:x|×|\*|by|,)\s*(\d{3,4})\s*", str(c.get("name")), re.I)
+            if not size:
+                raise Problem("%s is not a size of screen. Write it like 2560 x 1440" % (c.get("name") or "An empty line"))
+            c["screen"] = [max(240, min(7680, int(n))) for n in size.groups()]
+            c["name"] = "%d × %d" % tuple(c["screen"])
+            c["id"] = "%d-x-%d" % tuple(c["screen"])
         c["name"] = str(c.get("name") or c["id"])[:24]
         cams.append(c)
     if s["source"] not in FLAT and not any(c.get("on", True) for c in cams):
@@ -214,8 +226,8 @@ def asset_of(s, version):
 def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
-    cams = [dict(keep(c, ("id", "name", "from", "actor")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
-    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet")), cameras=cams, values=s["values"],
+    cams = [dict(keep(c, ("id", "name", "from", "actor", "screen")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "animations")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames")) for x in s["shots"]])
 
 
@@ -245,11 +257,12 @@ def from_other(raw):
             s["instead"] = raw["instead"]
         if re.fullmatch(ASSET, str(raw.get("mesh") or "")) and ".." not in raw["mesh"]:
             s["mesh"] = raw["mesh"]
+        s["animations"] = [str(a) for a in (raw.get("animations") or [])[:24] if re.fullmatch(r"\w{1,60}", str(a))]
         both = []
         for x in (raw.get("compare") or [])[:MOST_COMPARED]:
             if not is_name(x.get("id")) or not re.fullmatch(ASSET, str(x.get("asset"))) or ".." in x["asset"]:
                 raise bad
-            kept = {full_name(k): t for k, t in dict(x.get("values") or {}).items() if isinstance(t, (int, float, str, bool, list)) and len(str(t)) < 100}
+            kept = {full_name(k): t for k, t in dict(x.get("values") or {}).items() if isinstance(t, (int, float, str, bool, list)) and len(str(t)) <= MOST_TEXT}
             both.append({"id": x["id"], "label": text(x.get("label"), 40) or x["id"], "asset": x["asset"], "about": text(x.get("about"), 200), "values": kept})
         if both:
             s["compare"] = both
@@ -271,6 +284,9 @@ def from_other(raw):
                    "view": {"at": three(v.get("at")), "turn": three(v.get("turn")), "fov": max(1.0, min(170.0, number(v.get("fov"), 90)))}}
             if re.fullmatch(ACTOR, str(c.get("actor") or "")):
                 cam["actor"] = c["actor"]
+            if raw["source"] == "screen":
+                wide, high = c["screen"]
+                cam["screen"] = [max(240, min(7680, int(number(n, 1080)))) for n in (wide, high)]
             s["cameras"].append(cam)
         for x in (raw.get("shots") or [])[:100]:
             files = {k: n for k, n in dict(x.get("files") or {}).items() if re.fullmatch(NAME + r"-\d{3}", str(k)) and re.fullmatch(NAME + r"-\d{3}\.(jpg|png)", str(n))}
@@ -320,6 +336,11 @@ def tokens_of(s):
     if s.get("lods", 1) > 1:
         used.add("lod")
         specs["lod"] = "0..%d/1 =0 @Model :Level_of_detail ?0 lets Unreal choose and 1 is the finest. Only this review uses it" % s["lods"]
+    if s["source"] == "screen":  # what only this review knows: which animation is on, and what is behind the screen
+        used.update(("animation", "behind"))
+        if s.get("animations"):
+            specs["animation"] = {"type": "select", "options": [{"value": "", "label": "None"}] + [{"value": a, "label": words(a)} for a in s["animations"]], "default": "", "group": "Screen", "label": "Animation", "hint": "Play or step through it. Only this review uses it"}
+        specs["behind"] = {"type": "select", "options": [{"value": b, "label": b.capitalize()} for b in ("dark", "gray", "light")], "default": "dark", "group": "Screen", "label": "Behind it", "hint": "In the game, the game is there. Only this review uses it"}
     for v in values_on(s):
         name, kind = v["name"], v["kind"]
         src = re.sub(r"\s", "_", name if name.startswith("/") else "%s.%s" % (s["asset"], name))
@@ -330,12 +351,15 @@ def tokens_of(s):
                 put(WAVE + "-rate", "%s..%s/0.01 =%s @Sound :Pitch_and_speed ~%s" % (plain(max(min(0.1, v["value"]), v["min"])), plain(v["max"]), plain(v["value"]), src), (name, None, kind))
             continue
         group = GROUPS.get(s["source"], "Effect") if effect_name(name) else name.rsplit("/", 1)[-1].split(".")[0]
-        key, label = slug(short(name), 32), re.sub(r"\s", "_", words(short(name)))
+        called = re.sub(r"\.(Text|Percent)$", "", short(name)) if s["source"] == "screen" else short(name)
+        key, label = slug(short(name), 32), re.sub(r"\s", "_", words(called))
         tail = "@%s :%s ~%s" % (re.sub(r"\s", "_", group), label, src)
         if kind == "color":
             put(key, "color =%s %s" % (v["value"], tail), (name, None, kind))
         elif kind == "bool":
             put(key, "bool =%s %s" % ("true" if v["value"] else "false", tail), (name, None, kind))
+        elif kind == "text":  # written out, because a text can hold anything the short form has a meaning for
+            put(key, {"type": "text", "default": v["value"], "group": group, "label": words(called), "src": src}, (name, None, kind))
         elif kind == "vec3":
             for i, axis in enumerate(AXES):
                 put("%s-%s" % (key, axis), "%s..%s =%s @%s :%s_%s ~%s.%s" % (plain(v["min"]), plain(v["max"]), plain(v["value"][i]), re.sub(r"\s", "_", group), label, axis.upper(), src, axis.upper()), (name, i, kind))
@@ -367,7 +391,7 @@ def tokens_with(s, values):
     for key, (name, axis, kind) in back.items():
         if name in values:
             v = values[name][axis] if axis is not None else values[name]
-            out[key] = gain(v) if kind == "gain" else v if kind in ("color", "bool") else number(plain(v))
+            out[key] = gain(v) if kind == "gain" else v if kind in ("color", "bool", "text") else number(plain(v))
     return out
 
 
@@ -385,6 +409,8 @@ def values_from(s, tokens):
             out[name] = raw is True or str(raw).lower() in ("true", "1")
         elif kind == "vec3":
             out[name][axis] = number(raw, out[name][axis])
+        elif kind == "text":
+            out[name] = str(raw)[:MOST_TEXT]
         elif kind == "gain":
             out[name] = round(10 ** (number(raw, gain(out[name])) / 20), 4)
         elif kind == "int":
@@ -396,6 +422,8 @@ def values_from(s, tokens):
         path = {"speed": max(0.01, number(tokens.get("flight-speed"), s["path"]["speed"])), "distance": max(0.01, number(tokens.get("flight-distance"), s["path"]["distance"]))}
     if s.get("lods", 1) > 1:
         path = {"lod": max(0, min(s["lods"], int(round(number(tokens.get("lod"))))))}
+    if s["source"] == "screen":
+        path = {"animation": next((a for a in s.get("animations") or [] if a == tokens.get("animation")), ""), "behind": str(tokens.get("behind") or "dark")}
     return out, path
 
 
@@ -441,7 +469,7 @@ def config_of(s, options=None, media=None):
     return {
         "format": FORMAT, "review": s["review"], "round": s["round"], "title": s["name"],
         "question": s.get("question") or (WHICH[s["source"]] if compared(s) else question),
-        "view": "single", "loop": round(s["frames"] / float(s["fps"]), 4), "fps": s["fps"], "screens": "views",
+        "view": "single", "loop": round(s["frames"] / float(s["fps"]), 4) if s["frames"] > 1 else 0, "fps": s["fps"], "screens": "views",
         "stage": {"width": STAGE[0], "height": STAGE[1], "backdrop": "#0b0d12"},
         "theme": {"accent": "#58a6ff", "mode": "dark", "stage": "#0b0d12"},
         "controls": {"sound": False, "move": False},

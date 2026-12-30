@@ -44,3 +44,8 @@
 .ue-bar .ue-onair{border-color:#36cfc9;color:#7fe9e4}.ue-bar button[hidden]{display:none}
 .ue-live .rk-livepill{display:none}
 .ue-give{display:flex;gap:8px;align-items:stretch}.ue-give textarea{flex:1;min-width:0}
+/* the sound's own name is on the panel already */
+.ue-live .rk-sound-head>b{visibility:hidden}
+/* while values change, what is under review keeps half of a small window: only what the page shows by itself needs this */
+.ue-look.ue-values .rk[data-sheet=half]{--rk-sheet:34vh!important}
+.ue-look.ue-values .rk-fhead,.ue-look.ue-values .rk-tabs button:only-child{display:none}.ue-look.ue-values .rk-frame{grid-template-rows:minmax(0,1fr)}

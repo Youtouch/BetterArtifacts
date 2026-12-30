@@ -2,7 +2,7 @@
 
 A bullet trail lives for a few frames. Reviewing one used to mean standing at the desk of the person who makes it. The
 review window does it inside the editor: frame by frame, from several cameras, with the values at hand. Animations, models,
-materials, sounds and textures are reviewed in the same window.
+materials, sounds, textures and interface screens are reviewed in the same window.
 
 **[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
 
@@ -59,6 +59,20 @@ These are not in the level, so the page has the sound or the picture itself.
 Select two to six sounds, or textures, to compare them. **Match loudness** plays every sound as loud as the quietest, so the louder one doesn't win by being
 louder. More than six textures come on one sheet: keep, maybe or no on each, and their asset paths come back with the feedback.
 When someone brings in and saves a new version of what you are looking at, the page takes it by itself.
+
+## Review an interface screen
+
+Click a Widget Blueprint and press **Review**. Unreal draws it the way its designer shows it, on several sizes of screen.
+
+- **View from** has the sizes: Full HD, ultrawide and a handheld, with a tablet, a phone and an old 4:3 screen waiting under **Set up**, where you can add your own. Each is laid out with your project's own DPI scale rule.
+- **Tweak** has the texts, progress bars and variables of the screen. Try the longest translation, an empty bar or a boss with a long name. Font sizes and colors wait under **Set up**.
+- **Animation** under **Tweak** puts one of its animations on. **Play** gets every frame first, and the arrow keys step them one by one.
+- **Behind it** puts something dark, gray or light behind the screen.
+
+**Apply** writes bars, colors, sizes and variables into the Widget Blueprint. A text that is there to be translated is listed for you instead,
+because writing it from here would cut it off from its translations.
+
+What the game fills in while it runs isn't here: only what the screen does in Pre Construct. Select two to six screens to compare them.
 
 ## Catch a shot from the game
 

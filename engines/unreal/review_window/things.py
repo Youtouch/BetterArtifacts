@@ -122,6 +122,10 @@ class Thing:
     def names(self, folder):
         return []
 
+    def ready(self, name, count):
+        """Whether a value may be changed from the start. count: how many there are before it."""
+        return True
+
     def read(self, name):
         return None
 
@@ -280,6 +284,9 @@ class Material(Thing):
             if name.startswith(OWN["material"]):
                 self.set_on_copies(name[len(OWN["material"]):], kinds[name], value)
 
+    def ready(self, name, count):
+        return count < MOST_SHOWN
+
     def set_on_copies(self, name, kind, value):
         for c in self.copies:
             if kind == "float":
@@ -351,7 +358,7 @@ class Material(Thing):
         return out + [camera("close", "Close", view_from(self.at, 1.1 * M, 30, 12, self.turn[1], 40.0))]
 
 
-KINDS = {"model": Model, "animation": Animation, "material": Material}  # and the two in flats.py, which adds them
+KINDS = {"model": Model, "animation": Animation, "material": Material}  # and those in flats.py and screens.py, which add them
 
 
 # ---------- what is selected ----------
@@ -390,12 +397,14 @@ def of_asset(asset):
         return "sound"
     if isinstance(asset, unreal.Texture2D):
         return "picture"
+    if isinstance(asset, unreal.WidgetBlueprint):
+        return "screen"
     return None
 
 
 def facing(source, asset, yaw):
     """How it has to be turned to look at a person who looks along `yaw`."""
-    if source in FLAT:
+    if source in FLAT + ("screen",):
         return 0.0
     towards = yaw + 180
     return towards - 90 if source == "animation" or isinstance(asset, unreal.SkeletalMesh) else towards

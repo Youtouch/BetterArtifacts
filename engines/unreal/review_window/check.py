@@ -15,7 +15,7 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from . import flats, things, toolset
+from . import flats, screens, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .live import Guest, Host, write_code
 
@@ -136,6 +136,7 @@ class Check:
         yield from self.effect()
         yield from self.others()
         yield from self.files()
+        yield from self.screen()
         yield from self.together()
         yield from self.game()
 
@@ -267,6 +268,64 @@ class Check:
             except Exception as error:
                 self.add(False, words, hidden(error).replace(path.rsplit("/", 1)[-1], "it"))
             yield
+
+    def screen(self):
+        """An interface screen: the one that is selected, or a small one made in the editor's own scratch folder."""
+        words, path, own = "an interface screen drawn", None, False
+        try:
+            source, path = E.selection()[:2]
+            own = source == "screen"
+        except S.Problem:
+            pass
+        try:
+            if not own:
+                tools, asset = unreal.AssetToolsHelpers.get_asset_tools(), None
+                for place in ("/Temp/ReviewKit", "/Game/ReviewKit"):
+                    path = place + "/BetterArtifactsScreen"
+                    asset = E.quiet(unreal.find_asset, path) or E.quiet(tools.create_asset, "BetterArtifactsScreen", place, unreal.WidgetBlueprint, unreal.WidgetBlueprintFactory())
+                    if asset:
+                        break
+                if not asset:
+                    return self.add(None, words, "select a Widget Blueprint and check again")
+                if not E.quiet(unreal.EditorUtilityLibrary.find_source_widget_by_name, asset, "Box"):
+                    unreal.EditorUtilityLibrary.add_source_widget(asset, unreal.Image, "Box", "None")
+                    unreal.BlueprintEditorLibrary.compile_blueprint(asset)
+            s = S.new_setup("screen", path, "check")
+            s.update(at=[0, 0, 0], turn=[0, 0, 0], cameras=[{"id": "one", "name": "One", "on": True, "screen": [640, 360]}])
+            self.stage = E.Stage(s)
+            self.stage.open()
+            thing = self.stage.source
+            yield
+            yield from self.drawn(thing, words, own)
+        except Exception as error:
+            self.add(False, words, hidden(error))
+        if self.stage:
+            self.stage.close()
+            self.stage = None
+        yield
+
+    def drawn(self, thing, words, own):
+        lights, prints = [], []
+        for behind, color in (("dark", "#808080"), ("light", "#ffffff")):
+            self.stage.kinds = {"Screen.Box.Color": "color"}
+            self.stage.go(0, {} if own else {"Screen.Box.Color": color}, {"behind": behind})
+            prints.append((yield from self.shot("one", "screen-%s.png" % behind)))
+            lights.append(E.quiet(brightness, os.path.join(self.folder, "screen-%s.png" % behind)) if prints[-1] else None)
+        self.add(None not in prints, words, "%d parts" % len(thing.children()) if None not in prints else "nothing in 20 seconds")
+        if None in prints:
+            return
+        self.add(prints[0] != prints[1], "and a value changes it")
+        if not own and None not in lights:
+            self.add(abs(lights[0] - 128) < 12, "its colors are true", "a middle gray of 128 came out as %d" % lights[0])
+        moves = [(n, a) for n, a in thing.animations().items() if thing.seconds(a) > 0.05]
+        if not moves:
+            return self.add(None, "a screen's animation steps to a frame", "select a screen that has one and check again")
+        prints = []
+        for part in (0.0, 0.5, 0.0):
+            self.stage.go(int(thing.seconds(moves[0][1]) * 60 * part), {}, {"animation": moves[0][0]})
+            prints.append((yield from self.shot("one", "screen-at-%d.png" % len(prints))))
+        self.add(prints[0] != prints[1], "a screen's animation steps to a frame", "%d animations" % len(moves))
+        self.add(True if prints[0] == prints[2] else None, "and back to the same picture")
 
     def animation(self, thing):
         body = thing.body

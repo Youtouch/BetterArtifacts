@@ -86,6 +86,29 @@ try {
       await wait(300); await shot(source + '-next');
     }
   });
+  const opened = async (source, what) => {
+    await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); await page.click(`.asset[data-source=${source}]`);
+    await until((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, 'what is selected', what); await click('#sel'); await until(live, 'the review of ' + what);
+  };
+  const set = (k, v) => inside((d, w, [k, v]) => { const r = d.querySelector(`select[data-k="${k}"], .rk-range[data-k="${k}"], input[data-k="${k}"], textarea[data-k="${k}"]`); r.value = v; for (const t of ['input', 'change']) r.dispatchEvent(new w.Event(t, { bubbles: true })); return true; }, [k, v]);
+  await step('an interface screen on two sizes, with another text, and its animation', async () => {
+    await opened('screen', 'WBP_CombatHUD');
+    const wide = (d, w, [cam, px]) => { const c = [...d.querySelectorAll(`.ue-cam[data-cam="${cam}"]`)].find((x) => x.offsetParent); return !!c && !c.classList.contains('ue-old') && c.querySelector('canvas').width === px; };
+    await until(wide, 'the screen', ['Full-HD', 1920]); await wait(400); await shot('screen');
+    await click('[data-screenpick="handheld"]'); await until(wide, 'the screen on a handheld', ['handheld', 1729]);
+    await click('[data-panel="tweak"]'); await set('objective-text', 'Den Hof halten, bis der Kran eintrifft und alle an Bord sind'); await wait(700); await until(wide, 'the longer text', ['handheld', 1729]); await wait(400); await shot('screen-text');
+    await click('[data-screenpick="all"]'); await wait(1200); await shot('screen-all'); await click('[data-screenpick="ultrawide"]');
+    await set('animation', 'BossIntro'); if (!await inside((d, w) => w.ReviewKit.playing()) && await inside((d) => !/Getting every frame/.test(d.querySelector('.ue-status').textContent))) await click('[data-act="play"]');
+    await until((d) => /Getting every frame/.test(d.querySelector('.ue-status').textContent), 'that it gets the frames'); await wait(300); await shot('screen-film');
+    await until((d, w) => w.ReviewKit.playing(), 'that it plays by itself then', null, 60000); await click('[data-act="play"]');
+    const frame = () => inside((d) => +/frame (\d+)/.exec(d.querySelector('.rk-time').textContent)[1]);
+    for (let i = 0; i < 60 && await frame() !== 10; i++) await click(`[data-act="step${await frame() > 10 ? '-' : '+'}"]`);
+    await until(wide, 'frame 10', ['ultrawide', 2578]); await wait(400); await shot('screen-frame');
+  });
+  await step('a sound, and again with another value', async () => {
+    await opened('sound', 'MS_RifleShot'); await wait(1200); await shot('sound'); await click('[data-panel="tweak"]'); await set('tail', 0.9);
+    await until((d) => /Not recorded/.test(d.querySelector('.ue-status').textContent), 'that it has to be recorded'); await until(live, 'the recording'); await wait(600); await shot('sound-next');
+  });
   await step('two materials side by side, on the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); await page.click('.asset[data-source=effect]'); await page.click('.asset[data-source=material]');
     await page.keyboard.down('Control'); await page.click('.asset[data-source=material-b]'); await page.keyboard.up('Control');

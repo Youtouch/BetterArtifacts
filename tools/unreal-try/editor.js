@@ -45,7 +45,7 @@
     return m.el.querySelector('canvas');
   }
   const alone = () => at in setups && at !== 'game'; // something by itself in the level, not a shot from the game
-  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : RKThings.see(setups[at].source, cam, frame, setups[at].frames, tokens));
+  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : at === 'screen' ? RKScreens.see(setups.screen.cameras.find((c) => c.id === cam).laid, frame, tokens) : RKThings.see(setups[at].source, cam, frame, setups[at].frames, tokens));
   const onScreen = [{ cv: $('view-1'), tag: $('tag-1') }, { cv: $('view-2'), tag: $('tag-2') }];
   function paint(i, from, name) { const g = onScreen[i].cv.getContext('2d'); g.drawImage(from, 0, 0, 1280, 720); onScreen[i].tag.textContent = name; }
 
@@ -64,7 +64,7 @@
   setInterval(() => { say({ is: 'beat' }); if (room) for (const l of room.web.values()) l.send({ k: 'here' }); }, 2000);
 
   /* ---------- the editor ---------- */
-  const CONTENT = ['effect', 'animation', 'model', 'material', 'material-b'], PAIR = ['material', 'material-b']; // the two that can be compared
+  const CONTENT = ['effect', 'animation', 'model', 'material', 'material-b', 'sound', 'screen'], PAIR = ['material', 'material-b']; // the two that can be compared
   let selected = 'effect', playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
   const versions = []; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
@@ -109,7 +109,8 @@
   }
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
-  const openAlone = (source) => { show(source, dress(P[source], about())); };
+  const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
+  const openAlone = (source) => { if (source === 'sound' || source === 'screen') idle(); show(source, dress(pageOf(source), about())); };
   const gamePage = () => P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame() {
     const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
@@ -130,7 +131,7 @@
   async function giveBrowser(id) { // it has no editor to make the page: it gets the page, and the pictures after it
     const line = room.web.get(id), all = Object.assign({}, ...versions.map((v) => v.pictures)), game = at === 'game';
     const info = { host: room.name, me: room.mates.get(id), web: true, remote: true, store: 'try-with-' + room.name, ...(game ? { shots: Object.fromEntries(Object.keys(all).map((k) => [k, k])), versions: versions.map((v) => ({ id: v.id })) } : {}) };
-    const html = dress(game ? gamePage() : P[at], info).replace('/*RK-KIT*/', () => KIT);
+    const html = dress(game ? gamePage() : pageOf(at), info).replace('/*RK-KIT*/', () => KIT);
     line.sendFile('html', new Uint8Array(await new Response(new Response(html).body.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()));
     if (game) for (const [k, url] of Object.entries(all)) { line.sendFile('game:' + k, bytesOf(url)); await sleep(2); }
   }
@@ -174,7 +175,7 @@
 
   /* ---------- what the window asks, as review_window/session.py and home.py answer it ---------- */
   const shot = async (x) => { const cv = await moment(x.camera, x.values, x.frame); say({ is: 'shot', option: x.option, vals: x.vals, camera: x.camera, frame: x.frame, src: cv.toDataURL('image/webp', 0.9) }); return cv; };
-  let running = false;
+  let running = false, takes = 0;
   async function work() {
     if (running) return; running = true; await ready;
     while (want || queue.length || asked.length) {
@@ -198,8 +199,9 @@
       waiting = null; enter(code, m.name, false); post({ k: 'knock', name: m.name }); homeState(); const mine = room;
       setTimeout(() => { if (room === mine && !room.host) { leave(); say2('Nobody answered. Here the two windows have to be in the same browser on one computer. In Unreal it works between two computers.'); homeState(); } }, 4000);
     },
+    record: (m) => { const wav = RKScreens.sound(m.values); say({ is: 'heard', key: m.key, name: 'values-' + (++takes), data: RKScreens.url(wav) }); if (room) for (const l of room.web.values()) l.sendFile('heard:' + m.key, wav); },
     hello: () => {
-      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : 'Live in the viewport'}. Nothing in your project has changed` });
+      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : 'Live in the viewport'}. Nothing in your project has changed` });
       if (room?.hosting) { room.up.clear(); post({ k: 'again' }); } else if (room?.host) greet();
       people();
     },
@@ -216,7 +218,7 @@
     at: (m) => { if (alone() && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },
-    settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${s.source === 'material' ? 'material' : 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',
+    settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, flat: s.source === 'sound', longest: 30, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${{ material: 'material', sound: 'sound', screen: 'screen' }[s.source] || 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',
       values: s.values.map((v) => ({ ...v, shown: String(v.value) })) }); },
     setup: () => say2('Unreal would save that and open the review again. This stand-in keeps its own cameras and values.'),
     sent: (m) => { doc[at] = m.doc; const r = reviews.find((x) => x.id === at); if (r) r.sent = 1; if (room?.host) { post({ to: room.boss, k: 'sent', name: room.name }); return say2(`Sent to ${room.host}.`); } say2(`Sent. In Unreal it's in the project's ReviewKit folder. Apply writes its values into the project.`); },
@@ -224,9 +226,9 @@
     share: () => say2('Unreal would write one web page with every frame from every camera into the ReviewKit folder. The bullet trail example in the gallery is such a page.'),
     apply: async (m) => {
       const v = m.versions.find((x) => x.id === m.pick); if (!v) return say2('Choose a version first, then apply it.');
-      const was = at === 'game' ? today : m.versions[0].base, changed = Object.keys(was).filter((k) => k !== 'lod' && String(v.tokens[k]) !== String(was[k])); // a level of detail is only for looking
+      const was = at === 'game' ? today : m.versions[0].base, changed = Object.keys(was).filter((k) => !['lod', 'animation', 'behind'].includes(k) && String(v.tokens[k]) !== String(was[k])); // some are only for looking
       if (!changed.length) return say2(`${v.label} has the same values as today, so there is nothing to change.`);
-      const yes = await ask('Apply', `Put the values of ${v.label} into the project?\n\n${changed.map((k) => `${k[0].toUpperCase() + k.slice(1).replace('-', ' ')}: ${v.tokens[k]}, was ${was[k]}`).join('\n')}\n\nIt is one undo step. Nothing is saved until you save.`);
+      const yes = await ask('Apply', `Put the values of ${v.label} into the project?\n\n${changed.map((k) => `${k[0].toUpperCase() + k.slice(1).replace(/^Snd-gain/, 'Volume').replace(/^Snd-rate/, 'Pitch').replace(/-/g, ' ')}: ${v.tokens[k]}, was ${was[k]}`).join('\n')}\n\nIt is one undo step. Nothing is saved until you save.`);
       if (yes) say2(`${v.label} is in the project, as one undo step. Save when you're happy with it.`);
     },
   };

@@ -28,7 +28,7 @@ export function tryPage(python = findPython()) {
   const example = read(root, 'examples/bullet-trail/index.html'), config = /<script type="application\/json" id="rk-config">[\s\S]*?<\/script>/.exec(example)[0];
   const inert = (id, text) => `<script type="text/plain" id="${id}">${text}</script>\n`;
   const data = inert('kit', kit) + `<script type="application/json" id="pages">${JSON.stringify(pages).replace(/</g, '\\u003c')}</script>\n` + config
-    + `\n<script>const MOUNTS={};window.ReviewKit={mount:(n,f)=>{MOUNTS[n]=f}};</script>\n<script>\n${read(root, 'examples/bullet-trail/shots.js')}\n</script>\n<script>\n${read(root, 'examples/bullet-trail/trail.js')}\n</script>\n<script>\n${read(root, 'engines/unreal/review_window/join.js')}\n</script>\n<script>\n${read(here, 'things.js')}\n</script>\n<script>\n${read(here, 'editor.js')}\n</script>`;
+    + `\n<script>const MOUNTS={};window.ReviewKit={mount:(n,f)=>{MOUNTS[n]=f}};</script>\n<script>\n${read(root, 'examples/bullet-trail/shots.js')}\n</script>\n<script>\n${read(root, 'examples/bullet-trail/trail.js')}\n</script>\n<script>\n${read(root, 'engines/unreal/review_window/join.js')}\n</script>\n<script>\n${read(here, 'things.js')}\n</script>\n<script>\n${read(here, 'screens.js')}\n</script>\n<script>\n${read(here, 'editor.js')}\n</script>`;
   return read(here, 'page.html').replace('<!--DATA-->', () => data);
 }
 

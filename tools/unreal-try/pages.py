@@ -55,6 +55,20 @@ for v, new in zip(other["values"], ("#27658c", 0.12, 0.7)):
 both = setups["pair"] = json.loads(json.dumps(setups["material"]))
 both.update(name="MI_PaintedMetal and MI_PaintedMetal_B", review="mi-painted-metal-pair", compare=[
     {"id": id_, "label": s["name"], "asset": s["asset"], "about": s["about"], "values": {v["name"]: v["value"] for v in s["values"]}} for id_, s in (("first", setups["material"]), ("second", other))])
+# an interface screen, with the sizes and the scale that Unreal starts a project with (screens.js draws it)
+s = setups["screen"] = S.new_setup("screen", "/Game/UI/WBP_CombatHUD", "WBP_CombatHUD")
+s.update(frames=45, fps=60, about="9 parts, 2 animations", animations=["BossIntro", "TakeDamage"], cameras=[
+    dict(cam(id_, name, "%d \u00d7 %d%s" % (w, h, more)), screen=[w, h], laid=laid) for id_, name, w, h, more, laid in (
+        ("Full-HD", "Full HD", 1920, 1080, "", [1920, 1080]), ("ultrawide", "Ultrawide", 3440, 1440, ", interface at 133%", [2578, 1079]), ("handheld", "Handheld", 1280, 800, ", interface at 74%", [1729, 1081]))])
+s["values"] = [S.clean_value(v) for v in (
+    {"name": "Screen.Ammo", "kind": "int", "value": 24, "min": 0, "max": 40}, {"name": "Screen.BossName.Text", "kind": "text", "value": "THE WARDEN"},
+    {"name": "Screen.Objective.Text", "kind": "text", "value": "Hold the yard until the crane arrives"}, {"name": "Screen.BossHealth.Percent", "kind": "float", "value": 0.82, "min": 0, "max": 1},
+    {"name": "Screen.Health.Percent", "kind": "float", "value": 0.64, "min": 0, "max": 1}, {"name": "Screen.BossHealth.FillColor", "kind": "color", "value": "#d8432f"})]
+# and a sound that is made from numbers: the page gets the recording when it is opened (screens.js makes it)
+s = setups["sound"] = S.new_setup("sound", "/Game/Audio/MS_RifleShot", "MS_RifleShot")
+s.update(media={"today": {"file": "today.wav", "about": "0.81 s, mono"}})
+s["values"] = [S.clean_value(v) for v in ({"name": S.VOLUME, "kind": "float", "value": 1.0, "min": 0, "max": 2}, {"name": S.PITCH, "kind": "float", "value": 1.0, "min": 0.4, "max": 2},
+                                          {"name": "Sound.Punch", "kind": "float", "value": 0.6, "min": 0, "max": 1}, {"name": "Sound.Tail", "kind": "float", "value": 0.35, "min": 0, "max": 1})]
 with open(os.path.join(here, "home.html"), encoding="utf-8") as f:
     home = f.read()
 with open(os.path.join(here, "link.js"), encoding="utf-8") as f:
@@ -62,5 +76,5 @@ with open(os.path.join(here, "link.js"), encoding="utf-8") as f:
 with open(os.path.join(here, "join.html"), encoding="utf-8") as f, open(os.path.join(here, "join.js"), encoding="utf-8") as j:
     join = f.read().replace("/*RK-JOIN*/", j.read(), 1)
 sys.stdout.reconfigure(encoding="utf-8")
-pages = {k: S.page(s, {"live": True, **({"shots": {}, "versions": []} if k == "game" else {})}) for k, s in setups.items()}
+pages = {k: S.page(s, {"live": True, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k == "game" else {})}) for k, s in setups.items()}
 json.dump({"home": home, "join": join, **pages, "setups": setups}, sys.stdout)

@@ -330,10 +330,14 @@ def level_cameras(most=8):
     out = []
     for a in subsystem("EditorActorSubsystem").get_all_level_actors():
         if isinstance(a, unreal.CameraActor) and not str(a.get_actor_label()).startswith("Review: "):
-            out.append({"id": a.get_name(), "name": str(a.get_actor_label())[:24], "actor": a.get_path_name(), "from": "camera in the level"})
-    out.sort(key=lambda c: c["name"].lower())
+            out.append({"id": S.slug(a.get_actor_label(), 24), "name": str(a.get_actor_label())[:24], "actor": a.get_path_name(), "from": "camera in the level"})
+    out.sort(key=lambda c: (c["name"].lower(), c["actor"]))
+    used = set()
     for i, c in enumerate(out):
-        c["on"] = i < most
+        base, n, c["on"] = c["id"], 2, i < most
+        while c["id"] in used or c["id"] == "all":
+            c["id"], n = "%s-%d" % (base, n), n + 1
+        used.add(c["id"])
     return out
 
 
@@ -370,7 +374,7 @@ class Stage:
 
     def open(self):
         from . import things
-        self.home = quiet(viewport_view)
+        self.home = quiet(viewport_view) if self.setup["source"] != "screen" else None  # a screen is drawn elsewhere
         s = self.setup
 
         def make(asset):
@@ -469,16 +473,31 @@ class Stage:
 
     def picture(self, camera_id, file, size):
         """Starts a picture through a camera. Returns Unreal's task, to ask when it is done."""
+        if self.setup["source"] == "screen":
+            self.clear(file)
+            return self.source.draw(self.size_of(camera_id), file)
         view = self.view_of(camera_id)
         if not view:
             raise Problem("That camera is not in the level any more")
+        self.clear(file)
+        return unreal.AutomationLibrary.take_high_res_screenshot(size[0], size[1], file, self.lens.at(view), force_game_view=True)
+
+    @staticmethod
+    def clear(file):
         os.makedirs(os.path.dirname(file), exist_ok=True)
         if os.path.exists(file):
             os.remove(file)
-        return unreal.AutomationLibrary.take_high_res_screenshot(size[0], size[1], file, self.lens.at(view), force_game_view=True)
+
+    def size_of(self, camera_id):
+        c = next((c for c in self.setup["cameras"] if c["id"] == camera_id), None)
+        if not c:
+            raise Problem("That size of screen is not in this review any more")
+        return c["screen"]
 
     def plain_picture(self, camera_id, file, size):
         """The same picture without the viewport, for when that gives none: a camera of its own draws it, at once."""
+        if self.setup["source"] == "screen":
+            raise Problem("Unreal draws nothing right now. Is a level viewport open, and is the editor not minimized?")
         from .game import Lens
         view = self.view_of(camera_id)
         if not view:
@@ -576,7 +595,7 @@ def selection():
     for asset in assets:
         if isinstance(asset, unreal.LevelSequence):
             return "sequence", _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
-        if isinstance(asset, (unreal.NiagaraSystem, unreal.Blueprint)):
+        if isinstance(asset, (unreal.NiagaraSystem, unreal.Blueprint)) and not isinstance(asset, unreal.WidgetBlueprint):
             v = viewport_view()  # in front of the person, level with the ground, flying across what they see
             d = forward(rotator(v["turn"][0], v["turn"][1]))
             return "effect", _asset_path(asset), asset.get_name(), [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], beside(assets, asset, "effect")
@@ -585,15 +604,17 @@ def selection():
             many = [a for a in assets if things.of_asset(a) == source]
             more = {"sheet": [_asset_path(a) for a in many[:S.MOST_ON_SHEET]]} if source == "picture" and len(many) > S.MOST_COMPARED else beside(assets, asset, source)
             return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], more
+        if source == "screen":
+            return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], beside(assets, asset, source)
         if source:  # its place in front of the person comes once its size is known
             return source, _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, things.facing(source, asset, viewport_view()["turn"][1]), 0.0], dict(beside(assets, asset, source), new=True)
-    raise Problem("Select something to review first: an effect, animation, model, material, sound, texture or level sequence in the Content Browser, or an effect or model in the level.")
+    raise Problem("Select something to review first: an effect, animation, model, material, sound, texture, interface screen or level sequence in the Content Browser, or an effect or model in the level.")
 
 
 def beside(assets, first, source):
     """What else of its kind is selected, to compare them as versions of one review: { compare: [...] }, or nothing."""
     from . import things
-    kind = lambda a: "effect" if isinstance(a, (unreal.NiagaraSystem, unreal.Blueprint)) else things.of_asset(a)
+    kind = lambda a: things.of_asset(a) or ("effect" if isinstance(a, (unreal.NiagaraSystem, unreal.Blueprint)) else None)
     same = [first] + [a for a in assets if a != first and kind(a) == source]
     if len(same) < 2:
         return {}
@@ -629,8 +650,12 @@ def chosen():
 def effect_text(asset_path, folder):
     """The effect written out as Unreal's own text, to read the names of its User parameters. "" where Unreal won't."""
     asset = unreal.EditorAssetLibrary.load_asset(asset_path)
-    if not isinstance(asset, unreal.NiagaraSystem):
-        return ""
+    return object_text(asset, folder) if isinstance(asset, unreal.NiagaraSystem) else ""
+
+
+def object_text(asset, folder):
+    """Any asset as Unreal's own text, the form it copies and exports."""
+    os.makedirs(folder, exist_ok=True)
     file = os.path.join(folder, "effect.t3d")
     task = unreal.AssetExportTask()
     for k, v in {"object": asset, "exporter": unreal.ObjectExporterT3D(), "filename": file, "automated": True, "prompt": False, "replace_identical": True}.items():

@@ -172,6 +172,24 @@ class WorldSettings(Object):
 
 # ---------- assets ----------
 
+class SubobjectDataSubsystem:
+    def k2_gather_subobject_data_for_instance(self, actor):
+        return [actor]
+
+    def add_new_subobject(self, params):
+        params.parent_handle.parts.append(params.new_class(params.parent_handle))
+        return params, ""
+
+
+class AddNewSubobjectParams:
+    def __init__(self, parent_handle=None, new_class=None, blueprint_context=None):
+        self.parent_handle, self.new_class = parent_handle, new_class
+
+
+def get_engine_subsystem(cls):
+    return cls()
+
+
 class Asset(Object):
     def __init__(self, path):
         super().__init__(None, path.rsplit("/", 1)[-1])
@@ -510,11 +528,16 @@ PLAY = LevelEditorPlaySettings()
 PLAY.props = {"RunUnderOneProcess": True}
 
 
+CDOS = {}
+
+
 def load_class(outer, name):
     return LevelEditorPlaySettings if name == "/Script/UnrealEd.LevelEditorPlaySettings" else None
 
 
 def get_default_object(cls):
+    if isinstance(cls, WidgetClass):
+        return CDOS.setdefault(cls, Defaults(cls))
     return MISC if cls is LevelEditorMiscSettings else PLAY
 
 
@@ -524,6 +547,213 @@ def new_object(type, outer=None, name=""):
 
 def ObjectIterator(type):
     return iter([o for o in OBJECTS if isinstance(o, type) and not o.dead])
+
+
+# ---------- interface screens ----------
+
+class Transform:
+    pass
+
+
+class Vector2D:
+    def __init__(self, x=0.0, y=0.0):
+        self.x, self.y = x, y
+
+
+class SlateColor(Object):
+    def __init__(self, specified_color=None, color_use_rule=None):
+        super().__init__()
+        self.props["specified_color"] = specified_color or LinearColor(1, 1, 1, 1)
+
+
+class Font(Object):
+    def __init__(self, size=24.0):
+        super().__init__()
+        self.props["size"] = size
+
+
+class TextLibrary:
+    @staticmethod
+    def text_is_culture_invariant(text):
+        return not getattr(text, "translated", False)
+
+
+def translated(words):
+    t = Text(words)
+    t.translated = True
+    return t
+
+
+class Widget(Object):
+    own = {}
+
+    def __init__(self, outer=None, name=None, **props):
+        super().__init__(outer, name)
+        self.props = {**{k: v() for k, v in self.own.items()}, **props}
+
+    def copy(self, outer):
+        import copy
+        return type(self)(outer, self.name_, **{k: copy.copy(v) for k, v in self.props.items()})
+
+    def seen(self):
+        say = lambda v: round(v, 4) if isinstance(v, float) else say(v.props["specified_color"]) if isinstance(v, SlateColor) else say(v.props["size"]) if isinstance(v, Font) else [round(x, 3) for x in (v.r, v.g, v.b, v.a)] if isinstance(v, LinearColor) else v
+        return {k: say(v) for k, v in self.props.items()}
+
+
+class TextBlock(Widget):
+    own = {"text": Text, "font": Font, "color_and_opacity": SlateColor}
+
+    def get_text(self):
+        return self.props["text"]
+
+    def set_text(self, t):
+        self.props["text"] = t
+
+    def set_font(self, f):
+        self.props["font"] = f
+
+    def set_color_and_opacity(self, c):
+        assert isinstance(c, SlateColor)
+        self.props["color_and_opacity"] = c
+
+
+class ProgressBar(Widget):
+    own = {"percent": float, "fill_color_and_opacity": LinearColor}
+
+    def set_percent(self, x):
+        self.props["percent"] = x
+
+    def set_fill_color_and_opacity(self, c):
+        self.props["fill_color_and_opacity"] = c
+
+
+class Image(Widget):
+    own = {"color_and_opacity": LinearColor}
+
+    def set_color_and_opacity(self, c):
+        self.props["color_and_opacity"] = c
+
+
+class CanvasPanel(Widget):
+    pass
+
+
+class WidgetAnimation(Object):
+    def __init__(self, cls, name, seconds):
+        super().__init__(cls, name + "_INST")
+        self.seconds = seconds
+
+    def get_path_name(self):
+        return "%s:%s" % (self.outer.get_path_name(), self.name_)
+
+    def get_start_time(self):
+        return 0.0
+
+    def get_end_time(self):
+        return self.seconds
+
+
+class WidgetClass(Object):
+    def __init__(self, blueprint):
+        super().__init__(None, blueprint.get_name() + "_C")
+        self.blueprint = blueprint
+
+    def get_path_name(self):
+        return "%s.%s" % (self.blueprint.path, self.name_)
+
+    def __call__(self, outer=None):
+        return UserWidget(outer, self)
+
+
+class Defaults(Object):
+    """What a screen starts with. Written to, it is the project that changed."""
+    def __init__(self, cls):
+        super().__init__()
+        self.cls, self.props = cls, cls.blueprint.variables
+
+    def set_editor_property(self, name, value, notify_mode=None):
+        self.props[name] = value
+        STATE["dirty"].add(self.cls.blueprint.path)
+
+
+class WidgetBlueprint(Blueprint):
+    """tree: { name: widget }. variables with the name of a part in lower case go into its text before it is drawn."""
+    def __init__(self, path, tree=(), variables=None, animations=None):
+        super().__init__(path)
+        self.tree, self.variables = {w.name_: w for w in tree}, dict(variables or {})
+        self.cls = WidgetClass(self)
+        for name, seconds in (animations or {}).items():
+            WidgetAnimation(self.cls, name, seconds)
+
+
+class WidgetBlueprintFactory:
+    pass
+
+
+class UserWidget(Widget):
+    def __init__(self, outer, cls):
+        super().__init__(outer)
+        self.cls, self.props, self.playing, self.moment = cls, dict(cls.blueprint.variables), None, None
+        self.tree = Object(self, "WidgetTree")
+        self.inside = [w.copy(self.tree) for w in cls.blueprint.tree.values()]
+        self.pre_construct(True)
+
+    def set_editor_property(self, name, value, notify_mode=None):
+        if name in STATE.get("fixed", ()):
+            raise Exception("cannot be edited on instances")
+        self.props[name] = value
+
+    def pre_construct(self, is_design_time):
+        for w in self.inside:
+            if isinstance(w, TextBlock) and w.name_.lower() in self.props:
+                w.props["text"] = Text(self.props[w.name_.lower()])
+
+    def play_animation(self, a, start_at_time=0.0, *_):
+        self.playing = [a, start_at_time]
+
+    def flush_animations(self):
+        pass
+
+    def pause_animation(self, a):
+        assert self.playing[0] is a
+        self.moment = [a.name_.replace("_INST", ""), round(self.playing[1], 4)]
+
+
+class WidgetComponent(Object):
+    def __init__(self, outer=None, name=None):
+        super().__init__(outer, name)
+        self.widget, self.target, self.size, self.behind, self.asked = None, None, Vector2D(500, 500), None, False
+
+    def set_editor_property(self, name, value, notify_mode=None):
+        self.props[name] = value
+        if name == "widget_class":
+            self.widget = UserWidget(self, value)
+
+    def get_user_widget_object(self):
+        return self.widget
+
+    def set_widget(self, w):
+        self.widget = w
+
+    def set_draw_size(self, v):
+        self.size = v
+
+    def set_background_color(self, c):
+        self.behind = c
+
+    def request_render_update(self):
+        self.asked = True
+
+    def get_render_target(self):
+        return self.target
+
+    def draw(self):
+        if not self.asked or STATE["no_viewport"]:
+            return
+        self.asked, self.target = False, RenderTarget(self)
+        w = self.widget
+        self.target.seen = {"screen": w.cls.blueprint.path, "size": [self.size.x, self.size.y], "behind": round(self.behind.r, 3), "moment": w.moment,
+                            "own": {k: str(v) if not isinstance(v, (int, float)) else v for k, v in w.props.items()}, "parts": {x.name_: x.seen() for x in w.inside}, "effects": [], "things": [], "camera": "screen"}
 
 
 # ---------- actors ----------
@@ -767,6 +997,12 @@ class Actor(Object):
 
     def set_actor_location_and_rotation(self, at, turn, sweep, teleport):
         self.at, self.turn = at, turn
+
+    def call_method(self, name, args=(), kwargs={}):
+        assert name == "AddComponentByClass" and args[0] is WidgetComponent
+        if STATE.get("no_add"):
+            raise Exception("no such function")
+        self.parts.append(WidgetComponent(self))
 
     def get_components_by_class(self, cls):
         return [c for c in self.parts if isinstance(c, cls)]
@@ -1268,6 +1504,10 @@ class Exporter:
             return True
         if not STATE["t3d"]:
             return False
+        if isinstance(asset, WidgetBlueprint):
+            with open(task.props["filename"], "wb") as f:
+                f.write("".join('NewVariables(%d)=(VarName="%s",VarGuid=00)\r\n' % (i, n) for i, n in enumerate(asset.variables)).encode("utf-16"))
+            return True
         names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
         with open(task.props["filename"], "wb") as f:
             f.write(("Begin Object Class=/Script/Niagara.NiagaraSystem\r\n" + names + "End Object\r\n").encode("utf-16"))
@@ -1351,10 +1591,13 @@ class AssetToolsHelpers:
 class EditorUtilityLibrary:
     @staticmethod
     def find_source_widget_by_name(blueprint, name):
-        return blueprint.widgets.get(name)
+        return blueprint.tree.get(name) if isinstance(blueprint, WidgetBlueprint) else blueprint.widgets.get(name)
 
     @staticmethod
     def add_source_widget(blueprint, cls, name, parent):
+        if isinstance(blueprint, WidgetBlueprint):
+            blueprint.tree[name] = cls(blueprint, name)
+            return blueprint.tree[name]
         blueprint.widgets[name] = cls
         return cls
 
@@ -1365,8 +1608,12 @@ class EditorUtilityLibrary:
 
 class BlueprintEditorLibrary:
     @staticmethod
+    def generated_class(b):
+        return b.cls
+
+    @staticmethod
     def compile_blueprint(b):
-        pass
+        STATE["compiled"] = STATE.get("compiled", []) + [b.get_name()]
 
 
 class ToolMenuEntry:
@@ -1434,6 +1681,10 @@ def engine_tick(real=1 / 30.0):
     """One turn of the engine: every game moves on, the level draws, pictures land, then the callbacks."""
     for w in [EDITOR] + WORLDS:
         w.tick(real)
+    for a in EDITOR.actors:
+        for c in a.parts:
+            if isinstance(c, WidgetComponent):
+                c.draw()
     if STATE.get("sounding") and STATE["sounding"].left is not None:
         STATE["sounding"].left -= real
         if STATE["sounding"].left <= 0:

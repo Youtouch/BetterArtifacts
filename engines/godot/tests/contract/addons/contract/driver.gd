@@ -79,6 +79,8 @@ func take(what: String, on: int, args: Array, n: int) -> Variant:
 	if what == "ask":
 		ask(args[0], args[1], n)
 		return null
+	if what == "bench.felt":  # what the editor has in memory: a running game would hear of it through the debugger
+		return load(args[0].get_slice("#", 0)).get(args[0].get_slice("#resource:", 1))
 	if what.begins_with("stage."):
 		return stages[on].callv(what.trim_prefix("stage."), args)
 	return callv("note" if what == "log" else what.trim_prefix("bench."), args)
@@ -170,11 +172,6 @@ func cameras() -> Array:
 			}
 		)
 	return out
-
-
-## What the editor holds in memory. A running game is another program, and would hear of it through the debugger.
-func felt(address: String) -> Variant:
-	return load(address.get_slice("#", 0)).get(address.get_slice("#resource:", 1))
 
 
 func scene() -> Array:

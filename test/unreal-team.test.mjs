@@ -108,7 +108,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   a.click('#overview'); await a.until(() => a.files().includes('reviews.html'), 'the page');
   const page = readFileSync(join(a.project, 'ReviewKit/reviews.html'), 'utf8');
   assert.match(page, /<b>NS_Trail<\/b><small>Effect, round 2<\/small>/); assert.match(page, /Approved by Kim, and changed since/); assert.match(page, /Nothing waits for anybody\./);
-  execFileSync(py, [join(root, 'engines/unreal/review_window/overview.py'), join(a.project, 'ReviewKit/team'), join(a.project, 'made.html')], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  execFileSync(py, [join(root, 'engines/window/review_kit_core/overview.py'), join(a.project, 'ReviewKit/team'), join(a.project, 'made.html')], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   assert.match(readFileSync(join(a.project, 'made.html'), 'utf8'), /Approved by Kim<\/span>/);
   assert.equal(a.d.querySelectorAll('#list button').length, 0, 'it is not in the list twice');
   await a.end(); await b.end();

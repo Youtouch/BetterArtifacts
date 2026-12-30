@@ -1,4 +1,4 @@
-"""The connection between two editors (engines/unreal/review_window/live.py), and what a review from another computer may hold."""
+"""The connection between two editors (engines/window/review_kit_core/live.py), and what a review from another computer may hold."""
 import base64
 import os
 import socket
@@ -7,8 +7,7 @@ import tempfile
 import time
 
 sys.path.insert(0, sys.argv[1])
-import live  # noqa: E402
-import setup as S  # noqa: E402
+from review_kit_core import live, setup as S  # noqa: E402
 
 host = live.Host("Alex", page=b"<html>the door</html>")
 places, port, key = live.read_code(host.code)

@@ -275,7 +275,7 @@ test('nothing the window drops is left for the garbage collector', { skip, timeo
 gc.set_debug(gc.DEBUG_SAVEALL)
 gc.collect()
 gc.set_debug(0)
-ours = lambda x: type(x).__module__.startswith("review_window") or (isinstance(x, types.FrameType) and "review_window" in x.f_code.co_filename) or (isinstance(x, types.MethodType) and isinstance(x.__self__, unreal.Object))
+ours = lambda x: type(x).__module__.startswith(("review_window", "review_kit_core")) or (isinstance(x, types.FrameType) and ("review_window" in x.f_code.co_filename or "review_kit_core" in x.f_code.co_filename)) or (isinstance(x, types.MethodType) and isinstance(x.__self__, unreal.Object))
 out = sorted({repr(x)[:140] for x in gc.garbage if ours(x)})
 gc.garbage.clear()`);
   assert.deepEqual(loops, []);

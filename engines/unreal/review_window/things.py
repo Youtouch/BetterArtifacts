@@ -12,7 +12,7 @@ import unreal
 import review_kit_bridge as rk
 
 from .editor import M, forward, look_at, quiet, rotator, subsystem, vector
-from .setup import FLAT, OWN, Problem
+from review_kit_core.setup import FLAT, OWN, Problem
 
 TURN = (36, 12)          # a model turns once in 36 frames, ten degrees each
 MOST_SHOWN = 24          # parameters of a material that are ready to change; the others wait under Set up

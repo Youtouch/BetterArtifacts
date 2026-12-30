@@ -15,10 +15,10 @@ import unreal
 import review_kit_bridge as rk
 
 from . import editor as E
-from . import setup as S
+from review_kit_core import setup as S
 from . import studio
 from .editor import quiet, subsystem
-from .setup import OWN, Problem
+from review_kit_core.setup import OWN, Problem
 from .things import KINDS, Thing
 
 FAR = (0.0, 0.0, -500000.0)  # five kilometres down, where no level is

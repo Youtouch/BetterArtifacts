@@ -106,7 +106,7 @@ test('two screens side by side, a size of your own, a project with its own scale
 test('how large an interface is on a screen', { skip: !py }, () => {
   const code = `
 import importlib.util, sys, json
-sys.path.insert(0, ${JSON.stringify(join(root, 'test/py/window'))}); sys.path.insert(0, ${JSON.stringify(join(root, 'engines/unreal'))})
+sys.path.insert(0, ${JSON.stringify(join(root, 'test/py/window'))}); sys.path.insert(0, ${JSON.stringify(join(root, 'engines/unreal'))}); sys.path.insert(0, ${JSON.stringify(join(root, 'engines/window'))})
 from review_window import screens as s
 d = s.scale_rule("")
 f = s.scale_rule("[/Script/Engine.UserInterfaceSettings]\\nUIScaleRule=ScaleToFit\\nDesignScreenSize=(X=1280,Y=720)\\n")

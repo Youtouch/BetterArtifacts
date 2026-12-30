@@ -17,9 +17,9 @@ import urllib.request
 
 import unreal
 
-from . import setup as S
+from review_kit_core import setup as S
 from .editor import quiet
-from .rounds import TASK
+from review_kit_core.rounds import TASK
 
 SWITCHES = ("live", "web")
 LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds"}

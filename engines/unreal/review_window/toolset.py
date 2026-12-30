@@ -9,7 +9,7 @@ import json
 
 import unreal
 
-from .setup import Problem
+from review_kit_core.setup import Problem
 
 SET = "NiagaraToolsets.NiagaraToolset_System"
 KINDS = {"NiagaraFloat": "float", "NiagaraInt32": "int", "NiagaraBool": "bool", "LinearColor": "color", "Vector": "vec3", "Vector3f": "vec3", "NiagaraPosition": "vec3"}

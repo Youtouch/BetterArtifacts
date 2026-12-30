@@ -14,7 +14,7 @@ import os
 import unreal
 
 from .editor import actor_view, effect_names, effect_value, forward, quiet, rotator, set_effect_value, settings_of, usual_cameras, vector
-from .setup import Problem, effect_name, slug
+from review_kit_core.setup import Problem, effect_name, slug
 
 MOST_PLAYERS = 4
 WARM = 3  # pictures thrown away before a camera's first one

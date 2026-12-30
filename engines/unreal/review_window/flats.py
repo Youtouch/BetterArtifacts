@@ -15,7 +15,7 @@ import time
 import unreal
 
 from .editor import quiet, set_quietly, settings_of, subsystem
-from .setup import OWN, Problem
+from review_kit_core.setup import OWN, Problem
 from .things import KINDS, Thing
 
 VOLUME, PITCH = OWN["sound"] + "Volume", OWN["sound"] + "Pitch"

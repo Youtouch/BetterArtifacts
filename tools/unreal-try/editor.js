@@ -4,7 +4,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const P = JSON.parse($('pages').textContent), KIT = $('kit').textContent, setups = P.setups, SHOT = 4, LATE = 2; // Client 2 sees the shot two frames later
-  // A browser's link: this window is a colleague without Unreal, on the page that Unreal hands out (review_window/join.html).
+  // A browser's link: this window is a colleague without Unreal, on the page that Unreal hands out (review_kit_core/join.html).
   // Between two windows of one browser the bytes go by a channel; between two computers it is a connection.
   if (location.hash.startsWith('#RKU-')) {
     window.RKSocket = () => {

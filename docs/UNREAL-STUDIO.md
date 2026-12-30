@@ -60,7 +60,7 @@ The window's first page has **Waiting for you** on top, then every review that w
 since when, with links to your tracker. Waits of three days or more stand out. A build machine can make it every morning, without Unreal:
 
 ```
-python Plugins/BetterArtifacts/Content/Python/review_window/overview.py ReviewKit/team reviews.html "https://tracker.example.com/browse/{task}"
+python Plugins/BetterArtifacts/Content/Python/review_kit_core/overview.py ReviewKit/team reviews.html "https://tracker.example.com/browse/{task}"
 ```
 
 ## Checks

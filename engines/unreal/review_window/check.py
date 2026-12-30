@@ -14,10 +14,10 @@ import zlib
 import unreal
 
 from . import editor as E
-from . import setup as S
+from review_kit_core import setup as S
 from . import flats, names, pages, screens, studio, team, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
-from .live import Guest, Host, write_code
+from review_kit_core.live import Guest, Host, write_code
 
 WALK = "/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd"
 STOCK = ("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion", "/Niagara/DefaultAssets/Templates/Systems/FountainLightweight", "/Niagara/DefaultAssets/DefaultSystem")

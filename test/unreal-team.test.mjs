@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { skip, EFFECT, Editor, openEffect, slide, stopAt } from './py/window/editor.mjs';
+import { execFileSync } from 'node:child_process';
+import { skip, py, root, EFFECT, Editor, openEffect, slide, stopAt } from './py/window/editor.mjs';
 
 const type = (e, el, v) => { el.value = v; for (const t of ['input', 'change']) el.dispatchEvent(new e.w.Event(t, { bubbles: true })); };
 const submit = (e, form = e.d.querySelector('.ue-sheet form')) => form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
@@ -99,7 +100,16 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   await a.until(() => pill(a) === 'Changed since Kim approved it', 'that it is another one now', 15000);
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
   a.click('[data-ue="home"]');
-  await a.until(() => row(a, 'handed', /NS_Trail.*Approved by Kim/), 'where it stands, on the first page', 15000);
+  await a.until(() => row(a, 'handed', /NS_Trail.*Changed since it was approved/), 'where it stands, on the first page', 15000);
+  assert.match(a.d.getElementById('which').textContent, /Open 1Yours 1Approved 0All 1/);
+  type(a, a.d.getElementById('find'), 'kim'); assert.ok(row(a, 'handed', /NS_Trail/), 'found by who it went to');
+  type(a, a.d.getElementById('find'), 'sam'); assert.equal(row(a, 'handed', /./), undefined); assert.match(a.d.getElementById('more').textContent, /None with that/);
+  // the page for producers, and the same one made without Unreal
+  a.click('#overview'); await a.until(() => a.files().includes('reviews.html'), 'the page');
+  const page = readFileSync(join(a.project, 'ReviewKit/reviews.html'), 'utf8');
+  assert.match(page, /<b>NS_Trail<\/b><small>Effect, round 2<\/small>/); assert.match(page, /Approved by Kim, and changed since/); assert.match(page, /Nothing waits for anybody\./);
+  execFileSync(py, [join(root, 'engines/unreal/review_window/overview.py'), join(a.project, 'ReviewKit/team'), join(a.project, 'made.html')], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  assert.match(readFileSync(join(a.project, 'made.html'), 'utf8'), /Approved by Kim<\/span>/);
   assert.equal(a.d.querySelectorAll('#list button').length, 0, 'it is not in the list twice');
   await a.end(); await b.end();
 });
@@ -218,6 +228,7 @@ test('files that are half there, made by hand or by a later version do no harm',
   put('notes.txt', 'not ours'); mkdirSync(join(a.project, 'ReviewKit/team/.hidden'));
   await a.py('review_window.open_window()'); await a.until(() => a.d.getElementById('todo'), 'the first page');
   assert.deepEqual(await a.py('out = list(team.SHELF.all())'), []);
+  await a.py('W.session.last = None'); await a.until(() => !a.d.getElementById('later').hidden, 'that somebody has a later version');
   put('20261230T100000000Z-alex-handed.json', { v: 1, who: '<b>Alex</b>', to: ['Kim', 7], round: 'x', name: '<img src=x onerror=alert(1)>', source: 'virus', note: 5 });
   await name(a, 'Kim'); await a.py('W.session.last = None');
   const it = await a.until(() => row(a, 'handed', /img src/) || row(a, 'todo', /img src/), 'it, once it is whole');

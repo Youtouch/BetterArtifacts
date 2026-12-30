@@ -19,11 +19,11 @@ import unreal
 
 from . import setup as S
 from .editor import quiet
+from .rounds import TASK
 
 SWITCHES = ("live", "web")
 LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds"}
 OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens")
-TASK = r"[\w#][\w\-#/.:]{0,60}"
 
 _read = {}  # path -> (its time and size, what is in it, what is wrong with it)
 

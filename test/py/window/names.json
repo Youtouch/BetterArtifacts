@@ -94,7 +94,7 @@
   "ObjectIterator": {"b": ["object"], "m": {"__init__": [["type"], 1, "None"]}, "p": []},
   "Package": {"b": ["Object"], "m": {}, "p": []},
   "PanelWidget": {"b": ["Widget"], "m": {}, "p": ["is_enabled"]},
-  "Paths": {"b": ["BlueprintFunctionLibrary"], "m": {"convert_relative_path_to_full": [["path", "base_path"], 1, "str"], "get_project_file_path": [[], 0, "str"], "project_dir": [[], 0, "str"], "project_saved_dir": [[], 0, "str"], "split": [["path"], 0, "Tuple[str, str, str]"]}, "p": []},
+  "Paths": {"b": ["BlueprintFunctionLibrary"], "m": {"convert_relative_path_to_full": [["path", "base_path"], 1, "str"], "get_project_file_path": [[], 0, "str"], "project_content_dir": [[], 0, "str"], "project_dir": [[], 0, "str"], "project_saved_dir": [[], 0, "str"], "split": [["path"], 0, "Tuple[str, str, str]"]}, "p": []},
   "Pawn": {"b": ["Actor"], "m": {}, "p": ["hidden"]},
   "PlayerCameraManager": {"b": ["Actor"], "m": {"get_camera_location": [[], 0, "Vector"], "get_camera_rotation": [[], 0, "Rotator"], "get_fov_angle": [[], 0, "float"]}, "p": ["hidden"]},
   "PlayerController": {"b": ["Controller"], "m": {}, "p": ["hidden"]},

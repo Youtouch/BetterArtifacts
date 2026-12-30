@@ -14,7 +14,7 @@ submit, and one more file if you want to set things for the whole team.
 3. Let the folder `ReviewKit` into source control. If your ignore file or stream view leaves it out, take `ReviewKit/team` back in, or use a shared folder (`team`, below).
 4. If you like, add `ReviewKit/settings.json` and submit it.
 
-**To upgrade,** replace the folder and submit. Reviews that are under way stay as they are.
+**To upgrade,** replace the folder and submit. Reviews that are under way stay as they are. Someone who hasn't synced yet can still open them, and is told when a colleague has a later version.
 **To take it out,** delete the folder. It leaves nothing in your assets. Reviews are in `ReviewKit/` and in each person's `Saved/ReviewKit/`.
 
 ## One settings file for everybody
@@ -50,6 +50,18 @@ submit, and one more file if you want to set things for the whole team.
 | `notify` | Where a line goes when a review is handed over or answered: a webhook of Slack, Teams (Workflows), Discord, Mattermost, or anything that takes `{"text": "…"}`. It names the people, the asset and the task, and nothing of the notes. A webhook's address works like a password, so rather write `env:NAME` and set that variable on your computers |
 | `team` | A folder everybody can reach, for the reviews, instead of `ReviewKit/team` in the project |
 | `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join |
+
+## Who waits for whom
+
+The window's first page has **Waiting for you** on top, then every review that was handed over: *open*, *yours*, *approved* or
+*all*, with a search, and for how many days it waits. An approved one whose asset was saved again says so.
+
+**Save an overview for producers** writes `ReviewKit/reviews.html`, one page that opens in any browser: what waits, for whom,
+since when, with links to your tracker. Waits of three days or more stand out. A build machine can make it every morning, without Unreal:
+
+```
+python Plugins/BetterArtifacts/Content/Python/review_window/overview.py ReviewKit/team reviews.html "https://tracker.example.com/browse/{task}"
+```
 
 ## Checks
 

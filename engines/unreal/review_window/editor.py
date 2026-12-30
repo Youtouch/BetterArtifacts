@@ -590,6 +590,16 @@ def uses(asset_path):
     return all_
 
 
+def file_of_package(name):
+    """Where an asset is on the disk. The ones in Content are found without loading them."""
+    if name.startswith("/Game/"):
+        base = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), *name.split("/")[2:])
+        for end in (".uasset", ".umap"):
+            if os.path.exists(base + end):
+                return base + end
+    return unreal.SystemLibrary.get_system_path(unreal.EditorAssetLibrary.load_asset(name))
+
+
 def unsaved():
     return {str(p.get_path_name()) for p in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
 
@@ -603,7 +613,7 @@ def fingerprint(asset_path, level=None):
     for name in sorted(uses(asset_path)):
         if name in dirty:
             return None
-        file = unreal.SystemLibrary.get_system_path(unreal.EditorAssetLibrary.load_asset(name))
+        file = file_of_package(name)
         about = os.stat(file)
         mark = (about.st_mtime_ns, about.st_size)
         if _seen.get(file, (None,))[0] != mark:

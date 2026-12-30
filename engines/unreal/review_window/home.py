@@ -14,7 +14,7 @@ from .check import Check
 from .editor import chosen, name_of, quiet, selection
 from .game import APART, Catch, Watch, apart, describe, path_of, worlds
 from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
-from .team import SHELF, get_latest, open_item, provider, rows, SYNCS
+from .team import SHELF, get_latest, open_item, provider, rows, save_overview, SYNCS
 from .together import LIVE
 
 LOOK_EVERY = 0.5
@@ -104,6 +104,10 @@ class Home:
     def on_name(self, m):
         LIVE.called(m.get("name"))
         self.last = None
+
+    def on_overview(self, m):
+        save_overview()
+        self.tell("Saved as reviews.html in the project's ReviewKit folder. It opens in any browser.")
 
     def on_latest(self, m):
         get_latest()
@@ -196,9 +200,10 @@ class Home:
             self.watch = Watch(self.running) if self.running else None
             if not self.running:
                 self.heard = {}
+        SHELF.look_again()
         state = {"is": "home", "selected": self.selected(), "game": describe(self.running), "waiting": bool(self.wants),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "joining": bool(LIVE.visiting)}
+                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "joining": bool(LIVE.visiting)}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)

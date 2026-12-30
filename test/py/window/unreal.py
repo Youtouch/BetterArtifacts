@@ -1624,6 +1624,10 @@ class Paths:
         return PROJECT
 
     @staticmethod
+    def project_content_dir():
+        return PROJECT + "/Content"
+
+    @staticmethod
     def project_saved_dir():
         return PROJECT + "/Saved"
 

@@ -128,7 +128,7 @@ class Window(Desk):
         self.tab = self.widget = self.browser = None
 
     def tick(self, _seconds=0.0):
-        if self.busy:  # a question on screen runs the editor's loop inside this one
+        if self.busy or not self.handle:  # closed in this very turn, or a question on screen that runs the editor's loop inside this one
             return
         self.busy = True
         try:

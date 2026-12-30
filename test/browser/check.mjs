@@ -335,7 +335,7 @@ async function trailReview() {
     want(/frame 7\b/.test(await clock()), `after changing the camera the clock says ${await clock()}`);
     const at7 = await lit(); await shot(page, `${d}-desktop-side`);
     await page.keyboard.press('p'); const box = await page.evaluate(() => { const r = document.querySelector('.rk-stage').getBoundingClientRect(); return [r.x + r.width * 0.5, r.y + r.height * 0.4]; });
-    await page.mouse.click(...box); await page.keyboard.type('Gap here'); await page.keyboard.press('Enter');
+    await page.mouse.click(...box); await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 }); await page.type('.rk-pop:not([hidden]) textarea', 'Gap here'); await page.keyboard.press('Enter'); await wait(200);
     const said = await page.evaluate(() => window.ReviewKit.digest());
     want(/"Gap here" @0\.1[23]s, frame 7.*\[on the side view\]/.test(said), `the note does not say its frame and camera: ${said.split('\n').filter((l) => /Gap|OPTION|\*/.test(l)).join(' / ').slice(0, 300)}`);
     await page.keyboard.press('h');

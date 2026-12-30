@@ -1,0 +1,185 @@
+ok   chrome-linkedin-android: front page no sideways scroll 
+ok   chrome-phone: front page no sideways scroll 
+chrome-phone: small targets, front ["Compare fire and frost.  371x1"]
+chrome-linkedin-android: small targets, front ["Compare fire and frost.  371x1"]
+ok   chrome-nogl: front page no sideways scroll 
+ok   chrome-desk: front page no sideways scroll 
+ok   chrome-nostore: front page no sideways scroll 
+ok   firefox-desk: front page no sideways scroll 
+ok   chrome-phone: front: try it 
+ok   chrome-linkedin-android: front: try it 
+ok   chrome-nostore: front: try it 
+ok   chrome-nogl: front: try it 
+ok   chrome-desk: front: try it 
+ok   firefox-desk: front: try it 
+ok   chrome-phone: front leads to a demo 
+ok   chrome-linkedin-android: front leads to a demo 
+ok   chrome-desk: front leads to a demo 
+ok   chrome-nostore: front leads to a demo 
+ok   chrome-nogl: front leads to a demo 
+ok   firefox-desk: front leads to a demo 
+chrome-linkedin-android: emberwing first words First time here? Swipe to compare, tap Note to point at something, pick one, then Send. All tools×
+ok   chrome-linkedin-android: emberwing no sideways scroll 
+chrome-linkedin-android: emberwing small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+chrome-phone: emberwing first words First time here? Swipe to compare, tap Note to point at something, pick one, then Send. All tools×
+ok   chrome-phone: emberwing no sideways scroll 
+ok   chrome-linkedin-android: emberwing note tool in sight 
+chrome-phone: emberwing small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   chrome-phone: emberwing note tool in sight 
+chrome-nogl: emberwing first words First time here?
+Got it
+Compare. Press 1 to 4, or click a picture. Hold Space to see Today.
+Point at things. Note pins a comment on the picture, Draw circles it
+ok   chrome-nogl: emberwing no sideways scroll 
+chrome-nostore: emberwing first words First time here?
+Got it
+Compare. Press 1 to 4, or click a picture. Hold Space to see Today.
+Point at things. Note pins a comment on the picture, Draw circles it
+chrome-desk: emberwing first words First time here?
+Got it
+Compare. Press 1 to 4, or click a picture. Hold Space to see Today.
+Point at things. Note pins a comment on the picture, Draw circles it
+ok   chrome-desk: emberwing no sideways scroll 
+ok   chrome-nostore: emberwing no sideways scroll 
+ok   chrome-nogl: emberwing note tool in sight 
+ok   chrome-nostore: emberwing note tool in sight 
+ok   chrome-desk: emberwing note tool in sight 
+firefox-desk: emberwing first words First time here?
+Got it
+Compare. Press 1 to 4, or click a picture. Hold Space to see Today.
+Point at things. Note pins a comment on the picture, Draw circles it
+ok   firefox-desk: emberwing no sideways scroll 
+ok   firefox-desk: emberwing note tool in sight 
+ok   chrome-nogl: emberwing a Pick button in sight 
+ok   chrome-nostore: emberwing a Pick button in sight 
+ok   chrome-desk: emberwing a Pick button in sight 
+ok   chrome-phone: emberwing a Pick button in sight 
+ok   chrome-nogl: emberwing note and pick are in the feedback 
+ok   chrome-linkedin-android: emberwing a Pick button in sight 
+ok   chrome-nostore: emberwing note and pick are in the feedback 
+ok   chrome-desk: emberwing note and pick are in the feedback 
+ok   chrome-phone: emberwing note and pick are in the feedback 
+ok   chrome-linkedin-android: emberwing note and pick are in the feedback 
+ok   firefox-desk: emberwing a Pick button in sight 
+chrome-nogl: emberwing after Send {"sent":["emberwing-r1.feedback.json"],"says":"Copied. Now paste it in your chat\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nCopied as text\n\nPaste it in the chat with your agent.\n\nFor a person, copy it in plain words instead.\n\nCopy again\nSaved as a file\n\nemberwing-r1.feedback.json is in your downloads. It also holds what you drew, so a colleague can open it on this page.\n\nSave again\nYour name\nSee the text\nDone\nPrint or save a PDF"}
+chrome-nostore: emberwing after Send {"sent":["emberwing-r1.feedback.json"],"says":"Copied. Now paste it in your chat\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nCopied as text\n\nPaste it in the chat with your agent.\n\nFor a person, copy it in plain words instead.\n\nCopy again\nSaved as a file\n\nemberwing-r1.feedback.json is in your downloads. It also holds what you drew, so a colleague can open it on this page.\n\nSave again\nYour name\nSee the text\nDone\nPrint or save a PDF"}
+chrome-desk: emberwing after Send {"sent":["emberwing-r1.feedback.json"],"says":"Copied. Now paste it in your chat\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nCopied as text\n\nPaste it in the chat with your agent.\n\nFor a person, copy it in plain words instead.\n\nCopy again\nSaved as a file\n\nemberwing-r1.feedback.json is in your downloads. It also holds what you drew, so a colleague can open it on this page.\n\nSave again\nYour name\nSee the text\nDone\nPrint or save a PDF"}
+ok   firefox-desk: emberwing note and pick are in the feedback 
+chrome-phone: emberwing after Send {"sent":["emberwing-r1.feedback.json"],"says":"Copied. Now paste it in your chat\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nCopied as text\n\nPaste it in the chat with your agent.\n\nFor a person, copy it in plain words instead.\n\nCopy again\nSaved as a file\n\nemberwing-r1.feedback.json is in your downloads. It also holds what you drew, so a colleague can open it on this page.\n\nSave again\nYour name\nSee the text\nDone\nPrint or save a PDF"}
+chrome-linkedin-android: emberwing after Send {"sent":[],"says":"Your feedback is ready to hand over\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nAs text\n\nThis browser blocked copying. Press Copy, or select the text below.\n\nFor a person, copy it in plain words instead.\n\nCopy\nTo send a file too\n\nLinkedIn's own browser can't save one. Open this page in Chrome when you want to send your drawings as well.\n\nYour name\nSee the text\nREVIEW emberwing r1: Ultimate summon\nQ: Which sum"}
+ok   chrome-nogl: emberwing kept after a reload 
+ok   chrome-desk: emberwing kept after a reload 
+firefox-desk: emberwing after Send {"sent":["emberwing-r1.feedback.json"],"says":"Copied. Now paste it in your chat\n×\n\nPicked Today\n2 notes\n\nThis page has no server, so nothing was uploaded: nobody has it until you hand over the text or the file.\n\nCopied as text\n\nPaste it in the chat with your agent.\n\nFor a person, copy it in plain words instead.\n\nCopy again\nSaved as a file\n\nemberwing-r1.feedback.json is in your downloads. It also holds what you drew, so a colleague can open it on this page.\n\nSave again\nYour name\nSee the text\nDone\nPrint or save a PDF"}
+ok   chrome-phone: emberwing kept after a reload 
+ok   chrome-linkedin-android: emberwing kept after a reload 
+ok   chrome-nostore: sunward no sideways scroll 
+ok   chrome-nostore: sunward note tool in sight 
+ok   chrome-nogl: sunward no sideways scroll 
+ok   chrome-nogl: sunward note tool in sight 
+ok   firefox-desk: emberwing kept after a reload 
+ok   chrome-desk: sunward no sideways scroll 
+ok   chrome-desk: sunward note tool in sight 
+ok   chrome-phone: sunward no sideways scroll 
+chrome-phone: sunward small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   chrome-phone: sunward note tool in sight 
+ok   chrome-linkedin-android: sunward no sideways scroll 
+chrome-linkedin-android: sunward small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   chrome-linkedin-android: sunward note tool in sight 
+ok   chrome-nostore: sunward a Pick button in sight 
+ok   firefox-desk: sunward no sideways scroll 
+ok   firefox-desk: sunward note tool in sight 
+ok   chrome-nogl: sunward a Pick button in sight 
+ok   chrome-nostore: sunward note and pick are in the feedback 
+ok   chrome-nogl: sunward note and pick are in the feedback 
+ok   chrome-desk: sunward a Pick button in sight 
+ok   chrome-desk: sunward note and pick are in the feedback 
+ok   chrome-phone: sunward a Pick button in sight 
+ok   chrome-linkedin-android: sunward a Pick button in sight 
+ok   chrome-phone: sunward note and pick are in the feedback 
+ok   chrome-linkedin-android: sunward note and pick are in the feedback 
+ok   firefox-desk: sunward a Pick button in sight 
+ok   chrome-nogl: sunward kept after a reload 
+ok   firefox-desk: sunward note and pick are in the feedback 
+ok   chrome-desk: sunward kept after a reload 
+ok   chrome-nostore: tap-to-pay no sideways scroll 
+ok   chrome-nostore: tap-to-pay note tool in sight 
+ok   chrome-linkedin-android: sunward kept after a reload 
+ok   chrome-phone: sunward kept after a reload 
+ok   chrome-nogl: tap-to-pay no sideways scroll 
+ok   chrome-nogl: tap-to-pay note tool in sight 
+ok   chrome-desk: tap-to-pay no sideways scroll 
+ok   chrome-desk: tap-to-pay note tool in sight 
+ok   firefox-desk: sunward kept after a reload 
+ok   chrome-nostore: tap-to-pay a Pick button in sight 
+ok   chrome-linkedin-android: tap-to-pay no sideways scroll 
+chrome-linkedin-android: tap-to-pay small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   chrome-linkedin-android: tap-to-pay note tool in sight 
+ok   chrome-nostore: tap-to-pay note and pick are in the feedback 
+ok   chrome-phone: tap-to-pay no sideways scroll 
+chrome-phone: tap-to-pay small targets ["Hold to see Today in its 78x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   chrome-phone: tap-to-pay note tool in sight 
+ok   chrome-nogl: tap-to-pay a Pick button in sight 
+ok   chrome-desk: tap-to-pay a Pick button in sight 
+ok   chrome-nogl: tap-to-pay note and pick are in the feedback 
+ok   firefox-desk: tap-to-pay no sideways scroll 
+ok   firefox-desk: tap-to-pay note tool in sight 
+ok   chrome-desk: tap-to-pay note and pick are in the feedback 
+ok   chrome-linkedin-android: tap-to-pay a Pick button in sight 
+ok   chrome-nostore: lowlight no sideways scroll 
+ok   chrome-phone: tap-to-pay a Pick button in sight 
+ok   chrome-nostore: lowlight note tool in sight 
+ok   chrome-nogl: tap-to-pay kept after a reload 
+ok   chrome-linkedin-android: tap-to-pay note and pick are in the feedback 
+ok   chrome-phone: tap-to-pay note and pick are in the feedback 
+ok   chrome-desk: tap-to-pay kept after a reload 
+ok   firefox-desk: tap-to-pay a Pick button in sight 
+ok   firefox-desk: tap-to-pay note and pick are in the feedback 
+ok   chrome-nogl: lowlight no sideways scroll 
+ok   chrome-nogl: lowlight note tool in sight 
+ok   chrome-desk: lowlight no sideways scroll 
+ok   chrome-desk: lowlight note tool in sight 
+ok   chrome-nostore: lowlight a Pick button in sight 
+ok   chrome-linkedin-android: tap-to-pay kept after a reload 
+ok   chrome-phone: tap-to-pay kept after a reload 
+ok   chrome-nostore: lowlight note and pick are in the feedback 
+ok   firefox-desk: tap-to-pay kept after a reload 
+ok   chrome-nostore: no errors 
+ok   chrome-nogl: lowlight a Pick button in sight 
+ok   chrome-linkedin-android: lowlight no sideways scroll 
+chrome-linkedin-android: lowlight small targets ["Hold to see Last year in 99x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   chrome-linkedin-android: lowlight note tool in sight 
+ok   chrome-phone: lowlight no sideways scroll 
+chrome-phone: lowlight small targets ["Hold to see Last year in 99x29","Time in the loop 132x28","Show or hide the panel 388x22"]
+ok   chrome-phone: lowlight note tool in sight 
+ok   chrome-nogl: lowlight note and pick are in the feedback 
+ok   chrome-desk: lowlight a Pick button in sight 
+ok   chrome-desk: lowlight note and pick are in the feedback 
+ok   firefox-desk: lowlight no sideways scroll 
+ok   firefox-desk: lowlight note tool in sight 
+ok   chrome-nogl: lowlight kept after a reload 
+ok   chrome-nogl: no errors 
+ok   chrome-linkedin-android: lowlight a Pick button in sight 
+ok   chrome-desk: lowlight kept after a reload 
+ok   chrome-desk: no errors 
+ok   chrome-phone: lowlight a Pick button in sight 
+ok   chrome-linkedin-android: lowlight note and pick are in the feedback 
+ok   chrome-phone: lowlight note and pick are in the feedback 
+ok   firefox-desk: lowlight a Pick button in sight 
+ok   firefox-desk: lowlight note and pick are in the feedback 
+ok   chrome-linkedin-android: lowlight kept after a reload 
+ok   chrome-linkedin-android: no errors 
+ok   chrome-phone: lowlight kept after a reload 
+ok   chrome-phone: no errors 
+ok   firefox-desk: lowlight kept after a reload 
+ok   firefox-desk: no errors 
+front page KB before scrolling 2585
+front page KB after scrolling all of it 5977
+ok   59 links on the front page open 
+ok   the link picture is there 
+link picture image/jpeg 176849
+ok   live /make/ 
+ok   live /connect/ 
+ok   live /examples/jump-feel/ 
+ok   live /examples/team-review/ 
+ok   live /nothing-here 
+exit 0

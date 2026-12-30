@@ -1,0 +1,39 @@
+name: Lab E
+on:
+  push:
+    branches: ['claude/lab-e-*']
+permissions:
+  contents: write
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Browsers
+        run: |
+          set +e; mkdir -p out
+          B="$(grep -lE 'firefox' lab/*.mjs 2>/dev/null | grep -v lib.mjs >/dev/null && echo firefox) $(grep -lE 'webkit' lab/*.mjs 2>/dev/null | grep -v lib.mjs >/dev/null && echo webkit)"
+          if [ -n "${B// /}" ]; then npx playwright-core install --with-deps $B > out/install.log 2>&1 || true; fi
+          exit 0
+      - name: Run
+        run: |
+          set +e
+          if [ -f lab/tests ]; then (timeout 600 npm test -- $(cat lab/tests) > out/tests.txt 2>&1; echo "exit $?" >> out/tests.txt) & fi
+          for f in lab/*.mjs; do b=$(basename $f .mjs); [ "$b" = lib ] && continue; [ "$b" = "*" ] && continue; (timeout 540 node $f > out/$b.txt 2>&1; echo "exit $?" >> out/$b.txt) & done
+          wait; exit 0
+      - name: Keep
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd out
+          git init -q -b o
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A; git commit -q -m "lab ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "o:refs/heads/${GITHUB_REF_NAME/lab-e-/labout-e-}"

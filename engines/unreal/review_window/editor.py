@@ -12,7 +12,8 @@ import unreal
 
 import review_kit_bridge as rk
 
-from .setup import Problem, effect_name
+from . import toolset
+from .setup import Problem, effect_name, names_in_text
 
 M = 100.0  # Unreal's units are centimetres
 
@@ -427,6 +428,18 @@ class Stage:
             os.remove(file)
         return unreal.AutomationLibrary.take_high_res_screenshot(size[0], size[1], file, self.lens.at(view), force_game_view=True)
 
+    def plain_picture(self, camera_id, file, size):
+        """The same picture without the viewport, for when that gives none: a camera of its own draws it, at once."""
+        from .game import Lens
+        view = self.view_of(camera_id)
+        if not view:
+            raise Problem("That camera is not in the level any more")
+        lens = Lens(subsystem("UnrealEditorSubsystem").get_editor_world(), size)
+        try:
+            lens.picture(view, file)
+        finally:
+            lens.remove()
+
     def close(self):
         if not self.source:  # nothing was put in the level
             quiet(self.restore_properties)
@@ -485,3 +498,9 @@ def effect_text(asset_path, folder):
         raw = f.read()
     os.remove(file)
     return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace")
+
+
+def effect_names(asset_path, folder):
+    """The names of an effect's own values: from Epic's plugin where it is on, or else out of Unreal's text of the effect."""
+    os.makedirs(folder, exist_ok=True)
+    return list(quiet(toolset.variables, asset_path) or names_in_text(quiet(effect_text, asset_path, folder) or ""))

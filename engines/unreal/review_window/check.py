@@ -7,6 +7,7 @@ line is one thing the window needs: "ok", "NO" with why, or "skipped". The proje
 import os
 import re
 import shutil
+import struct
 import time
 import zlib
 
@@ -14,7 +15,8 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from .game import Clock, Lens, OwnEyes, player_view, worlds
+from . import toolset
+from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 
 STOCK = ("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion", "/Niagara/DefaultAssets/Templates/Systems/FountainLightweight", "/Niagara/DefaultAssets/DefaultSystem")
 SIZE = (640, 360)
@@ -26,12 +28,50 @@ def hidden(text):
     return re.sub(r"[A-Za-z]:[\\/][^\s'\"]+", "(a path)", text).replace("\n", " ")[:200]
 
 
+def brightness(path):
+    """How bright a PNG is on average, 0 to 255: enough to tell a dark copy from a true one. Reads what Unreal writes, 8 bits a color."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    at, data, wide, high, size = 8, b"", 0, 0, 0
+    while at < len(raw):
+        long, kind = struct.unpack(">I4s", raw[at:at + 8])
+        part = raw[at + 8:at + 8 + long]
+        at += 12 + long
+        if kind == b"IHDR":
+            wide, high, bits, color = struct.unpack(">IIBB", part[:10])
+            size = {0: 1, 2: 3, 4: 2, 6: 4}[color]
+            if bits != 8:
+                return None
+        elif kind == b"IDAT":
+            data += part
+    data, line = zlib.decompress(data), wide * size
+    before, total, count = bytearray(line), 0, 0
+    for y in range(high):
+        how, now = data[y * (line + 1)], bytearray(data[y * (line + 1) + 1:(y + 1) * (line + 1)])
+        for x in range(line):
+            a, b, c = now[x - size] if x >= size else 0, before[x], before[x - size] if x >= size else 0
+            if how == 1:
+                now[x] = (now[x] + a) & 255
+            elif how == 2:
+                now[x] = (now[x] + b) & 255
+            elif how == 3:
+                now[x] = (now[x] + (a + b) // 2) & 255
+            elif how == 4:
+                p = a + b - c
+                near = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))
+                now[x] = (now[x] + near[2]) & 255
+        green = now[1::size] if size > 2 else now[::size]
+        total, count, before = total + sum(green), count + len(green), now
+    return total / float(count or 1)
+
+
 class Check:
     """steps() is a generator: each yield is one turn of the editor. tick() until done."""
 
     def __init__(self, folder, out, agent, say):
         self.folder, self.out, self.agent, self.say = folder, out, agent, say
         self.lines, self.done, self.stage, self.clock, self.played = [], False, None, None, False
+        self.ending = False
         self.run = self.steps()
 
     def add(self, ok, what, more=""):
@@ -49,6 +89,7 @@ class Check:
             self.finish()
 
     def finish(self):
+        self.ending = True
         self.close()
         text = "Review window check\n%s\n%s\n" % (time.strftime("%Y-%m-%d %H:%M"), "\n".join(self.lines))
         os.makedirs(os.path.dirname(self.out), exist_ok=True)
@@ -67,6 +108,13 @@ class Check:
             E.quiet(E.subsystem("LevelEditorSubsystem").editor_request_end_play)
         self.clock = self.stage = None
         self.played = False
+
+    def game_over(self):
+        """The game ends while the check looks at it: nothing here may hold on to it."""
+        if not self.done and not self.ending:
+            self.run.close()
+            self.add(False, "the running game", "it was stopped during the check")
+            self.finish()
 
     def waits(self, until, seconds):
         end = time.monotonic() + seconds
@@ -101,6 +149,8 @@ class Check:
             return self.add(None, "an effect by itself", "select a Niagara system and check again")
         s = S.new_setup("effect", path, "check")
         s.update(at=at, turn=turn, cameras=E.usual_cameras(at, turn, 6.0))
+        plugin = E.quiet(toolset.variables, path)
+        self.add(None if plugin is None else True, "Niagara Toolsets, to write an effect's own values", "not on, and optional" if plugin is None else "%d values" % len(plugin))
         names = S.names_in_text(E.quiet(E.effect_text, path, self.folder) or "")
         self.add(bool(names) or (None if not own else False), "names of the effect's values", len(names))
         self.stage = E.Stage(s)
@@ -129,6 +179,7 @@ class Check:
             self.add(True, "a picture through a camera", "%.1f seconds each" % (sum(took) / 3))
             self.add(prints[0] != prints[1], "one frame on looks different")
             self.add(True if prints[0] == prints[2] else None, "the same frame looks the same twice", "" if prints[0] == prints[2] else "not to the last pixel, which can be Unreal smoothing over time")
+        yield from self.colors()
         self.stage.look("side")
         yield
         self.add(bool(E.quiet(E.subsystem("LevelEditorSubsystem").get_pilot_level_actor)), "the viewport looks through a camera")
@@ -136,7 +187,20 @@ class Check:
         self.stage = None
         yield
 
+    def colors(self):
+        """The game's pictures are drawn another way than the viewport's. They should be as bright."""
+        first, second = os.path.join(self.folder, "frame-0.png"), os.path.join(self.folder, "plain.png")
+        self.stage.plain_picture("side", second, SIZE)
+        yield
+        both = [E.quiet(brightness, p) for p in (first, second)]
+        if None in both:
+            return self.add(None, "both ways of taking a picture are as bright", "could not be read")
+        ratio = (both[1] + 1) / (both[0] + 1)
+        self.add(0.75 < ratio < 1.33, "both ways of taking a picture are as bright", "%.2f times" % ratio)
+
     def game(self):
+        if apart():
+            self.add(None, "every player's screen", "turn on Run Under One Process in the Play settings, or only one can be caught")
         if not worlds():
             self.say("Starting the game for a moment")
             E.subsystem("LevelEditorSubsystem").editor_request_begin_play()
@@ -147,20 +211,20 @@ class Check:
         for _ in range(60):
             yield
         self.add(True, "the running game", "%d with a screen, %s" % (sum(1 for w in running if w["screen"]), "and a server" if any(w["server"] for w in running) else "no server"))
-        seconds = lambda: [unreal.GameplayStatics.get_time_seconds(w["world"]) for w in running]
         self.clock = Clock(running, 60)
         self.clock.hold()
         yield
-        a = seconds()
+        at = lambda: [seconds(w["world"]) for w in running]
+        a = at()
         for _ in range(20):
             yield
-        b = seconds()
+        b = at()
         self.add(all(y - x < 0.002 for x, y in zip(a, b)), "every game stands still", "moved %.5f s in 20 turns" % max(y - x for x, y in zip(a, b)))
-        self.clock.rate(1)
-        yield
-        self.clock.rate(0.0001)
-        c = seconds()
-        moved = [y - x for x, y in zip(b, c)]
+        self.clock.step()
+        yield from self.waits(self.clock.landed, 10)
+        for _ in range(10):  # nothing may arrive late from the server and move a client on
+            yield
+        moved = [y - x for x, y in zip(b, at())]
         self.add(all(abs(m - 1 / 60.0) < 0.001 for m in moved), "every game moves on by one frame", ", ".join("%.4f" % m for m in moved) + " s, wanted 0.0167")
         screen = next(w for w in running if w["screen"])
         lens = Lens(screen["world"], SIZE)
@@ -168,11 +232,12 @@ class Check:
         view = player_view(screen["world"])
         began = time.monotonic()
         try:
-            for _ in range(3):  # its first pictures settle light and exposure
-                lens.picture(view or {"at": [0, 0, 200], "turn": [0, 0, 0], "fov": 90}, file, OwnEyes(screen["world"]))
-                yield
+            lens.picture(view or {"at": [0, 0, 200], "turn": [0, 0, 0], "fov": 90}, file, OwnEyes(screen["world"]))
+            yield
+            began = time.monotonic()
+            lens.picture(view or {"at": [0, 0, 200], "turn": [0, 0, 0], "fov": 90}, file, OwnEyes(screen["world"]))
             size = os.path.getsize(file)
-            self.add(size > 4000, "a picture from a player's screen", "%.1f seconds, %d KB%s" % ((time.monotonic() - began) / 3, size // 1024, "" if size > 4000 else ", so probably one flat color"))
+            self.add(size > 4000, "a picture from a player's screen", "%.1f seconds, %d KB%s" % (time.monotonic() - began, size // 1024, "" if size > 4000 else ", so probably one flat color"))
             os.makedirs(os.path.dirname(self.out), exist_ok=True)
             keep = os.path.join(os.path.dirname(self.out), "unreal-check.jpg")
             shutil.copyfile(file, keep)

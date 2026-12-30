@@ -51,14 +51,16 @@ shorter in a caught shot.
 - **Send** writes the feedback into the project's `ReviewKit` folder, for an agent or a colleague.
 - **‹ Reviews** goes back to all your reviews. Notes are kept.
 
-Unreal lets only its own editor or compiled code change an effect's defaults (its User Parameters). Apply lists those for you
-to type in, and writes values that live in other assets by itself. Add one of those under **Set up**, like
+**An effect's own values** (its User Parameters) need one plugin more: turn on **Niagara Toolsets** under Edit > Plugins. It
+comes with Unreal 5.8 and Epic calls it experimental. With it Apply writes them too and reads them back to be sure. Without
+it, Apply lists them for you to type in. Values that live in other assets need no plugin: add one under **Set up**, like
 `/Game/Weapons/DA_Trail.Speed`.
 
 ## What it does to your project
 
 Nothing until Apply. The effect and cameras under review are temporary. A value tried in another asset is set without marking
-the asset changed, and put back when the review closes. The running game gets its own clock settings back after a shot.
+the asset changed, and put back when the review closes. The running game gets its own clock settings back after a shot,
+and you can stop it at any moment, also halfway through one.
 Reviews are kept in `Saved/ReviewKit`, and nothing is sent anywhere.
 
 ## If something doesn't work
@@ -68,7 +70,8 @@ Reviews are kept in `Saved/ReviewKit`, and nothing is sent anywhere.
 | No Review button | Turn on **BetterArtifacts Review Bridge** under Edit > Plugins and restart |
 | "needs Unreal's Web Browser plugin" | Turn on **Web Browser** under Edit > Plugins and restart |
 | "Unreal took no picture" | Keep a level viewport open, and don't minimize the editor |
-| Only one player's screen in a caught shot | Turn on **Run Under One Process** in Unreal's Play settings: games in other processes can't be held |
+| The review closed when you opened another level | An effect is reviewed in the level it stands in. Open the review again from the list |
+| Only one player's screen in a caught shot | Turn on **Run Under One Process** in Unreal's Play settings: games in other processes can't be held. The window says so when you press Catch |
 | The effect has no values | Give it User Parameters, or add a value of another asset under Set up |
 | Anything else | Press **Check this Unreal** at the bottom of the window's first page. The Output Log also has lines that start with `Review` |
 

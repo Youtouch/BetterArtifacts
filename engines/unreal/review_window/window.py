@@ -26,7 +26,7 @@ class Window:
     def __init__(self):
         self.blueprint = self.tab = self.widget = self.browser = self.session = self.handle = None
         self.pieces, self.inbox, self.out, self.address, self.busy = Pieces(), collections.deque(), collections.deque(), 0, False
-        self.wait = 0
+        self.wait, self.events, self.other_level = 0, [], False
 
     # ---------- the tab ----------
     def make(self):
@@ -53,11 +53,22 @@ class Window:
         self.make()
         utility = subsystem("EditorUtilitySubsystem")
         self.widget, self.tab = utility.spawn_and_register_tab_and_get_id(self.blueprint)
-        self.browser = self.find_browser()
-        if not self.browser:
+        if not self.join():
             raise Problem("The review window opened without its page. Close it and try again.")
-        self.browser.on_console_message.add_callable(self.on_line)
-        self.browser.on_url_changed.add_callable(self.on_address)
+
+    def join(self):
+        """Takes hold of the browser in the tab, and hears what it says."""
+        self.browser = self.find_browser()
+        if self.browser:
+            self.browser.on_console_message.add_callable(self.on_line)
+            self.browser.on_url_changed.add_callable(self.on_address)
+        return self.browser
+
+    def join_again(self):
+        """Unreal makes everything inside such a tab anew when another level opens: the page starts over in the new browser."""
+        self.browser = None
+        self.widget = quiet(subsystem("EditorUtilitySubsystem").find_utility_widget_from_blueprint, self.blueprint)
+        return self.widget and self.join()
 
     def find_browser(self):
         """The browser inside the tab that is open now, not the one in the Blueprint it was made from."""
@@ -97,8 +108,24 @@ class Window:
         self.go(home)
         if not self.handle:
             self.handle = unreal.register_slate_post_tick_callback(self.tick)
+            self.listen()
         if start:
             start(home)
+
+    def listen(self):
+        """What must be heard the moment it happens: a game that ends, and another level."""
+        for owner, event, do in (("EditorUtilitySubsystem", "on_end_pie", self.on_game_over), ("LevelEditorSubsystem", "on_map_opened", self.on_level)):
+            on = getattr(quiet(subsystem, owner), event, None)  # not in every version
+            if on is not None:
+                quiet(on.add_callable, do)
+                self.events.append((on, do))
+
+    def on_game_over(self, *_):
+        if self.session and hasattr(self.session, "game_over"):
+            quiet(self.session.game_over)
+
+    def on_level(self, *_):
+        self.other_level = True
 
     def go(self, to):
         """Shows the home page or a review: either has page_file(), got(), tick() and close()."""
@@ -117,6 +144,9 @@ class Window:
         if self.handle:
             quiet(unreal.unregister_slate_post_tick_callback, self.handle)
             self.handle = None
+        for on, do in self.events:
+            quiet(on.remove_callable, do)
+        self.events = []
         if self.session:
             quiet(self.session.close)
             self.session = None
@@ -144,6 +174,15 @@ class Window:
                 return self.close(tab=False)
         if self.wait % 2 == 0:
             self.look_at_address(str(quiet(self.browser.get_url) or ""))
+        if self.other_level or not quiet(unreal.SystemLibrary.is_valid, self.browser):
+            self.other_level = False
+            if not quiet(unreal.SystemLibrary.is_valid, self.browser):
+                if not self.join_again():
+                    self.other_level = True  # not there yet: Unreal is still busy with the level
+                    return
+                self.load()
+            if getattr(self.session, "in_level", False):  # its effect and cameras went with the level it was in
+                self.go(Home(self.say, note="Another level was opened, so the review was closed. It's kept in the list below."))
         while self.inbox and self.session:
             m = self.inbox.popleft()
             if m["is"] == "at" and any(x["is"] == "at" for x in self.inbox):

@@ -275,3 +275,102 @@ test('Check this Unreal: a line for each thing the window needs, with no name fr
   assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors]'), []);
   await e.end();
 });
+
+test('the game can be stopped at any moment: nothing of the window holds on to it, which would crash Unreal', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('stopped');
+  await e.py(EFFECT + 'S["selected_assets"] = []\nreview_window.open_window()');
+  await e.until(() => /None yet/.test(e.d.getElementById('list')?.textContent), 'the first page');
+  // running, with an effect heard
+  await e.py(GAME(['server', 'client', 'client']) + 'unreal.fire(unreal.WORLDS[1], unreal.TRAIL, life=9)');
+  await e.until(() => /2 players and a server/.test(e.d.getElementById('game-text')?.textContent), 'what runs');
+  await e.py('unreal.fire(unreal.WORLDS[2], unreal.TRAIL, life=9)');
+  await e.until(() => e.d.querySelector('#heard button'), 'the effect that was heard');
+  assert.deepEqual(await e.py('out = unreal.end_play()'), []);
+  await e.until(() => /Play as you always do/.test(e.d.getElementById('game-text')?.textContent), 'no game');
+  // halfway through a shot
+  await e.py(GAME(['server', 'client', 'client']));
+  await e.until(() => /2 players and a server/.test(e.d.getElementById('game-text')?.textContent), 'what runs again');
+  await e.py('unreal.PLAY.props["RunUnderOneProcess"] = False');
+  e.click('#catch');
+  await e.until(() => /turn on Run Under One Process/.test(e.d.body.textContent), 'why only one screen could be caught');
+  await e.py('unreal.PLAY.props["RunUnderOneProcess"] = True');
+  e.click('#catch');
+  await e.until(() => !/Stop waiting/.test(e.d.getElementById('catch').textContent), 'not waiting');
+  e.click('#catch');
+  await e.until(async () => (await e.py('out = bool(W.session.catcher and W.session.catcher.watch.on is not None)')), 'waiting for a shot');
+  await e.py('unreal.fire(unreal.WORLDS[1], unreal.TRAIL, life=0.5)');
+  await e.until(async () => (await e.py('out = bool(W.session.catcher and W.session.catcher.frame > 3)')), 'a shot half caught');
+  assert.deepEqual(await e.py('out = unreal.end_play()'), []);
+  await e.until(() => /stopped before a shot/.test(e.d.getElementById('say')?.textContent || e.d.body.textContent), 'what happened, in words');
+  await e.end();
+});
+
+test('Unreal 5.8 with Niagara Toolsets on: Apply writes the effect\'s own values, and says which one did not get in', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('toolsets');
+  await e.py(EFFECT + 'unreal.ToolsetRegistry = unreal.Toolset\nS["t3d"] = False\nS["answers"] = [unreal.AppReturnType.YES] * 3\nreview_window.open_window()');
+  await e.until(() => /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the first page');
+  e.click('#sel');
+  await e.until(() => /Live in the viewport/.test(e.bar), 'the review');
+  assert.equal(await e.py('out = len(W.session.setup["values"])'), 4, 'the names come from the plugin');
+  slide(e, 'width', 8);
+  await e.settle?.();
+  e.click('[data-ue="apply"]');
+  await e.until(async () => (await e.py('out = unreal.TRAIL.users["User.Width"]')) === 8, 'the width in the effect');
+  assert.ok((await e.py('out = S["modified"]')).includes('NS_Trail'), 'undo knows how it was');
+  await e.py('S["refused"] = ["Width"]');
+  slide(e, 'width', 5);
+  e.click('[data-ue="apply"]');
+  await e.until(() => /Left for you: set Width = 5/.test(e.d.body.textContent), 'what is left to do by hand');
+  assert.equal(await e.py('out = unreal.TRAIL.users["User.Width"]'), 8);
+  await e.end();
+});
+
+test('another level closes a review of an effect in the old one, and a picture needs no open viewport', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('level');
+  await e.py(EFFECT + 'S["no_viewport"] = True\nimport review_window.session as X\nX.WAIT = 0.3\nreview_window.open_window()');
+  await e.until(() => /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the first page');
+  e.click('#sel');
+  await e.until(() => /Live in the viewport/.test(e.bar), 'the review');
+  await stopAt(e, 4);
+  await e.until(() => e.shows('side') || e.shows('shooter'), 'a picture taken without the viewport', 15000);
+  await e.py('unreal.open_level()');
+  await new Promise((r) => setTimeout(r, 200));
+  await e.py('unreal.tab_again()');
+  await e.until(() => /Another level was opened/.test(e.d.body.textContent), 'why it closed');
+  await e.until(() => /NS_Trail/.test(e.d.getElementById('list')?.textContent), 'the review in the list');
+  await e.py('unreal.open_level(); unreal.tab_again()'); // with no review open: the list is there again
+  await e.until(() => /NS_Trail/.test(e.d.getElementById('list')?.textContent), 'the list, once more');
+  e.click('#list button');
+  await e.until(() => /Live in the viewport/.test(e.bar), 'the review, in the other level');
+  await e.end();
+});
+
+// Unreal 5.8.3 can crash when Python's garbage collector finds one of Unreal's own functions in a loop of objects that point
+// at each other. So the window makes no such loops: everything it drops goes at once, without the collector.
+test('nothing the window drops is left for the garbage collector', { skip, timeout: 90000 }, async () => {
+  const e = new Editor('loops');
+  await e.py('import gc, types\ngc.collect()\ngc.disable()\n' + EFFECT + 'review_window.open_window()');
+  await e.until(() => /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the first page');
+  e.click('#sel');
+  await e.until(() => /Live in the viewport/.test(e.bar), 'the review');
+  await stopAt(e, 3);
+  await e.until(() => e.shows('side') || e.shows('shooter'), 'a picture');
+  e.click('[data-ue="home"]');
+  await e.until(() => e.d.getElementById('catch'), 'the first page again');
+  await e.py(GAME(['server', 'client']));
+  await e.until(() => /1 player and a server/.test(e.d.getElementById('game-text')?.textContent), 'what runs');
+  e.click('#catch');
+  await e.until(async () => (await e.py('out = bool(W.session.catcher and W.session.catcher.watch.on is not None)')), 'waiting for a shot');
+  await e.py('unreal.fire(unreal.WORLDS[1], unreal.TRAIL, life=0.2)');
+  await e.until(() => /Shots from the game/.test(e.bar), 'the shot', 20000);
+  await e.py('review_window.close_review()');
+  const loops = await e.py(`
+gc.set_debug(gc.DEBUG_SAVEALL)
+gc.collect()
+gc.set_debug(0)
+ours = lambda x: type(x).__module__.startswith("review_window") or (isinstance(x, types.FrameType) and "review_window" in x.f_code.co_filename) or (isinstance(x, types.MethodType) and isinstance(x.__self__, unreal.Object))
+out = sorted({repr(x)[:140] for x in gc.garbage if ours(x)})
+gc.garbage.clear()`);
+  assert.deepEqual(loops, []);
+  await e.end();
+});

@@ -137,7 +137,7 @@ try {
     await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; }); await until((d) => /Waiting for Kim/.test(d.querySelector('.ue-team')?.textContent), 'that it waits');
     await until((d, w) => /Kim asks for changes/.test(d.querySelector('.ue-team').textContent) && w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the answer'); await wait(500); await shot('team-answered');
     await click('[data-ue="home"]'); await until((d) => /SM_AmmoCrate/.test(d.getElementById('todo')?.textContent), 'that it is your turn'); await wait(200); await shot('team-turn');
-    await page.click('.asset[data-source=effect]');
+    await page.click('.asset[data-source=effect]'); await click('#todo button'); await until(live, 'the review again');
   });
   await step('a colleague joins with a code and sees the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.querySelector('#list li button'), 'the list');

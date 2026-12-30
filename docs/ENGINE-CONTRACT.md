@@ -49,7 +49,7 @@ complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of
 ### Seven rules
 
 1. **A frame is a frame.** `go(7)` gives the same picture whether it comes after 6 or after 30. That is what makes a note on frame 7 mean something to somebody else.
-2. **Looking leaves nothing behind.** After `close()` the level, the assets and the list of unsaved files are as before. Trying a value never marks an asset changed.
+2. **Looking leaves nothing behind.** After `close()` the level, the assets and the list of unsaved files are as before. Trying a value never marks an asset changed. The process also closes and opens a review again when the asset was saved: `read()` then gives the new values, not the ones that were tried.
 3. **Applying is one undo step**, and only the person saves. `write()` says which values did not get in and how to put them in by hand.
 4. **Say no before, not halfway.** If somebody else has a file checked out, nothing is changed at all.
 5. **Only plain data goes in and out**: texts, numbers, lists and dictionaries, and the bytes of a recording. So an add-on doesn't have to be in Python.

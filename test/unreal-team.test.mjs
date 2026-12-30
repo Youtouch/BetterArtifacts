@@ -118,12 +118,14 @@ test('what the others would not have is said before it goes out; a server that i
   const a = await editor('team-warn', 'S["mine"] = {"/Game/FX/NS_Trail"}');
   await openEffect(a); a.click('[data-ue="hand"]');
   const form = await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');
-  assert.match(form.querySelector('.ue-warn').textContent, /NS_Trail is checked out or changed, and not submitted to Perforce\. Submit it too, or the others see the version from before\./);
+  assert.match(form.querySelector('.ue-warn').textContent, /NS_Trail is checked out or changed, and not submitted to Perforce\. Without pictures the others see the version from before\./);
+  assert.ok(form.elements.along.checked, 'so the pictures go along, unless you say no');
   assert.ok(!form.querySelector('.ue-main').disabled);
   a.click('.ue-cancel');
   await a.py('S["dirty"].add("/Game/FX/NS_Trail"); S["mine"] = set(); a = 1'); a.click('[data-ue="hand"]');
-  await a.until(() => /Save NS_Trail first/.test(a.d.querySelector('.ue-warn')?.textContent), 'that it has to be saved');
-  assert.ok(a.d.querySelector('.ue-sheet .ue-main').disabled);
+  await a.until(() => /NS_Trail has changes that nobody saved\. Send pictures along, or save first/.test(a.d.querySelector('.ue-warn')?.textContent), 'that it is not saved');
+  a.d.querySelector('.ue-sheet form').elements.along.click();
+  assert.ok(a.d.querySelector('.ue-sheet .ue-main').disabled, 'without pictures it has to be saved');
   a.click('.ue-cancel');
   await a.py('S["dirty"].clear(); S["offline"] = True');
   a.click('[data-ue="hand"]'); await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');

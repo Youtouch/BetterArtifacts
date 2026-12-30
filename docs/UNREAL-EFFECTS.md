@@ -105,6 +105,19 @@ The first page of the window has two more ways in.
 
 Both work with **Review together**: give your colleague the link, which opens in a web browser.
 
+## Before and after
+
+Press **Keep this look**, and go on working. How it is now stays in the review as a version of its own: pictures of every frame
+from every camera, or the file itself for a sound or a texture.
+
+- **Save the asset** and the review shows the new one, with its new values. The tabs and the number keys go from one to the other, on the same frame and camera.
+- **New picture** appears while the asset has changes that nobody saved, and shows those.
+- **Keep** as many as you need, also with values you only tried. Rename them or throw them away under **Set up**.
+- **Apply** can write the values of a kept one back. Anything else that changed since stays: for that, take the earlier file from source control.
+- Kept looks go with the review when you hand it over, look at it together or save a web page.
+
+Not for shots from the game, which are pictures already, and not for gameplay values, where a version holds everything there is.
+
 ## Catch a shot from the game
 
 Press **Play and catch the next shot**, then play as you always do, alone or with a server and clients (the players and net
@@ -139,8 +152,9 @@ It travels the way your project does. The review is a few small files in `Review
 | Another source control, or none | They are in the project's folder, and reach the others with it |
 | Anything, and you rather keep reviews out of it | Put `{ "team": "//server/reviews" }` in `ReviewKit/settings.json`, with a folder everyone can reach. Submit that one file, and the whole team uses the folder |
 
-Before it goes out, the window says what the others would not have: an asset you have not saved, or one that is saved but not
-submitted. When the reader's project has another version than yours, it says so on their side. In another level than the one
+**It doesn't have to be submitted, or even saved.** The window says what the others would not have, and then **Send pictures along** is
+ticked: every frame from every camera goes with the review. Your colleague sees those pictures as *Round 1*, also when the asset isn't in
+their project at all, and can approve them. The line for the changelist says when it was approved from pictures of unsaved work. When the reader's project has another version than yours, it says so on their side. In another level than the one
 you used, it stands in front of the reader, with its cameras around it.
 
 Every file is written once and never changed, so nothing has to be checked out and two people can answer at the same moment.

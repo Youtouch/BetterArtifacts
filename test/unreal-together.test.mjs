@@ -268,3 +268,21 @@ test('a code that is wrong, a name that is taken, and strangers at the door', { 
   const out = execFileSync(py, [join(root, 'test/py/live.py'), join(root, 'engines/window')], { encoding: 'utf8', timeout: 50000 });
   assert.match(out, /all good/);
 });
+
+test('both change the values: one version, live in both viewports, that each keeps', { skip, timeout: 60000 }, async () => {
+  const [a, b] = await together('joint');
+  await stopAt(a, 6);
+  b.w.document.querySelector('.rk-livebox [data-live="joint"]') || b.click('[data-ue="live"]');
+  b.click('.rk-livebox [data-live="joint"]');
+  const label = (e) => e.w.ReviewKit.versions().find((v) => v.shown)?.label, width = (e) => e.py('c = W.session.stage.source.parts[0]; out = c.values["User.Width"]');
+  await both(a, b, () => label(a) === 'Together' && label(b) === 'Together', 'the version on both pages');
+  slide(b, 'width', 8);
+  await both(a, b, async () => await width(a) === 8 && await width(b) === 8, 'Kim\'s value in both viewports');
+  slide(a, 'width', 5);
+  await both(a, b, async () => await width(a) === 5 && await width(b) === 5, 'Alex\'s value in both viewports');
+  // the pick goes into Alex's project like any version
+  await a.py('S["answers"].append(unreal.AppReturnType.YES)');
+  a.click('[data-ue="apply"]');
+  await both(a, b, () => a.said.some((m) => /Left for you: set Width = 5|is in the project/.test(m.text)), 'Apply');
+  for (const e of [a, b]) { assert.deepEqual(e.pageErrors, []); await e.end(); }
+});

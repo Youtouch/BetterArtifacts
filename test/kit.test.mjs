@@ -45,6 +45,7 @@ async function load(html = example, beforeParse = () => {}, url = 'https://examp
   return { w, d: w.document, errs };
 }
 const until = async (f, ms = 3000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 20)); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const key = (w, k, o = {}) => w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));
 const ptr = (w, el, type, x, y) => el.dispatchEvent(new w.MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }));
 
@@ -4809,6 +4810,43 @@ test('live review: one name in two windows is caught before they join', { skip: 
   assert.deepEqual(JSON.parse(JSON.stringify(a.w.ReviewKit.live().with)), ['Alex 2']);
   assert.deepEqual(a.errs, []);
   assert.deepEqual(b.errs, []);
+});
+
+test('live review: one version that everybody’s sliders move, and everyone keeps', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const { a, b, live } = await liveJoined();
+  live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
+  live(a).querySelector('[data-live="accept"]').click();
+  await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
+  const slide = (p, v, k = 'hud-scale') => { p.d.querySelector('[data-panel="tweak"]').click(); const r = p.d.querySelector(`input[type="range"][data-k="${k}"]`); r.value = v; for (const t of ['input', 'change']) r.dispatchEvent(new p.w.Event(t, { bubbles: true })); };
+  const cur = (p) => p.w.ReviewKit.state.opts.find((o) => o.id === p.w.ReviewKit.state.cur), has = (p, k = 'hud-scale') => cur(p).tokens[k];
+  // Ben has a version of his own already, so the numbers of the two pages differ; Ana starts from the option on her screen
+  key(b.w, 'n');
+  key(a.w, '3'); slide(a, '1.2');
+  live(a).querySelector('[data-live="joint"]').click();
+  await until(() => cur(b).label === 'Together' && cur(a).label === 'Together', 3000);
+  assert.equal(cur(a).from, 'b'); assert.equal(cur(b).from, 'b'); assert.equal(has(b), 1.2, 'with the values Ana had');
+  assert.equal(b.w.ReviewKit.state.opts.find((o) => o.id === 'b').tokens['hud-scale'] === 1.2, false, 'the shared option itself stays as Ben has it');
+  // both change it, also something else at the same moment
+  slide(b, '0.9');
+  await until(() => has(a) === 0.9, 3000);
+  assert.equal(+a.d.querySelector('input[type="range"][data-k="hud-scale"]').value, 0.9, 'the slider on Ana’s page moves too');
+  assert.equal(a.d.querySelector(`.rk-frame[data-opt="${cur(a).id}"] .rk-screen`).style.getPropertyValue('--hud-scale'), '0.9', 'and her picture');
+  slide(a, '1.1'); slide(b, '1.3');
+  await sleep(1600);
+  assert.equal(has(a), has(b), 'two hands on one slider end on one value');
+  // presenting goes on: the version is one and the same, not a second one lent to the page
+  live(a).querySelector('[data-live="present"]').click(); key(a.w, '1');
+  await until(() => b.w.ReviewKit.state.cur === 'today'); assert.equal(b.w.ReviewKit.state.cur, 'today');
+  const mine = a.w.ReviewKit.state.opts.find((o) => o.label === 'Together').id; a.d.querySelector(`[role="tab"][data-opt="${mine}"]`).click();
+  await until(() => cur(b).label === 'Together', 4000); assert.equal(cur(b).label, 'Together');
+  assert.equal(b.w.ReviewKit.state.opts.filter((o) => /Together/.test(o.label)).length, 1);
+  // over: each keeps it, and it is their own again
+  live(b).querySelector('[data-live="unjoint"]').click();
+  await until(() => live(a).querySelector('[data-live="joint"]'), 3000);
+  const left = has(a); slide(b, '0.7'); await sleep(400);
+  assert.equal(has(a), left); assert.equal(has(b), 0.7);
+  assert.ok(b.w.ReviewKit.feedback().state.opts.some((o) => o.label === 'Together'), 'in what Ben sends');
+  assert.deepEqual(a.errs, []); assert.deepEqual(b.errs, []);
 });
 
 test('live review: a follower sees the presenter’s values on the picture, and keeps their own', { skip: !JSDOM && 'jsdom not installed' }, async () => {

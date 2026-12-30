@@ -22,6 +22,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Change gameplay values while you play, in Unreal: a data asset, a data table or what a Blueprint starts with, its values found by themselves, live in every player's game and on the server,
   as versions, then into the project as one undo step. A real Godot editor keeps to the same contract for its resources. Try it at /unreal/ with the soldier's movement.
 - The review window in Unreal stays out of the way of a running game: it no longer asks for things that Unreal refuses while one runs.
+- In a live review, **Change values together** makes one version that everybody's sliders move, on every page and in each person's editor. Each of you keeps it afterwards.
 - Feedback that somebody without Unreal sent back from the web page is found and brought into the review.
 - Every name and argument the review window uses of Unreal is checked against the listing that Unreal writes of its own Python, in the tests and by **Check this Unreal** in the editor.
 - Two or more people look at an effect together, each in their own Unreal: one makes a code, the others join with it, and all are on the same frame, camera and values, with

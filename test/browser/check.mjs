@@ -312,6 +312,44 @@ async function keyReview() {
 
 // The same review on a phone, with the finger: taps for every control, a circle drawn by touch where the browser
 // can (Chrome; WebKit here has taps only, so its circle is drawn with the pointer). Firefox has no touch emulation.
+// One shot from four cameras: a step is one game frame, the other cameras show the same one, a value without captured
+// frames turns the picture into a labelled sketch, and a note says its frame and its camera.
+async function trailReview() {
+  const d = 'bullet-trail', row = { page: d, size: 'desktop', flow: 'frames and views', errors: [], audit: [], auditAfterTips: [], covered: [] };
+  if (!pages.includes(d)) return null;
+  const { ctx, page, errors } = await open(pathToFileURL(join(site, 'examples', d, 'index.html')).href, SIZES[0]);
+  const want = (ok, what) => { if (!ok) row.errors.push('frames and views: ' + what); };
+  const clock = () => page.evaluate(() => document.querySelector('.rk-time').textContent), tags = () => page.evaluate(() => [...document.querySelectorAll('.rk-stage .tag')].filter((x) => x.offsetParent).map((x) => x.textContent).join());
+  // how much of the picture is lit like a trail: bright pixels in the canvas on show
+  const lit = () => page.evaluate(() => { const c = [...document.querySelectorAll('.rk-stage .cam canvas')].find((x) => x.offsetParent), a = c.getContext('2d').getImageData(0, 200, 1280, 260).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] > 235 && a[i + 1] > 180) n++; return n; });
+  try {
+    await page.waitForFunction(() => document.querySelector('.rk .rk-top'), { timeout: 15000 });
+    await wait(800);
+    for (let n = 0; n < 3 && await page.$('.rk-coach:not([hidden]) .rk-primary'); n++) { await tap(page, '.rk-coach:not([hidden]) .rk-primary', row); await wait(200); }
+    await page.keyboard.press('2');
+    await page.keyboard.press('<'); await wait(200); // to the shot
+    for (let n = 0; n < 40 && !/frame 7\b/.test(await clock()); n++) await page.keyboard.press(+/frame (\d+)/.exec(await clock())[1] > 7 ? ',' : '.');
+    want(/frame 7\b/.test(await clock()), `the clock says ${await clock()}`);
+    await wait(400); await shot(page, `${d}-desktop-all`);
+    want((await tags()) === 'Shooter,Side,Target,Muzzle', `the cameras are named ${await tags()}`);
+    await tap(page, '[data-screenpick="side"]', row); await wait(400);
+    want(/frame 7\b/.test(await clock()), `after changing the camera the clock says ${await clock()}`);
+    const at7 = await lit(); await shot(page, `${d}-desktop-side`);
+    await page.keyboard.press('p'); const box = await page.evaluate(() => { const r = document.querySelector('.rk-stage').getBoundingClientRect(); return [r.x + r.width * 0.5, r.y + r.height * 0.4]; });
+    await page.mouse.click(...box); await page.waitForSelector('.rk-pop:not([hidden]) textarea', { timeout: 3000 }); await page.type('.rk-pop:not([hidden]) textarea', 'Gap here'); await page.keyboard.press('Enter'); await wait(200);
+    const said = await page.evaluate(() => window.ReviewKit.digest());
+    want(/"Gap here" @0\.1[23]s, frame 7.*\[on the side view\]/.test(said), `the note does not say its frame and camera: ${said.split('\n').filter((l) => /Gap|OPTION|\*/.test(l)).join(' / ').slice(0, 300)}`);
+    await page.keyboard.press('h');
+    await tap(page, '.rk-stage:not(.rk-under) .facts button', row); await wait(300);
+    want(/sketch/.test(await tags()), 'the sketch is not labelled'); const drawn = await lit(); await shot(page, `${d}-desktop-sketch`);
+    want(drawn > 40 && at7 > 40, `the trail is lit in ${at7} pixels captured and ${drawn} sketched`);
+    row.auditAfterTips = await page.evaluate(() => (window.ReviewKit.audit?.() || []).map((x) => (typeof x === 'string' ? x : JSON.stringify(x))));
+  } catch (e) { row.errors.push('frames and views stopped: ' + String(e?.message || e).split('\n')[0]); }
+  row.errors.push(...errors);
+  await ctx.close();
+  return row;
+}
+
 // The timing tried on a page of recorded clips: a stretch cut and a frame held. The clip in front has to go with it:
 // never inside the cut, and standing still in the hold.
 async function timingReview() {
@@ -864,6 +902,8 @@ const keys = await keyReview();
 if (keys) { report.pages.push(keys); console.log(`${keys.errors.length ? 'FAIL' : 'ok  '} unity-hud review by keyboard`); for (const e of keys.errors) console.log('     ' + e); }
 const thumb = await phoneReview();
 if (thumb) { report.pages.push(thumb); console.log(`${thumb.errors.length ? 'FAIL' : 'ok  '} unity-hud hand review by touch`); for (const e of [...thumb.errors, ...thumb.covered]) console.log('     ' + e); }
+const trail = await trailReview();
+if (trail) { report.pages.push(trail); console.log(`${trail.errors.length ? 'FAIL' : 'ok  '} bullet-trail frames and views`); for (const e of [...trail.errors, ...trail.auditAfterTips, ...trail.covered].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))) console.log('     ' + e); }
 const timing = await timingReview();
 if (timing) { report.pages.push(timing); console.log(`${timing.errors.length ? 'FAIL' : 'ok  '} dash-clips timing`); for (const e of [...timing.errors, ...timing.auditAfterTips, ...timing.covered, ...(timing.skipped ? ['not checked: ' + timing.skipped] : [])]) console.log('     ' + e); }
 if (!only.length || only.some((x) => x.startsWith('set-'))) {

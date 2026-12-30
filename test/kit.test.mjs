@@ -5230,3 +5230,26 @@ test('two wide pictures go one above the other when that makes them clearly bigg
     w.close();
   }
 });
+
+test('fps and views: a step is one frame of the capture, the clock and notes name it, and changing the camera keeps the moment', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const cfg = { review: 'trail', round: 1, title: 'Trail', question: 'Which?', view: 'single', loop: 0.55, fps: 60, screens: 'views', tokens: { w: '1..9 =3' }, options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'A', tokens: { w: 5 } }] };
+  const html = (c) => `<!DOCTYPE html><title>t</title><script type="application/json" id="rk-config">${JSON.stringify(c)}</script><template data-template="today"><div data-screen="shooter"><i data-part="near" style="width:calc(var(--w)*1px)"></i></div><div data-screen="side"><i data-part="far"></i></div></template><script src="x/review-kit.js"></script>`;
+  const { w, d, errs } = await load(html(cfg));
+  assert.deepEqual(errs, []);
+  const step = (dir) => d.querySelector(`[data-act="step${dir}"]`).click(), time = () => d.querySelector('.rk-time').textContent;
+  d.querySelector('.rk-scrub input').value = 0; d.querySelector('.rk-scrub input').dispatchEvent(new w.Event('input', { bubbles: true }));
+  const seen = []; for (let i = 0; i < 9; i++) { step('+'); seen.push(+/frame (\d+)/.exec(time())[1]); }
+  assert.equal(seen.join(), '1,2,3,4,5,6,7,8,9', 'no frame is skipped');
+  step('-'); assert.match(time(), /frame 8/);
+  assert.match(d.querySelector('.rk-screens').textContent, /View from/);
+  d.querySelector('[data-screenpick="side"]').click();
+  assert.match(time(), /frame 8/, 'the other camera shows the same frame');
+  key(w, 'p');
+  const svg = d.querySelector('.rk-marks');
+  ptr(w, svg, 'pointerdown', 50, 50); ptr(w, svg, 'pointerup', 50, 50);
+  d.querySelector('.rk-pop textarea').value = 'Gap here';
+  d.querySelector('.rk-pop').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  assert.match(w.ReviewKit.digest(), /"Gap here" @0\.14s, frame 8 .*\[on the side view\]|"Gap here" @0\.14s, frame 8.*\[on the side view\]/);
+  assert.match(check(html({ ...cfg, fps: 0 })).errors.join(), /fps: /);
+  assert.match(check(html({ ...cfg, screens: 'cameras' })).errors.join(), /screens: only "views"/);
+});

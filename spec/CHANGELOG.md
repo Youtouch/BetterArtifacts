@@ -2,6 +2,8 @@
 
 ## 1.3 (unreleased)
 
+- Frames: `fps` in `review.json` gives the rate the pictures were made at, so a step is one of their frames; `screens: "views"` says that
+  the screens show the same moment from different places. Feedback is unchanged.
 - Web pages as options: a `page` panel and token in a review, and `web: { y, panel, selector, text }` on marks made on one.
 - The reviewer's decision: `approval` is `approved`, `approved-with-changes` or `changes-required`, the three
   answers review tools such as Ziflow, Workfront Proof and Filestage give. It tells the agent whether to build the

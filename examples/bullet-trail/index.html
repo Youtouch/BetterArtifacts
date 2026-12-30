@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bullet trail: which one should the rifle get?</title>
+<meta name="claude:search" content="A review of a rifle's bullet trail, the kind that normally needs a visit to the desk: one shot seen by four cameras at once (shooter, side, target, muzzle), one game frame at a time at 60 frames a second, today's trail next to three proposals, with speed, length, width, first frame, color and smoke to change. A sample: the frames were rendered in Blender, not captured from a game.">
+<style>
+.shot{position:absolute;inset:0;background:#06080d;color:#e9eef7;font:400 34px/1.2 system-ui,sans-serif}
+.shot section{position:absolute;left:0;right:0;top:0;height:1080px}
+.cam{position:absolute;inset:0;overflow:hidden}.cam canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.four .cam{width:956px;height:536px;inset:auto}.four .cam:nth-child(1){left:0;top:0}.four .cam:nth-child(2){right:0;top:0}.four .cam:nth-child(3){left:0;bottom:0}.four .cam:nth-child(4){right:0;bottom:0}
+.tag{position:absolute;left:20px;top:16px;padding:6px 16px 8px;border-radius:10px;background:#06080dcc;font-size:32px;font-weight:600}.tag.sk{background:#ffd34d;color:#221a00}
+.facts{position:absolute;left:0;right:0;bottom:0;height:150px;display:flex;gap:36px;align-items:center;padding:0 28px;border-top:4px solid #2c8f63;background:#0b0f17}
+.facts[data-kind=sketch]{border-top-color:#ffd34d}
+.facts .kind{flex:none;width:430px}.facts .kind b{display:block;font-size:34px}
+.facts button{margin-top:8px;padding:6px 16px 8px;border:2px solid #46536b;border-radius:10px;background:none;color:inherit;font:600 27px system-ui,sans-serif;cursor:pointer}
+.facts .path{flex:1;min-width:0}.facts svg{display:block;width:100%;height:56px}.facts p{margin:8px 0 0;font-size:31px}
+.facts .line{fill:#33405a}.facts rect{fill:#5a6985}.facts .past{fill:#a8804a}.facts .now{fill:#ffc46b}
+</style>
+</head>
+<body>
+
+<script type="application/json" id="rk-config">
+{
+ "format": "betterartifacts.review/1.3",
+ "review": "bullet-trail",
+ "round": 1,
+ "title": "Bullet trail",
+ "question": "Which trail should the rifle get? Step through the shot, change the view, and mark the frame that feels wrong.",
+ "view": "single",
+ "loop": 0.55,
+ "fps": 60,
+ "screens": "views",
+ "onion": { "frames": 8, "every": 0.02 },
+ "controls": { "sound": false, "move": false },
+ "stage": { "width": 1920, "height": 1230, "backdrop": "#06080d" },
+ "theme": { "accent": "#ffb347", "mode": "dark", "stage": "#06080d" },
+ "tokens": {
+  "speed": "100..700/10 =400 @Flight :Speed_(m/s) ~/Game/Weapons/DA_BulletTrail.Speed ?How fast the trail travels. At 60 frames a second, 400 is 6.7 metres between two frames",
+  "length": "m 0.5..14/0.1 =2.5 @Flight :Length ~/Game/Weapons/DA_BulletTrail.Length ?How long the trail is. Shorter than one frame's travel leaves gaps",
+  "lead": "m 0..14/0.1 =0 @Flight :Reach_on_the_first_frame ~/Game/Weapons/DA_BulletTrail.FirstFrameReach ?How far the trail already reaches on the frame of the shot. At 0 that frame shows no trail",
+  "width": "1..12/0.5 =3 @Look :Width_(cm) ~/Game/Weapons/DA_BulletTrail.Width ?How thick the trail is at its head",
+  "fade": "0.4..4/0.1 =1.6 @Look :Tail_fade ~/Game/Weapons/DA_BulletTrail.TailFade ?Higher keeps the light at the head, lower spreads it along the trail",
+  "bright": "0.2..3/0.1 =1 @Look :Brightness ~/Game/Weapons/DA_BulletTrail.Brightness ?How strongly it glows",
+  "color": "color =#ffc46b @Look :Color ~/Game/Weapons/DA_BulletTrail.Color ?The color of the glow",
+  "smoke": "0..1/0.05 =0 @Smoke :Amount ~/Game/Weapons/DA_BulletTrail.Smoke ?A line of smoke left along the path",
+  "smoke-life": "s 0.05..0.45/0.01 =0.3 @Smoke :Lasts ~/Game/Weapons/DA_BulletTrail.SmokeLife ?How long the smoke stays"
+ },
+ "options": [
+  { "id": "today", "label": "Today", "template": "shot", "summary": "Fast and short. The frame of the shot has no trail, and it moves further each frame than it is long, so it reads as separate dashes.",
+    "moments": [ { "t": 0.075, "label": "Shot" }, { "t": 0.192, "label": "Hit" } ] },
+  { "id": "a", "label": "No gaps", "template": "shot", "summary": "The same speed, long enough that each frame starts where the last one ended, and it leaves the barrel on the frame of the shot.",
+    "tokens": { "length": 7, "lead": 6.7 }, "moments": [ { "t": 0.075, "label": "Shot" }, { "t": 0.158, "label": "Hit" } ] },
+  { "id": "b", "label": "Slower", "template": "shot", "summary": "Close to half the speed and a little thicker, so the eye can follow it. It lands later than the shot, which a player may notice.",
+    "tokens": { "speed": 220, "length": 4, "lead": 3.7, "width": 4, "fade": 1.3, "bright": 1.2, "color": "#ffb45c" }, "moments": [ { "t": 0.075, "label": "Shot" }, { "t": 0.242, "label": "Hit" } ] },
+  { "id": "c", "label": "Smoke line", "template": "shot", "summary": "A thin fast trail that leaves smoke along the path, so you still see where the shot came from after it has landed.",
+    "tokens": { "length": 4, "lead": 4, "width": 2.5, "bright": 0.9, "color": "#ffe0ae", "smoke": 0.7, "smoke-life": 0.4 }, "moments": [ { "t": 0.075, "label": "Shot" }, { "t": 0.175, "label": "Hit" } ] }
+ ]
+}
+</script>
+
+<template data-template="shot">
+  <div class="shot">
+    <section class="four" data-screen="all">
+      <div class="cam" data-part="shooter" data-mount="camera" data-cam="shooter"></div>
+      <div class="cam" data-part="side" data-mount="camera" data-cam="side"></div>
+      <div class="cam" data-part="target" data-mount="camera" data-cam="target"></div>
+      <div class="cam" data-part="muzzle" data-mount="camera" data-cam="muzzle"></div>
+    </section>
+    <section data-screen="shooter"><div class="cam" data-part="shooter view" data-mount="camera" data-cam="shooter"></div></section>
+    <section data-screen="side"><div class="cam" data-part="side view" data-mount="camera" data-cam="side"></div></section>
+    <section data-screen="target"><div class="cam" data-part="target view" data-mount="camera" data-cam="target"></div></section>
+    <section data-screen="muzzle"><div class="cam" data-part="muzzle view" data-mount="camera" data-cam="muzzle"></div></section>
+    <div class="facts" data-part="path" data-mount="facts"></div>
+  </div>
+</template>
+
+<script>
+/* trail.js calls ReviewKit.mount('camera', ...) and ReviewKit.mount('facts', ...). They read these settings:
+   'speed' 'length' 'lead' 'width' 'fade' 'bright' 'color' 'smoke' 'smoke-life'. shots.js holds the frames. */
+</script>
+<script src="../../kit/review-kit.js"></script>
+<script src="shots.js"></script>
+<script src="trail.js"></script>
+</body>
+</html>

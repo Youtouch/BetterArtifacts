@@ -1,0 +1,74 @@
+# Runs the review window's Python in a real Unreal editor (Epic's own Linux image), and prints what "Check this Unreal" says.
+# Started by hand only, by someone who may write to this repository. It never runs for a pull request.
+#
+# Epic's image is only for people whose GitHub account is linked to an Epic account. The secret EPIC_PACKAGES_TOKEN is a token
+# (classic, read:packages) of such an account. One step reads it. The image goes into a folder of the machine that GitHub throws
+# away after the run: it is never cached, uploaded or put into another image, and Unreal's own log isn't printed. What is
+# kept is our own report, and the names and arguments of what our code uses.
+name: Real Unreal
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "Tags of Epic's image, the first one that is there is taken"
+        default: dev-slim-5.8 dev-slim-5.8.0 dev-5.8
+      draw:
+        description: Try to draw too, without a graphics card (slow, and Unreal may not start)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: real-unreal
+jobs:
+  check:
+    if: github.repository == 'Youtouch/BetterArtifacts'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Make the plugin, as people download it
+        run: node -e "import('./tools/engines.mjs').then((m) => console.log(m.stageUnrealPython('$RUNNER_TEMP/plugin')))"
+      - name: Make room
+        run: |
+          df -h / /mnt | cat
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby \
+            /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /usr/local/share/boost /opt/microsoft /opt/google /usr/lib/jvm /usr/share/miniconda /usr/local/julia* /usr/share/az_* /usr/lib/google-cloud-sdk
+          sudo docker image prune --all --force > /dev/null
+          df -h / /mnt | cat
+      - name: Unpack Epic's image
+        id: image
+        env:
+          EPIC_PACKAGES_TOKEN: ${{ secrets.EPIC_PACKAGES_TOKEN }}
+          TAGS: ${{ inputs.tags }}
+        run: |
+          if [ -z "$EPIC_PACKAGES_TOKEN" ]; then echo "::notice::There is no secret EPIC_PACKAGES_TOKEN yet, so nothing was tried."; exit 0; fi
+          read -ra tags <<< "$TAGS"
+          sudo mkdir -p /unreal && sudo chown "$USER" /unreal
+          python3 tools/unreal-real/image.py /unreal "${tags[@]}"
+          echo "there=1" >> "$GITHUB_OUTPUT"
+      - name: Check this Unreal
+        id: check
+        if: steps.image.outputs.there
+        env:
+          RK_DRAW: ${{ inputs.draw && '1' || '0' }}
+          RK_LISTING: ${{ runner.temp }}/unreal.py
+        run: tools/unreal-real/run.sh /unreal "$RUNNER_TEMP/plugin/unreal-python/BetterArtifacts" "$RUNNER_TEMP/out"
+      - name: Is everything there that our code calls?
+        if: always() && steps.image.outputs.there
+        run: |
+          if [ ! -s "$RUNNER_TEMP/unreal.py" ]; then echo "Unreal wrote no listing of its Python"; exit 0; fi
+          python3 tools/unreal-names.py "$RUNNER_TEMP/unreal.py" | tail -60
+          cp test/py/window/names.json "$RUNNER_TEMP/out/" || true
+      - name: Keep our own report
+        if: always() && steps.image.outputs.there
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-this-unreal
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 14

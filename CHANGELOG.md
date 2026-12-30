@@ -12,8 +12,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Not tried in a real editor yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
 - Two or more people look at an effect together, each in their own Unreal: one makes a code, the others join with it, and all are on the same frame, camera and values, with
-  each other's notes and pointer. The editors connect directly on the studio's network, encrypted. A colleague with another version of the effect sees pictures from the first Unreal.
-  Try it in two windows of one browser at /unreal/.
+  each other's notes and pointer. The editors connect directly on the studio's network, encrypted. A colleague with another version of the effect sees pictures from the first Unreal,
+  and **Get every frame** lets them play it. Try it in two windows of one browser at /unreal/.
+- Someone without Unreal joins that live review from a web browser: one link, nothing to install, no server to set up. They see the same frame, camera, values, notes and pointer,
+  can fetch every frame to play it, and their feedback lands in the project. A code pasted in **Join with a code** on any review page leads there too.
 - `ReviewKit.host.live`, `ReviewKit.liveOver()` and `ReviewKit.me()`: a program that shows the page can carry a live review over its own connection.
 - With Unreal 5.8's Niagara Toolsets plugin on, the review window writes an effect's own values into the project. Without it, it lists them to type in.
 - Safer in a running game: clients never take a frame more than the server, the game can be stopped halfway through a shot, another level can be opened, and pictures come out as bright

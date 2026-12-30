@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The Unreal review window in a real browser, on the stand-in page people can try (tools/unreal-try.mjs): review the
 // selected effect, step it, change a value, catch a shot from the "game" with two players, shoot another version, apply,
-// and look at one effect together from two windows.
+// look at one effect together from two windows, and from a browser that has no Unreal, also through the door that the
+// window's own Python opens.
 //   node test/browser/unreal.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/unreal
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -23,7 +24,7 @@ page.on('console', (m) => { if (m.type() === 'error' && !/favicon/i.test(m.text(
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shot = (n) => cur.screenshot({ path: join(out, `unreal-${n}.jpg`), type: 'jpeg', quality: 82 });
 // The window is a page inside the page: its document, asked from outside
 let cur = page; // which of the two windows is asked
-const inside = (f, a) => cur.evaluate(new Function('a', `const d = document.getElementById('window').contentDocument, w = document.getElementById('window').contentWindow; const got = (${f})(d, w, a); return got && got.nodeType ? true : got;`), a); // an element can't leave the page: Firefox answers nothing for one
+const inside = (f, a) => cur.evaluate(new Function('a', `const d = document.getElementById(document.getElementById('window') ? 'window' : 'page').contentDocument, w = document.getElementById(document.getElementById('window') ? 'window' : 'page').contentWindow; const got = (${f})(d, w, a); return got && got.nodeType ? true : got;`), a); // an element can't leave the page: Firefox answers nothing for one
 const until = async (f, what, a, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(150)) { const got = await inside(f, a).catch(() => null); if (got) return got; } throw new Error('never: ' + what + '; the window says ' + JSON.stringify(await inside((d) => d.body?.innerText.slice(0, 300)).catch(String))); };
 const click = (sel) => inside((d, w, s) => { const e = d.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); return true; }, sel);
 const live = (d) => d.querySelector('.ue-status[data-kind=on]')?.textContent;
@@ -84,7 +85,42 @@ try {
     cur = second; await second.bringToFront();
     await until((d) => /frame 11\b/.test(d.querySelector('.rk-time').textContent), 'the same frame'); await until(seen, 'its picture', 'muzzle'); await wait(500); await shot('together-2');
     cur = page; await page.bringToFront(); await click('[data-ue="live"]'); await wait(400); await shot('together-people'); await click('[data-live="leave"]');
-    cur = second; await second.bringToFront(); await until((d, w) => !w.ReviewKit.live().on, 'the end of it'); cur = page;
+    cur = second; await second.bringToFront(); await until((d, w) => !w.ReviewKit.live().on, 'the end of it'); await second.close(); cur = page;
+  });
+  await step('someone without Unreal opens the link, sees the same frame, and gets every frame', async () => {
+    await page.bringToFront(); await click('[data-ue="live"]'); await until((d) => d.querySelector('.ue-sheet form'), 'the form');
+    if (await inside((d) => !d.querySelector('.ue-sheet textarea'))) await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; });
+    const link = await until((d) => d.querySelectorAll('.ue-sheet textarea')[1]?.value, 'the link');
+    const third = await browser.newPage(); await third.setViewport({ width: 1366, height: 768 }); third.on('pageerror', (e) => errors.push('script error in the browser of someone without Unreal: ' + (e?.message || e)));
+    await third.goto(link, { waitUntil: 'load' }); await third.waitForSelector('#name', { timeout: 15000 }); await third.screenshot({ path: join(out, 'unreal-door.jpg'), type: 'jpeg', quality: 82 });
+    await third.type('#name', 'Robin'); await third.click('#go');
+    cur = third; await until((d, w) => w.ReviewKit?.live?.().on, 'the review in the browser');
+    cur = page; await page.bringToFront(); if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
+    await click('[data-screenpick="side"]');
+    const frame = () => inside((d) => +/frame (\d+)/.exec(d.querySelector('.rk-time').textContent)[1]);
+    for (let i = 0; i < 40 && await frame() !== 5; i++) await click(`[data-act="step${await frame() > 5 ? '-' : '+'}"]`);
+    cur = third; await third.bringToFront(); await until((d) => /frame 5\b/.test(d.querySelector('.rk-time').textContent), 'the same frame');
+    cur = page; await page.bringToFront(); await wait(1500); cur = third; await third.bringToFront(); // a window at the back draws nothing
+    await until(seen, 'its picture', 'side'); await wait(400); await shot('browser');
+    await click('[data-ue="film"]'); await wait(300); cur = page; await page.bringToFront();
+    for (const t = Date.now(); Date.now() - t < 40000; await wait(500)) { cur = third; if (await inside((d) => /Every frame is here/.test(d.querySelector('.rk-toast')?.textContent))) break; }
+    await third.bringToFront(); await until((d) => d.querySelector('[data-ue="film"]').textContent === 'Get every frame', 'every frame'); await click('[data-act="play"]'); await wait(700); await shot('browser-every-frame');
+    await third.setViewport({ width: 390, height: 844 }); await wait(700); await shot('browser-phone');
+    await third.close(); cur = page;
+  });
+  await step('the link of the window\'s own Python: door, lock, review and pictures', async () => { // the editor is the stand-in of test/unreal-together.test.mjs, the browser is real
+    process.env.RK_PICTURES = '1';
+    const { Editor, openEffect, setUp, tearDown, stopAt } = await import('../py/window/editor.mjs'); setUp();
+    const e = new Editor('browser'), real = await browser.newPage(); await real.setViewport({ width: 1366, height: 768 }); real.on('pageerror', (x) => errors.push('script error behind the door: ' + (x?.message || x)));
+    let go = true, broke = null; const pump = (async () => { try { while (go) { while (e.lines.length) await e.ask({ line: e.lines.shift() }); await e.ask({ tick: 2 }); await wait(10); } } catch (x) { broke = x; } });
+    await openEffect(e); await stopAt(e, 7);
+    e.click('[data-ue="live"]'); let form = e.d.querySelector('.ue-sheet form'); form.elements.me.value = 'Alex'; form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
+    await e.until(() => e.d.querySelectorAll('.ue-sheet textarea')[1]?.value, 'the link');
+    const link = e.d.querySelectorAll('.ue-sheet textarea')[1].value.replace(/\/\/[\d.]+/, '//127.0.0.1'), running = pump();
+    await real.goto(link, { waitUntil: 'load' }); await real.type('#name', 'Robin'); await real.click('#go'); cur = real;
+    await until((d, w) => w.ReviewKit?.live?.().on, 'the review'); await until((d) => /frame 7\b/.test(d.querySelector('.rk-time').textContent), 'the same frame'); await until(seen, 'its picture', 'shooter'); await wait(300); await shot('real-door');
+    go = false; await running; await e.py('review_window.close_review()'); if (broke) throw broke;
+    await real.waitForFunction(() => !document.getElementById('over').hidden, { timeout: 10000 }); await shot('real-door-over'); await real.close(); cur = page; tearDown();
   });
 } catch (e) { errors.push(String(e?.message || e)); await shot('stopped').catch(() => {}); }
 await browser.close(); web.close();

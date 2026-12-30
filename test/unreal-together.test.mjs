@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { skip, EFFECT, Editor, openEffect, slide, stopAt, sleep, root, frameNow, py } from './py/window/editor.mjs';
+import { skip, EFFECT, Editor, Browser, openEffect, slide, stopAt, sleep, root, frameNow, py } from './py/window/editor.mjs';
 
 /** Lets both editors run until f() holds. */
 async function both(a, b, f, what, ms = 15000) {
@@ -22,7 +22,10 @@ async function invite(e, name) {
   e.click('[data-ue="live"]');
   const form = e.d.querySelector('.ue-sheet form');
   type(e, form.elements.me, name); submit(e, form);
-  return (await e.until(() => e.d.querySelector('.ue-sheet textarea'), 'a code to send')).value;
+  await e.until(() => e.d.querySelector('.ue-sheet textarea'), 'a code to send');
+  const [code, link] = [...e.d.querySelectorAll('.ue-sheet textarea')].map((x) => x.value);
+  e.link = link;
+  return code;
 }
 async function join_(e, code, name) {
   await e.until(() => e.d.getElementById('me')?.value, 'the first page, with a name in it');
@@ -123,6 +126,44 @@ test('a shot from the game reaches the colleague, and so does the next one; thei
   assert.match(readFileSync(join(a.project, 'ReviewKit', a.files().find((n) => /kim/.test(n))), 'utf8'), /The end comes too soon/);
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
   await a.end(); await b.end();
+});
+
+test('someone without Unreal opens the link: the same frame, every frame, and their feedback in the project', { skip, timeout: 60000 }, async () => {
+  const a = new Editor('web-a'), b = new Browser();
+  await openEffect(a);
+  await invite(a, 'Alex');
+  assert.match(a.link, /^http:\/\/[\d.]+:\d+\/#RKU-/);
+  let there = false; b.open(a.link.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
+  await a.until(() => there, 'the door');
+  assert.doesNotMatch(b.door.document.documentElement.outerHTML, /NS_Trail/, 'the door says nothing of the review');
+  b.join('Alex');
+  await both(a, b, () => /already in this review/.test(b.door.document.getElementById('say').textContent), 'a name that is taken');
+  b.join('Kim');
+  await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
+  assert.match(b.bar, /Pictures from Alex's Unreal/);
+  for (const x of ['home', 'apply', 'settings', 'share']) assert.equal(b.d.querySelector(`[data-ue="${x}"]`), null);
+  await stopAt(a, 6); slide(a, 'width', 7);
+  await both(a, b, () => { const x = b.shows('shooter'); return x?.effects[0]?.frame === 6 && x.effects[0].values['User.Width'] === 7; }, 'the picture of the presenter\'s frame, with their values');
+  // every frame, to see it move here
+  b.click('[data-act="live-now"]'); const f = b.d.querySelector('[data-livefollow]'); f.checked = false; f.dispatchEvent(new b.w.Event('change', { bubbles: true }));
+  b.click('[data-ue="film"]');
+  await both(a, b, () => /Every frame is here/.test(b.d.querySelector('.rk-toast')?.textContent), 'every frame', 30000);
+  assert.ok(a.said.some((m) => /getting every frame/.test(m.text || '')), 'the first one knows why the viewport moves');
+  await stopAt(b, 40);
+  await both(a, b, () => b.shows('shooter')?.effects[0].frame === 40, 'a frame that was already here');
+  await both(a, b, async () => (await a.py('out = round(unreal.EDITOR.effects[0].age * 60)')) === 6, 'the first viewport is back where it was');
+  // Send
+  b.click('[data-panel="feedback"]'); type(b, b.d.querySelector('.rk-pbody textarea'), 'Lovely, a bit long');
+  b.click('[data-act="send"]');
+  await both(a, b, () => a.files().some((n) => /-r1-kim\.feedback\.json$/.test(n)), 'the feedback in the project');
+  // the first page is made anew (another set up): the browser gets the new one by itself
+  a.click('[data-ue="settings"]'); await both(a, b, () => a.d.querySelector('.ue-sheet form')?.elements.frames, 'the form');
+  const form = a.d.querySelector('.ue-sheet form'); form.elements.frames.value = 20; submit(a, form);
+  await both(a, b, () => b.w.RK_UNREAL?.frames === 20 && live(a)?.on && live(b)?.on, 'the new set up in the browser');
+  await a.py('review_window.close_review()');
+  await both(a, b, () => !b.door.document.getElementById('over').hidden && /Alex ended the live review/.test(b.door.document.getElementById('over').textContent), 'the end of it, in words');
+  assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  await a.end(); b.close();
 });
 
 test('a code that is wrong, a name that is taken, and strangers at the door', { skip, timeout: 60000 }, () => {

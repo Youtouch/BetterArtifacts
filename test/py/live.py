@@ -10,7 +10,7 @@ sys.path.insert(0, sys.argv[1])
 import live  # noqa: E402
 import setup as S  # noqa: E402
 
-host = live.Host("Alex")
+host = live.Host("Alex", page=b"<html>the door</html>")
 places, port, key = live.read_code(host.code)
 
 
@@ -44,11 +44,18 @@ assert [e[2]["s"] for e in seen if e[1] == "got"] == ["山田 é"]
 
 # someone without the key, someone who isn't one of us, and a message that was changed on the way
 eve = live.Guest("Eve", live.write_code(places, port, b"x" * 16), wait=1)
+odd = socket.create_connection(("127.0.0.1", port))
+odd.sendall(b"\x16\x03\x01 hello")
 web = socket.create_connection(("127.0.0.1", port))
-web.sendall(b"GET / HTTP/1.1\r\n\r\n")
+web.sendall(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+other = socket.create_connection(("127.0.0.1", port))
+other.sendall(b"GET /../../setup.json HTTP/1.1\r\nHost: x\r\n\r\n")
 seen = run(100, kim, eve)
 assert eve.over and not [e for e in seen if e[0] == "host"], seen
-assert web.recv(100) == b"", "a stranger hears nothing"
+assert odd.recv(100) == b"", "a stranger hears nothing"
+got = b"".join(iter(lambda: web.recv(4096), b""))
+assert got.startswith(b"HTTP/1.1 200 OK") and got.endswith(b"\r\n\r\n<html>the door</html>") and host.code.encode() not in got, got
+assert other.recv(4096).startswith(b"HTTP/1.1 404")
 kim.line.fill()
 kim.send({"k": "page", "s": "mine"})
 kim.line.fill()
@@ -62,6 +69,8 @@ for text, why in (("hello", "starts with RKU-"), (host.code[:-3], "not complete"
         raise AssertionError(text)
     except live.Refused as error:
         assert why in str(error), error
+
+assert live.read_code(live.web_links(host.code)[0]) == live.read_code(host.code), "a browser's link works where a code does"
 
 # nothing listens after the end, and who tries hears why
 host.close()

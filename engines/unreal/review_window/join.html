@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join a live review</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#141414;color:#e8e8e8;font:16px/1.5 system-ui,sans-serif}
+main{max-width:440px;margin:0 auto;padding:12vh 20px 20px}
+h1{margin:0 0 8px;font-size:24px;line-height:1.25}
+p{margin:0 0 16px;color:#c8c8c8}
+form{display:grid;gap:12px}
+label{display:grid;gap:6px;font-weight:600}
+input{min-height:44px;padding:8px 12px;border:1px solid #5a5a5a;border-radius:8px;background:#0c0c0c;color:#fff;font:16px system-ui,sans-serif}
+button{min-height:44px;padding:8px 18px;border:0;border-radius:8px;background:#0067c5;color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer}
+button:hover{background:#0b7ae0}
+button:disabled{opacity:.6;cursor:default}
+input:focus-visible,button:focus-visible{outline:2px solid #58a6ff;outline-offset:2px}
+#say{min-height:24px;margin:16px 0 0;color:#ffd38a}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#141414}
+[hidden]{display:none!important}
+#over{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;max-width:calc(100% - 24px);padding:12px 14px 12px 18px;border-radius:12px;background:#2a2a2a;box-shadow:0 6px 30px #000a;z-index:2}
+#over span{color:#f2f2f2}
+</style>
+</head>
+<body>
+<main id="door">
+<h1>Join a live review in Unreal</h1>
+<p>You see the same frame, notes and pointer as your colleague. There is nothing to install.</p>
+<form id="form"><label>Your name <input id="name" maxlength="40" required autocomplete="name"></label><button id="go">Join</button></form>
+<p id="say" role="status"></p>
+</main>
+<iframe id="page" title="The review" hidden></iframe>
+<div id="over" role="alert" hidden><span></span><button type="button">Join again</button></div>
+<script>
+/*RK-JOIN*/
+</script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id), J = window.RKJoin, kept = (f) => { try { return f(); } catch (e) { return null; } };
+  const code = J.readCode(decodeURIComponent(location.hash.slice(1))), frame = $('page');
+  const say = (text) => { $('say').textContent = text; };
+  // the review's page talks to its editor in lines of the console, wherever it is shown (link.js)
+  const BRIDGE = '<script>(function(){var was=console.log;console.log=function(t){if(String(t).slice(0,4)==="RKW ")parent.postMessage({rkw:String(t),page:PAGE},"*");else was.apply(console,arguments)};addEventListener("message",function(e){if(e.source===parent&&e.data&&e.data.rkGot&&window.RKLink)RKLink.got(e.data.rkGot)})})();<\/script>';
+  let guest = null, page = 0;
+  const pieces = new Map();
+  addEventListener('message', (e) => {
+    if (e.source !== frame.contentWindow || !e.data || !e.data.rkw || e.data.page !== page || !guest) return;
+    const m = /^RKW (\d+) (\d+) (\d+) ([\s\S]*)$/.exec(e.data.rkw), have = pieces.get(m[1]) || []; have[+m[2]] = m[4]; pieces.set(m[1], have);
+    if (Object.keys(have).length === +m[3]) { pieces.delete(m[1]); guest.page(JSON.parse(have.join(''))); }
+  });
+  function join(name) {
+    $('go').disabled = true; $('go').textContent = 'Joining'; say(''); $('over').hidden = true;
+    const line = J.Line(window.RKSocket ? window.RKSocket() : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/live'), code.key, { up: () => g.up(), message: (m) => g.message(m), file: (a, b, c) => g.file(a, b, c), down: () => g.down() });
+    const g = guest = J.Guest(line, name, {
+      show(html, host) { page++; pieces.clear(); document.title = 'Review with ' + host; $('door').hidden = true; frame.hidden = false; frame.srcdoc = html.replace('<head>', () => '<head>' + BRIDGE.replace('PAGE', page)); },
+      say(m) { if (frame.contentWindow) frame.contentWindow.postMessage({ rkGot: m }, '*'); },
+      over(why, inside) {
+        $('go').disabled = false; $('go').textContent = 'Join';
+        if (inside) { $('over').hidden = false; $('over').firstChild.textContent = why + ' Your notes are kept here.'; } else { frame.hidden = true; $('door').hidden = false; say(why); }
+      },
+      save(file, data) { const a = document.createElement('a'); a.href = 'data:application/octet-stream;base64,' + data; a.download = file; a.click(); },
+    });
+  }
+  $('name').value = kept(() => localStorage.getItem('rk:reviewer')) || '';
+  $('form').onsubmit = (e) => { e.preventDefault(); const name = $('name').value.trim(); if (!name || !code) return; kept(() => localStorage.setItem('rk:reviewer', name)); kept(() => sessionStorage.setItem('rk:in', '1')); join(name); };
+  $('over').querySelector('button').onclick = () => join($('name').value.trim());
+  if (!code) { $('form').hidden = true; say('This link is not complete. Copy it again, from http to the last letter.'); }
+  else if (kept(() => sessionStorage.getItem('rk:in')) && $('name').value) join($('name').value); // the page was loaded again
+})();
+</script>
+</body>
+</html>

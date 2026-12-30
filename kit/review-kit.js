@@ -14,7 +14,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.36.0';
+const VERSION = '0.37.0';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -11869,6 +11869,13 @@ async function liveAccept(code) {
     LV.busy = ''; liveRender();
   }, 20000);
 }
+// A code from the review window in Unreal, pasted here: that review is not this page, and Unreal hands out the page for it.
+function unrealLinks(code) {
+  const m = /(?:^|#)(RKU-([\w-]{34,200}))$/.exec(String(code || '').replace(/\s+/g, ''));
+  let b;
+  try { b = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); } catch { return []; }
+  return b[0] === 1 && (b.length - 21) % 4 === 0 ? Array.from({ length: (b.length - 21) / 4 }, (_, i) => `http://${b.slice(19 + i * 4, 23 + i * 4).join('.')}:${b[1] * 256 + b[2]}/#${m[1]}`) : [];
+}
 async function liveJoin(code) {
   const o = await liveDecode(code);
   if (o.k !== 'offer') throw new Error(o.k === 'answer' ? 'That’s an answer code. Paste the invite they sent you.' : 'That isn’t an invite code.');
@@ -12180,6 +12187,8 @@ function liveBox() {
   } else if (LV.step === 'join') {
     h += `${nameRow}<p>Paste the code you were sent.</p>${codeIn('The invite')}${err}${busy}`
       + `<div class="rk-lacts"><button class="rk-btn rk-primary" data-live="answer" ${wait}>Make my answer</button><button class="rk-btn" data-live="back">Cancel</button></div>${how}`;
+  } else if (LV.step === 'unreal') {
+    h += `<p>This code is for a review in someone’s Unreal. It opens on a page of its own. You need to be on their network or VPN.</p><div class="rk-lacts">${LV.links.map((x, i) => `<a class="rk-btn${i ? '' : ' rk-primary'}" href="${esc(x)}" target="_blank" rel="noopener noreferrer">${i ? `Or try ${esc(x.split('/')[2])}` : 'Open the review'}</a>`).join('')}<button class="rk-btn" data-live="back">Cancel</button></div>`;
   } else if (LV.step === 'answer') {
     h += `<p>Send this code back to ${esc(LV.hostName || 'them')}. You’re connected as soon as they paste it.</p>${codeBox('Your answer')}${err}<div class="rk-lacts"><button class="rk-btn" data-live="leave">Cancel</button></div>`;
   } else {
@@ -12232,7 +12241,7 @@ async function liveDo(act) {
   if (act === 'back') { LV.step = liveOn() ? 'on' : 'idle'; LV.err = ''; if (!liveOn()) { for (const pc of Object.values(LV.pending)) try { pc.close(); } catch {} LV.pending = {}; } return liveRender(); }
   if (act === 'invite') { if (RK.host?.live) { liveToggle(false); return RK.host.live.open(); } if (needName()) return; return run('Making your invite (a few seconds)…', async () => { LV.code = await liveInvite(); LV.step = 'invite'; }); }
   if (act === 'accept') { const v = $('[data-livein]', els.live)?.value; return run('Connecting…', async () => { await liveAccept(v); LV.busy = 'Connecting…'; }); }
-  if (act === 'answer') { if (needName()) return; const v = $('[data-livein]', els.live)?.value; return run('Making your answer (a few seconds)…', async () => { LV.code = await liveJoin(v); LV.step = 'answer'; }); }
+  if (act === 'answer') { if (needName()) return; const v = $('[data-livein]', els.live)?.value; LV.links = unrealLinks(v); if (LV.links.length) { LV.step = 'unreal'; LV.err = ''; return liveRender(); } return run('Making your answer (a few seconds)…', async () => { LV.code = await liveJoin(v); LV.step = 'answer'; }); }
   if (act === 'present') return livePresent(true);
   if (act === 'unpresent') return livePresent(false);
   if (act === 'leave') return liveLeave();

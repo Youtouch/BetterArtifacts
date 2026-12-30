@@ -17,8 +17,22 @@ export const skip = !JSDOM ? 'jsdom not installed' : !py ? 'no Python 3.9' : fal
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const running = new Set(), editors = [];
 let out, python;
-before(() => { if (skip) return; out = mkdtempSync(join(tmpdir(), 'rk-window-')); python = join(stageUnrealPython(out), 'BetterArtifacts/Content/Python'); });
-after(() => { for (const e of editors) e.close(); for (const c of running) c.kill(); if (out) rmSync(out, { recursive: true, force: true }); });
+export const setUp = () => { if (skip || out) return; out = mkdtempSync(join(tmpdir(), 'rk-window-')); python = join(stageUnrealPython(out), 'BetterArtifacts/Content/Python'); };
+before(setUp);
+export const tearDown = () => { for (const e of editors) e.close(); for (const c of running) c.kill(); if (out) rmSync(out, { recursive: true, force: true }); };
+after(tearDown);
+
+/** What jsdom leaves out: sizes, pictures and a canvas that remembers which picture it shows. */
+export function browserish(w, storage) {
+  w.ResizeObserver = class { observe() {} disconnect() {} };
+  w.Element.prototype.setPointerCapture = () => {};
+  w.CSS ||= {}; w.CSS.escape ||= (s) => String(s).replace(/["\\]/g, '\\$&'); w.CSS.supports = () => true;
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetParent', { get() { return this.closest('.rk-off,[hidden]') ? null : this.parentNode; } });
+  w.Image = class { set src(v) { this._s = v; } get src() { return this._s; } get complete() { return true; } get naturalWidth() { return 1280; } get naturalHeight() { return 720; } };
+  w.HTMLCanvasElement.prototype.getContext = function () { const c = this; return new Proxy({}, { get: (_, k) => (k === 'drawImage' ? (im) => { c.shows = im.src; } : () => ({ data: [], addColorStop() {}, width: 0 })), set: () => true }); };
+  const kept = { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; }, key: (i) => Object.keys(storage)[i] ?? null, get length() { return Object.keys(storage).length; }, clear() {} };
+  Object.defineProperty(w, 'localStorage', { value: kept });
+}
 
 /** An editor with its review window: py() runs Python in it, turn() lets the engine run and the page answer. */
 export class Editor {
@@ -48,16 +62,7 @@ export class Editor {
     const file = fileURLToPath(url), lines = this.lines, storage = this.storage, vc = new VirtualConsole();
     vc.on('jsdomError', (e) => { if (e.type !== 'not implemented' && !/^Not implemented/.test(e.message)) this.pageErrors.push(e.message); });
     vc.on('log', (t) => { if (String(t).startsWith('RKW ')) lines.push(String(t)); });
-    this.w = new JSDOM(readFileSync(file, 'utf8'), { runScripts: 'dangerously', pretendToBeVisual: true, url, virtualConsole: vc, beforeParse(w) {
-      w.ResizeObserver = class { observe() {} disconnect() {} };
-      w.Element.prototype.setPointerCapture = () => {};
-      w.CSS ||= {}; w.CSS.escape ||= (s) => String(s).replace(/["\\]/g, '\\$&'); w.CSS.supports = () => true;
-      Object.defineProperty(w.HTMLElement.prototype, 'offsetParent', { get() { return this.closest('.rk-off,[hidden]') ? null : this.parentNode; } });
-      w.Image = class { set src(v) { this._s = v; } get src() { return this._s; } get complete() { return true; } get naturalWidth() { return 1280; } get naturalHeight() { return 720; } };
-      w.HTMLCanvasElement.prototype.getContext = function () { const c = this; return new Proxy({}, { get: (_, k) => (k === 'drawImage' ? (im) => { c.shows = im.src; } : () => ({ data: [], addColorStop() {}, width: 0 })), set: () => true }); };
-      const kept = { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; }, key: (i) => Object.keys(storage)[i] ?? null, get length() { return Object.keys(storage).length; }, clear() {} };
-      Object.defineProperty(w, 'localStorage', { value: kept });
-    } }).window;
+    this.w = new JSDOM(readFileSync(file, 'utf8'), { runScripts: 'dangerously', pretendToBeVisual: true, url, virtualConsole: vc, beforeParse(w) { browserish(w, storage); } }).window;
     this.file = file;
     await sleep(80);
   }
@@ -106,4 +111,39 @@ export async function stopAt(e, n) {
   if (e.w.ReviewKit.playing()) e.click('[data-act="play"]');
   for (let i = 0; i < 80 && frameNow(e) !== n; i++) e.click(`[data-act="step${frameNow(e) > n ? '-' : '+'}"]`);
   assert.equal(frameNow(e), n);
+}
+
+/** Someone without Unreal: a browser that opens the link. The door and the review in it are two pages, as in a real one. */
+export class Browser {
+  constructor() { this.pageErrors = []; this.storage = {}; editors.push(this); }
+  async open(link) {
+    const me = this, url = new URL(link), html = await (await fetch(url.origin + '/', { headers: { connection: 'close' } })).text(), vc = new VirtualConsole();
+    vc.on('jsdomError', (e) => { if (!/^Not implemented/.test(e.message)) this.pageErrors.push('door: ' + e.message); });
+    vc.on('warn', (...a) => this.pageErrors.push('door: ' + a.join(' ')));
+    this.door = new JSDOM(html, { runScripts: 'dangerously', url: link, virtualConsole: vc, beforeParse(w) {
+      browserish(w, me.storage);
+      Object.assign(w, { TextEncoder, TextDecoder, Response, DecompressionStream, Uint8Array, Int32Array, DataView, ArrayBuffer });
+      w.Blob = class { constructor([b]) { this.b = b; } };
+      w.URL.createObjectURL = (x) => 'data:;base64,' + Buffer.from(x.b).toString('base64'); w.URL.revokeObjectURL = () => {};
+      Object.defineProperty(w.HTMLIFrameElement.prototype, 'srcdoc', { set(text) { me.show(text, this); } });
+      const inside = { postMessage: (m) => me.w && me.pass(me.w, m, me.w.parent_) };
+      me.inside = inside; Object.defineProperty(w.HTMLIFrameElement.prototype, 'contentWindow', { get: () => inside });
+    } }).window;
+  }
+  pass(w, data, source) { setTimeout(() => { if (w.closed) return; const e = new w.MessageEvent('message', { data }); Object.defineProperty(e, 'source', { value: source }); w.dispatchEvent(e); }, 0); }
+  show(text) {
+    const me = this, vc = new VirtualConsole(); this.w?.close();
+    vc.on('jsdomError', (e) => { if (!/^Not implemented/.test(e.message)) this.pageErrors.push(e.message); });
+    const up = { postMessage: (m) => me.pass(me.door, m, me.inside) };
+    this.w = new JSDOM(text.replaceAll('parent.postMessage', 'parent_.postMessage').replace('e.source===parent&&', 'e.source===parent_&&'), { runScripts: 'dangerously', pretendToBeVisual: true, url: this.door.location.href, virtualConsole: vc, beforeParse(w) { browserish(w, me.storage); w.parent_ = up; } }).window;
+  }
+  join(name) { const d = this.door.document; d.getElementById('name').value = name; d.getElementById('form').dispatchEvent(new this.door.Event('submit', { bubbles: true, cancelable: true })); }
+  get d() { return this.w.document; }
+  get bar() { return this.w?.document.querySelector('.ue-status')?.textContent || ''; }
+  get said() { return []; }
+  lines = [];
+  ask() {}
+  click(sel) { const e = this.d.querySelector(sel); assert.ok(e, `no ${sel} on the page`); e.click(); }
+  shows(cam) { return this.w && Editor.prototype.shows.call(this, cam); }
+  close() { this.w?.close(); this.door?.close(); }
 }

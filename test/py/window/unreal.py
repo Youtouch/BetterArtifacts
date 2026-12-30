@@ -466,6 +466,19 @@ class Task:
 TASKS = []
 
 
+def picture(start, seen):
+    """What a camera saw, in words. For a test in a real browser it is a small real picture with the words behind it."""
+    text = json.dumps(seen).encode()
+    if not os.environ.get("RK_PICTURES"):
+        return start + text
+    import struct
+    import zlib
+    n = seen["effects"][0]["frame"] if seen["effects"] else 0
+    row = b"\0" + b"".join(bytes((40, 60, 90)) if x > n % 64 else bytes((255, 190, 90)) for x in range(64))
+    part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 64, 36, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(row * 36)) + part(b"IEND", b"") + text
+
+
 class AutomationLibrary:
     @staticmethod
     def take_high_res_screenshot(res_x, res_y, filename, camera=None, mask_enabled=False, capture_hdr=False, comparison_tolerance=None, comparison_notes="", delay=0.0, force_game_view=True):
@@ -473,7 +486,7 @@ class AutomationLibrary:
             if STATE["no_viewport"]:
                 return
             with open(filename, "wb") as f:
-                f.write(b"\x89PNG" + json.dumps(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label)).encode())
+                f.write(picture(b"\x89PNG", see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label)))
         STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
         TASKS.append(Task(2, do))
         return TASKS[-1]
@@ -503,7 +516,7 @@ class ImageWriteBlueprintLibrary:
     @staticmethod
     def export_to_disk(texture, filename, options):
         with open(filename, "wb") as f:
-            f.write((b"\x89PNG" if options.format == DesiredImageFormat.PNG else b"\xff\xd8") + json.dumps(texture.seen).encode() + b" " * 5000)
+            f.write(picture(b"\x89PNG" if options.format == DesiredImageFormat.PNG else b"\xff\xd8", texture.seen) + b" " * 5000)
 
 
 class RenderingLibrary:

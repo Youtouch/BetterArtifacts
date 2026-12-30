@@ -5,8 +5,11 @@ One editor listens, the others connect to it with a code. The code holds the add
 key made for this one time. There is no server in between and nothing to install or sign in to. Nothing listens before
 someone asks for a code, and it stops when they leave.
 
-Without the key nobody gets in or reads along: each message is scrambled with SHAKE-256 and signed with BLAKE2, both from
-Python's own library, with keys that both ends make from the code's key and two fresh random numbers.
+Without the key nobody gets in or reads along: each message is scrambled and signed with SHAKE-256 from Python's own library,
+with keys that both ends make from the code's key and two fresh random numbers.
+
+Someone without Unreal opens the first computer's address in a web browser. The same door then hands out join.html, which
+knows nothing of any review, and talks to it in the same way over a WebSocket (web/join.js is the other end).
 
 Everything here is asked, never waited for: poll() is called once every turn of the editor and returns at once.
 """
@@ -14,6 +17,7 @@ import base64
 import collections
 import hashlib
 import hmac
+import io
 import json
 import os
 import socket
@@ -21,7 +25,7 @@ import struct
 import time
 
 PORTS = range(41780, 41800)  # the first one that is free: a firewall can be told
-HELLO = b"RKLIVE1\n"
+HELLO = b"RKLIVE2\n"
 MOST_GUESTS = 8
 FRAME = 4 * 1024 * 1024
 PIECE = 256 * 1024
@@ -59,7 +63,7 @@ def write_code(hosts, port, key):
 
 def read_code(text):
     """(addresses, port, key). Raises Refused with what is wrong."""
-    text = "".join(str(text or "").split())
+    text = "".join(str(text or "").split()).rpartition("#")[2]  # a browser's link has the code in it
     if text.startswith("BALIVE1"):
         raise Refused("That code is from a review in a web browser. Here you need the code from a colleague's Unreal, which starts with RKU-.")
     if not text.startswith("RKU-"):
@@ -83,10 +87,11 @@ def read_code(text):
 class Line:
     """One end of a connection. send() and send_file() queue, poll() moves what can be moved and gives what came."""
 
-    def __init__(self, sock, key, hosting):
+    def __init__(self, sock, key, hosting, early=b""):
+        """early: what was read already, to find out who is there."""
         self.sock, self.key, self.hosting = sock, key, hosting
         self.mine, self.theirs = os.urandom(16), None
-        self.got, self.out, self.queue = bytearray(), bytearray(HELLO + self.mine), collections.deque()
+        self.got, self.out, self.queue = bytearray(early), bytearray(HELLO + self.mine), collections.deque()
         self.sent, self.taken, self.heard, self.spoke, self.open, self.why = 0, 0, time.monotonic(), time.monotonic(), True, ""
         sock.setblocking(False)
         try:
@@ -114,6 +119,7 @@ class Line:
             self.queue.append(text)
 
     def send_file(self, name, path):
+        """path: a file, or the bytes themselves"""
         self.queue.append((name, path, 0))
 
     def drop_files(self, like):
@@ -122,7 +128,7 @@ class Line:
 
     def keys(self):
         first, second = (self.theirs, self.mine) if self.hosting else (self.mine, self.theirs)  # the guest's number first, on both ends
-        make = lambda what: hashlib.blake2b(first + second, key=self.key, person=what, digest_size=64).digest()
+        make = lambda what: hashlib.shake_256(b"BetterArtifacts live 2" + self.key + first + second + what).digest(64)
         out, into = (b"host", b"guest") if self.hosting else (b"guest", b"host")
         self.lock, self.unlock = make(out), make(into)
 
@@ -133,7 +139,7 @@ class Line:
 
     @staticmethod
     def sign(key, number, data):
-        return hashlib.blake2b(struct.pack(">Q", number) + data, key=key[32:], digest_size=16).digest()
+        return hashlib.shake_256(key[32:] + struct.pack(">Q", number) + data).digest(16)  # the key first is safe with this one: it can't be continued from outside
 
     def pack(self, plain):
         body = self.scramble(self.lock, self.sent, plain)
@@ -150,10 +156,10 @@ class Line:
                 continue
             name, path, at = x
             try:
-                with open(path, "rb") as f:
+                with (io.BytesIO(path) if isinstance(path, bytes) else open(path, "rb")) as f:
                     f.seek(at)
                     part = f.read(PIECE)
-                    last = f.tell() >= os.path.getsize(path)
+                    last = f.tell() >= f.seek(0, 2)
             except OSError:
                 part, last = b"", True  # gone since: the other end sees that a picture is missing
             label = json.dumps([name, last]).encode("ascii")
@@ -174,7 +180,7 @@ class Line:
                 if not part:
                     self.close("gone")
                     break
-                self.got += part
+                self.took(part)
                 self.heard = time.monotonic()
                 if len(self.got) > 2 * FRAME:
                     break
@@ -195,10 +201,9 @@ class Line:
             return out
         try:
             for _ in range(16):
-                if not self.out:
+                if not self.waits():
                     break
-                n = self.sock.send(self.out[:262144])
-                del self.out[:n]
+                self.give()
                 self.spoke = now
                 if self.ready:
                     self.fill()
@@ -207,6 +212,15 @@ class Line:
         except OSError as error:
             self.close("lost: %s" % error)
         return out
+
+    def waits(self):
+        return bool(self.out)
+
+    def took(self, part):
+        self.got += part
+
+    def give(self):
+        del self.out[:self.sock.send(self.out[:262144])]
 
     def read(self):
         if not self.ready:
@@ -248,14 +262,121 @@ class Line:
         return out
 
 
+class WebLine(Line):
+    """The same, to a web browser: the bytes travel in a WebSocket's frames (RFC 6455)."""
+
+    def __init__(self, sock, key, hosting, early=b""):
+        super().__init__(sock, key, hosting)
+        self.raw, self.wrapped = bytearray(), bytearray()
+        self.took(early)
+
+    def took(self, part):
+        self.raw += part
+        while len(self.raw) >= 6:
+            kind, size, at = self.raw[0] & 15, self.raw[1] & 127, 2
+            if not self.raw[1] & 128:
+                return self.close("stranger")  # a browser always masks
+            if size >= 126:
+                at = 4 if size == 126 else 10
+                if len(self.raw) < at + 4:
+                    return
+                size = int.from_bytes(self.raw[2:at], "big")
+            if size > FRAME + 64:
+                return self.close("stranger")
+            if len(self.raw) < at + 4 + size:
+                return
+            mask, body = bytes(self.raw[at:at + 4]), bytes(self.raw[at + 4:at + 4 + size])
+            del self.raw[:at + 4 + size]
+            if kind == 8:
+                return self.close("gone")
+            if kind in (0, 2) and size:
+                self.got += (int.from_bytes(body, "big") ^ int.from_bytes((mask * (size // 4 + 1))[:size], "big")).to_bytes(size, "big")
+
+    def waits(self):
+        return bool(self.out or self.wrapped)
+
+    def give(self):
+        if not self.wrapped:
+            part = bytes(self.out[:65000])
+            del self.out[:len(part)]
+            self.wrapped += (struct.pack(">BB", 130, len(part)) if len(part) < 126 else struct.pack(">BBH", 130, 126, len(part))) + part
+        del self.wrapped[:self.sock.send(self.wrapped)]
+
+
+class Caller:
+    """Someone at the door who hasn't said yet what they are: an editor, a browser that wants the page, or a stranger."""
+
+    def __init__(self, sock, page):
+        self.sock, self.page, self.got, self.out, self.since, self.open, self.last = sock, page, bytearray(), bytearray(), time.monotonic(), True, False
+        sock.setblocking(False)
+
+    def close(self):
+        self.open = False
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+    def poll(self):
+        """None while it isn't clear, or (Line or WebLine, what was read too much of) for one who may stay."""
+        if time.monotonic() - self.since > (30 if self.last else 10):
+            return self.close()
+        try:
+            if self.out:
+                del self.out[:self.sock.send(self.out[:262144])]
+                if self.last and not self.out:
+                    self.sock.shutdown(socket.SHUT_WR)
+                return None
+            part = self.sock.recv(65536)
+            if not part:
+                return self.close()
+            if self.last:
+                return None
+            self.got += part
+        except (BlockingIOError, InterruptedError):
+            return None
+        except OSError:
+            return self.close()
+        if HELLO.startswith(bytes(self.got[:len(HELLO)])):
+            return (Line, bytes(self.got)) if len(self.got) >= len(HELLO) else None
+        if not b"GET ".startswith(bytes(self.got[:4])) or len(self.got) > 16384:
+            return self.close()
+        head, end, rest = bytes(self.got).partition(b"\r\n\r\n")
+        return self.web(head, rest) if end else None
+
+    def web(self, head, rest):
+        lines = head.decode("latin-1").split("\r\n")
+        path = lines[0].split(" ")[1:2]
+        said = {k.strip().lower(): v.strip() for k, _, v in (x.partition(":") for x in lines[1:])}
+        if path == ["/live"] and said.get("upgrade", "").lower() == "websocket" and said.get("sec-websocket-key"):
+            sign = base64.b64encode(hashlib.sha1((said["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("latin-1")).digest()).decode("ascii")
+            try:  # so short that it always fits
+                self.sock.send(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n" % sign).encode("ascii"))
+            except OSError:
+                return self.close()
+            return WebLine, rest
+        body = self.page if path == ["/"] else b""
+        self.out += ("HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n"
+                     "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n" % ("200 OK" if body else "404 Not Found", len(body))).encode("ascii") + body
+        self.last = True
+        return None
+
+
+def web_links(code):
+    """The addresses a browser can open, the likeliest first. What stands after # never leaves the browser."""
+    places, port, _ = read_code(code)
+    return ["http://%s:%d/#%s" % (place, port, code) for place in places]
+
+
 # ---------- the two ends ----------
 
 class Host:
     """The editor that invites. poll() gives [("in", guest, name) | ("got", guest, message) | ("file", guest, name, bytes, last) | ("out", guest, name)]."""
 
-    def __init__(self, name, ports=PORTS, reach="0.0.0.0"):
-        """reach: 127.0.0.1 lets only this computer in, for a check."""
+    def __init__(self, name, ports=PORTS, reach="0.0.0.0", page=b""):
+        """reach: 127.0.0.1 lets only this computer in, for a check. page: what a browser gets that opens the address."""
         self.name, self.key, self.lines, self.names, self.last = name, os.urandom(16), {}, {}, 0
+        self.page, self.callers, self.web = page, [], set()  # web: the guests without Unreal
         self.door = None
         for port in ports:
             door = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -279,16 +400,22 @@ class Host:
         try:
             while True:
                 sock, _ = self.door.accept()
-                if len(self.lines) >= MOST_GUESTS * 2:
+                if len(self.lines) + len(self.callers) >= MOST_GUESTS * 4:
                     sock.close()
                     continue
-                self.last += 1
-                self.lines[self.last] = Line(sock, self.key, True)
-                self.lines[self.last].since = time.monotonic()
+                self.callers.append(Caller(sock, self.page))
         except (BlockingIOError, InterruptedError):
             pass
         except OSError:
             pass
+        for caller in list(self.callers):
+            who = caller.poll()
+            if who:
+                self.last += 1
+                self.lines[self.last] = who[0](caller.sock, self.key, True, who[1])
+                self.lines[self.last].since = time.monotonic()
+            if who or not caller.open:
+                self.callers.remove(caller)
         for id_, line in list(self.lines.items()):
             for m in line.poll():
                 if id_ in self.names:
@@ -304,6 +431,8 @@ class Host:
                         line.leaving = time.monotonic()
                     else:
                         self.names[id_] = name
+                        if m.get("web"):
+                            self.web.add(id_)
                         line.send({"k": "hi", "name": self.name})
                         out.append(("in", id_, name))
             late = id_ not in self.names and time.monotonic() - line.since > 10
@@ -311,6 +440,7 @@ class Host:
                 line.close("late")
             if not line.open:
                 del self.lines[id_]
+                self.web.discard(id_)
                 if id_ in self.names:
                     out.append(("out", id_, self.names.pop(id_)))
         return out
@@ -325,7 +455,9 @@ class Host:
 
     def close(self):
         farewell(self.lines.values())
-        self.lines, self.names = {}, {}
+        for caller in self.callers:
+            caller.close()
+        self.lines, self.names, self.callers = {}, {}, []
         if self.door:
             self.door.close()
             self.door = None

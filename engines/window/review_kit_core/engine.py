@@ -106,6 +106,10 @@ class Stage:
     def restore(self):
         """Puts back what try_values() changed."""
 
+    def waits(self):
+        """Why the running game doesn't have the values of the last go() yet, and what to do for it, or "". For gameplay data."""
+        return ""
+
     def write(self, version, values, title):
         """Into the project as one undo step, saved by nobody but the person. Checks files out first, and raises Problem before
         anything changed where it may not. Returns { left: [names that did not get in], where, how }: how a person does those."""
@@ -174,13 +178,13 @@ class Engine:
 
     # ---------- what there is ----------
     def selected(self):
-        """{ source, asset, name, title, at, turn, more } of what is selected, or else of the open level. Asked twice a second, so
-        nothing is loaded for it. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
+        """{ source, asset, name, title, at, turn, more } of what is selected, or else of the open level. Asked twice a second, also
+        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
         engine itself wants to find in the setup. Raises Problem with what to select."""
         raise NotImplementedError
 
-    def chosen(self):
-        """The same when the person presses Review: now it may load the asset to look closer."""
+    def chosen(self, source=None):
+        """The same when the person presses Review: now it may load the asset to look closer. source: the one they want of also."""
         return self.selected()
 
     def exists(self, asset):

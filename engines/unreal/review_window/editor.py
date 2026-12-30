@@ -7,6 +7,7 @@ Written from Epic's Python API reference and tested against a stand-in for the u
 """
 import math
 import os
+import re
 
 import unreal
 
@@ -24,6 +25,47 @@ def settings_of(name):
     """One page of the editor's own settings. Unreal's Python has no name for these classes: they are found by their path, and their properties by the name they have in C++."""
     kind = quiet(unreal.load_class, None, "/Script/UnrealEd." + name)
     return kind and quiet(unreal.get_default_object, kind)
+
+
+# While a game runs, Unreal's editor libraries give nothing for assets, the level and its actors, and write an error in the
+# log for each try. So what may be asked for then is asked in another way.
+
+def playing():
+    return bool(quiet(subsystem("LevelEditorSubsystem").is_in_play_in_editor))
+
+
+def load(asset_path):
+    """The asset at this path, or None."""
+    return rk._loaded(asset_path.split(".")[0])
+
+
+def exists(asset_path):
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    return bool(quiet(registry.get_assets_by_package_name, asset_path.split(".")[0]) or load(asset_path))
+
+
+def destroy(actor):
+    """Takes one of our own actors out of the level."""
+    if playing():
+        quiet(actor.destroy_actor)
+    else:
+        quiet(subsystem("EditorActorSubsystem").destroy_actor, actor)
+
+
+def put_in_level(what, at, turn):
+    """A copy of an asset, or an actor of a class, that is never saved with the level."""
+    if playing():
+        raise Problem("Unreal puts nothing in the level while the game runs. Stop the game first")
+    actors = subsystem("EditorActorSubsystem")
+    make = actors.spawn_actor_from_class if isinstance(what, type) else actors.spawn_actor_from_object
+    return make(what, vector(at), rotator(*turn), transient=True)
+
+
+def any_world():
+    """The level in the editor, or the running game: for what only wants to know which one it is for."""
+    if playing():
+        return next(iter(unreal.EditorLevelLibrary.get_pie_worlds(True) or []), None)
+    return subsystem("UnrealEditorSubsystem").get_editor_world()
 
 
 def subsystem(name):
@@ -103,15 +145,25 @@ def effect_value(component, name):
 
 def property_value(src):
     """(kind, value) of a property of another asset (/Game/FX/DA_Trail.Width), or None."""
-    asset_path, path = rk._split_src(src)
-    value = unreal.EditorAssetLibrary.load_asset(asset_path)
+    asset_path, path = parts_of(src)
+    value = load(asset_path)
     if not value or not path:
         return None
+    if isinstance(value, unreal.DataTable):
+        cell = quiet(rk._cell, value, path)
+        return kind_of(cell[2]) if cell else None
+    value = rk._holder(value)
     for p in path:
-        value = quiet(value.get_editor_property, p)
+        value = quiet(value.get_editor_property, rk._own_name(value, p))
         if value is None:
             return None
     return kind_of(value)
+
+
+def parts_of(src):
+    """/Game/Data/DT_Weapons.Rifle.Damage -> the asset, and the names after it as they are written"""
+    asset_path = rk._split_src(src)[0]
+    return asset_path, [p for p in src[len(asset_path) + 1:].split(".") if p]
 
 
 def kind_of(value):
@@ -135,22 +187,33 @@ def as_text(kind, value):
 
 def set_quietly(src, value, ready=False):
     """Sets one property of an asset without marking it changed, so nobody is asked to save or check it out. Returns the old value."""
-    asset_path, path = rk._split_src(src)
-    asset = unreal.EditorAssetLibrary.load_asset(asset_path)
+    asset_path, path = parts_of(src)
+    asset = load(asset_path)
     if not asset or not path:
         raise Problem(f"There is nothing at {src}")
     never = unreal.PropertyAccessChangeNotifyMode.NEVER
 
     def put(obj, names):
-        now = obj.get_editor_property(names[0])
+        name = rk._own_name(obj, names[0])
+        now = obj.get_editor_property(name)
         if len(names) == 1:
-            obj.set_editor_property(names[0], value if ready else rk._convert(value, now), never)
-            return now
-        old = put(now, names[1:])  # a struct comes back as a copy: written back on the way out
-        obj.set_editor_property(names[0], now, never)
-        return old
+            new = value if ready else rk._convert(value, now)
+            obj.set_editor_property(name, new, never)
+            return now, new
+        got = put(now, names[1:])  # a struct comes back as a copy: written back on the way out
+        if not isinstance(now, unreal.Object):
+            obj.set_editor_property(name, now, never)
+        return got
     try:
-        return put(asset, path)
+        if isinstance(asset, unreal.DataTable):
+            row, column, now = rk._cell(asset, path)
+            rk.set_cells(asset, {(row, column): value if ready else rk._convert(value, now)})
+            return now
+        old, new = put(rk._holder(asset), path)
+        if isinstance(asset, unreal.Blueprint):
+            from . import data
+            data.reach(asset, path, old, new)
+        return old
     except Exception as error:
         raise Problem(f"{src} can't be set to {value}: {error}")
 
@@ -166,11 +229,10 @@ class Effect:
 
     def spawn(self):
         self.remove()
-        asset = unreal.EditorAssetLibrary.load_asset(self.path)
+        asset = load(self.path)
         if not asset:
             raise Problem(f"{self.path} is not in this project any more")
-        actors = subsystem("EditorActorSubsystem")
-        self.actor = actors.spawn_actor_from_object(asset, vector(self.at), rotator(*self.turn), transient=True)
+        self.actor = put_in_level(asset, self.at, self.turn)
         if not self.actor:
             raise Problem(f"Unreal could not put {asset.get_name()} in the level")
         quiet(self.actor.set_actor_label, "Review: %s" % asset.get_name(), False)
@@ -192,7 +254,7 @@ class Effect:
 
     def remove(self):
         if self.actor:
-            quiet(subsystem("EditorActorSubsystem").destroy_actor, self.actor)
+            destroy(self.actor)
         self.actor, self.parts, self.frame = None, [], None
 
     def show(self, on):
@@ -245,7 +307,7 @@ class Sequence:
         self.path, self.asset, self.frame, self.first = asset_path, None, None, 0
 
     def spawn(self):
-        self.asset = unreal.EditorAssetLibrary.load_asset(self.path)
+        self.asset = load(self.path)
         if not self.asset:
             raise Problem(f"{self.path} is not in this project any more")
         lib = unreal.LevelSequenceEditorBlueprintLibrary
@@ -292,6 +354,8 @@ class Level:
         self.path, self.frame = path, None
 
     def spawn(self):
+        if playing():
+            raise Problem("Stop the game first, then review the level")
         if open_level()[0] != self.path:
             raise Problem("Open %s first, then review it" % self.path.rsplit("/", 1)[-1])
 
@@ -313,7 +377,8 @@ class Level:
 
 def open_level():
     """(path, name) of the level in the editor."""
-    path = subsystem("UnrealEditorSubsystem").get_editor_world().get_path_name().split(".")[0]
+    path = any_world().get_path_name().split(".")[0]
+    path = re.sub(r"/UEDPIE_\d+_(?=[^/]*$)", "/", path)  # what a running game calls its copy of the level
     return path, path.rsplit("/", 1)[-1]
 
 
@@ -327,7 +392,7 @@ class Eye:
 
     def at(self, view):
         if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
-            self.actor = subsystem("EditorActorSubsystem").spawn_actor_from_class(unreal.CameraActor, vector(view["at"]), rotator(*view["turn"]), transient=True)
+            self.actor = put_in_level(unreal.CameraActor, view["at"], view["turn"])
             quiet(self.actor.set_actor_label, self.label, False)
         self.actor.set_actor_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
         lens = self.actor.camera_component
@@ -337,7 +402,7 @@ class Eye:
 
     def remove(self):
         if self.actor:
-            quiet(subsystem("EditorActorSubsystem").destroy_actor, self.actor)
+            destroy(self.actor)
             self.actor = None
 
 
@@ -358,7 +423,7 @@ def actor_view(actor):
 def level_cameras(most=8):
     """The cameras in the open level, as the setup keeps them."""
     out = []
-    for a in subsystem("EditorActorSubsystem").get_all_level_actors():
+    for a in [] if playing() else subsystem("EditorActorSubsystem").get_all_level_actors():
         if isinstance(a, unreal.CameraActor) and not str(a.get_actor_label()).startswith("Review: "):
             out.append({"id": S.slug(a.get_actor_label(), 24), "name": str(a.get_actor_label())[:24], "actor": a.get_path_name(), "from": "camera in the level"})
     out.sort(key=lambda c: (c["name"].lower(), c["actor"]))
@@ -418,7 +483,7 @@ def file_of_package(name):
         for end in (".uasset", ".umap"):
             if os.path.exists(base + end):
                 return base + end
-    return unreal.SystemLibrary.get_system_path(unreal.EditorAssetLibrary.load_asset(name))
+    return unreal.SystemLibrary.get_system_path(load(name))
 
 
 def unsaved():
@@ -453,12 +518,28 @@ def _asset_path(obj):
 def selection():
     """{ source, asset, name, title, at, turn, more } of what the person has selected, or else of the level that is open."""
     got = _selection()
-    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got))
+    also = ["data"] if got[0] != "data" and data_selected() else []
+    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also)
+
+
+def data_selected():
+    """The paths of what has gameplay values among the selected: data assets, tables, and Blueprints, also of an actor in the level."""
+    from . import data
+    out = [_asset_path(a) for a in unreal.EditorUtilityLibrary.get_selected_assets() if data.is_data(a) or isinstance(a, unreal.Blueprint) and not isinstance(a, unreal.WidgetBlueprint)]
+    if not out and not playing():
+        made_by = [a.get_class().get_path_name() for a in subsystem("EditorActorSubsystem").get_selected_level_actors()]
+        out = [m.split(".")[0] for m in made_by if m.startswith("/Game") and m.endswith("_C")]
+    return list(dict.fromkeys(out))
+
+
+def _data():
+    paths = data_selected()
+    return "data", paths[0], paths[0].rsplit("/", 1)[-1], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {"group": paths[1:]} if paths[1:] else {}
 
 
 def _selection():
     from . import things
-    picked = subsystem("EditorActorSubsystem").get_selected_level_actors()
+    picked = [] if playing() else subsystem("EditorActorSubsystem").get_selected_level_actors()
     for a in picked:
         parts = list(a.get_components_by_class(unreal.NiagaraComponent))
         if not parts:
@@ -467,7 +548,7 @@ def _selection():
         asset = parts[0].get_asset() if isinstance(a, unreal.NiagaraActor) else None
         if not asset:
             made_by = a.get_class().get_path_name()  # /Game/BP/BP_Bullet.BP_Bullet_C
-            asset = unreal.EditorAssetLibrary.load_asset(made_by.split(".")[0]) if made_by.startswith("/Game") or made_by.endswith("_C") else None
+            asset = load(made_by.split(".")[0]) if made_by.startswith("/Game") or made_by.endswith("_C") else None
         if asset:
             return "effect", _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], {}
     for a in picked:
@@ -478,6 +559,8 @@ def _selection():
             return source, _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], more
     assets = list(unreal.EditorUtilityLibrary.get_selected_assets())
     for asset in assets:
+        if things.of_asset(asset) == "data":
+            return _data()
         if isinstance(asset, unreal.LevelSequence):
             return "sequence", _asset_path(asset), asset.get_name(), [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
         if isinstance(asset, (unreal.NiagaraSystem, unreal.Blueprint)) and not isinstance(asset, unreal.WidgetBlueprint):
@@ -518,16 +601,19 @@ def name_of(got):
     """What to call a selection: "A", "A and B", "A and 2 more"."""
     if got[5].get("sheet"):
         return "%d textures" % len(got[5]["sheet"])
+    if got[5].get("group"):
+        n = len(got[5]["group"])
+        return "%s and %s" % (got[2], got[5]["group"][0].rsplit("/", 1)[-1] if n == 1 else "%d more" % n)
     both = got[5].get("compare") or []
     return got[2] if not both else "%s and %s" % (got[2], both[1]["label"] if len(both) == 2 else "%d more" % (len(both) - 1))
 
 
-def chosen():
-    """The selection when someone wants to review it: a Blueprint without an effect in it is reviewed as a model."""
+def chosen(source=None):
+    """The selection when someone wants to review it: a Blueprint without an effect in it is reviewed as a model, or for its values."""
     from . import things
-    got = _selection()
+    got = _data() if (source == "data" or playing()) and data_selected() else _selection()
     out = lambda x, title: dict(zip(("source", "asset", "name", "at", "turn", "more"), x), title=title)
-    asset = unreal.EditorAssetLibrary.load_asset(got[1]) if got[0] == "effect" else None
+    asset = load(got[1]) if got[0] == "effect" else None
     if not isinstance(asset, unreal.Blueprint) or things.blueprint_source(asset) == "effect":
         return out(got, name_of(got))
     got[5].pop("compare", None)
@@ -536,7 +622,7 @@ def chosen():
 
 def effect_text(asset_path, folder):
     """The effect written out as Unreal's own text, to read the names of its User parameters. "" where Unreal won't."""
-    asset = unreal.EditorAssetLibrary.load_asset(asset_path)
+    asset = load(asset_path)
     return object_text(asset, folder) if isinstance(asset, unreal.NiagaraSystem) else ""
 
 

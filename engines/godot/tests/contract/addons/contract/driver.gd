@@ -36,6 +36,7 @@ const HAS := [
 	"stage.write",
 	"bench.undo",
 	"bench.scene",
+	"bench.felt",
 ]
 
 var plugin: EditorPlugin
@@ -52,7 +53,7 @@ func hello() -> Dictionary:
 	return {
 		"name": "Godot",
 		"example": "res://fx/feel.tres#resource:speed",
-		"sources": ["effect", "level"],
+		"sources": ["effect", "level", "data"],
 		"has": HAS,
 		"bench":
 		{
@@ -67,6 +68,7 @@ func hello() -> Dictionary:
 					"at": [0.0, 0.0, 0.0]
 				},
 				"level": {"asset": "res://main.tscn"},
+				"data": {"asset": "res://fx/feel.tres", "outside": "res://fx/feel.tres#resource:speed"},
 			}
 		},
 	}
@@ -77,6 +79,8 @@ func take(what: String, on: int, args: Array, n: int) -> Variant:
 	if what == "ask":
 		ask(args[0], args[1], n)
 		return null
+	if what == "bench.felt":  # what the editor has in memory: a running game would hear of it through the debugger
+		return load(args[0].get_slice("#", 0)).get(args[0].get_slice("#resource:", 1))
 	if what.begins_with("stage."):
 		return stages[on].callv(what.trim_prefix("stage."), args)
 	return callv("note" if what == "log" else what.trim_prefix("bench."), args)
@@ -354,17 +358,16 @@ class Stage:
 	# ---------- its values ----------
 	func values(_version: Variant, _folder: String) -> Array:
 		var out := []
-		if thing:
-			for p in thing.get_script().get_script_property_list():
+		var from: Object = thing
+		var before := "User."
+		if setup["source"] == "data":
+			from = load(setup["asset"])
+			before = setup["asset"] + "#resource:"
+		if from:
+			for p in from.get_script().get_script_property_list():
 				if p["usage"] & PROPERTY_USAGE_EDITOR and p["type"] in [TYPE_FLOAT, TYPE_INT, TYPE_BOOL]:
-					out.append(
-						{
-							"name": "User." + p["name"],
-							"kind": kind(thing.get(p["name"])),
-							"value": thing.get(p["name"]),
-							"on": true
-						}
-					)
+					var v: Variant = from.get(p["name"])
+					out.append({"name": before + p["name"], "kind": kind(v), "value": v, "on": true})
 		return out
 
 	func kind(v: Variant) -> String:

@@ -11,9 +11,9 @@ from review_kit_core import setup as S
 from review_kit_core.files import quiet
 from review_kit_core.setup import Problem, effect_name, file_of
 
-from . import flats, screens, things, toolset
-from .editor import Effect, Eye, Level, Sequence, actor_view, as_text, kind_of, level_cameras, property_value, rotator, set_quietly, subsystem, usual_cameras, vector, viewport_view
-from .game import Lens
+from . import data, flats, screens, things, toolset
+from .editor import Effect, Eye, load, Level, Sequence, actor_view, as_text, kind_of, level_cameras, playing, property_value, rotator, set_quietly, subsystem, usual_cameras, vector, viewport_view
+from .game import Lens, OwnEyes
 
 
 class Stage(engine.Stage):
@@ -24,11 +24,11 @@ class Stage(engine.Stage):
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
-        self.looking, self.home, self.props = None, None, {}
+        self.looking, self.home, self.props, self.late = None, None, {}, False
         self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
 
     def open(self):
-        self.home = quiet(viewport_view) if self.setup["source"] != "screen" else None  # a screen is drawn elsewhere
+        self.home = quiet(viewport_view) if self.setup["source"] not in ("screen", "data") else None  # a screen is drawn elsewhere, and while data is tuned the person moves about
         s = self.setup
 
         def make(asset):
@@ -36,6 +36,8 @@ class Stage(engine.Stage):
                 return Sequence(asset)
             if s["source"] == "level":
                 return Level(asset)
+            if s["source"] == "data":
+                return data.Data(asset, s)
             return things.KINDS[s["source"]](asset, s["at"], s["turn"], s) if s["source"] in things.KINDS else Effect(asset, s["at"], s["turn"], s.get("seed", 1))
         for x in S.compared(s):  # all of them in one place, and all but one out of sight
             self.each[x["id"]] = self.source = make(x["asset"])
@@ -62,7 +64,7 @@ class Stage(engine.Stage):
         """An animation, model or material that came from the Content Browser finds its place, and says what it is."""
         s, thing = self.setup, self.source
         if s["source"] not in things.KINDS:
-            out = dict(zip(("frames", "fps"), thing.length())) if fresh and s["source"] == "sequence" else {"frames": 1} if fresh and s["source"] == "level" else {}
+            out = dict(zip(("frames", "fps"), thing.length())) if fresh and s["source"] == "sequence" else {"frames": 1} if fresh and s["source"] in ("level", "data") else {}
             return dict(out, frames=min(600, out["frames"])) if out else {}
         flat, out = s["source"] in S.FLAT, {}
         if s.get("new") and not flat:
@@ -94,6 +96,8 @@ class Stage(engine.Stage):
         if source == "screen":
             return self.usual()
         there = level_cameras()
+        if source == "data":
+            return self.source.cameras() + [dict(c, on=False) for c in there]
         if source in things.KINDS:  # the level's cameras look at the level: they wait under Set up
             return self.usual() + [dict(c, on=False) for c in there]
         return self.usual() if source == "effect" and not any(c["on"] for c in there) else there
@@ -104,6 +108,8 @@ class Stage(engine.Stage):
     def values(self, version, folder):
         if version:
             self.turn_to(version)
+        if self.setup["source"] == "data":
+            return self.source.found(folder)
         out = []
         for name in self.source.names(folder):
             got = self.read(name)
@@ -123,10 +129,16 @@ class Stage(engine.Stage):
     def try_values(self, values):
         new = {n: self.property_text(n, v) for n, v in values.items() if not effect_name(n)}
         new = {n: v for n, v in new.items() if self.props.get(n, {}).get("now") != v}
+        late = [n for n in new if data.is_table(n)] if playing() else []
+        self.late = any(new[n] != as_text(*property_value(n)) for n in late)
+        new = {n: v for n, v in new.items() if n not in late}
         for n, v in new.items():
             was = set_quietly(n, v)
             self.props.setdefault(n, {"was": was})["now"] = v
         return bool(new)
+
+    def waits(self):
+        return "The game reads a data table when it starts: stop it and play again to feel these values" if self.late else ""
 
     def property_text(self, name, value):
         """How the bridge takes it. A color keeps how see-through it is, which the page has no word for."""
@@ -139,7 +151,7 @@ class Stage(engine.Stage):
     def restore(self):
         back, self.props = self.props, {}
         for n, p in back.items():
-            quiet(set_quietly, n, p["was"], True)
+            quiet(data.give_back if data.is_table(n) else set_quietly, n, p["was"], *([] if data.is_table(n) else [True]))
 
     def read(self, name):
         """(kind, value) of a value as the project has it now, or None."""
@@ -154,11 +166,13 @@ class Stage(engine.Stage):
 
     def go(self, frame, values, flight, version=None):
         self.turn_to(version)
-        if self.try_values(values) and not isinstance(self.source, (Sequence, Level)):
+        if self.try_values(values) and not isinstance(self.source, (Sequence, Level, data.Data)):
             for other in self.each.values():
                 other.remove()  # they are made again when it is their turn
             self.source.spawn()  # a Blueprint reads its assets when it is made
         self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
+        if self.setup["source"] == "data":
+            return  # the game goes on by itself
         quiet(subsystem("LevelEditorSubsystem").editor_invalidate_viewports)
 
     def view_of(self, camera_id):
@@ -169,10 +183,14 @@ class Stage(engine.Stage):
             a = quiet(unreal.find_object, None, c["actor"])
             if a:
                 return actor_view(a)  # where it is now: a camera in a sequence moves
+        elif c.get("from") in data.SEEN:
+            return data.view_from(c["name"])
         return c.get("view")
 
     def look(self, camera_id, again=False):
         """The viewport through one of the cameras; None gives it back to the person."""
+        if self.setup["source"] == "data":
+            return  # somebody plays, or is about to
         level = subsystem("LevelEditorSubsystem")
         view = self.view_of(camera_id) if camera_id else None
         if not view:
@@ -199,10 +217,15 @@ class Stage(engine.Stage):
         if not view:
             raise Problem("That camera is not in the level any more")
         self.clear(file)
+        world = data.player(camera_id) if self.setup["source"] == "data" else None
+        if world:  # a game runs, and this is a picture of it
+            self.task = None
+            mine = next(c for c in self.setup["cameras"] if c["id"] == camera_id).get("from") in data.SEEN
+            return self.lens_picture(world, view, file, size, OwnEyes(world) if mine else None)
         self.task = unreal.AutomationLibrary.take_high_res_screenshot(size[0], size[1], file, self.lens.at(view), force_game_view=True)
 
     def drawn(self):
-        return bool(self.task) and self.task.is_task_done()
+        return not self.task or self.task.is_task_done()
 
     @staticmethod
     def clear(file):
@@ -223,9 +246,13 @@ class Stage(engine.Stage):
         view = self.view_of(camera_id)
         if not view:
             raise Problem("That camera is not in the level any more")
-        lens = Lens(subsystem("UnrealEditorSubsystem").get_editor_world(), size)
+        self.lens_picture(subsystem("UnrealEditorSubsystem").get_editor_world(), view, file, size)
+
+    @staticmethod
+    def lens_picture(world, view, file, size, eyes=None):
+        lens = Lens(world, size)
         try:
-            lens.picture(view, file)
+            lens.picture(view, file, eyes)
         finally:
             lens.remove()
 
@@ -270,6 +297,8 @@ class Stage(engine.Stage):
     # ---------- the pick, into the project ----------
     def write(self, version, values, title):
         self.turn_to(version)
+        if playing() and any(data.is_table(n) for n in values if not effect_name(n)):
+            raise Problem("Stop the game first: it may hold on to a row of this table. Nothing was changed.")
         self.restore()
         s, asset = self.setup, S.asset_of(self.setup, version)["asset"]
         props = {n: self.property_text(n, v) for n, v in values.items() if not effect_name(n)}
@@ -284,6 +313,7 @@ class Stage(engine.Stage):
             if props:
                 old = rk.apply_values(props, save=False, transaction=title)
                 left += [n for n in props if n not in old]
+                data.reach_all(old)
             if able:
                 left += thing.write(own, self.kinds) if thing else self.set_with_toolset(asset, own)
             else:
@@ -294,7 +324,7 @@ class Stage(engine.Stage):
 
     def set_with_toolset(self, path, own):
         """The effect's own values, through Epic's plugin. Returns the ones that did not get in."""
-        asset = unreal.EditorAssetLibrary.load_asset(path)
+        asset = load(path)
         quiet(asset.modify, True)  # so that undo takes them back
         try:
             return toolset.write(path, own)
@@ -305,7 +335,7 @@ class Stage(engine.Stage):
     def set_default(self, helper, path, name, value):
         kind = self.kinds[name]
         text = ",".join(S.plain(x) for x in value) if kind == "vec3" else as_text(kind, value)
-        asset = unreal.EditorAssetLibrary.load_asset(path)
+        asset = load(path)
         return bool(quiet(helper.set_effect_value, asset, name, kind, text))
 
 

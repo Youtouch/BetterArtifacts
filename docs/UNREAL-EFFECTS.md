@@ -2,7 +2,7 @@
 
 A bullet trail lives for a few frames. Reviewing one used to mean standing at the desk of the person who makes it. The
 review window does it inside the editor: frame by frame, from several cameras, with the values at hand. Animations, models,
-materials, sounds, textures, interface screens, levels, texts and the pages an agent made are reviewed in the same window.
+materials, sounds, textures, interface screens, levels, gameplay values, texts and the pages an agent made are reviewed in the same window.
 
 **[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
 
@@ -73,6 +73,23 @@ Click a Widget Blueprint and press **Review**. Unreal draws it the way its desig
 because writing it from here would cut it off from its translations.
 
 What the game fills in while it runs isn't here: only what the screen does in Pre Construct. Select two to six screens to compare them.
+
+## Change gameplay values while you play
+
+Click a data asset, a data table or a Blueprint and press **Review the values** (for a Blueprint that has something to look at too, **Review its values**). You find
+its numbers, switches and colors under **Tweak**, with what their tooltips say. This also works while the game runs.
+
+- **The game has them at once**, on the server and in every player's game, because it reads the same asset. Actors of a Blueprint that are in the game already change with it, except one that was given another value by hand.
+- **A data table waits.** A game may hold on to one of its rows, so a table only changes between two games. The window says so: stop, play again, and the new values are there.
+- **What the game copied for itself** when it began, or when something appeared, keeps the old value until the next one appears.
+- **Versions** are sets of values: make one, play, make another. **New picture** takes a picture of the game as it is, for whoever looks at your review later.
+- **Set up** has all the values it found, with a search. In a table with many rows the first twelve are on.
+- **Several at once:** select a weapon's data asset, its table and the Blueprint that fires it, and have them in one review.
+- **Together:** a colleague's Unreal gets the same values, so both of you play with them, each in a game of your own.
+
+**Apply** writes the pick into the asset, the row or the Blueprint, as one undo step. Closing the review puts everything else back.
+
+Not here yet: curves, lists, choices from a list, texts, and values of a component that the Blueprint itself added. For a Character the usual ones of its movement are there.
 
 ## Review the level
 
@@ -185,6 +202,8 @@ Reviews are kept in `Saved/ReviewKit`. Nothing leaves your computer, unless you 
 | Only one player's screen in a caught shot | Turn on **Run Under One Process** in Unreal's Play settings: games in other processes can't be held. The window says so when you press Catch |
 | An animation has no character | Open it in Unreal and choose a **Preview Mesh**. A character in the level that plays it works too |
 | A material "is not made for surfaces" | UI, decal and post process materials can't be shown on a ball. Review them where they are used |
+| "Unreal puts nothing in the level while the game runs" | Stop the game first. Values can be reviewed while it runs, anything else can't |
+| A value changes nothing in the game | The game read it once, when it started or when the thing appeared. Let it appear again, or play again |
 | The effect has no values | Give it User Parameters, or add a value of another asset under Set up |
 | "Nobody answered" when joining, or the link doesn't open | Be on the same network or VPN, keep the review open on the first computer, and let its firewall allow Unreal Editor on TCP ports 41780 to 41799. With a VPN, try the other addresses offered under the link |
 | Anything else | Press **Check this Unreal** at the bottom of the window's first page. The Output Log also has lines that start with `Review` |

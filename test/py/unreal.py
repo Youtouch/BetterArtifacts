@@ -61,6 +61,10 @@ class EditorAssetLibrary:
         SAVED.append(path)
 
 
+def load_asset(name):
+    return EditorAssetLibrary.load_asset(name)
+
+
 @contextlib.contextmanager
 def ScopedEditorTransaction(name):
     yield

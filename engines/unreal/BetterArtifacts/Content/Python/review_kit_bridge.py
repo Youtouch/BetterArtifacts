@@ -49,6 +49,21 @@ def _split_src(src):
     return f"{folder}/{asset}", [_snake(p) for p in path]
 
 
+def _loaded(asset_path):
+    """The asset, also while a game runs: EditorAssetLibrary gives nothing then, and writes an error in the log for each try."""
+    try:
+        return unreal.load_asset(asset_path)
+    except Exception:
+        return None
+
+
+def _playing():
+    try:
+        return bool(unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor())
+    except Exception:
+        return False
+
+
 # ---------- values ----------
 
 def _to_srgb(x):
@@ -144,7 +159,7 @@ def export_tokens(asset_path, fields, prefix="", group=None):
     Unreal Python cannot list an asset's properties on its own, so name the ones to review.
     A struct field can be reached with a dot.
     """
-    asset = unreal.EditorAssetLibrary.load_asset(asset_path)
+    asset = _loaded(asset_path)
     if not asset:
         raise ValueError(f"no asset at {asset_path}")
     group = group or asset.get_name()
@@ -159,16 +174,97 @@ def export_tokens(asset_path, fields, prefix="", group=None):
 
 # ---------- apply ----------
 
+# Where a value is. Besides an asset's own properties there are two more kinds of place, written the same way:
+#   /Game/Characters/BP_Hero.CharacterMovement.MaxWalkSpeed   what every new one of a Blueprint starts with
+#   /Game/Data/DT_Weapons.Rifle.Damage                        one cell of a data table: its row, then its column
+
+def _kind(asset, name):
+    return isinstance(asset, getattr(unreal, name, ()))
+
+
+def _holder(asset):
+    """The object that has the values: for a Blueprint the defaults of the class made from it, else the asset itself."""
+    return unreal.get_default_object(asset.generated_class()) if _kind(asset, "Blueprint") else asset
+
+
+def _bare(name):
+    """Rows and columns can have spaces and signs in their names, which an address can't."""
+    return re.sub(r"[\W_]+", "", str(name)).lower()
+
+
+def table_cells(table):
+    """[(row, column, text)] of a data table as Unreal writes them: 12.500000, 3, True, (R=1.0,...)."""
+    lib = unreal.DataTableFunctionLibrary
+    rows, out = [str(r) for r in lib.get_data_table_row_names(table)], []
+    for column in lib.get_data_table_column_export_names(table):
+        name = lib.get_data_table_column_name_from_export_name(table, column)
+        texts = list(lib.get_data_table_column_as_string(table, name)) if name else []
+        out += [(row, str(column), str(text)) for row, text in zip(rows, texts)]
+    return sorted(out, key=lambda cell: rows.index(cell[0]))
+
+
+def _cell_value(text):
+    """A cell's text as a value: a number, on or off, a color, or the text."""
+    if re.fullmatch(r"-?\d+", text):
+        return int(text)
+    if re.fullmatch(r"-?\d*\.\d+", text):
+        return float(text)
+    if text in ("True", "False"):
+        return text == "True"
+    parts = {k: float(v) for k, v in re.findall(r"\b([RGBA])=(-?[\d.]+)", text)}
+    if re.fullmatch(r"\([RGBA]=[-\d.]+(,[RGBA]=[-\d.]+){3}\)", text):
+        return unreal.LinearColor(parts["R"], parts["G"], parts["B"], parts["A"]) if "." in text else unreal.Color(r=int(parts["R"]), g=int(parts["G"]), b=int(parts["B"]), a=int(parts["A"]))
+    return text
+
+
+def _cell(table, path):
+    """(row, column, value) of the cell that an address names, or None."""
+    want = [_bare(p) for p in path]
+    return next(((r, c, _cell_value(t)) for r, c, t in table_cells(table) if [_bare(r), _bare(c)] == want), None)
+
+
+def set_cells(table, cells):
+    """cells: {(row, column): value}. Unreal's Python can only fill a whole table, so this writes it out, changes these and fills it again."""
+    if _playing():  # filling it throws its rows away, and a game may hold on to one
+        raise ValueError("stop the game first: it may hold on to a row of this table")
+    lib = unreal.DataTableFunctionLibrary
+    text = lib.export_data_table_to_json_string(table)
+    rows = json.loads(text) if text else []
+    for (row, column), value in cells.items():
+        it = next((r for r in rows if r.get("Name") == row), None)
+        key = next((k for k in it or () if k != "Name" and _bare(k) == _bare(column)), None)
+        if key is None:
+            raise ValueError(f"{table.get_name()} has no {row}.{column}")
+        if isinstance(value, (unreal.LinearColor, unreal.Color)):
+            now = it[key]
+            value = {k: getattr(value, k.lower()) for k in now} if isinstance(now, dict) else "(R=%s,G=%s,B=%s,A=%s)" % (value.r, value.g, value.b, value.a)
+        it[key] = value
+    if not lib.fill_data_table_from_json_string(table, json.dumps(rows)):
+        raise ValueError(f"Unreal could not fill {table.get_name()} again")
+
+
+def _own_name(obj, name):
+    """A property as this object knows it: Unreal's Python has max_walk_speed for its own, and MaxAmmo as it is for a Blueprint's."""
+    for n in dict.fromkeys((_snake(name), name, name.replace("_", " "))):
+        try:
+            obj.get_editor_property(n)
+            return n
+        except Exception:
+            continue
+    return _snake(name)
+
+
 def _set_path(obj, path, text):
     """Sets obj.a.b.c = text. Structs come back as copies, so each level is written back on the way out."""
-    name = path[0]
+    name = _own_name(obj, path[0])
     current = obj.get_editor_property(name)
     if len(path) == 1:
         new = _convert(text, current)
         obj.set_editor_property(name, new)
         return current
     old = _set_path(current, path[1:], text)
-    obj.set_editor_property(name, current)
+    if not _kind(current, "Object"):  # a part of a Blueprint is no copy: it is the thing itself
+        obj.set_editor_property(name, current)
     return old
 
 
@@ -176,20 +272,38 @@ def apply_values(values, save=True, transaction="Apply review feedback"):
     """values: {"/Game/FX/DA_Campfire.Flame.Rate": "120", ...}. Returns the old values as text."""
     old = {}
     with unreal.ScopedEditorTransaction(transaction):
-        touched = {}
+        touched, tables = {}, {}
         for src, text in values.items():
-            asset_path, path = _split_src(src)
-            asset = touched.get(asset_path) or unreal.EditorAssetLibrary.load_asset(asset_path)
+            asset_path, _ = _split_src(src)
+            path = src[len(asset_path) + 1:].split(".") if len(src) > len(asset_path) else []
+            asset = touched.get(asset_path) or _loaded(asset_path)
             if not asset or not path:
                 unreal.log_warning(f"Review Kit: nothing at {src}")
                 continue
             asset.modify()
             try:
-                prev = _set_path(asset, path, text)
+                if _kind(asset, "DataTable"):
+                    cell = _cell(asset, path)
+                    if not cell:
+                        raise ValueError("the table has no such row and column")
+                    tables.setdefault(asset_path, (asset, {}))[1][cell[:2]] = _convert(str(text), cell[2])
+                    prev = cell[2]
+                else:
+                    holder = _holder(asset)
+                    if holder is not asset:
+                        holder.modify()
+                    prev = _set_path(holder, path, text)
                 old[src] = _text(prev)
                 touched[asset_path] = asset
             except Exception as e:  # a wrong field name or type: report it and go on
                 unreal.log_warning(f"Review Kit: could not set {src} to {text}: {e}")
+        for asset_path, (table, cells) in tables.items():  # all of a table's cells at once
+            try:
+                set_cells(table, cells)
+            except Exception as e:
+                unreal.log_warning(f"Review Kit: could not fill {asset_path}: {e}")
+                for src in [s for s in old if s.startswith(asset_path + ".")]:
+                    del old[src]
         if save:
             for asset_path in touched:
                 unreal.EditorAssetLibrary.save_asset(asset_path, only_if_is_dirty=True)

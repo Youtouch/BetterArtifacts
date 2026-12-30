@@ -26,7 +26,7 @@ WHICH = {
 }
 OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen."}  # what the names of its own values start with; for the rest that is "User."
 FLAT = ("sound", "picture")  # what is not in the level: the page has the sound or the picture itself
-SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen", "level") + FLAT
+SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen", "level", "data") + FLAT
 GROUPS = {"material": "Material", "sound": "Sound", "screen": "Screen"}  # what the page calls its values
 PLACED = "placed for you"  # what a camera is from that nobody put there
 VOLUME, PITCH, WAVE = "Sound.Volume", "Sound.Pitch", "snd"
@@ -39,6 +39,7 @@ ASKS = {
     "material": ("Does this material look right? Turn it, try other values, and mark what feels wrong.", "The material as it is in the project now."),
     "sound": ("Does this sound fit? Play it, try it louder or higher, and mark on the waveform what bothers you.", "The sound as it is in the project now."),
     "screen": ("Does this screen read well? Look at it on every size of screen, step through its animations, and mark what should change.", "The screen as it is in the project now."),
+    "data": ("Do these values feel right? Play with them, change them, and say which version is the one.", "The values as they are in the project now."),
     "picture": ("Is this texture right? Zoom in, and mark what should change.", "The texture as it is in the project now."),
 }
 
@@ -155,6 +156,8 @@ def clean_value(v):
             raise Problem("%s goes from %s to %s: the highest has to be above the lowest" % (short(name), plain(lo), plain(hi)))
         nums = out["value"] if kind == "vec3" else [out["value"]]
         out["min"], out["max"] = min([lo] + nums), max([hi] + nums)
+    if v.get("help"):  # what the project itself says about it
+        out["help"] = " ".join(str(v["help"]).split())[:160]
     return out
 
 
@@ -252,7 +255,7 @@ def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor", "screen")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
-    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "animations", "checklist")), cameras=cams, values=s["values"],
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames")) for x in s["shots"]])
 
 
@@ -295,6 +298,8 @@ def from_other(raw):
             s["compare"] = both
         if raw.get("sheet"):
             s["sheet"] = [str(a) for a in raw["sheet"][:MOST_ON_SHEET] if re.fullmatch(ASSET, str(a)) and ".." not in str(a)]
+        if raw.get("group"):
+            s["group"] = [str(a) for a in raw["group"][:40] if re.fullmatch(ASSET, str(a)) and ".." not in str(a)]
         media = {}
         for k, x in dict(raw.get("media") or {}).items():
             if not is_name(k) or not re.fullmatch(NAME + r"\.(wav|png|jpg)", str(x.get("file"))):
@@ -347,7 +352,9 @@ def tokens_of(s):
         specs["shot"] = "image =%s" % media_names(s)[0]
         used.add("shot")
 
-    def put(key, spec, to):
+    def put(key, spec, to, says=None):
+        if says:
+            spec = dict(spec, hint=says) if isinstance(spec, dict) else "%s ?%s" % (spec, says)
         base, n = key, 2
         while key in used:
             key = "%s-%d" % (base, n)
@@ -378,21 +385,24 @@ def tokens_of(s):
                 put(WAVE + "-rate", "%s..%s/0.01 =%s @Sound :Pitch_and_speed ~%s" % (plain(max(min(0.1, v["value"]), v["min"])), plain(v["max"]), plain(v["value"]), src), (name, None, kind))
             continue
         group = GROUPS.get(s["source"], "Effect") if effect_name(name) else name.rsplit("/", 1)[-1].split(".")[0]
-        called = re.sub(r"\.(Text|Percent)$", "", short(name)) if s["source"] == "screen" else short(name)
-        key, label = slug(short(name), 32), re.sub(r"\s", "_", words(called))
+        parts = re.split(r"[.#:]", name.rsplit("/", 1)[-1])
+        if s["source"] == "data" and len(parts) > 2 and "#" not in name:  # the row of a table, or the part that it is in
+            group = words(parts[-2])
+        called = parts[-1] if s["source"] == "data" else re.sub(r"\.(Text|Percent)$", "", short(name)) if s["source"] == "screen" else short(name)
+        key, label = slug(short(name), 48 if s["source"] == "data" else 32), re.sub(r"\s", "_", words(called))
         tail = "@%s :%s ~%s" % (re.sub(r"\s", "_", group), label, src)
         if kind == "color":
-            put(key, "color =%s %s" % (v["value"], tail), (name, None, kind))
+            put(key, "color =%s %s" % (v["value"], tail), (name, None, kind), v.get("help"))
         elif kind == "bool":
-            put(key, "bool =%s %s" % ("true" if v["value"] else "false", tail), (name, None, kind))
+            put(key, "bool =%s %s" % ("true" if v["value"] else "false", tail), (name, None, kind), v.get("help"))
         elif kind == "text":  # written out, because a text can hold anything the short form has a meaning for
-            put(key, {"type": "text", "default": v["value"], "group": group, "label": words(called), "src": src}, (name, None, kind))
+            put(key, {"type": "text", "default": v["value"], "group": group, "label": words(called), "src": src}, (name, None, kind), v.get("help"))
         elif kind == "vec3":
             for i, axis in enumerate(AXES):
-                put("%s-%s" % (key, axis), "%s..%s =%s @%s :%s_%s ~%s.%s" % (plain(v["min"]), plain(v["max"]), plain(v["value"][i]), re.sub(r"\s", "_", group), label, axis.upper(), src, axis.upper()), (name, i, kind))
+                put("%s-%s" % (key, axis), "%s..%s =%s @%s :%s_%s ~%s.%s" % (plain(v["min"]), plain(v["max"]), plain(v["value"][i]), re.sub(r"\s", "_", group), label, axis.upper(), src, axis.upper()), (name, i, kind), v.get("help"))
         else:
             step = "/1" if kind == "int" else ""
-            put(key, "%s..%s%s =%s %s" % (plain(v["min"]), plain(v["max"]), step, plain(v["value"]), tail), (name, None, kind))
+            put(key, "%s..%s%s =%s %s" % (plain(v["min"]), plain(v["max"]), step, plain(v["value"]), tail), (name, None, kind), v.get("help"))
     return specs, back
 
 

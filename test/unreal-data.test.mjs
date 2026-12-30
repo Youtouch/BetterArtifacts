@@ -1,0 +1,146 @@
+// The review window for Unreal with gameplay data: a data asset, a data table and what a Blueprint starts with, changed while
+// a server and clients run. The real pages and the real Python, with a stand-in for the `unreal` module under them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { skip, Editor, slide } from './py/window/editor.mjs';
+
+const PROJECT = `
+class Rifle(unreal.DataAsset):
+    """
+    What a weapon does.
+
+    **Editor Properties:** (see get_editor_property/set_editor_property)
+
+    - \`\`damage\`\` (float):  [Read-Write] Taken from the target for each bullet that hits.
+      More for the head.
+    - \`\`magazine_size\`\` (int32):  [Read-Write]
+    - \`\`automatic\`\` (bool):  [Read-Write] Fires for as long as the button is down
+    - \`\`tracer_color\`\` (LinearColor):  [Read-Write]
+    - \`\`recoil\`\` (Recoil):  [Read-Write]
+    - \`\`mesh\`\` (StaticMesh):  [Read-Write]
+    - \`\`shots_fired\`\` (int32):  [Read-Only]
+    """
+class Recoil(unreal.StructBase):
+    """
+    - \`\`up\`\` (float):  [Read-Write] Degrees for each shot
+    - \`\`sideways\`\` (float):  [Read-Write]
+    """
+DA = Rifle("/Game/Weapons/DA_Rifle"); DA.props.update(damage=24.0, magazine_size=30, automatic=True, tracer_color=unreal.LinearColor(1, .5, 0, 1), recoil=Recoil(up=1.5, sideways=0.25), mesh=None, shots_fired=0)
+DT = unreal.DataTable("/Game/Data/DT_Weapons", {"Rifle": {"Damage": 24.0, "Range": 80.0, "Ammo": 30, "Silent": False, "Sound": "/Game/S/Rifle"}, "Side arm": {"Damage": 12.0, "Range": 30.0, "Ammo": 12, "Silent": True, "Sound": "/Game/S/Pistol"}})
+BP = unreal.Blueprint("/Game/Characters/BP_Hero").has({"Health": 100.0, "DashCount": 2, "Title": "Hero"}, {"max_walk_speed": 600.0, "jump_z_velocity": 420.0})
+def play(*kinds):
+    for i, k in enumerate(kinds): unreal.WORLDS.append(unreal.World("Game_%d" % i, k))
+    return unreal.WORLDS
+`;
+async function open(e, python, name, button = '#sel') {
+  await e.py(`${PROJECT}\n${python}\nreview_window.open_window()`);
+  await e.until(() => e.d.getElementById('sel-name')?.textContent === `Review ${name}`, 'what is selected on the first page');
+  e.click(button);
+  await e.until(() => /The game has these values at once/.test(e.bar), 'the review page');
+  assert.deepEqual(e.pageErrors, []);
+}
+const names = (e) => e.py('out = [[v["name"], v["kind"], v["value"], v["on"]] for v in W.session.setup["values"]]');
+
+test('a data asset: its numbers found, changed in the running game, as versions, and put into the project', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data asset');
+  await open(e, 'S["selected_assets"] = [DA]; play("server", "client", "client")', 'DA_Rifle');
+  assert.deepEqual(await names(e), [['/Game/Weapons/DA_Rifle.Damage', 'float', 24, true], ['/Game/Weapons/DA_Rifle.MagazineSize', 'int', 30, true], ['/Game/Weapons/DA_Rifle.Automatic', 'bool', true, true],
+    ['/Game/Weapons/DA_Rifle.TracerColor', 'color', '#ffbc00', true], ['/Game/Weapons/DA_Rifle.Recoil.Up', 'float', 1.5, true], ['/Game/Weapons/DA_Rifle.Recoil.Sideways', 'float', 0.25, true]]);
+  // every player's game and the server read the same asset
+  slide(e, 'damage', 40);
+  assert.match(e.d.querySelector('.rk-panel, .rk').innerHTML, /Taken from the target for each bullet that hits/, 'what the project says about it');
+  await e.until(async () => await e.py('out = DA.props["damage"]') === 40, 'the value in the game');
+  slide(e, 'recoil-up', 3);
+  await e.until(async () => await e.py('out = DA.props["recoil"].props["up"]') === 3, 'a value in a struct');
+  assert.equal(await e.py('out = DA.props["recoil"].props["sideways"]'), 0.25);
+  assert.deepEqual(await e.py('out = sorted(S["dirty"])'), [], 'nothing of the project counts as changed');
+  assert.equal(await e.py('out = S["pilot"] is None'), true, 'the viewport stays the player\'s');
+  // a picture of what each player sees
+  assert.deepEqual(await e.py('out = [c["name"] for c in W.session.setup["cameras"]]'), ['Client 1', 'Client 2']);
+  const seen = await e.until(() => e.shows('client-1'), 'a picture of the game');
+  assert.equal(seen.world, 'Game_1');
+  // into the project: one undo step, the same in the game
+  await e.py('S["answers"].append(unreal.AppReturnType.YES)');
+  e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /is in the project, as one undo step/.test(m.text)), 'the values in the project');
+  assert.deepEqual(await e.py('out = [DA.props["damage"], DA.props["recoil"].props["up"], sorted(S["dirty"])]'), [40, 3, ['/Game/Weapons/DA_Rifle']]);
+  await e.py('review_window.close_review()');
+  assert.equal(await e.py('out = DA.props["damage"]'), 40);
+  await e.end();
+});
+
+test('closing a review of values puts back what the project has', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data put back');
+  await open(e, 'S["selected_assets"] = [DA, DT]', 'DA_Rifle and DT_Weapons');
+  slide(e, 'damage', 40);
+  await e.until(async () => await e.py('out = DA.props["damage"]') === 40, 'the value');
+  slide(e, 'side-arm-damage', 20);
+  await e.until(async () => await e.py('out = DT.rows["Side arm"]["Damage"]') === 20, 'a cell of the table');
+  assert.deepEqual(await e.py('out = [DT.rows["Rifle"]["Damage"], DT.rows["Side arm"]["Ammo"], DT.rows["Side arm"]["Sound"]]'), [24, 12, '/Game/S/Pistol']);
+  await e.py('review_window.close_review()');
+  assert.deepEqual(await e.py('out = [DA.props["damage"], DT.rows["Side arm"]["Damage"]]'), [24, 12]);
+  await e.end();
+});
+
+test('a data table waits for the game to end: a game may hold on to its rows', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data table');
+  await open(e, 'S["selected_assets"] = [DT]; play("standalone")', 'DT_Weapons');
+  assert.deepEqual((await names(e)).map((v) => v[0].split('/').pop()), ['DT_Weapons.Rifle.Damage', 'DT_Weapons.Rifle.Range', 'DT_Weapons.Rifle.Ammo', 'DT_Weapons.Rifle.Silent', 'DT_Weapons.Side_arm.Damage', 'DT_Weapons.Side_arm.Range', 'DT_Weapons.Side_arm.Ammo', 'DT_Weapons.Side_arm.Silent']);
+  slide(e, 'side-arm-damage', 20);
+  assert.match(e.d.querySelector('.rk')?.textContent, /Side arm/, 'a group for each row');
+  await e.until(() => /stop it and play again/.test(e.bar), 'why the game doesn\'t have it yet');
+  assert.equal(await e.py('out = DT.filled'), 0);
+  await e.py('S["answers"].append(unreal.AppReturnType.YES)');
+  e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /Stop the game first/.test(m.text)), 'that Apply has to wait too');
+  await e.py('out = unreal.end_play()');
+  await e.until(async () => await e.py('out = DT.rows["Side arm"]["Damage"]') === 20, 'the value once the game is over');
+  await e.until(() => !/stop it/.test(e.bar), 'that nothing waits');
+  // closed while the next game runs: the project's own value comes back after it
+  await e.py('play("standalone"); review_window.close_review()');
+  assert.equal(await e.py('out = DT.rows["Side arm"]["Damage"]'), 20);
+  await e.py('unreal.end_play()');
+  await e.until(async () => await e.py('out = DT.rows["Side arm"]["Damage"]') === 12, 'the project\'s own value');
+  await e.end();
+});
+
+test('a Blueprint: what is in the game already changes with its class, but not what somebody set by hand', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data blueprint');
+  await open(e, `S["selected_assets"] = [BP]
+play("server", "client")
+HEROES = [BP.cls.in_game(w) for w in unreal.WORLDS]; ODD = BP.cls.in_game(unreal.WORLDS[0]); ODD.props["character_movement"].props["max_walk_speed"] = 50.0`, 'BP_Hero');
+  assert.deepEqual((await names(e)).map((v) => v.slice(0, 3)), [['/Game/Characters/BP_Hero.Health', 'float', 100], ['/Game/Characters/BP_Hero.DashCount', 'int', 2],
+    ['/Game/Characters/BP_Hero.CharacterMovement.MaxWalkSpeed', 'float', 600], ['/Game/Characters/BP_Hero.CharacterMovement.jump_z_velocity', 'float', 420]]);
+  slide(e, 'character-movement-max-walk-speed', 900);
+  const speeds = 'out = [a.props["character_movement"].props["max_walk_speed"] for a in HEROES + [ODD, BP.cls.defaults]]';
+  await e.until(async () => (await e.py(speeds)).join() === '900,900,50,900', 'the speed on the server and the client');
+  slide(e, 'health', 150);
+  await e.until(async () => await e.py('out = HEROES[1].props["Health"]') === 150, 'a variable that the Blueprint adds');
+  e.click('[data-ue="home"]');
+  await e.until(() => e.d.getElementById('sel-name'), 'the first page');
+  assert.deepEqual(await e.py(speeds), [600, 600, 50, 600]);
+  assert.deepEqual(await e.py('out = sorted(S["dirty"])'), []);
+  await e.py('del HEROES, ODD');
+  assert.deepEqual(await e.py('import gc; gc.collect(); out = unreal.end_play()'), [], 'no game is held on to');
+  // with no game, a Blueprint has two buttons: how it looks, and its values
+  await e.until(() => e.d.getElementById('also')?.hidden === false, 'the second button');
+  e.click('#also');
+  await e.until(() => /values at once/.test(e.bar), 'the review of its values');
+  await e.end();
+});
+
+test('a table with many rows: twelve values are on, and Set up finds the others', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data many');
+  await open(e, 'S["selected_assets"] = [unreal.DataTable("/Game/Data/DT_Enemies", {"Enemy_%02d" % i: {"Health": 10.0 * i, "Speed": 100.0} for i in range(1, 41)})]', 'DT_Enemies');
+  await e.until(() => e.said.some((m) => /68 more are under Set up/.test(m.text)), 'how many there are');
+  e.click('[data-ue="settings"]');
+  const find = await e.until(() => e.d.querySelector('.ue-find:not([hidden]) input'), 'the search');
+  find.value = 'enemy_33'; find.dispatchEvent(new e.w.Event('input', { bubbles: true }));
+  const left = [...e.d.querySelectorAll('.ue-val')].filter((r) => !r.hidden).map((r) => r.children[1].value);
+  assert.deepEqual(left, ['DT_Enemies.Enemy_33.Health', 'DT_Enemies.Enemy_33.Speed']);
+  e.click('.ue-find button');
+  e.d.querySelector('.ue-sheet form').dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
+  await e.until(async () => (await e.py('from review_kit_core import setup as X; out = len(X.values_on(W.session.setup))')) === 14, 'the two of them on');
+  await e.until(() => e.d.querySelector('.rk-range[data-k="enemy-33-health"]') || (/values at once/.test(e.bar) && e.click('[data-panel="tweak"]')), 'their sliders');
+  await e.end();
+});

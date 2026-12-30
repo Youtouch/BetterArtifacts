@@ -1,7 +1,7 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """The smallest engine there is, to copy from: a folder of JSON files, and a pencil that draws a trail into a .png.
 
-It answers the whole contract (review_kit_core/engine.py) for effects and shots from a running game, and leaves out what it
+It answers the whole contract (review_kit_core/engine.py) for effects, gameplay values and shots from a running game, and leaves out what it
 says it doesn't have. Everything the review window does works on it: stepping, cameras, values, handing over, live reviews.
 
   res://fx/trail.json    { "kind": "effect", "frames": 30, "values": { "Width": 3 }, "speed": "res://fx/feel.json#speed" }
@@ -44,12 +44,12 @@ def draw(file, size, bars, ground=(16, 18, 24)):
 class Paper(engine.Engine):
     name = "Paper"
     example = "res://fx/feel.json#speed"
-    sources = ("effect", "game", "level")
+    sources = ("effect", "game", "level", "data")
 
     def __init__(self, folder):
         self.folder, self.open_, self.dirty, self.undo_, self.later, self.lines = folder, {}, set(), [], [], []
         self.picked, self.things, self.eye, self.answer = [], [], {"at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "wide": 200.0}, True
-        self.players, self.fired = [], []
+        self.players, self.fired, self.live = [], [], {}  # live: { address: value } that a review tries, which the game reads too
 
     def turn(self):
         """One frame of the editor: what was asked for in the last one happens now."""
@@ -80,6 +80,10 @@ class Paper(engine.Engine):
         asset, name = address.split("#")
         return self.load(asset)["values"].get(name) if self.exists(asset) else None
 
+    def feels(self, address):
+        """What the running game reads."""
+        return self.live.get(address, self.value(address))
+
     def undo(self):
         if self.undo_:
             self.open_, self.dirty = self.undo_.pop()
@@ -97,6 +101,9 @@ class Paper(engine.Engine):
     # ---------- what there is ----------
     def selected(self):
         assets = [a for a in self.picked if self.load(a)["kind"] == "effect"]
+        if not assets and self.picked:
+            name = self.picked[0].rsplit("/", 1)[-1].split(".")[0]
+            return {"source": "data", "asset": self.picked[0], "name": name, "title": name, "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "more": {}}
         if not assets:
             return dict(self.level(), source="level", title=self.level()["name"], at=[0.0, 0.0, 0.0], turn=[0.0, 0.0, 0.0], more={})
         name = lambda a: a.rsplit("/", 1)[-1].split(".")[0]
@@ -181,7 +188,8 @@ class Drawing(engine.Stage):
 
     def close(self):
         self.paper.things = [t for t in self.paper.things if t is not self]
-        self.each, self.tried = {}, {}
+        self.each = {}
+        self.restore()
 
     def settle(self, fresh):
         long = [self.paper.load(a).get("frames", 1) for a in self.each.values()]
@@ -193,6 +201,8 @@ class Drawing(engine.Stage):
     # ---------- values ----------
     def values(self, version, folder):
         self.turn_to(version)
+        if self.setup["source"] == "data":
+            return [{"name": "%s#%s" % (self.on, n), "kind": kind_of(v), "value": v, "on": True} for n, v in self.paper.load(self.on)["values"].items()]
         return [{"name": "User." + n, "kind": kind_of(v), "value": v, "on": True} for n, v in self.paper.load(self.on).get("values", {}).items()]
 
     def read(self, name):
@@ -201,8 +211,11 @@ class Drawing(engine.Stage):
 
     def try_values(self, values):
         self.tried = {n: v for n, v in values.items() if not S.effect_name(n)}
+        self.paper.live.update(self.tried)
 
     def restore(self):
+        for n in self.tried:
+            self.paper.live.pop(n, None)
         self.tried = {}
 
     def write(self, version, values, title):
@@ -221,9 +234,11 @@ class Drawing(engine.Stage):
     def trail(self):
         asset = self.paper.load(self.on)
         own = dict(asset.get("values", {}), **self.own)
+        if self.setup["source"] in ("level", "data"):
+            return []
         speed = self.tried.get(asset.get("speed"), self.paper.value(asset["speed"]) if asset.get("speed") else 0)
         x, y = self.setup["at"][0] + self.frame * speed, self.setup["at"][1]
-        return [] if self.setup["source"] == "level" else [(x, y - own["Width"] / 2, x + own["Length"], y + own["Width"] / 2, own["Color"])]
+        return [(x, y - own["Width"] / 2, x + own["Length"], y + own["Width"] / 2, own["Color"])]
 
     def usual(self):
         x, y, z = self.setup["at"]
@@ -231,7 +246,7 @@ class Drawing(engine.Stage):
 
     def cameras(self):
         there = self.paper.cameras()
-        return there if self.setup["source"] == "level" else self.usual() + [dict(c, on=False) for c in there]
+        return there if self.setup["source"] in ("level", "data") else self.usual() + [dict(c, on=False) for c in there]
 
     def view_of(self, camera):
         return next((c["view"] for c in self.setup["cameras"] if c["id"] == camera), None)

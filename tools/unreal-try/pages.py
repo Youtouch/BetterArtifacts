@@ -70,6 +70,15 @@ s = setups["sound"] = S.new_setup("sound", "/Game/Audio/MS_RifleShot", "MS_Rifle
 s.update(media={"today": {"file": "today.wav", "about": "0.81 s, mono"}})
 s["values"] = [S.clean_value(v) for v in ({"name": S.VOLUME, "kind": "float", "value": 1.0, "min": 0, "max": 2}, {"name": S.PITCH, "kind": "float", "value": 1.0, "min": 0.4, "max": 2},
                                           {"name": "Sound.Punch", "kind": "float", "value": 0.6, "min": 0, "max": 1}, {"name": "Sound.Tail", "kind": "float", "value": 0.35, "min": 0, "max": 1})]
+# gameplay values: the soldier runs and jumps with them (things.js draws it)
+s = setups["data"] = S.new_setup("data", "/Game/Characters/DA_SoldierMovement", "DA_SoldierMovement")
+s.update(frames=1, review=s["review"] + "-values", cameras=[cam("view", "Your view", "the game, or the viewport")])
+s["values"] = [S.clean_value(dict(v, name="%s.%s" % (s["asset"], v["name"]))) for v in (
+    {"name": "Run.Speed", "kind": "float", "value": 520.0, "min": 150, "max": 900, "help": "How fast it runs, in centimetres a second"},
+    {"name": "Run.Acceleration", "kind": "float", "value": 1800.0, "min": 200, "max": 4000, "help": "How soon it is at full speed after it lands or turns"},
+    {"name": "Jump.Speed", "kind": "float", "value": 420.0, "min": 0, "max": 900, "help": "How hard it leaves the ground"},
+    {"name": "Jump.Gravity", "kind": "float", "value": 1.0, "min": 0.3, "max": 3, "help": "1 is as on Earth. More is snappier"},
+    {"name": "Jump.Double", "kind": "bool", "value": False, "help": "A second jump at the top of the first one"})]
 # a text to read and mark
 TEXT = """# The bullet trail
 

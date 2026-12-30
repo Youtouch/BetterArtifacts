@@ -39,14 +39,14 @@ progress{width:100%}
 #todo button{border-color:#2f7fd0;background:#1d2b3a}#todo button:hover{background:#27405a}
 .find{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.find input{flex:1 1 180px}.find span{display:flex;gap:4px}.find button{font-weight:400}.find button[aria-pressed=true]{background:#0067c5;border-color:#0067c5}
 .bad{color:#ffb3ad}
-.who{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
+.who{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
 </style>
 </head>
 <body>
 <main>
 <h1>Reviews</h1>
 <div class="start">
-  <section class="card"><b id="sel-name">Review what is selected</b><p id="sel-text"></p><button id="sel" class="main">Review it</button></section>
+  <section class="card"><b id="sel-name">Review what is selected</b><p id="sel-text"></p><button id="sel" class="main">Review it</button> <button id="also" hidden>Review its values</button></section>
   <section class="card"><b>Catch a shot from the game</b><p id="game-text"></p><div class="heard" id="heard"></div><progress id="part" max="1" hidden></progress><button id="catch">Play and catch the next shot</button></section>
   <form class="card" id="join"><b>Join a colleague's review</b><p>They press Review together in their review and send you a code. You see the same frame, notes and pointer.</p>
     <input id="code" aria-label="The code" placeholder="Starts with RKU-" autocomplete="off" spellcheck="false" required><label>Your name <input id="me" maxlength="40" required></label><button id="go">Join</button></form>
@@ -75,12 +75,13 @@ progress{width:100%}
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id), L = window.RKLink;
-  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material', sound: 'Sound', picture: 'Texture', screen: 'Interface screen', level: 'Level', page: 'Review page', text: 'Text' };
+  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material', sound: 'Sound', picture: 'Texture', screen: 'Interface screen', level: 'Level', data: 'Gameplay values', page: 'Review page', text: 'Text' };
   const ABOUT = {
     effect: 'It plays by itself in the level. Step through it, change the camera, try values.', sequence: 'Step through the sequence and change the camera.',
     animation: 'Its character stands in the level. Step through it frame by frame, change the camera.', model: 'It turns in the level. Stop it anywhere, change the camera and the level of detail.',
     material: 'On a ball, a box and a flat sheet in the level. Turn it, and try other values.',
     sound: 'As a waveform to play, loop and mark, with its loudness. Try it louder or higher.', picture: 'As the picture it is: zoom in, and lay one over the other.',
+    data: 'Its numbers, switches and colors. Play while you change them: the game has them at once.',
     level: 'The level that is open, as you see it from its cameras.',
     screen: 'Drawn on several sizes of screen. Try other texts and values, and step through its animations.',
   };
@@ -90,10 +91,10 @@ progress{width:100%}
   function show(m) {
     const s = m.selected;
     $('sel-name').textContent = s ? 'Review ' + s.name : 'Review what is selected';
-    $('sel').textContent = s && s.sheet ? 'Review them' : s && s.count > 1 ? 'Compare them' : 'Review it';
-    $('sel-text').textContent = s && s.sheet ? 'All of them on one sheet: keep, maybe or no on each, with notes.' : s ? (s.count > 1 ? s.count + ' side by side, as versions of one review. ' : '') + ABOUT[s.source] + (s.source === 'level' ? ' Or click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.' : '')
-      : m.game ? 'Stop the game to review something by itself.' : 'Click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level. It appears here.';
-    $('sel').disabled = !s;
+    $('sel').textContent = s && s.sheet ? 'Review them' : s && s.source === 'data' ? 'Review the values' : s && s.count > 1 ? 'Compare them' : 'Review it';
+    $('sel-text').textContent = s && s.sheet ? 'All of them on one sheet: keep, maybe or no on each, with notes.' : s ? (s.count > 1 ? (s.source === 'data' ? 'All ' + s.count + ' in one review. ' : s.count + ' side by side, as versions of one review. ') : '') + ABOUT[s.source] + (s.source === 'level' ? ' Or click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.' : '')
+      : m.game ? 'While the game runs you can review values: click a data asset, a data table or a Blueprint in the Content Browser. Stop the game for anything else.' : 'Click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level. It appears here.';
+    $('sel').disabled = !s; $('also').hidden = !(s && s.also && s.also.length);
     waiting = m.waiting;
     $('game-text').textContent = waiting ? (m.game ? 'Fire. The next shot is caught on every player\'s screen.' : 'Starting the game.')
       : m.game ? m.game + '.' + (m.heard.length ? ' Pick the effect to wait for, or take the first one.' : ' Fire, and the effects you see are listed here.')
@@ -154,7 +155,7 @@ progress{width:100%}
   $('path').onfocus = () => { if (!texts) { texts = []; L.tell('texts'); } choices(); };
   $('path').oninput = choices;
   $('text').onsubmit = (e) => { e.preventDefault(); L.tell('file', { path: $('path').value }); };
-  $('sel').onclick = () => L.tell('selected');
+  $('sel').onclick = () => L.tell('selected'); $('also').onclick = () => L.tell('selected', { source: 'data' });
   $('join').onsubmit = (e) => { e.preventDefault(); L.tell('join', { code: $('code').value, name: $('me').value }); };
   $('find').oninput = list;
   $('rename').onclick = () => { $('name').hidden = false; $('rename').hidden = true; $('newname').value = $('me').value; $('newname').select(); };

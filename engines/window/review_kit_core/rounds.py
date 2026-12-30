@@ -12,7 +12,7 @@ EVENT = re.compile(r"(\d{8}T\d{9}Z)-[a-z0-9-]{1,40}-(%s)\.json" % "|".join(KINDS
 ID = r"[^\W_][\w\-]{0,60}"
 TASK = r"[\w#][\w\-#/.:]{0,60}"
 SOURCES = {"effect": "Effect", "sequence": "Level sequence", "game": "Shot from the game", "animation": "Animation", "model": "Model", "material": "Material", "sound": "Sound", "picture": "Texture",
-           "screen": "Interface screen", "level": "Level", "page": "Review page", "text": "Text"}
+           "screen": "Interface screen", "level": "Level", "data": "Gameplay values", "page": "Review page", "text": "Text"}
 
 
 def same(a, b):

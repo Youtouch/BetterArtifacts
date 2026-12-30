@@ -13,7 +13,7 @@ import unreal
 from review_kit_core.setup import OWN, Problem
 from review_kit_core.waves import LONGEST, trimmed, wave_info
 
-from .editor import quiet, set_quietly, settings_of, subsystem
+from .editor import any_world, load, quiet, set_quietly, settings_of
 from .things import KINDS, Thing
 
 VOLUME, PITCH = OWN["sound"] + "Volume", OWN["sound"] + "Pitch"
@@ -41,7 +41,7 @@ class Flat(Thing):
     turns = False
 
     def spawn(self):
-        self.asset = unreal.EditorAssetLibrary.load_asset(self.path)
+        self.asset = load(self.path)
         if not self.asset:
             raise Problem(f"{self.path} is not in this project any more")
         self.size = 1.0
@@ -88,7 +88,7 @@ class Sound(Flat):
 
     @staticmethod
     def needs_playing(path):
-        asset = quiet(unreal.EditorAssetLibrary.load_asset, path)
+        asset = load(path)
         return bool(asset) and not isinstance(asset, unreal.SoundWave) or type(asset).__name__ == "MetaSoundSource"
 
     def spawn(self):
@@ -188,7 +188,7 @@ class Recorder:
 
     @property
     def world(self):
-        return subsystem("UnrealEditorSubsystem").get_editor_world()
+        return any_world()
 
     def tick(self):
         try:

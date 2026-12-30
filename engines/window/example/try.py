@@ -30,7 +30,7 @@ def project(folder):
 
 
 class Bench(conform.Bench):
-    samples = {"effect": {"asset": "res://fx/trail.json", "own": "User.Width", "outside": "res://fx/feel.json#speed"}, "level": {"asset": "res://main.json"}}
+    samples = {"effect": {"asset": "res://fx/trail.json", "own": "User.Width", "outside": "res://fx/feel.json#speed"}, "level": {"asset": "res://main.json"}, "data": {"asset": "res://fx/feel.json", "outside": "res://fx/feel.json#speed"}}
     answers = True
 
     def __init__(self, paper):
@@ -44,6 +44,9 @@ class Bench(conform.Bench):
 
     def fire(self, asset):
         self.paper.fired.append(asset)
+
+    def felt(self, address):
+        return self.paper.feels(address)
 
     def end_game(self):
         self.paper.players = []

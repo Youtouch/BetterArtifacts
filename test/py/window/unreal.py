@@ -1,0 +1,854 @@
+"""A stand-in for Unreal's `unreal` module, enough for the review window (engines/unreal/ReviewWindow).
+
+It keeps a level, a running game with a server and clients, Niagara effects that move by the frame, and a browser that is a
+real page in the test (test/unreal-window.test.mjs). Pictures are files that say in words what a camera saw, so a test can
+read which frame, camera, world and values a picture shows. Names and order of arguments follow Epic's Python reference.
+"""
+import json
+
+import os
+import sys
+
+LOG, WORLDS, OBJECTS, TICKS, ASSETS = [], [], [], [], {}
+STATE = {"answers": [], "asked": [], "transactions": [], "checked_out": [], "others": {}, "selected_actors": [], "selected_assets": [], "pilot": None, "play": None, "opened": [], "dirty": set(), "t3d": True}
+PROJECT = os.environ.get("RK_PROJECT", "/tmp/rk-project")
+
+
+class EnumBase:
+    pass
+
+
+def enum(name, *values):
+    cls = type(name, (EnumBase,), {})
+    for v in values:
+        one = cls()
+        one.name = v
+        setattr(cls, v, one)
+    return cls
+
+
+AppMsgType = enum("AppMsgType", "OK", "YES_NO")
+AppReturnType = enum("AppReturnType", "OK", "YES", "NO")
+MultiBlockType = enum("MultiBlockType", "MENU_ENTRY", "TOOL_BAR_BUTTON")
+ToolMenuStringCommandType = enum("ToolMenuStringCommandType", "PYTHON")
+TextureRenderTargetFormat = enum("TextureRenderTargetFormat", "RTF_RGBA8")
+SceneCaptureSource = enum("SceneCaptureSource", "SCS_FINAL_COLOR_LDR")
+DesiredImageFormat = enum("DesiredImageFormat", "JPG", "PNG")
+PropertyAccessChangeNotifyMode = enum("PropertyAccessChangeNotifyMode", "DEFAULT", "NEVER", "ALWAYS")
+MovieScenePositionType = enum("MovieScenePositionType", "FRAME")
+UpdatePositionMethod = enum("UpdatePositionMethod", "SCRUB")
+
+
+class Name(str):
+    pass
+
+
+class Text(str):
+    pass
+
+
+class LinearColor:
+    def __init__(self, r=0.0, g=0.0, b=0.0, a=0.0):
+        self.r, self.g, self.b, self.a = r, g, b, a
+
+
+class Color(LinearColor):
+    pass
+
+
+class Vector:
+    def __init__(self, x=0.0, y=0.0, z=0.0):
+        self.x, self.y, self.z = x, y, z
+
+    def list(self):
+        return [round(self.x, 3), round(self.y, 3), round(self.z, 3)]
+
+
+class Rotator:
+    def __init__(self, roll=0.0, pitch=0.0, yaw=0.0):
+        self.roll, self.pitch, self.yaw = roll, pitch, yaw
+
+
+class FrameNumber:
+    def __init__(self, value=0):
+        self.value = value
+
+
+class FrameTime:
+    def __init__(self, frame_number=None, sub_frame=0.0):
+        self.frame_number = frame_number
+
+
+class MovieSceneSequencePlaybackParams:
+    pass
+
+
+class Object:
+    count = 0
+
+    def __init__(self, outer=None, name=None):
+        Object.count += 1
+        self.outer, self.name_, self.dead, self.props = outer, name or "%s_%d" % (type(self).__name__, Object.count), False, {}
+        OBJECTS.append(self)
+
+    def get_name(self):
+        return self.name_
+
+    def get_path_name(self):
+        return "%s.%s" % (self.outer.get_path_name(), self.name_) if self.outer else "/Temp/%s.%s" % (self.name_, self.name_)
+
+    def get_outer(self):
+        return self.outer
+
+    def get_class(self):
+        return self
+
+    def get_world(self):
+        o = self
+        while o and not isinstance(o, World):
+            o = o.outer
+        return o
+
+    def get_editor_property(self, name):
+        if name not in self.props:
+            raise Exception("%s: no property %s" % (type(self).__name__, name))
+        return self.props[name]
+
+    def set_editor_property(self, name, value, notify_mode=None):
+        self.props[name] = value
+        if notify_mode is not PropertyAccessChangeNotifyMode.NEVER and isinstance(self, Asset):
+            STATE["dirty"].add(self.path)
+
+    def modify(self):
+        return True
+
+
+class World(Object):
+    def __init__(self, name, kind="editor"):
+        super().__init__(None, name)
+        self.kind, self.time, self.dilation, self.effects, self.actors = kind, 0.0, 1.0, [], []
+        self.settings = WorldSettings(self)
+        self.camera = PlayerCameraManager(self)
+
+    def get_world_settings(self):
+        return self.settings
+
+    def tick(self, real):
+        low, high = self.settings.props["min_undilated_frame_time"], self.settings.props["max_undilated_frame_time"]
+        step = max(low * self.dilation, min(high * self.dilation, real * self.dilation))
+        self.time += step
+        for c in self.effects:
+            c.world_tick(step)
+        return step
+
+
+class WorldSettings(Object):
+    def __init__(self, world):
+        super().__init__(world, "WorldSettings")
+        self.props = {"min_undilated_frame_time": 0.0005, "max_undilated_frame_time": 0.4}
+
+
+# ---------- assets ----------
+
+class Asset(Object):
+    def __init__(self, path):
+        super().__init__(None, path.rsplit("/", 1)[-1])
+        self.path = path
+        ASSETS[path] = self
+
+    def get_path_name(self):
+        return "%s.%s" % (self.path, self.name_)
+
+
+class NiagaraSystem(Asset):
+    def __init__(self, path, users):
+        super().__init__(path)
+        self.users = users  # { "User.Width": 3.0 }
+
+
+class Blueprint(Asset):
+    pass
+
+
+class LevelSequence(Asset):
+    first, last, rate = 100, 220, 60
+
+
+class DataAsset(Asset):
+    pass
+
+
+class EditorAssetLibrary:
+    @staticmethod
+    def load_asset(path):
+        return ASSETS.get(path.split(".")[0])
+
+
+def find_asset(path):
+    return ASSETS.get(path)
+
+
+def find_object(outer, name):
+    return next((o for o in OBJECTS if not o.dead and o.get_path_name() == name), None)
+
+
+def new_object(type, outer=None, name=""):
+    return type(outer)
+
+
+def ObjectIterator(type):
+    return iter([o for o in OBJECTS if isinstance(o, type) and not o.dead])
+
+
+# ---------- actors ----------
+
+class Component(Object):
+    def __init__(self, outer=None, name=None):
+        super().__init__(outer, name)
+        self.at, self.turn = Vector(), Rotator()
+
+    def get_world_location(self):
+        return self.outer.at if isinstance(self.outer, Actor) else self.at
+
+    def get_world_rotation(self):
+        return self.outer.turn if isinstance(self.outer, Actor) else self.turn
+
+    def set_world_location_and_rotation(self, at, turn, sweep, teleport):
+        self.at, self.turn = at, turn
+
+
+class CameraComponent(Component):
+    field_of_view = 90.0
+
+    def set_field_of_view(self, value):
+        self.field_of_view = value
+
+    def set_constraint_aspect_ratio(self, value):
+        pass
+
+
+class NiagaraComponent(Component):
+    """Its age is counted in steps of the length it was told: what a picture shows is exact."""
+
+    def __init__(self, outer, asset, world):
+        super().__init__(outer)
+        self.asset, self.values, self.age, self.paused, self.active, self.trail, self.life = asset, dict(asset.users), 0.0, False, True, [], 0.4
+        world.effects.append(self)
+
+    def get_asset(self):
+        return self.asset
+
+    def is_active(self):
+        return self.active
+
+    def set_paused(self, on):
+        self.paused = on
+
+    def set_force_solo(self, on):
+        pass
+
+    def set_auto_destroy(self, on):
+        pass
+
+    def set_random_seed_offset(self, n):
+        pass
+
+    def reinitialize_system(self):
+        self.age, self.trail = 0.0, []
+
+    def advance_simulation(self, ticks, seconds):
+        if self.paused:
+            return  # as in Unreal: a paused effect does not move
+        for _ in range(ticks):
+            self.age += seconds
+            self.trail.append(self.get_world_location().list())
+
+    def world_tick(self, step):
+        if not self.paused and self.active:
+            self.age += step
+            if self.get_world().kind != "editor" and self.age > self.life:
+                self.active = False
+
+    def _set(self, kind, name, value):
+        if name in self.asset.users:
+            self.values[name] = value
+
+    def _get(self, kinds, name):
+        v = self.values.get(name)
+        ok = isinstance(v, kinds) and not (isinstance(v, bool) and bool not in (kinds if isinstance(kinds, tuple) else (kinds,)))
+        return (v if ok else None, ok)
+
+    def set_variable_float(self, name, value):
+        self._set("float", name, value)
+
+    def set_variable_int(self, name, value):
+        self._set("int", name, value)
+
+    def set_variable_bool(self, name, value):
+        self._set("bool", name, value)
+
+    def set_variable_linear_color(self, name, value):
+        self._set("color", name, value)
+
+    def set_variable_vec3(self, name, value):
+        self._set("vec3", name, value)
+
+    def get_variable_float(self, name):
+        return self._get(float, name)
+
+    def get_variable_int(self, name):
+        return self._get(int, name)
+
+    def get_variable_bool(self, name):
+        v, ok = self._get(bool, name)
+        return v if ok else None
+
+    def get_variable_color(self, name):
+        return self._get(LinearColor, name)
+
+    def get_variable_vec3(self, name):
+        return self._get(Vector, name)
+
+
+class Actor(Object):
+    def __init__(self, world, label=""):
+        super().__init__(world)
+        self.at, self.turn, self.label, self.parts = Vector(), Rotator(), label or self.name_, []
+        world.actors.append(self)
+
+    def get_actor_label(self):
+        return self.label
+
+    def set_actor_label(self, label, mark_dirty=True):
+        self.label = label
+
+    def get_actor_location(self):
+        return self.at
+
+    def get_actor_rotation(self):
+        return self.turn
+
+    def set_actor_location(self, at, sweep, teleport):
+        self.at = at
+
+    def set_actor_location_and_rotation(self, at, turn, sweep, teleport):
+        self.at, self.turn = at, turn
+
+    def get_components_by_class(self, cls):
+        return [c for c in self.parts if isinstance(c, cls)]
+
+    def get_component_by_class(self, cls):
+        return next(iter(self.get_components_by_class(cls)), None)
+
+
+class NiagaraActor(Actor):
+    pass
+
+
+class CameraActor(Actor):
+    def __init__(self, world, label=""):
+        super().__init__(world, label)
+        self.camera_component = CameraComponent(self)
+        self.parts.append(self.camera_component)
+
+
+class PlayerCameraManager(Actor):
+    def __init__(self, world):
+        Object.__init__(self, world)
+        self.at, self.turn = Vector(-80, 12, 160), Rotator()
+
+    def get_camera_location(self):
+        return self.at
+
+    def get_camera_rotation(self):
+        return self.turn
+
+    def get_fov_angle(self):
+        return 100.0
+
+
+EDITOR = None  # the level that is open
+
+
+def see(world, at, fov, camera):
+    """What a camera sees, in words."""
+    return {"world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5),
+            "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "at": c.get_world_location().list(),
+                         "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}} for c in world.effects if not c.dead and c.active]}
+
+
+# ---------- pictures ----------
+
+class Task:
+    def __init__(self, after, do):
+        self.after, self.do, self.over = after, do, False
+
+    def tick(self):
+        self.after -= 1
+        if self.after <= 0 and not self.over:
+            self.do()
+            self.over = True
+
+    def is_task_done(self):
+        return self.over
+
+
+TASKS = []
+
+
+class AutomationLibrary:
+    @staticmethod
+    def take_high_res_screenshot(res_x, res_y, filename, camera=None, mask_enabled=False, capture_hdr=False, comparison_tolerance=None, comparison_notes="", delay=0.0, force_game_view=True):
+        def do():
+            with open(filename, "wb") as f:
+                f.write(b"\x89PNG" + json.dumps(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label)).encode())
+        STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
+        TASKS.append(Task(2, do))
+        return TASKS[-1]
+
+
+class RenderTarget(Object):
+    seen = None
+
+
+class SceneCaptureComponent2D(Component):
+    def capture_scene(self):
+        self.props["texture_target"].seen = see(self.get_world(), self.at, self.props["fov_angle"], "capture")
+
+
+class ImageWriteOptions:
+    def __init__(self, format=None, on_complete=None, compression_quality=0, overwrite_file=True, async_=True):
+        self.format = format
+
+
+class ImageWriteBlueprintLibrary:
+    @staticmethod
+    def export_to_disk(texture, filename, options):
+        with open(filename, "wb") as f:
+            f.write(b"\xff\xd8" + json.dumps(texture.seen).encode())
+
+
+class RenderingLibrary:
+    @staticmethod
+    def create_render_target2d(world, width=256, height=256, format=None):
+        return RenderTarget(world)
+
+    @staticmethod
+    def release_render_target2d(target):
+        target.dead = True
+
+    @staticmethod
+    def import_file_as_texture2d(world, filename):
+        t = RenderTarget(world)
+        with open(filename, "rb") as f:
+            t.seen = json.loads(f.read()[4:].decode())
+        return t
+
+
+# ---------- the editor ----------
+
+class EditorActorSubsystem:
+    def spawn_actor_from_object(self, asset, at, turn=None, transient=False):
+        assert transient, "a review must never leave an actor in the level"
+        a = NiagaraActor(EDITOR)
+        a.at, a.turn = at, turn
+        if isinstance(asset, NiagaraSystem):
+            a.parts.append(NiagaraComponent(a, asset, EDITOR))
+        return a
+
+    def spawn_actor_from_class(self, cls, at, turn=None, transient=False):
+        assert transient
+        a = cls(EDITOR)
+        a.at, a.turn = at, turn
+        return a
+
+    def destroy_actor(self, a):
+        a.dead = True
+        EDITOR.actors.remove(a)
+        for c in a.parts:
+            c.dead = True
+            if c in EDITOR.effects:
+                EDITOR.effects.remove(c)
+        return True
+
+    def get_all_level_actors(self):
+        return list(EDITOR.actors)
+
+    def get_selected_level_actors(self):
+        return [] if WORLDS else list(STATE["selected_actors"])
+
+
+class UnrealEditorSubsystem:
+    view = (Vector(0, 0, 150), Rotator())
+
+    def get_level_viewport_camera_info(self):
+        return UnrealEditorSubsystem.view
+
+    def set_level_viewport_camera_info(self, at, turn):
+        UnrealEditorSubsystem.view = (at, turn)
+
+    def get_editor_world(self):
+        return EDITOR
+
+
+class LevelEditorSubsystem:
+    def pilot_level_actor(self, actor, key="None"):
+        STATE["pilot"] = actor
+
+    def eject_pilot_level_actor(self, key="None"):
+        STATE["pilot"] = None
+
+    def set_exact_camera_view(self, on, key="None"):
+        pass
+
+    def editor_set_viewport_realtime(self, on, key="None"):
+        pass
+
+    def editor_invalidate_viewports(self):
+        pass
+
+    def editor_request_begin_play(self):
+        STATE["play"] = "asked"
+
+
+class EditorUtilitySubsystem:
+    def spawn_and_register_tab_and_get_id(self, blueprint):
+        w = Object(None, "ReviewWidget")
+        for name, cls in blueprint.widgets.items():
+            BROWSERS.append(cls(w, name))
+        STATE["tab"] = "ReviewTab"
+        return w, "ReviewTab"
+
+    def does_tab_exist(self, tab):
+        return STATE.get("tab") == tab
+
+    def close_tab_by_id(self, tab):
+        STATE["tab"] = None
+        return True
+
+
+_SUBSYSTEMS = {}
+
+
+def get_editor_subsystem(cls):
+    return _SUBSYSTEMS.setdefault(cls, cls())
+
+
+class EditorLevelLibrary:
+    @staticmethod
+    def get_pie_worlds(include_dedicated_server):
+        return [w for w in WORLDS if include_dedicated_server or w.kind != "server"]
+
+
+class SystemLibrary:
+    @staticmethod
+    def is_valid(o):
+        return bool(o) and not o.dead
+
+    @staticmethod
+    def is_dedicated_server(w):
+        return w.kind == "server"
+
+    @staticmethod
+    def is_server(w):
+        return w.kind in ("server", "host", "alone")
+
+    @staticmethod
+    def is_standalone(w):
+        return w.kind == "alone"
+
+    @staticmethod
+    def launch_url(url):
+        STATE["opened"].append(url)
+
+
+class GameplayStatics:
+    @staticmethod
+    def get_global_time_dilation(w):
+        return w.dilation
+
+    @staticmethod
+    def set_global_time_dilation(w, by):
+        w.dilation = max(0.0001, min(20.0, by))
+
+    @staticmethod
+    def get_player_camera_manager(w, index):
+        return w.camera
+
+    @staticmethod
+    def get_all_actors_of_class(w, cls):
+        return [a for a in w.actors if isinstance(a, cls)]
+
+
+class LevelSequenceEditorBlueprintLibrary:
+    current, frame = None, 0
+
+    @classmethod
+    def get_current_level_sequence(cls):
+        return cls.current
+
+    @classmethod
+    def open_level_sequence(cls, s):
+        cls.current = s
+        return True
+
+    @classmethod
+    def pause(cls):
+        pass
+
+    @classmethod
+    def set_global_position(cls, p):
+        cls.frame = p.frame.frame_number.value
+
+
+class MovieSceneSequenceExtensions:
+    @staticmethod
+    def get_playback_start(s):
+        return s.first
+
+    @staticmethod
+    def get_playback_end(s):
+        return s.last
+
+    @staticmethod
+    def get_display_rate(s):
+        r = Object()
+        r.numerator, r.denominator = s.rate, 1
+        return r
+
+
+class EditorDialog:
+    @staticmethod
+    def show_message(title, text, kind, default=None):
+        STATE["asked"].append(str(text))
+        return STATE["answers"].pop(0) if STATE["answers"] else (AppReturnType.OK if kind is AppMsgType.OK else AppReturnType.NO)
+
+
+class SourceControlState:
+    def __init__(self, other):
+        self.is_valid = self.is_source_controlled = self.is_current = True
+        self.is_checked_out_other, self.checked_out_other = bool(other), other or ""
+
+
+class SourceControl:
+    @staticmethod
+    def is_enabled():
+        return True
+
+    @staticmethod
+    def query_file_state(file, silent=False):
+        return SourceControlState(STATE["others"].get(file))
+
+    @staticmethod
+    def check_out_or_add_file(file, silent=False):
+        STATE["checked_out"].append(file)
+        return True
+
+    @staticmethod
+    def last_error_msg():
+        return ""
+
+
+class ScopedEditorTransaction:
+    def __init__(self, name):
+        self.name = name
+
+    def __enter__(self):
+        STATE["transactions"].append(self.name)
+
+    def __exit__(self, *_):
+        return False
+
+
+class ObjectExporterT3D:
+    pass
+
+
+class AssetExportTask(Object):
+    pass
+
+
+class Exporter:
+    @staticmethod
+    def run_asset_export_task(task):
+        if not STATE["t3d"]:
+            return False
+        names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
+        with open(task.props["filename"], "wb") as f:
+            f.write(("Begin Object Class=/Script/Niagara.NiagaraSystem\r\n" + names + "End Object\r\n").encode("utf-16"))
+        return True
+
+
+class Paths:
+    @staticmethod
+    def project_dir():
+        return PROJECT
+
+    @staticmethod
+    def project_saved_dir():
+        return PROJECT + "/Saved"
+
+    @staticmethod
+    def convert_relative_path_to_full(p):
+        return p
+
+
+# ---------- the window ----------
+
+class Delegate:
+    def __init__(self):
+        self.calls = []
+
+    def add_callable(self, f):
+        self.calls.append(f)
+
+    def fire(self, *a):
+        for f in list(self.calls):
+            f(*a)
+
+
+BROWSERS = []
+
+
+class WebBrowser(Component):
+    def __init__(self, outer=None, name=None):
+        super().__init__(outer, name)
+        self.on_console_message, self.on_url_changed, self.url, self.out = Delegate(), Delegate(), "", []
+
+    def load_url(self, url):
+        self.url = url
+        self.out.append({"load": url})
+
+    def get_url(self):
+        return self.url
+
+    def execute_javascript(self, script):
+        self.out.append({"run": script})
+
+
+class EditorUtilityWidgetBlueprint(Asset):
+    def __init__(self, path):
+        super().__init__(path)
+        self.widgets = {}
+
+
+class EditorUtilityWidgetBlueprintFactory:
+    pass
+
+
+class AssetTools:
+    def create_asset(self, name, place, cls, factory):
+        return cls("%s/%s" % (place, name))
+
+
+class AssetToolsHelpers:
+    @staticmethod
+    def get_asset_tools():
+        return AssetTools()
+
+
+class EditorUtilityLibrary:
+    @staticmethod
+    def find_source_widget_by_name(blueprint, name):
+        return blueprint.widgets.get(name)
+
+    @staticmethod
+    def add_source_widget(blueprint, cls, name, parent):
+        blueprint.widgets[name] = cls
+        return cls
+
+    @staticmethod
+    def get_selected_assets():
+        return list(STATE["selected_assets"])
+
+
+class BlueprintEditorLibrary:
+    @staticmethod
+    def compile_blueprint(b):
+        pass
+
+
+class ToolMenuEntry:
+    def __init__(self, name="", type=None):
+        self.name = name
+
+    def set_label(self, t):
+        self.label = t
+
+    def set_tool_tip(self, t):
+        pass
+
+    def set_string_command(self, kind, custom, text):
+        self.command = text
+
+
+class ToolMenu:
+    def __init__(self):
+        self.entries = []
+
+    def add_section(self, name, label=""):
+        pass
+
+    def add_menu_entry(self, section, entry):
+        self.entries.append(entry)
+
+
+class ToolMenus:
+    menus = {}
+
+    @classmethod
+    def get(cls):
+        return cls()
+
+    def extend_menu(self, name):
+        return self.menus.setdefault(name, ToolMenu())
+
+    def refresh_all_widgets(self):
+        pass
+
+
+def register_slate_post_tick_callback(f):
+    TICKS.append(f)
+    return f
+
+
+def unregister_slate_post_tick_callback(handle):
+    TICKS.remove(handle)
+
+
+def log(m):
+    LOG.append(str(m))
+
+
+def log_warning(m):
+    LOG.append("WARNING " + str(m))
+
+
+def log_error(m):
+    LOG.append("ERROR " + str(m))
+    print("ERROR " + str(m), file=sys.stderr)
+
+
+def engine_tick(real=1 / 30.0):
+    """One turn of the engine: every game moves on, the level draws, pictures land, then the callbacks."""
+    for w in [EDITOR] + WORLDS:
+        w.tick(real)
+    for t in TASKS:
+        t.tick()
+    TASKS[:] = [t for t in TASKS if not t.over]
+    for f in list(TICKS):
+        f(real)
+
+
+def fire(world, asset, at=(100, 0, 150), life=0.4):
+    """A shot in one of the games."""
+    a = Actor(world)
+    a.at = Vector(*at)
+    c = NiagaraComponent(a, asset, world)
+    c.life = life
+    a.parts.append(c)
+    return c
+
+
+
+EDITOR = World("Level")

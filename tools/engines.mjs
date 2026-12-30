@@ -85,6 +85,14 @@ export function addUnrealPanel(python) {
   return dir;
 }
 
+/** The review window's folder for Unreal's Content/Python (engines/unreal/review_window), with the empty page it fills in. */
+export function addUnrealWindow(python) {
+  const dir = join(python, 'review_window');
+  copy(join(root, 'engines/unreal/review_window'), dir);
+  writeFileSync(join(dir, 'template.html'), pageTemplate());
+  return dir;
+}
+
 /** The plugin with no Source: Unreal loads a plugin that has only content, and runs its Content/Python/init_unreal.py. */
 export function stageUnrealPython(out) {
   const top = join(out, 'unreal-python'), dir = join(top, 'BetterArtifacts');
@@ -92,6 +100,7 @@ export function stageUnrealPython(out) {
   copy(UNREAL_PLUGIN, dir);
   rmSync(join(dir, 'Source'), { recursive: true });
   addUnrealPanel(join(dir, 'Content/Python'));
+  addUnrealWindow(join(dir, 'Content/Python'));
   const file = join(dir, 'BetterArtifacts.uplugin'), p = JSON.parse(readFileSync(file, 'utf8'));
   delete p.Modules;
   delete p.EngineVersion; // it fits them all: with one, other versions would ask about it
@@ -106,6 +115,7 @@ export function stageUnreal(out, engineVersion) {
   rmSync(dirname(dir), { recursive: true, force: true });
   copy(UNREAL_PLUGIN, dir);
   addUnrealPanel(join(dir, 'Content/Python'));
+  addUnrealWindow(join(dir, 'Content/Python'));
   const file = join(dir, 'BetterArtifacts.uplugin');
   writeFileSync(file, readFileSync(file, 'utf8').replace(/("EngineVersion":\s*")[^"]*(")/, `$1${fullEngineVersion(engineVersion)}$2`));
   writeFileSync(join(dir, 'LICENSE.txt'), licenseText());

@@ -1,0 +1,525 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""One review in the editor: what the page asks for, done one step at a time while the editor runs.
+
+The page says where it is ("at": version, frame, camera, values) and only its latest word counts, so dragging a slider or
+playing never queues up work. Pictures are taken when it rests, and a new "at" calls the ones still waiting off.
+"""
+import base64
+import glob
+import json
+import os
+import re
+import shutil
+import time
+
+import unreal
+
+import review_kit_bridge as rk
+
+from . import setup as S
+from .editor import Stage, as_text, effect_text, level_cameras, quiet, subsystem, usual_cameras, viewport_view
+from .game import Catch, worlds
+
+LIVE_SIZE, PAGE_SIZE = (1280, 720), (960, 540)
+SETTLE = 2      # editor ticks between moving the effect and taking its picture
+WAIT = 20.0     # seconds for one picture
+KEEP_SHOTS = 400
+MOST_PICTURES = 4000
+
+
+def folder(*parts):
+    base = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
+    return os.path.join(base, "ReviewKit", "window", *parts)
+
+
+def results_folder():
+    return os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "ReviewKit")
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    part = path + ".part"
+    with open(part, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(part, path)
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            out = json.load(f)
+        return out if isinstance(out, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def file_url(path):
+    from urllib.parse import quote
+    path = path.replace("\\", "/")
+    return "file:///" + quote(path.lstrip("/"), safe="/:")
+
+
+def safe_name(name, otherwise="review.txt"):
+    name = re.sub(r"[^\w.\- ]+", "-", os.path.basename(str(name))).strip(". ")
+    return name[:120] or otherwise
+
+
+def file_of(asset_path):
+    """/Game/FX/NS_Trail(.User.Width) -> /Game/FX/NS_Trail"""
+    head, _, last = asset_path.rpartition("/")
+    return "%s/%s" % (head, last.split(".")[0])
+
+
+def review_folder(source, asset, name):
+    return folder("%s-%08x%s" % (S.slug(name), hash_of(asset), "-game" if source == "game" else ""))
+
+
+class Session:
+    """source: "effect" (by itself in the level), "sequence", or "game" (shots caught while someone played)."""
+
+    def __init__(self, source, asset, name, at, turn, say):
+        """say(message) hands a message to the page."""
+        self.say_to_page = say
+        self.dir = review_folder(source, asset, name)
+        kept = read_json(os.path.join(self.dir, "setup.json"))
+        self.fresh = not (kept and kept.get("v") == 1 and kept.get("asset") == asset)
+        self.setup = S.new_setup(source, asset, name) if self.fresh else kept
+        self.setup.update(source=source, asset=asset, at=at, turn=turn)
+        if self.fresh and source == "game":
+            self.setup.update(frames=30, review=self.setup["review"] + "-in-game")
+        self.stage = Stage(self.setup)
+        self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
+        self.beat, self.reload, self.home, self.n = 0.0, False, False, 0
+
+    @property
+    def game(self):
+        return self.setup["source"] == "game"
+
+    # ---------- open and close ----------
+    def open(self):
+        s = self.setup
+        if not self.game:
+            self.stage.open()
+        if self.fresh and not self.game:
+            if s["source"] == "sequence":
+                s["frames"], s["fps"] = self.stage.source.length()
+                s["frames"] = min(600, s["frames"])
+            s["values"] = self.found_values(self.stage.read)
+        if not s["cameras"]:
+            s["cameras"] = level_cameras()
+            if s["source"] == "effect" and not any(c["on"] for c in s["cameras"]):
+                s["cameras"] = usual_cameras(s["at"], s["turn"], 6.0)
+            if not s["cameras"]:
+                s["cameras"] = [{"id": "view", "name": "View", "on": True, "from": "where the viewport was", "view": viewport_view()}]
+        self.know()
+        shutil.rmtree(os.path.join(self.dir, "shots"), ignore_errors=True)
+        self.save()
+
+    def know(self):
+        self.stage.setup = self.setup
+        self.stage.kinds = {v["name"]: v["kind"] for v in self.setup["values"]}
+
+    def close(self):
+        self.stop_catch()
+        self.stage.close()
+
+    def save(self):
+        write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
+        shots, versions = {}, []
+        for x in self.setup["shots"]:
+            versions.append({"id": x["id"]})
+            shots.update({key.replace("-%03d" % f, "-%s-%03d" % (x["id"], f)): "%s/%s" % (x["id"], name) for key, name in x["files"].items() for f in [int(key.rsplit("-", 1)[1])]})
+        write(self.page_file(), S.page(self.setup, {"live": True, "shots": shots, "versions": versions}))
+
+    def page_file(self):
+        return os.path.join(self.dir, "review.html")
+
+    def found_values(self, read):
+        """The effect's own values, by the names in Unreal's text of it. Nobody has to type them."""
+        if self.setup["source"] == "sequence":
+            return []
+        os.makedirs(self.dir, exist_ok=True)
+        out = []
+        for name in S.names_in_text(quiet(effect_text, self.setup["asset"], self.dir) or ""):
+            got = read(name)
+            if got:
+                out.append(S.clean_value({"name": name, "kind": got[0], "value": got[1]}))
+        return out
+
+    # ---------- a shot from the running game ----------
+    def adopt(self, catch, label=None, summary=None):
+        """Puts a caught shot in the review as a version. The first one also says which cameras and values there are."""
+        s = self.setup
+        views = [{k: v[k] for k in ("id", "name", "from")} for v in catch.views]
+        if not s["shots"]:
+            s["cameras"], s["frames"], s["fps"] = [dict(v, on=True) for v in views], catch.frame, catch.fps
+            if not s["values"]:
+                s["values"] = self.found_values(catch.read)
+        else:
+            s["frames"] = max(s["frames"], catch.frame)
+            s["cameras"] += [dict(v, on=True) for v in views if v["id"] not in {c["id"] for c in s["cameras"]}]
+        values = {v["name"]: (catch.read(v["name"]) or (0, v["value"]))[1] if S.effect_name(v["name"]) else self.stage.now(v["name"], v["value"]) for v in s["values"]}
+        n = 1 + max([int(x["id"].rsplit("-", 1)[1]) for x in s["shots"]] or [0])
+        shot = {"id": "shot-%d" % n, "label": label or "Shot %d" % n, "tokens": S.tokens_with(s, values), "files": catch.files, "frames": catch.frame,
+                "summary": summary or "Caught in the game%s." % (", %d players" % sum(1 for v in catch.views if v.get("player")) if len(catch.list) > 1 else "")}
+        to = os.path.join(self.dir, shot["id"])
+        shutil.rmtree(to, ignore_errors=True)
+        os.makedirs(self.dir, exist_ok=True)
+        shutil.move(catch.folder, to)
+        s["shots"].append(shot)
+        self.know()
+
+    def on_catch(self, m):
+        running = worlds()
+        if not running:
+            subsystem("LevelEditorSubsystem").editor_request_begin_play()  # with the players and server the person has set
+        values, _ = S.values_from(self.setup, m.get("values") or {})
+        self.on_keep(m)
+        self.stage.try_properties(values)
+        self.waiting = {"values": values, "label": str(m.get("label") or "")[:60] or None, "since": time.monotonic()}
+        self.say_to_page({"is": "caught", "text": "Fire when you're ready: the next shot is caught", "kind": "on"})
+
+    def catch_tick(self):
+        w = getattr(self, "waiting", None)
+        if w and not self.catcher:
+            running = worlds()
+            if running:
+                self.catcher = Catch(running, self.setup["asset"], os.path.join(self.dir, "new-shot"), max(30, self.setup["frames"]), self.setup["fps"], LIVE_SIZE, w["values"], self.stage.kinds)
+            elif time.monotonic() - w["since"] > 90:
+                self.stop_catch()
+                self.say_to_page({"is": "caught", "text": "The game did not start", "kind": "bad"})
+        if not self.catcher:
+            return
+        if not worlds():
+            self.stop_catch()
+            self.say_to_page({"is": "caught", "text": "The game was stopped before a shot", "kind": "bad"})
+            return
+        self.catcher.tick()
+        if self.catcher.state == "picture" and self.catcher.frame % 3 == 0:
+            self.say_to_page({"is": "caught", "text": "Caught it. Frame %d of %d" % (self.catcher.frame + 1, self.catcher.frames), "kind": "on"})
+        if self.catcher.done:
+            c, self.catcher, self.waiting = self.catcher, None, None
+            self.adopt(c, w["label"])
+            self.stage.restore_properties()
+            self.save()
+            self.reload = True
+
+    def stop_catch(self):
+        if self.catcher:
+            self.catcher.stop()
+        if getattr(self, "waiting", None):
+            self.stage.restore_properties()
+        self.catcher = self.waiting = None
+
+    # ---------- messages ----------
+    def got(self, m):
+        do = getattr(self, "on_" + m["is"], None)
+        if not do:
+            return
+        try:
+            do(m)
+        except S.Problem as p:
+            self.tell(str(p))
+        except Exception as error:  # the editor must go on, and the person should hear what happened
+            unreal.log_error(f"Review: {m['is']}: {error}")
+            self.tell("Unreal could not do that: %s" % error)
+
+    def tell(self, text, ms=7000):
+        self.say_to_page({"is": "say", "text": text, "ms": ms})
+
+    def on_hello(self, m):
+        self.beat = 0.0
+        text = "Shots from the game" if self.game else "Live in the viewport"
+        self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
+        unreal.log("Review: the page is up (%s)" % str(m.get("agent"))[:200])
+        if self.fresh:
+            self.fresh = False
+            n = len(S.values_on(self.setup))
+            self.tell("%s Pick what may change, and how far, under Set up." % ("%s has %d values you can try." % (self.setup["name"], n) if n else "Unreal showed no values of this effect."), 9000)
+
+    def on_home(self, m):
+        self.on_keep(m)
+        self.home = True
+
+    def on_at(self, m):
+        if self.run:
+            return  # taking the pictures of a page: the viewport is busy
+        self.want, self.shots = m, []
+
+    def on_shoot(self, m):
+        if not self.run:
+            self.shots = [x for x in m.get("shots") or [] if isinstance(x, dict)][:24]
+
+    def on_settings(self, m):
+        s = self.setup
+        known = {c["id"] for c in s["cameras"]} | {c.get("actor") for c in s["cameras"]}
+        cams = [dict(c) for c in s["cameras"]] + ([] if self.game else [dict(c, on=False) for c in level_cameras() if c["actor"] not in known])
+        values = [dict(v, shown=S.shown(v["value"])) for v in s["values"]]
+        hint = "Values come from the effect by themselves. For a value in another asset, add it like /Game/Weapons/DA_Trail.Speed."
+        self.say_to_page({"is": "settings", "source": s["source"], "frames": s["frames"], "fps": s["fps"], "path": s["path"], "cameras": cams, "values": values, "hint": hint})
+
+    def on_setup(self, m):
+        for c in m.get("cameras") or []:
+            if c.pop("viewport", None):
+                c["view"] = viewport_view()
+        flew = self.setup.get("path")
+        new = S.clean_setup(self.setup, m, self.stage.read)
+        if new["path"] and not flew and all(c.get("from") == "placed for you" for c in new["cameras"]):
+            new["cameras"] = usual_cameras(new["at"], new["turn"], new["path"]["distance"])  # they were placed for something standing still
+        self.setup = new
+        self.know()
+        if hasattr(self.stage.source, "applied"):
+            self.stage.source.applied = None
+        self.stage.looking = None if self.stage.looking is None else ""  # its place may be another now
+        self.want, self.shots = None, []
+        self.on_keep(m)
+        self.save()
+        self.reload = True
+
+    def on_keep(self, m):
+        if isinstance(m.get("doc"), dict):
+            write(os.path.join(self.dir, "kept.feedback.json"), json.dumps(m["doc"], ensure_ascii=False))
+
+    def on_restore(self, m):
+        doc = read_json(os.path.join(self.dir, "kept.feedback.json"))
+        if doc:
+            self.say_to_page({"is": "open", "doc": doc, "name": "the editor"})
+
+    def on_save(self, m):
+        out = os.path.join(results_folder(), safe_name(m.get("name")))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "wb") as f:
+            f.write(base64.b64decode(m.get("data") or ""))
+        self.tell("Saved in the project's ReviewKit folder as %s" % os.path.basename(out))
+
+    def on_sent(self, m):
+        doc = m.get("doc") or {}
+        who = "-" + S.slug(doc["reviewer"], 24) if doc.get("reviewer") else ""
+        name = "%s-r%s%s.feedback.json" % (self.setup["review"], self.setup["round"], who)
+        write(os.path.join(results_folder(), name), json.dumps(doc, indent=1, ensure_ascii=False))
+        self.on_keep(m)
+        self.tell("Sent. It's in the project's ReviewKit folder as %s. Apply writes its values into the project." % name, 9000)
+
+    # ---------- the pick, into the project ----------
+    def on_apply(self, m):
+        versions = m.get("versions") or []
+        pick = next((v for v in versions if v.get("id") == m.get("pick")), None)
+        if not pick:
+            raise S.Problem("Choose a version first, then apply it.")
+        values, _ = S.values_from(self.setup, pick.get("tokens") or {})
+        today = {v["name"]: (self.stage.now(v["name"], v["value"]) if not S.effect_name(v["name"]) else v["value"]) for v in S.values_on(self.setup)}
+        changed = {n: v for n, v in values.items() if v != today.get(n)}
+        if not changed:
+            raise S.Problem("%s has the same values as today, so there is nothing to change." % pick.get("label"))
+        lines = ["%s: %s, was %s" % (S.short(n), S.shown(v), S.shown(today[n])) for n, v in changed.items()]
+        text = "Put the values of %s into the project?\n\n%s\n\nIt is one undo step. Nothing is saved until you save." % (pick.get("label"), "\n".join(lines))
+        if unreal.EditorDialog.show_message("Apply", text, unreal.AppMsgType.YES_NO) != unreal.AppReturnType.YES:
+            return
+        self.stage.restore_properties()
+        props = {n: as_text(self.stage.kinds[n], v) for n, v in changed.items() if not S.effect_name(n)}
+        own = {n: v for n, v in changed.items() if S.effect_name(n)}
+        helper = getattr(unreal, "ReviewKitLibrary", None)
+        files = {file_of(n) for n in props} | ({self.setup["asset"]} if own and helper else set())
+        self.check_out(sorted(files))
+        left = []
+        with unreal.ScopedEditorTransaction("Apply review: %s" % self.setup["name"]):
+            if props:
+                old = rk.apply_values(props, save=False, transaction="Apply review: %s" % self.setup["name"])
+                left += [n for n in props if n not in old]
+            for n, v in own.items():
+                if not (helper and self.set_default(helper, n, v)):
+                    left.append(n)
+        for v in self.setup["values"]:
+            if v["name"] in changed and v["name"] not in left:
+                v["value"] = changed[v["name"]]
+        if left:
+            todo = "; ".join("%s = %s" % (S.short(n), S.shown(changed[n])) for n in left)
+            self.tell("Unreal lets only its own editor or compiled code change an effect's defaults. Set %s under User Parameters in %s. %s" % (todo, self.setup["name"], "The rest is in." if len(left) < len(changed) else ""), 20000)
+        else:
+            self.tell("%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label"), 9000)
+        if len(left) < len(changed):
+            write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
+
+    def set_default(self, helper, name, value):
+        kind = self.stage.kinds[name]
+        text = ",".join(S.plain(x) for x in value) if kind == "vec3" else as_text(kind, value)
+        asset = unreal.EditorAssetLibrary.load_asset(self.setup["asset"])
+        return bool(quiet(helper.set_effect_value, asset, name, kind, text))
+
+    def check_out(self, files):
+        """Source control first: stops, and says who, before anything is changed."""
+        control = getattr(unreal, "SourceControl", None)
+        if not files or not control or not quiet(control.is_enabled):
+            return
+        for f in files:
+            state = quiet(control.query_file_state, f, True)
+            if state and state.is_valid and state.is_checked_out_other:
+                raise S.Problem("%s is checked out by %s, so nothing was changed." % (f.rsplit("/", 1)[-1], state.checked_out_other or "someone else"))
+            if state and state.is_valid and state.is_source_controlled and not state.is_current:
+                raise S.Problem("There is a newer %s in source control. Get the latest first; nothing was changed." % f.rsplit("/", 1)[-1])
+        for f in files:
+            if not control.check_out_or_add_file(f, True):
+                raise S.Problem("Could not check out %s: %s. Nothing was changed." % (f.rsplit("/", 1)[-1], control.last_error_msg()))
+
+    # ---------- a page for people without Unreal ----------
+    def on_share(self, m):
+        cams, versions = S.cameras_on(self.setup), [v for v in m.get("versions") or [] if v.get("id")]
+        if self.game:
+            return self.share_shots(versions)
+        jobs = [(v, f, c) for v in versions for f in range(self.setup["frames"]) for c in cams]
+        if len(jobs) > MOST_PICTURES:
+            raise S.Problem("That is %d pictures. Take out some cameras, versions or frames first; %d is the most." % (len(jobs), MOST_PICTURES))
+        room = os.path.join(self.dir, "page")
+        shutil.rmtree(room, ignore_errors=True)
+        self.run = {"jobs": jobs, "at": 0, "versions": versions, "room": room, "files": {}}
+        self.shots, self.want = [], None
+        self.progress()
+
+    def on_stop(self, m):
+        self.run, self.job = None, None
+
+    def progress(self, **more):
+        r = self.run
+        self.say_to_page(dict({"is": "capture", "text": "Picture %d of %d" % (min(r["at"] + 1, len(r["jobs"])), len(r["jobs"])), "part": r["at"] / float(len(r["jobs"]) or 1)}, **more))
+
+    def share_shots(self, versions):
+        files = {}
+        for x in self.setup["shots"]:
+            for key, name in x["files"].items():
+                cam, f = key.rsplit("-", 1)
+                files["%s-%s-%s" % (cam, x["id"], f)] = os.path.join(self.dir, x["id"], name)
+        self.run = {"files": files, "versions": [v for v in versions if any(v["id"] == x["id"] for x in self.setup["shots"])], "room": None}
+        self.write_page()
+
+    def write_page(self):
+        r, s = self.run, self.setup
+        self.run = None
+        pictures, shots = {}, {}
+        for key, path in r["files"].items():
+            with open(path, "rb") as f:
+                raw = f.read()
+            name = "p%08x" % hash_of(raw)
+            if name not in pictures:
+                pictures[name] = "data:image/%s;base64,%s" % ("jpeg" if raw[:2] == b"\xff\xd8" else "png", base64.b64encode(raw).decode("ascii"))
+            shots[key] = name
+        specs, _ = S.tokens_of(s)
+        pick = lambda v: v.get("base" if self.game else "tokens") or {}
+        options = [{"id": v["id"], "label": v.get("label") or v["id"], "summary": v.get("summary") or "", "tokens": {k: t for k, t in pick(v).items() if k in specs}} for v in r["versions"]]
+        html = S.page(s, {"live": False, "shots": shots, "pictures": pictures, "versions": [{"id": v["id"]} for v in r["versions"]]}, options)
+        out = os.path.join(results_folder(), "%s-r%s.html" % (s["review"], s["round"]))
+        write(out, html)
+        if r["room"]:
+            shutil.rmtree(r["room"], ignore_errors=True)
+        self.say_to_page({"is": "capture", "done": True, "text": "Saved %s in the project's ReviewKit folder, %.1f MB. It opens in any browser, and nothing was sent anywhere." % (os.path.basename(out), len(html) / 1048576.0)})
+        quiet(unreal.SystemLibrary.launch_url, file_url(results_folder()))
+
+    # ---------- every editor tick ----------
+    def tick(self):
+        now = time.monotonic()
+        if now - self.beat > 2.0:
+            self.beat = now
+            self.say_to_page({"is": "beat"})
+        try:
+            if self.game:
+                self.catch_tick()
+            elif self.job:
+                self.job_tick(now)
+            elif self.run:
+                self.run_tick(now)
+            elif self.want:
+                m, self.want = self.want, None
+                self.now = m
+                self.show(m)
+            elif self.shots:
+                x = self.shots.pop(0)
+                self.start(x, LIVE_SIZE, now)
+        except S.Problem as p:
+            self.fail(str(p))
+        except Exception as error:
+            unreal.log_error(f"Review: {error}")
+            self.fail("Unreal stopped at this picture: %s" % error)
+
+    def fail(self, text):
+        self.job, self.shots = None, []
+        self.stop_catch()
+        if self.run:
+            self.run = None
+            self.say_to_page({"is": "capture", "done": True, "text": text})
+        else:
+            self.tell(text)
+
+    def show(self, m):
+        cams = [c for c in m.get("cameras") or [] if isinstance(c, str)]
+        values, flight = S.values_from(self.setup, m.get("values") or {})
+        self.stage.go(self.frame(m), values, flight)
+        if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
+            self.stage.look(cams[0], again=bool(m.get("again")))
+
+    def frame(self, m):
+        return max(0, min(self.setup["frames"] - 1, int(S.number(m.get("frame")))))
+
+    def start(self, x, size, now, file=None):
+        values, flight = S.values_from(self.setup, x.get("values") or {})
+        self.stage.go(self.frame(x), values, flight)
+        self.n += 1
+        self.job = {"x": x, "size": size, "file": file or os.path.join(self.dir, "shots", "%06d.png" % self.n), "ticks": 0, "task": None, "since": now}
+
+    def job_tick(self, now):
+        j = self.job
+        j["ticks"] += 1
+        if j["ticks"] < SETTLE:
+            return
+        if not j["task"]:
+            j["task"] = self.stage.picture(j["x"]["camera"], j["file"], j["size"])
+            return
+        there = os.path.exists(j["file"]) and os.path.getsize(j["file"]) > 0
+        if j["task"].is_task_done() and there:
+            self.job = None
+            self.took(j)
+        elif now - j["since"] > WAIT:
+            raise S.Problem("Unreal took no picture in %d seconds. Is a level viewport open, and is the editor not minimized?" % WAIT)
+
+    def took(self, j):
+        x = j["x"]
+        if self.run:
+            self.run["files"][x["key"]] = smaller(j["file"])
+            self.run["at"] += 1
+            if self.run["at"] % 5 == 0:
+                self.progress()
+            return
+        self.say_to_page({"is": "shot", "option": x["option"], "vals": x["vals"], "camera": x["camera"], "frame": x["frame"], "src": "shots/" + os.path.basename(j["file"])})
+        old = sorted(glob.glob(os.path.join(self.dir, "shots", "*.png")))[:-KEEP_SHOTS]
+        for f in old:
+            quiet(os.remove, f)
+        if not self.shots and self.now:
+            self.want = dict(self.now, again=True)  # taking a picture moves the viewport's camera: give the person theirs back
+
+    def run_tick(self, now):
+        r = self.run
+        if r["at"] >= len(r["jobs"]):
+            self.write_page()
+            return
+        v, f, c = r["jobs"][r["at"]]
+        key = "%s-%s-%03d" % (c["id"], v["id"], f)
+        self.start({"values": v.get("tokens"), "frame": f, "camera": c["id"], "key": key}, PAGE_SIZE, now, os.path.join(r["room"], key + ".png"))
+
+
+def hash_of(data):
+    import zlib
+    return zlib.crc32(data if isinstance(data, bytes) else str(data).encode("utf-8")) & 0xffffffff
+
+
+def smaller(png):
+    """The picture as a JPEG beside it, a tenth of the size, or the PNG where Unreal can't."""
+    jpg = png[:-4] + ".jpg"
+
+    def make():
+        world = subsystem("UnrealEditorSubsystem").get_editor_world()
+        texture = unreal.RenderingLibrary.import_file_as_texture2d(world, png)
+        options = unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=82, overwrite_file=True, async_=False)
+        unreal.ImageWriteBlueprintLibrary.export_to_disk(texture, jpg, options)
+    quiet(make)
+    if os.path.exists(jpg) and os.path.getsize(jpg) > 0:
+        quiet(os.remove, png)
+        return jpg
+    return png

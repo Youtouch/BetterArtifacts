@@ -1,0 +1,163 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""The first page of the window: what is selected, the running game, what waits for you, and every review so far."""
+import glob
+import os
+import shutil
+import time
+
+import unreal
+
+from . import setup as S
+from .editor import quiet, selection
+from .game import Catch, Watch, describe, path_of, worlds
+from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
+
+LOOK_EVERY = 0.5
+
+
+class Home:
+    def __init__(self, say):
+        self.say_to_page = say
+        self.home = self.reload = False
+        self.next = self.catcher = self.watch = None
+        self.heard, self.last, self.looked, self.running, self.wants = {}, None, 0.0, [], None
+
+    def page_file(self):
+        out = folder("home.html")
+        read = lambda name: open(os.path.join(S.HERE, name), encoding="utf-8").read()
+        write(out, read("home.html").replace("/*RK-LINK*/", read("link.js"), 1))
+        return out
+
+    def close(self):
+        if self.catcher:
+            self.catcher.stop()
+        self.catcher = None
+
+    def tell(self, text):
+        self.say_to_page({"is": "say", "text": text})
+
+    def got(self, m):
+        do = getattr(self, "on_" + m["is"], None)
+        if not do:
+            return
+        try:
+            do(m)
+        except S.Problem as p:
+            self.tell(str(p))
+        except Exception as error:
+            unreal.log_error(f"Review: {m['is']}: {error}")
+            self.tell("Unreal could not do that: %s" % error)
+
+    # ---------- what the page asks ----------
+    def on_hello(self, m):
+        self.last, self.looked = None, 0.0
+
+    def on_selected(self, m):
+        self.start(Session(*selection(), say=self.say_to_page))
+
+    def on_open(self, m):
+        kept = read_json(os.path.join(folder(os.path.basename(str(m.get("id")))), "setup.json"))
+        if not kept:
+            raise S.Problem("That review is not on this computer any more.")
+        self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page))
+
+    def start(self, session):
+        try:
+            session.open()
+        except Exception:
+            quiet(session.close)
+            raise
+        self.next, self.reload = session, True
+
+    def on_play(self, m):
+        from .editor import subsystem
+        subsystem("LevelEditorSubsystem").editor_request_begin_play()
+
+    def on_catch(self, m):
+        """asset: one of the effects heard; without it, the first one that starts."""
+        self.wants = {"asset": m.get("asset")}
+        if not worlds():
+            self.on_play(m)
+
+    def on_stop(self, m):
+        self.wants = None
+        self.close()
+
+    # ---------- every tick ----------
+    def tick(self):
+        if self.catcher:
+            return self.catch_tick()
+        if self.wants and self.running:
+            self.catcher = Catch(self.running, self.wants["asset"], folder("new-shot"), 30, 60, LIVE_SIZE)
+            return
+        if self.watch:
+            for _, _, asset in self.watch.new():
+                self.heard[path_of(asset)] = {"asset": path_of(asset), "name": asset.get_name(), "at": time.monotonic()}
+        now = time.monotonic()
+        if now - self.looked >= LOOK_EVERY:
+            self.looked = now
+            self.look()
+
+    def look(self):
+        was = [w["world"].get_path_name() for w in self.running]
+        self.running = worlds()
+        if [w["world"].get_path_name() for w in self.running] != was:
+            self.watch = Watch(self.running) if self.running else None
+            if not self.running:
+                self.heard = {}
+        state = {"is": "home", "selected": self.selected(), "game": describe(self.running), "waiting": bool(self.wants),
+                 "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
+                 "reviews": self.reviews(), "folder": "ReviewKit"}
+        if state != self.last:  # only what changed goes to the page
+            self.last = state
+            self.say_to_page(state)
+
+    def selected(self):
+        if self.running:
+            return None
+        try:
+            source, asset, name, _, _ = selection()
+            return {"name": name, "source": source}
+        except S.Problem:
+            return None
+        except Exception as error:
+            unreal.log(f"Review: selection: {error}")
+            return None
+
+    def reviews(self):
+        out = []
+        sent = results_folder()
+        for path in glob.glob(folder("*", "setup.json")):
+            kept = read_json(path)
+            if not kept or not kept.get("review"):
+                continue
+            files = glob.glob(os.path.join(sent, "%s-r*.feedback.json" % glob.escape(kept["review"])))
+            out.append({"id": os.path.basename(os.path.dirname(path)), "name": kept["name"], "source": kept["source"], "versions": len(kept.get("shots") or []),
+                        "at": int(os.path.getmtime(path)), "sent": len(files)})
+        return sorted(out, key=lambda r: -r["at"])[:40]
+
+    def catch_tick(self):
+        c = self.catcher
+        if not worlds():
+            self.close()
+            self.wants = None
+            self.tell("The game was stopped before a shot.")
+            return
+        try:
+            c.tick()
+        except Exception as error:
+            unreal.log_error(f"Review: catching a shot: {error}")
+            self.close()
+            self.wants = None
+            self.tell("Unreal could not catch that shot: %s" % error)
+            return
+        if c.state == "picture":
+            self.say_to_page({"is": "progress", "text": "Caught it. Frame %d of up to %d" % (c.frame + 1, c.frames), "part": c.frame / float(c.frames)})
+        if c.done:
+            self.catcher, self.wants = None, None
+            name = c.found.rsplit("/", 1)[-1]
+            p, r = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+            session = Session("game", c.found, name, p, r, say=self.say_to_page)
+            session.adopt(c)
+            shutil.rmtree(folder("new-shot"), ignore_errors=True)
+            self.start(session)

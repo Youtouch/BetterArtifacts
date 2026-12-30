@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reviews</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#1a1a1a;color:#e8e8e8;font:14px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto}
+h1{margin:0 0 14px;font-size:20px}
+h2{margin:22px 0 8px;font-size:14px;color:#bdbdbd}
+.start{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #3a3a3a;border-radius:8px;background:#242424}
+.card b{font-size:15px}
+.card p{margin:0;color:#c4c4c4;flex:1}
+button{min-height:32px;padding:5px 14px;border:1px solid #4a4a4a;border-radius:6px;background:#333;color:#f2f2f2;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer}
+button:hover{background:#444}
+button:focus-visible{outline:2px solid #58a6ff;outline-offset:1px}
+button:disabled{opacity:.45;cursor:default}
+.main{background:#0067c5;border-color:#0067c5}
+.main:hover{background:#0b7ae0}
+.heard{display:flex;flex-wrap:wrap;gap:6px}
+ul{list-style:none;margin:0;padding:0}
+li button{display:flex;width:100%;gap:10px;align-items:baseline;margin-bottom:6px;padding:9px 12px;text-align:left;font-weight:400}
+li b{flex:none}
+li span{color:#bdbdbd;flex:1}
+progress{width:100%}
+#say{min-height:22px;margin:12px 0 0;color:#ffd38a}
+.none{color:#bdbdbd;margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Reviews</h1>
+<div class="start">
+  <section class="card"><b id="sel-name">Review an effect</b><p id="sel-text"></p><button id="sel" class="main">Review it</button></section>
+  <section class="card"><b>Catch a shot from the game</b><p id="game-text"></p><div class="heard" id="heard"></div><progress id="part" max="1" hidden></progress><button id="catch">Play and catch the next shot</button></section>
+</div>
+<p id="say" role="status"></p>
+<h2>Your reviews</h2>
+<ul id="list"></ul>
+</main>
+<script>
+/*RK-LINK*/
+</script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id), L = window.RKLink;
+  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game' };
+  let sayTimer = 0, waiting = false;
+  function say(text) { $('say').textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('say').textContent = ''; }, 12000); }
+  const when = (s) => new Date(s * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  function show(m) {
+    const s = m.selected;
+    $('sel-name').textContent = s ? 'Review ' + s.name : 'Review an effect';
+    $('sel-text').textContent = s ? (s.source === 'sequence' ? 'Step through the sequence and change the camera.' : 'It plays by itself in the level. Step through it, change the camera, try values.')
+      : m.game ? 'Stop the game to review an effect by itself.' : 'Click an effect in the level or the Content Browser. It appears here.';
+    $('sel').disabled = !s;
+    waiting = m.waiting;
+    $('game-text').textContent = waiting ? (m.game ? 'Fire. The next shot is caught on every player\'s screen.' : 'Starting the game.')
+      : m.game ? m.game + '.' + (m.heard.length ? ' Pick the effect to wait for, or take the first one.' : ' Fire, and the effects you see are listed here.')
+        : 'Play as you always do, alone or with a server and clients. Fire once, and that shot is a review.';
+    $('catch').textContent = waiting ? 'Stop waiting' : m.game ? 'Catch the next shot' : 'Play and catch the next shot';
+    $('heard').replaceChildren(...(waiting ? [] : m.heard).map((h) => { const b = document.createElement('button'); b.textContent = h.name; b.title = 'Wait for the next ' + h.name; b.onclick = () => L.tell('catch', { asset: h.asset }); return b; }));
+    $('part').hidden = true;
+    const rows = m.reviews.map((r) => {
+      const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small');
+      n.textContent = r.name;
+      t.textContent = [KIND[r.source], r.versions ? r.versions + (r.versions === 1 ? ' shot' : ' shots') : '', r.sent ? 'feedback sent' : ''].filter(Boolean).join(' · ');
+      d.textContent = when(r.at);
+      b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id }); li.append(b); return li;
+    });
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'None yet. They are kept here, on this computer.'; rows.push(p); }
+    $('list').replaceChildren(...rows);
+  }
+  $('sel').onclick = () => L.tell('selected');
+  $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');
+  L.on({ home: show, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); } });
+  show({ reviews: [], heard: [], game: '', selected: null, waiting: false });
+  L.start({ page: 'home' }, () => say('Unreal is not answering. Close this tab and press Review again.'));
+})();
+</script>
+</body>
+</html>

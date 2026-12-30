@@ -26,6 +26,14 @@ const RK = (window.ReviewKit = {
   // and follow play, pause, restart, scrubbing, frame steps and slow motion with no extra code.
   time: () => loopTime(),
   playing: () => S.playing,
+  // A program that shows the page in a window of its own (a game engine's editor) has no downloads folder. It sets host to
+  // { name, save(name, data, type), sent(doc), changed() }, all optional: files to save, the feedback on Send, and each change.
+  // feedback() is what Send would send now, and open(doc) takes a feedback or reply file the program read itself.
+  host: null,
+  feedback: () => { flushNote(); const doc = feedback('draft'); return { ...forAgent(doc), state: doc.state }; },
+  versions: () => S.opts.map((o) => ({ id: o.id, label: o.label, summary: o.summary || '', tokens: { ...o.tokens }, base: { ...(o.base || o.tokens) }, mine: !!o.mine, picked: S.pick === o.id })),
+  open(doc, name = 'feedback.json') { const said = openDoc(doc, name); renderAll(); if (said) toast(said, 7000); return said; },
+  say: (text, ms) => toast(String(text), ms),
   // One shared AudioContext for mounts. It starts suspended and resumes on the first click or key.
   audio() {
     if (!audioCtx) {
@@ -3733,6 +3741,7 @@ function changed() {
   renderSendState();
   liveSoon();
   sessionSaid();
+  RK.host?.changed?.();
 }
 function pushUndo(all) { // all: the whole session, for a step that replaces it
   undoStack.push(copyOf(all ? { all: snapshot() } : editable()));
@@ -9802,6 +9811,7 @@ async function send() {
     // No database here (a file, a static host, a pod): the feedback leaves as text to paste and as a file.
     const doc = feedback('sent');
     doc.sentAt = new Date().toISOString();
+    if (RK.host?.sent) { RK.host.sent({ ...forAgent(doc), state: doc.state }); savedRev = rev; return; }
     const name = inApp() ? '' : saveFile(doc); // no file to be had there: the text is the feedback
     const text = byPerson() ? plainText(doc) : doc.digest, copied = await copyText(text);
     return sentCard(name, copied, text, doc);
@@ -9927,6 +9937,7 @@ function saveFile(doc) {
   return name;
 }
 function download(name, text, type = 'application/json') {
+  if (RK.host?.save) return void RK.host.save(name, text, type);
   if (window.claude?.use) {
     // in an artifact frame a plain download link does nothing: the viewer saves through the downloads capability
     if (!caps.downloads) { toast('This page can\'t save files here. Use Copy feedback, or Send.'); return; }

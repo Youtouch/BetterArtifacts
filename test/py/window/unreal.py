@@ -10,7 +10,7 @@ import os
 import sys
 
 LOG, WORLDS, OBJECTS, TICKS, ASSETS = [], [], [], [], {}
-STATE = {"answers": [], "asked": [], "transactions": [], "checked_out": [], "others": {}, "selected_actors": [], "selected_assets": [], "pilot": None, "play": None, "opened": [], "dirty": set(), "t3d": True}
+STATE = {"answers": [], "asked": [], "transactions": [], "checked_out": [], "others": {}, "selected_actors": [], "selected_assets": [], "pilot": None, "play": None, "opened": [], "dirty": set(), "t3d": True, "modified": [], "refused": [], "held": [], "no_viewport": False}
 PROJECT = os.environ.get("RK_PROJECT", "/tmp/rk-project")
 
 
@@ -119,7 +119,8 @@ class Object:
         if notify_mode is not PropertyAccessChangeNotifyMode.NEVER and isinstance(self, Asset):
             STATE["dirty"].add(self.path)
 
-    def modify(self):
+    def modify(self, always_mark_dirty=True):
+        STATE["modified"].append(self.get_name())
         return True
 
 
@@ -127,6 +128,7 @@ class World(Object):
     def __init__(self, name, kind="editor"):
         super().__init__(None, name)
         self.kind, self.time, self.dilation, self.effects, self.actors = kind, 0.0, 1.0, [], []
+        self.sent, self.mail = 1.0, []
         self.settings = WorldSettings(self)
         self.camera = PlayerCameraManager(self)
         if kind not in ("editor", "server"):
@@ -138,8 +140,19 @@ class World(Object):
 
     def tick(self, real):
         low, high = self.settings.props["min_undilated_frame_time"], self.settings.props["max_undilated_frame_time"]
+        assert low <= high
         step = max(low * self.dilation, min(high * self.dilation, real * self.dilation))
         self.time += step
+        # the speed of a server goes to its clients, two turns later
+        if self.kind == "server" and self.dilation != self.sent:
+            self.sent = self.dilation
+            for w in WORLDS:
+                w.mail.append([2, self.dilation])
+        for letter in self.mail:
+            letter[0] -= 1
+            if letter[0] <= 0:
+                self.dilation = letter[1]
+        self.mail = [x for x in self.mail if x[0] > 0]
         for c in self.effects:
             c.world_tick(step)
         return step
@@ -197,6 +210,22 @@ def find_asset(path):
 
 def find_object(outer, name):
     return next((o for o in OBJECTS if not o.dead and o.get_path_name() == name), None)
+
+
+class LevelEditorPlaySettings(Object):
+    """Not a name in Unreal's Python: it is found by its path."""
+
+
+PLAY = LevelEditorPlaySettings()
+PLAY.props = {"RunUnderOneProcess": True}
+
+
+def load_class(outer, name):
+    return LevelEditorPlaySettings if name == "/Script/UnrealEd.LevelEditorPlaySettings" else None
+
+
+def get_default_object(cls):
+    return PLAY
 
 
 def new_object(type, outer=None, name=""):
@@ -441,6 +470,8 @@ class AutomationLibrary:
     @staticmethod
     def take_high_res_screenshot(res_x, res_y, filename, camera=None, mask_enabled=False, capture_hdr=False, comparison_tolerance=None, comparison_notes="", delay=0.0, force_game_view=True):
         def do():
+            if STATE["no_viewport"]:
+                return
             with open(filename, "wb") as f:
                 f.write(b"\x89PNG" + json.dumps(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label)).encode())
         STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
@@ -472,7 +503,7 @@ class ImageWriteBlueprintLibrary:
     @staticmethod
     def export_to_disk(texture, filename, options):
         with open(filename, "wb") as f:
-            f.write(b"\xff\xd8" + json.dumps(texture.seen).encode() + b" " * 5000)
+            f.write((b"\x89PNG" if options.format == DesiredImageFormat.PNG else b"\xff\xd8") + json.dumps(texture.seen).encode() + b" " * 5000)
 
 
 class RenderingLibrary:
@@ -557,14 +588,20 @@ class LevelEditorSubsystem:
     def get_pilot_level_actor(self, key="None"):
         return STATE["pilot"]
 
+    def __init__(self):
+        self.on_map_opened = STATE["on_map_opened"]
+
     def editor_request_end_play(self):
-        WORLDS[:] = []
+        end_play()
 
     def editor_request_begin_play(self):
         STATE["play"] = "asked"
 
 
 class EditorUtilitySubsystem:
+    def __init__(self):
+        self.on_end_pie = STATE["on_end_pie"]
+
     def spawn_and_register_tab_and_get_id(self, blueprint):
         w = Object(None, "ReviewWidget")
         for name, cls in blueprint.widgets.items():
@@ -767,11 +804,15 @@ class Delegate:
     def add_callable(self, f):
         self.calls.append(f)
 
+    def remove_callable(self, f):
+        self.calls.remove(f)
+
     def fire(self, *a):
         for f in list(self.calls):
             f(*a)
 
 
+STATE["on_end_pie"], STATE["on_map_opened"] = Delegate(), Delegate()
 BROWSERS = []
 
 
@@ -914,6 +955,65 @@ def fire(world, asset, at=(100, 0, 150), life=0.4):
     a.parts.append(c)
     return c
 
+
+
+def end_play():
+    """The game ends. Returns the games that something still holds on to: in Unreal that is a crash."""
+    import gc
+    import weakref
+    STATE["on_end_pie"].fire(False)
+    watched = [(w.name_, weakref.ref(w)) for w in WORLDS]
+    OBJECTS[:] = [o for o in OBJECTS if o.get_world() not in WORLDS]
+    WORLDS[:] = []
+    gc.collect()
+    STATE["held"] = [name for name, ref in watched if ref()]
+    return STATE["held"]
+
+
+# ---------- Epic's Niagara Toolsets plugin, where a test turns it on ----------
+
+class ToolCall(Object):
+    pass
+
+
+class Toolset:
+    """The answers have the shape Unreal 5.8's own description of the plugin gives."""
+    asked = []
+
+    @classmethod
+    def execute_tool(cls, toolset, tool, text, parent=None):
+        assert toolset == "NiagaraToolsets.NiagaraToolset_System"
+        asked, out, error = json.loads(text), None, ""
+        cls.asked.append(tool)
+        system = ASSETS.get(asked["system"]["refPath"].split(".")[0])
+        if not isinstance(system, NiagaraSystem):
+            error = "no such system"
+        elif tool == "GetUserVariables":
+            out = {"returnValue": {"userVariables": [cls.of(n, v) for n, v in system.users.items()]}}
+        elif tool == "AddUserVariables":
+            for v in asked["variablesToAdd"]:
+                x = v["defaultValue"]["value"]
+                if v["name"].replace("User.", "") in STATE["refused"]:
+                    continue
+                system.users["User." + v["name"].replace("User.", "")] = LinearColor(*[x[k] for k in "rgba"]) if "r" in x else Vector(x["x"], x["y"], x["z"]) if "x" in x else x["value"] != 0 if "Bool" in v["type"]["classStructOrEnum"]["refPath"] else x["value"]
+                STATE["dirty"].add(system.path)
+        r = ToolCall()
+        r.props = {"error": error, "is_complete": True, "value": json.dumps(out)}
+        return r
+
+    @staticmethod
+    def of(name, v):
+        if isinstance(v, bool):
+            path, x = "/Script/Niagara.NiagaraBool", {"value": -1 if v else 0}
+        elif isinstance(v, int):
+            path, x = "/Script/Niagara.NiagaraInt32", {"value": v}
+        elif isinstance(v, float):
+            path, x = "/Script/Niagara.NiagaraFloat", {"value": v}
+        elif isinstance(v, LinearColor):
+            path, x = "/Script/CoreUObject.LinearColor", {"r": v.r, "g": v.g, "b": v.b, "a": v.a}
+        else:
+            path, x = "/Script/CoreUObject.Vector", {"x": v.x, "y": v.y, "z": v.z}
+        return {"name": name.replace("User.", ""), "type": {"classStructOrEnum": {"refPath": path}}, "defaultValue": {"struct": {"refPath": path}, "value": x}, "description": ""}
 
 
 EDITOR = World("Level")

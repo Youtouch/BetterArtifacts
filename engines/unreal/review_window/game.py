@@ -13,11 +13,11 @@ import os
 
 import unreal
 
-from .editor import actor_view, effect_value, forward, quiet, rotator, set_effect_value, usual_cameras, vector
+from .editor import actor_view, effect_names, effect_value, forward, quiet, rotator, set_effect_value, usual_cameras, vector
 from .setup import Problem, effect_name, slug
 
-HELD = 0.0001  # the slowest Unreal lets a world run: an hour of holding moves it a third of a second
 MOST_PLAYERS = 4
+WARM = 3  # pictures thrown away before a camera's first one
 
 
 def worlds():
@@ -37,6 +37,16 @@ def worlds():
     return out
 
 
+APART = "Unreal is set to start each player on its own, and then only one screen can be caught. For all of them, turn on Run Under One Process in the Play settings."
+
+
+def apart():
+    """Whether Unreal is set to start each player as a program of its own, where nothing here can reach them."""
+    kind = quiet(unreal.load_class, None, "/Script/UnrealEd.LevelEditorPlaySettings")
+    settings = kind and quiet(unreal.get_default_object, kind)
+    return bool(settings) and quiet(settings.get_editor_property, "RunUnderOneProcess") is False
+
+
 def describe(list_):
     """What runs, in words for the window."""
     if not list_:
@@ -52,7 +62,12 @@ def path_of(asset):
 
 
 class Clock:
-    """Holds every running game between two frames, and moves them on together."""
+    """Holds every running game between two frames, and moves them on together.
+
+    It sets the shortest and the longest step each world may take, which is all that decides how far a tick moves it. The
+    speed of the game (its time dilation) is left alone: the server sends that to the clients, so a change of it reaches them
+    a few ticks later and would move them on once more. These two stay on the world they are set on.
+    """
 
     def __init__(self, list_, fps):
         self.list, self.fps, self.kept = list_, fps, []
@@ -62,22 +77,47 @@ class Clock:
             return
         for w in self.list:
             settings = w["world"].get_world_settings()
-            keep = {k: settings.get_editor_property(k) for k in ("min_undilated_frame_time", "max_undilated_frame_time")}
-            self.kept.append((w["world"], settings, keep, unreal.GameplayStatics.get_global_time_dilation(w["world"])))
-            for k in keep:
-                settings.set_editor_property(k, 1.0 / self.fps)
-        self.rate(HELD)
+            self.kept.append({"world": w["world"], "settings": settings, "was": [settings.get_editor_property(k) for k in STEP], "from": None, "ticks": 0})
+            limit(settings, HELD, HELD)
 
-    def rate(self, by):
-        for world, _, _, was in self.kept:
-            unreal.GameplayStatics.set_global_time_dilation(world, was if by == 1 else by)
+    def step(self):
+        """Lets each world take one frame. landed() stops it again."""
+        for k in self.kept:
+            if k["ticks"] < PATIENCE:  # a world that didn't move the last time (a game on pause) isn't waited for again
+                k["from"], k["ticks"] = seconds(k["world"]), 0
+                limit(k["settings"], 1.0 / self.fps, 1.0 / self.fps)
+
+    def landed(self):
+        """Called every tick after step(): holds the worlds that took their frame, and says whether all have."""
+        for k in self.kept:
+            if k["from"] is None:
+                continue
+            k["ticks"] += 1
+            if seconds(k["world"]) - k["from"] >= 0.5 / self.fps or k["ticks"] >= PATIENCE:
+                limit(k["settings"], HELD, HELD)
+                k["from"] = None
+        return all(k["from"] is None for k in self.kept)
 
     def release(self):
-        for world, settings, keep, was in self.kept:
-            quiet(unreal.GameplayStatics.set_global_time_dilation, world, was)
-            for k, v in keep.items():
-                quiet(settings.set_editor_property, k, v)
+        for k in self.kept:
+            quiet(limit, k["settings"], *k["was"])
         self.kept = []
+
+
+STEP = ("min_undilated_frame_time", "max_undilated_frame_time")
+HELD = 0.000002  # seconds a held world moves in a tick: not zero, which game code may divide by
+PATIENCE = 60  # ticks: a server can be set to run slower than the editor
+
+
+def seconds(world):
+    return unreal.GameplayStatics.get_time_seconds(world)
+
+
+def limit(settings, least, most):
+    never = unreal.PropertyAccessChangeNotifyMode.NEVER
+    both = [(STEP[0], least), (STEP[1], most)]
+    for name, value in both if least < settings.get_editor_property(STEP[0]) else reversed(both):  # the least never above the most
+        settings.set_editor_property(name, value, never)
 
 
 class Watch:
@@ -107,9 +147,10 @@ class Lens:
     """A camera in one running game that belongs to no level: pictures of it change nothing in the game."""
 
     def __init__(self, world, size):
-        self.world = world
+        self.cold = True
         lib = unreal.RenderingLibrary
         self.target = lib.create_render_target2d(world, size[0], size[1], unreal.TextureRenderTargetFormat.RTF_RGBA8)
+        quiet(self.target.set_editor_property, "target_gamma", 2.2)  # without it Unreal draws for another shader, and the file comes out dark
         self.camera = unreal.new_object(unreal.SceneCaptureComponent2D, world.get_world_settings())
         for k, v in {"capture_every_frame": False, "capture_on_movement": False, "always_persist_rendering_state": True,
                      "capture_source": unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, "texture_target": self.target}.items():
@@ -126,10 +167,21 @@ class Lens:
                 eyes.off(self.camera)
 
     def take(self, view, file):
+        self.see(view)
+        if self.cold:  # light and exposure build up over a few pictures, as they do on a screen
+            for _ in range(WARM):
+                self.camera.capture_scene()
+            self.cold = False
+        self.camera.capture_scene()
+        self.write(file)
+
+    def see(self, view):
         self.camera.set_world_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
         self.camera.set_editor_property("fov_angle", float(view["fov"]))
-        self.camera.capture_scene()
-        options = unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=88, overwrite_file=True, async_=False)
+
+    def write(self, file):
+        kind = unreal.DesiredImageFormat.PNG if file.endswith(".png") else unreal.DesiredImageFormat.JPG
+        options = unreal.ImageWriteOptions(format=kind, compression_quality=88, overwrite_file=True, async_=False)
         unreal.ImageWriteBlueprintLibrary.export_to_disk(self.target, file, options)
         if not os.path.exists(file):
             raise Problem("Unreal could not write a picture to %s" % os.path.dirname(file))
@@ -205,6 +257,7 @@ class Catch:
         self.watch, self.clock = Watch(list_), Clock(list_, fps)
         self.views, self.files, self.frame, self.state, self.lenses, self.quiet_for = [], {}, 0, "waiting", {}, 0
         self.effect = self.where = self.found = None
+        self.names, self.holds = [], {}
 
     @property
     def done(self):
@@ -224,9 +277,8 @@ class Catch:
                 self.finish()
             else:
                 self.state = "step"
-                self.clock.rate(1)
-        elif self.state == "step":  # one frame has gone by since the last tick
-            self.clock.rate(HELD)
+                self.clock.step()
+        elif self.state == "step" and self.clock.landed():
             self.state = "picture"
 
     def caught(self, where, component, asset):
@@ -236,6 +288,9 @@ class Catch:
                 if effect_name(name):
                     set_effect_value(component, name, self.kinds[name], value)
             component.reinitialize_system()
+        names = quiet(effect_names, self.found, self.folder) or []  # read now: a short effect is gone before its last picture
+        self.holds = {n: effect_value(component, n) for n in set(names) | {n for n in self.kinds if effect_name(n)}}
+        self.names = names
         others = [w for w in self.list if w["screen"] and w is not where]
         for w in ([where] + others)[:MOST_PLAYERS]:
             shooter = len(self.list) > 1 and w is where
@@ -254,17 +309,17 @@ class Catch:
             view = player_view(v["world"]) if v.get("player") else v["view"]
             if not view:
                 continue
-            key = v["world"].get_path_name()
-            if key not in self.lenses:
-                self.lenses[key] = Lens(v["world"], self.size)
+            if v["id"] not in self.lenses:  # one for each view: what a camera saw before stays in its picture for a moment
+                self.lenses[v["id"]] = Lens(v["world"], self.size)
             name = "%s-%03d.jpg" % (v["id"], self.frame)
-            self.lenses[key].picture(view, os.path.join(self.folder, name), OwnEyes(v["world"]) if v.get("player") else None)
+            self.lenses[v["id"]].picture(view, os.path.join(self.folder, name), OwnEyes(v["world"]) if v.get("player") else None)
             self.files["%s-%03d" % (v["id"], self.frame)] = name
         alive = quiet(self.effect.is_active)
         self.quiet_for = 0 if alive else self.quiet_for + 1  # a few frames more after it has gone, to see it end
 
     def read(self, name):
-        return effect_value(self.effect, name) if effect_name(name) else None
+        """(kind, value) of one of the effect's own values as this shot had it, or None."""
+        return self.holds.get(name)
 
     def finish(self):
         self.stop()
@@ -276,6 +331,13 @@ class Catch:
             lens.remove()
         self.lenses = {}
         self.state = "stopped"
+
+    def forget(self):
+        """Lets go of everything in the games. Unreal can't end a game while something still holds on to it."""
+        self.stop()
+        self.list, self.watch, self.effect, self.where = [], None, None, None
+        self.clock.list = []
+        self.views = [{k: v[k] for k in ("id", "name", "from")} for v in self.views]
 
 
 __all__ = ["Catch", "Watch", "describe", "worlds", "forward"]

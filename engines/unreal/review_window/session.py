@@ -17,12 +17,13 @@ import unreal
 import review_kit_bridge as rk
 
 from . import setup as S
-from .editor import Stage, as_text, effect_text, level_cameras, quiet, subsystem, usual_cameras, viewport_view
-from .game import Catch, worlds
+from . import toolset
+from .editor import Stage, as_text, effect_names, level_cameras, quiet, subsystem, usual_cameras, viewport_view
+from .game import APART, Catch, apart, worlds
 
 LIVE_SIZE, PAGE_SIZE = (1280, 720), (960, 540)
 SETTLE = 2      # editor ticks between moving the effect and taking its picture
-WAIT = 20.0     # seconds for one picture
+WAIT = 8.0      # seconds for one picture before it is taken another way
 KEEP_SHOTS = 400
 MOST_PICTURES = 4000
 
@@ -89,11 +90,15 @@ class Session:
             self.setup.update(frames=30, review=self.setup["review"] + "-in-game")
         self.stage = Stage(self.setup)
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
-        self.beat, self.reload, self.home, self.n, self.new = 0.0, False, False, 0, None
+        self.beat, self.reload, self.home, self.n, self.new, self.plain = 0.0, False, False, 0, None, False
 
     @property
     def game(self):
         return self.setup["source"] == "game"
+
+    @property
+    def in_level(self):
+        return not self.game
 
     # ---------- open and close ----------
     def open(self):
@@ -134,13 +139,12 @@ class Session:
     def page_file(self):
         return os.path.join(self.dir, "review.html")
 
-    def found_values(self, read):
+    def found_values(self, read, names=None):
         """The effect's own values, by the names in Unreal's text of it. Nobody has to type them."""
         if self.setup["source"] == "sequence":
             return []
-        os.makedirs(self.dir, exist_ok=True)
         out = []
-        for name in S.names_in_text(quiet(effect_text, self.setup["asset"], self.dir) or ""):
+        for name in effect_names(self.setup["asset"], self.dir) if names is None else names:
             got = read(name)
             if got:
                 out.append(S.clean_value({"name": name, "kind": got[0], "value": got[1]}))
@@ -155,7 +159,7 @@ class Session:
         if not s["shots"]:
             s["cameras"], s["frames"], s["fps"] = [dict(v, on=True) for v in views], catch.frame, catch.fps
             if not s["values"]:
-                s["values"] = self.found_values(catch.read)
+                s["values"] = self.found_values(catch.read, catch.names)
         else:
             s["frames"] = max(s["frames"], catch.frame)
             s["cameras"] += [dict(v, on=True) for v in views if v["id"] not in {c["id"] for c in s["cameras"]}]
@@ -177,6 +181,8 @@ class Session:
 
     def on_catch(self, m):
         running = worlds()
+        if apart():
+            self.tell(APART, 12000)
         if not running:
             subsystem("LevelEditorSubsystem").editor_request_begin_play()  # with the players and server the person has set
         values, _ = S.values_from(self.setup, m.get("values") or {})
@@ -206,16 +212,23 @@ class Session:
         if self.catcher.done:
             c, self.catcher, self.waiting = self.catcher, None, None
             self.adopt(c, w["label"])
+            c.forget()
             self.stage.restore_properties()
             self.save()
             self.reload = True
 
     def stop_catch(self):
         if self.catcher:
-            self.catcher.stop()
+            self.catcher.forget()
         if getattr(self, "waiting", None):
             self.stage.restore_properties()
         self.catcher = self.waiting = None
+
+    def game_over(self):
+        """Unreal is about to end the game, for whatever reason."""
+        if self.catcher:
+            self.stop_catch()
+            self.say_to_page({"is": "caught", "text": "The game was stopped before a shot", "kind": "bad"})
 
     # ---------- messages ----------
     def got(self, m):
@@ -325,26 +338,39 @@ class Session:
         props = {n: as_text(self.stage.kinds[n], v) for n, v in changed.items() if not S.effect_name(n)}
         own = {n: v for n, v in changed.items() if S.effect_name(n)}
         helper = getattr(unreal, "ReviewKitLibrary", None)
-        files = {file_of(n) for n in props} | ({self.setup["asset"]} if own and helper else set())
+        able = bool(own) and not helper and quiet(toolset.variables, self.setup["asset"]) is not None
+        files = {file_of(n) for n in props} | ({self.setup["asset"]} if own and (helper or able) else set())
         self.check_out(sorted(files))
         left = []
         with unreal.ScopedEditorTransaction("Apply review: %s" % self.setup["name"]):
             if props:
                 old = rk.apply_values(props, save=False, transaction="Apply review: %s" % self.setup["name"])
                 left += [n for n in props if n not in old]
-            for n, v in own.items():
-                if not (helper and self.set_default(helper, n, v)):
-                    left.append(n)
+            if able:
+                left += self.set_with_toolset(own)
+            else:
+                left += [n for n, v in own.items() if not (helper and self.set_default(helper, n, v))]
         for v in self.setup["values"]:
             if v["name"] in changed and v["name"] not in left:
                 v["value"] = changed[v["name"]]
         if left:
             todo = "; ".join("%s = %s" % (S.short(n), S.shown(changed[n])) for n in left)
-            self.tell("Unreal lets only its own editor or compiled code change an effect's defaults. Set %s under User Parameters in %s. %s" % (todo, self.setup["name"], "The rest is in." if len(left) < len(changed) else ""), 20000)
+            how = "" if helper or able else " Turn on Niagara Toolsets under Edit > Plugins, and Apply does it for you next time."
+            self.tell("%sLeft for you: set %s under User Parameters in %s.%s" % ("The rest is in. " if len(left) < len(changed) else "", todo, self.setup["name"], how), 20000)
         else:
             self.tell("%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label"), 9000)
         if len(left) < len(changed):
             write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
+
+    def set_with_toolset(self, own):
+        """The effect's own values, through Epic's plugin. Returns the ones that did not get in."""
+        asset = unreal.EditorAssetLibrary.load_asset(self.setup["asset"])
+        quiet(asset.modify, True)  # so that undo takes them back
+        try:
+            return toolset.write(self.setup["asset"], own)
+        except Exception as error:
+            unreal.log_error(f"Review: {error}")
+            return list(own)
 
     def set_default(self, helper, name, value):
         kind = self.stage.kinds[name]
@@ -475,6 +501,8 @@ class Session:
         j["ticks"] += 1
         if j["ticks"] < SETTLE:
             return
+        if self.plain:
+            return self.take_plain(j)
         if not j["task"]:
             j["task"] = self.stage.picture(j["x"]["camera"], j["file"], j["size"])
             return
@@ -482,8 +510,15 @@ class Session:
         if j["task"].is_task_done() and there:
             self.job = None
             self.took(j)
-        elif now - j["since"] > WAIT:
-            raise S.Problem("Unreal took no picture in %d seconds. Is a level viewport open, and is the editor not minimized?" % WAIT)
+        elif now - j["since"] > WAIT:  # no viewport open, or the editor is minimized
+            self.plain = True
+            self.take_plain(j)
+
+    def take_plain(self, j):
+        if quiet(self.stage.plain_picture, j["x"]["camera"], j["file"], j["size"]) is None and not (os.path.exists(j["file"]) and os.path.getsize(j["file"]) > 0):
+            raise S.Problem("Unreal took no picture. Is a level viewport open, and is the editor not minimized?")
+        self.job = None
+        self.took(j)
 
     def took(self, j):
         x = j["x"]

@@ -77,8 +77,8 @@ def full_name(name):
         if "." not in name.rsplit("/", 1)[-1]:
             raise Problem("%s names an asset but no property. Write it like /Game/Weapons/DA_Trail.Speed" % name)
         return name
-    name = re.sub(r"\s+", "", name)
-    if not re.fullmatch(r"[\w.]+", name):
+    name = re.sub(r"\s+", " ", name)
+    if not re.fullmatch(r"[\w. \-]+", name):
         raise Problem("%s is not a value's name. Copy it from the effect's User Parameters" % (name or "An empty name"))
     return name if name.lower().startswith("user.") else "User." + name
 
@@ -141,6 +141,9 @@ def clean_setup(s, changes, read):
         seen.add(v["name"].lower())
         if v.get("kind") not in KINDS:
             got = read(v["name"])
+            if not got and " " in v["name"]:  # typed with a space that the name doesn't have
+                v["name"] = v["name"].replace(" ", "")
+                got = read(v["name"])
             if not got:
                 raise Problem("There is no value called %s. Copy its name from the effect's User Parameters, or write another asset's property like /Game/Weapons/DA_Trail.Speed" % short(v["name"]))
             v["kind"], v["value"] = got
@@ -191,7 +194,7 @@ def tokens_of(s):
         specs["flight-distance"] = "m %s..%s =%s @Flight :Distance ?How far it flies. Only this review uses it" % (plain(min(1, far)), plain(max(100, far * 2)), plain(far))
     for v in values_on(s):
         name, kind = v["name"], v["kind"]
-        src = name if name.startswith("/") else "%s.%s" % (s["asset"], name)
+        src = re.sub(r"\s", "_", name if name.startswith("/") else "%s.%s" % (s["asset"], name))
         group = "Effect" if effect_name(name) else name.rsplit("/", 1)[-1].split(".")[0]
         key, label = slug(short(name), 32), re.sub(r"\s", "_", words(short(name)))
         tail = "@%s :%s ~%s" % (re.sub(r"\s", "_", group), label, src)
@@ -248,8 +251,8 @@ def values_from(s, tokens):
 def names_in_text(text):
     """The User parameters named in an effect's text export (the T3D form Unreal copies and exports): [name], in order."""
     out, seen = [], set()
-    for m in re.finditer(r"Name=\"?(User\.[A-Za-z_][\w.]*)\"?", text or ""):
-        name = m.group(1)
+    for m in re.finditer(r'Name=(?:"(User\.[^"\r\n]{1,100})"|(User\.\w[\w.]*))', text or ""):  # a name can have spaces in it
+        name = m.group(1) or m.group(2)
         if name.lower() not in seen:
             seen.add(name.lower())
             out.append(name)

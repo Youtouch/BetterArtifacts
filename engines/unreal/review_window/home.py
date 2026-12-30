@@ -10,15 +10,16 @@ import unreal
 from . import setup as S
 from .check import Check
 from .editor import quiet, selection
-from .game import Catch, Watch, describe, path_of, worlds
+from .game import APART, Catch, Watch, apart, describe, path_of, worlds
 from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
 
 LOOK_EVERY = 0.5
 
 
 class Home:
-    def __init__(self, say):
-        self.say_to_page = say
+    def __init__(self, say, note=None):
+        """note: something to say once the page is up."""
+        self.say_to_page, self.note = say, note
         self.home = self.reload = False
         self.next = self.catcher = self.watch = self.check = None
         self.agent = ""
@@ -32,10 +33,22 @@ class Home:
 
     def close(self):
         if self.catcher:
-            self.catcher.stop()
+            self.catcher.forget()
         if self.check:
             self.check.close()
         self.catcher = self.check = None
+
+    def game_over(self):
+        """Unreal is about to end the game, for whatever reason: let go of everything in it, or Unreal can't."""
+        caught = bool(self.catcher)
+        if self.catcher:
+            self.catcher.forget()
+        if self.check:
+            self.check.game_over()
+        self.catcher, self.watch, self.running, self.heard = None, None, [], {}
+        if caught:
+            self.wants = None
+            self.tell("The game was stopped before a shot.")
 
     def tell(self, text):
         self.say_to_page({"is": "say", "text": text})
@@ -56,6 +69,9 @@ class Home:
     def on_hello(self, m):
         self.agent = str(m.get("agent") or "")
         self.last, self.looked = None, 0.0
+        if self.note:
+            self.tell(self.note)
+            self.note = None
 
     def on_selected(self, m):
         self.start(Session(*selection(), say=self.say_to_page))
@@ -81,6 +97,8 @@ class Home:
     def on_catch(self, m):
         """asset: one of the effects heard; without it, the first one that starts."""
         self.wants = {"asset": m.get("asset")}
+        if apart():
+            self.tell(APART)
         if not worlds():
             self.on_play(m)
 
@@ -177,5 +195,6 @@ class Home:
             p, r = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
             session = Session("game", c.found, name, p, r, say=self.say_to_page)
             session.adopt(c)
+            c.forget()
             shutil.rmtree(folder("new-shot"), ignore_errors=True)
             self.start(session)

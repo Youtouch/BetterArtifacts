@@ -673,7 +673,10 @@ class EditorAssetLibrary:
     @staticmethod
     @not_in_play
     def save_asset(asset_to_save, only_if_is_dirty=True):
-        STATE["dirty"].discard(asset_to_save.split(".")[0])
+        path = asset_to_save.split(".")[0]
+        if path in ASSETS and os.path.exists(os.path.join(PROJECT, "Content", *path.split("/")[2:]) + ".uasset"):
+            save(ASSETS[path])
+        STATE["dirty"].discard(path)
         return True
 
 
@@ -1531,6 +1534,10 @@ class SystemLibrary:
     @staticmethod
     def get_engine_version():
         return "5.8.1-12345678+++UE5+Release-5.8"
+
+    @staticmethod
+    def is_unattended():
+        return bool(STATE.get("unattended"))
 
     @staticmethod
     def is_valid(object):

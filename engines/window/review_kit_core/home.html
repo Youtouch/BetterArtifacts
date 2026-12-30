@@ -40,6 +40,8 @@ progress{width:100%}
 #todo button{border-color:#2f7fd0;background:#1d2b3a}#todo button:hover{background:#27405a}
 .find{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.find input{flex:1 1 180px}.find span{display:flex;gap:4px}.find button{font-weight:400}.find button[aria-pressed=true]{background:#0067c5;border-color:#0067c5}
 .bad{color:#ffb3ad}
+.own{display:flex;gap:6px;align-items:flex-start}.own .x{width:auto;flex:none;border-color:transparent;background:none;color:#bdbdbd}.own .x:hover,.own .x:focus-visible{background:#444;color:#fff}
+#say .quiet{padding:0 4px}
 .who{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
 </style>
 </head>
@@ -66,7 +68,8 @@ progress{width:100%}
 <section id="made" hidden><h2>Review pages in this project</h2>
 <ul id="pages"></ul></section>
 <h2>Your reviews</h2>
-<ul id="list"></ul>
+<div class="find"><input id="findown" type="search" placeholder="Find a name" aria-label="Find one of your reviews" hidden></div>
+<ul id="list"></ul><p id="none" class="none" hidden></p><button id="all" class="quiet" type="button" hidden></button>
 <p class="foot"><button id="check" class="quiet" title="Tries everything this window needs, for about a minute, and writes a short report">Check this RK-ENGINE</button></p>
 </main>
 <script>
@@ -106,19 +109,33 @@ progress{width:100%}
     $('part').hidden = true;
     if (!$('me').value) $('me').value = m.me || '';
     $('go').disabled = !!m.joining; $('go').textContent = m.joining ? 'Connecting' : 'Join';
-    const rows = m.reviews.map((r) => {
-      const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small');
+    kept = m.reviews; own();
+    team(m.team || [], m.sync, m.me); $('away').hidden = !m.away; if (m.away) $('team').hidden = false;
+    $('join').hidden = (m.off || []).indexOf('live') >= 0; $('later').hidden = !m.later; $('later').textContent = 'Somebody has a later version of BetterArtifacts, and some of what they did can\'t be shown here. Get the project\'s latest and restart RK-ENGINE.'; $('wrong').hidden = !m.wrong; $('wrong').textContent = m.wrong || '';
+    $('made').hidden = !(m.pages || []).length;
+    $('pages').replaceChildren(...(m.pages || []).map((p) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small'); n.textContent = p.name; t.textContent = p.path; d.textContent = when(p.at); b.append(n, t, d); b.onclick = () => L.tell('file', { path: p.path }); li.append(b); return li; }));
+  }
+  // the ones of this computer. Removing one can be undone for as long as the editor is open
+  let kept = [], every = false;
+  function own() {
+    const t = $('findown').value.trim().toLowerCase(), fit = kept.filter((r) => !t || [r.name, KIND[r.source], r.with].join(' ').toLowerCase().includes(t)), shown = every || t ? fit.slice(0, 200) : fit.slice(0, 12);
+    $('findown').hidden = kept.length < 9;
+    $('list').replaceChildren(...shown.map((r) => {
+      const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small');
       n.textContent = r.name;
       t.textContent = [KIND[r.source], r.with ? 'with ' + r.with : '', r.versions ? r.versions + (r.versions === 1 ? ' shot' : ' shots') : '', r.sent ? 'feedback sent' : ''].filter(Boolean).join(' · ');
       d.textContent = when(r.at);
-      b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id }); li.append(b); return li;
-    });
-    team(m.team || [], m.sync, m.me); $('away').hidden = !m.away; if (m.away) $('team').hidden = false;
-    $('join').hidden = (m.off || []).indexOf('live') >= 0; $('later').hidden = !m.later; $('later').textContent = 'Somebody has a later version of BetterArtifacts, and some of what they did can\'t be shown here. Get the project\'s latest and restart RK-ENGINE.'; $('wrong').hidden = !m.wrong; $('wrong').textContent = m.wrong || '';
-    if (!rows.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'None yet. They are kept here, on this computer.'; rows.push(p); }
-    $('list').replaceChildren(...rows);
-    $('made').hidden = !(m.pages || []).length;
-    $('pages').replaceChildren(...(m.pages || []).map((p) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small'); n.textContent = p.name; t.textContent = p.path; d.textContent = when(p.at); b.append(n, t, d); b.onclick = () => L.tell('file', { path: p.path }); li.append(b); return li; }));
+      b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id });
+      x.className = 'x'; x.textContent = 'Remove'; x.title = 'Takes it off this computer, with its notes and pictures. What was sent or handed over stays.'; x.setAttribute('aria-label', 'Remove ' + r.name); x.onclick = () => L.tell('remove', { id: r.id });
+      li.className = 'own'; li.append(b, x); return li;
+    }));
+    $('none').hidden = !!shown.length; $('none').textContent = kept.length ? 'None with that in it.' : 'None yet. They are kept here, on this computer.';
+    $('all').hidden = shown.length >= fit.length; $('all').textContent = t || every ? 'And ' + (fit.length - shown.length) + ' more: type more of the name' : 'Show all ' + fit.length;
+  }
+  $('findown').oninput = own; $('all').onclick = () => { every = true; own(); };
+  function removed(m) {
+    say(m.name + ' is off this computer. '); const b = document.createElement('button');
+    b.className = 'quiet'; b.textContent = 'Undo'; b.onclick = () => { L.tell('unremove', { id: m.id }); say(''); }; $('say').append(b);
   }
   // what colleagues handed over, and what waits for their answer. It came with the project's files.
   function row(r) {
@@ -167,7 +184,7 @@ progress{width:100%}
   $('check').onclick = () => { say('Checking'); L.tell('check'); };
   $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');
   $('moment').onclick = () => L.tell('catch', { moment: +$('long').value });
-  L.on({ home: show, count(m) { if (m.left) { $('game-text').textContent = 'Go back into the game: it is caught in ' + m.left; $('moment').hidden = true; } }, texts(m) { texts = m.texts; choices(); }, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });
+  L.on({ home: show, removed, count(m) { if (m.left) { $('game-text').textContent = 'Go back into the game: it is caught in ' + m.left; $('moment').hidden = true; } }, texts(m) { texts = m.texts; choices(); }, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });
   show({ reviews: [], heard: [], game: '', selected: null, waiting: false });
   L.start({ page: 'home' }, () => say('RK-ENGINE is not answering. Close this tab and press Review again.'));
 })();

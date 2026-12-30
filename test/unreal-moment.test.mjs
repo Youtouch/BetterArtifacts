@@ -9,7 +9,7 @@ const GAME = 'unreal.WORLDS[:] = [unreal.World("/Game/Maps/UEDPIE_0_L_Arena", "s
 
 test('a moment of the game: the person goes back in, and three seconds later every screen is caught, and a camera that goes along', { skip, timeout: 90000 }, async () => {
   const e = new Editor('moment'); await e.py('S["selected_assets"] = []\nfrom review_kit_core import moment; moment.BEFORE = 0.6\nreview_window.open_window()');
-  await e.until(() => /None yet/.test(e.d.getElementById('list')?.textContent), 'the first page');
+  await e.until(() => /None yet/.test(e.d.getElementById('none')?.textContent), 'the first page');
   assert.equal(e.d.getElementById('moment').textContent, 'Play and catch a moment');
   e.click('#moment'); await e.until(async () => (await e.py('out = S["play"]')) === 'asked', 'the game asked to start');
   await e.py(GAME); await e.until(() => e.d.getElementById('moment').textContent === 'Catch it now', 'that the person says when');

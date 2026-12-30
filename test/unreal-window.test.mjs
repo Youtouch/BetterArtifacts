@@ -92,7 +92,7 @@ for (const [what, kinds, words, views] of [
 ]) test(`a shot caught from ${what}: every view is the same instant, and the game goes on after it`, { skip, timeout: 90000 }, async () => {
   const e = new Editor(kinds.join('-'));
   await e.py(EFFECT + 'S["selected_assets"] = []\nreview_window.open_window()');
-  await e.until(() => /None yet/.test(e.d.getElementById('list')?.textContent), 'the first page');
+  await e.until(() => /None yet/.test(e.d.getElementById('none')?.textContent), 'the first page');
   e.click('#catch');
   await e.until(async () => (await e.py('out = S["play"]')) === 'asked', 'the game asked to start');
   await e.py(GAME(kinds));
@@ -186,7 +186,7 @@ test('every name and argument of ours is one that Unreal has, and the stand-in o
 test('the game can be stopped at any moment: nothing of the window holds on to it, which would crash Unreal', { skip, timeout: 60000 }, async () => {
   const e = new Editor('stopped');
   await e.py(EFFECT + 'S["selected_assets"] = []\nreview_window.open_window()');
-  await e.until(() => /None yet/.test(e.d.getElementById('list')?.textContent), 'the first page');
+  await e.until(() => /None yet/.test(e.d.getElementById('none')?.textContent), 'the first page');
   // running, with an effect heard
   await e.py(GAME(['server', 'client', 'client']) + 'unreal.fire(unreal.WORLDS[1], unreal.TRAIL, life=9)');
   await e.until(() => /2 players and a server/.test(e.d.getElementById('game-text')?.textContent), 'what runs');

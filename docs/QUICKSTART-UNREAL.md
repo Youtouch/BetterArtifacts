@@ -160,6 +160,7 @@ Run `node ../BetterArtifacts/tools/review.mjs doctor` first: it names most of th
 
 | You see | Do |
 |---|---|
+| `ask` says the developer hasn't allowed programs | They said no to the question that the first command asks. **Tools > Review Kit > Start Review Inbox** (or `rk.start_inbox()`) allows it, unless `ReviewKit/settings.json` has `"off": ["agents"]` |
 | `ask` says Unreal did not read the command | The inbox isn't started: run `rk.start_inbox()` in the Output Log (Python), or Tools > Review Kit > Start Review Inbox with the plugin, or turn on the Python Editor Script Plugin. |
 | Output Log shows a Python error | Send it to the developer word for word and stop. |
 | `no asset at …` | Use the exact path export gave back (`/Game/…`, no extension). |

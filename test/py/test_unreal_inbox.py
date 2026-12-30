@@ -98,6 +98,32 @@ assert "applied option a" in unreal.DIALOG["asked"][-1] and "skipped" in unreal.
 r = rk.apply_from_menu("no apply line here")
 assert not r["ok"] and "pick an option" in unreal.DIALOG["asked"][-1], r
 
+# The folder can come with source control, so the plugin's own start asks once on each computer before anything runs.
+rk.stop_inbox()
+root = unreal.Paths.ROOT = tempfile.mkdtemp()
+rk._INBOX.pop("root", None)
+rk.start_inbox(create=False)
+tick = [t for t in unreal.TICKS if t][-1]
+os.makedirs(os.path.join(root, "ReviewKit", "inbox"))
+asked = len(unreal.DIALOG["asked"])
+unreal.DIALOG["answer"] = "NO"
+r = send("first", {"cmd": "ping"})
+assert not r["ok"] and "hasn't allowed" in r["error"] and len(unreal.DIALOG["asked"]) == asked + 1, r
+r = send("second", {"cmd": "apply", "confirm": False, "feedback": digest})
+assert not r["ok"] and len(unreal.DIALOG["asked"]) == asked + 1, "asked once"
+os.remove(os.path.join(root, "Saved", "ReviewKit", "agents.json"))
+unreal.DIALOG["answer"] = "YES"
+assert send("third", {"cmd": "ping"})["ok"]
+unreal.DIALOG["answer"] = "NO"
+r = send("quiet", {"cmd": "apply", "confirm": False, "feedback": digest})
+assert not r["ok"] and "cancelled" in r["error"], "a command can't leave out the question"
+unreal.DIALOG["answer"] = "YES"
+for bad in ({"cmd": "capture", "out": "/tmp/elsewhere"}, {"cmd": "capture", "out": "../elsewhere"}, {"cmd": "capture", "options": {"../../x": {}}}):
+    assert not send("bad", bad)["ok"], bad
+with open(os.path.join(root, "ReviewKit", "settings.json"), "w") as f:
+    json.dump({"off": ["agents"]}, f)
+assert not send("off", {"cmd": "ping"})["ok"], "the studio's settings end it"
+
 # The plugin starts the inbox at editor start without making the folder.
 rk.stop_inbox()
 empty = tempfile.mkdtemp()

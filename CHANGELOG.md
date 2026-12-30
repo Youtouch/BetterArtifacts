@@ -23,6 +23,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   as versions, then into the project as one undo step. Numbers, switches, colors, choices from a list and texts. A real Godot editor keeps to the same contract for its resources. Try it at /unreal/ with the soldier's movement.
 - The review window in Unreal stays light however big the project and the team are: reviews on a shared drive are read beside the editor and never by it, so a slow server or one that is away
   can't hold the editor up; clicking assets no longer loads them; and a mistake somewhere is said and the review goes on, instead of a page that no longer answers.
+- Values tried in an asset can't slip into the project in Unreal: the review warns while such an asset has unsaved changes, notices when it is saved, and puts back what was there on your word.
+- **Changed:** Unreal's inbox for agents asks the developer once on each computer before it answers, always asks before it writes, and keeps pictures inside the project. A studio can turn it
+  off with `"off": ["agents"]`.
+- **Your reviews** in Unreal has a search and a **Remove** with an undo, shows more than the newest forty, and a closed review no longer keeps hundreds of pictures on the disk.
 - The review window in Unreal stays out of the way of a running game: it no longer asks for things that Unreal refuses while one runs.
 - In a live review, **Change values together** makes one version that everybody's sliders move, on every page and in each person's editor. Each of you keeps it afterwards.
 - Before and after, in Unreal: **Keep this look** keeps an asset as it is now, as pictures, while you go on working on it. The review follows when you save, and both are there on the same

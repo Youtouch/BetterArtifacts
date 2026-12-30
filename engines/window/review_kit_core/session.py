@@ -26,6 +26,7 @@ SETTLE = 2      # editor ticks between moving the effect and taking its picture
 WAIT = 8.0      # seconds for one picture before it is taken another way
 KEEP_SHOTS = 400
 MOST_PICTURE = 12 * 1024 * 1024  # a larger PNG goes into the page as a JPEG
+PASSING = ("shots", "new-shot", "page", "keeping")  # pictures that are only good while a review is open
 SAME_EVERY = 3.0  # seconds between looks at whether the effect was changed or saved
 
 
@@ -69,6 +70,7 @@ class Session(Handed, Kept):
         self.ended = 0.0  # when the last game ended
         self.why = ""  # why the running game doesn't have the values yet
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
+        self.watched = 0.0  # when it was looked whether a tried value was saved
         self.looking = 0.0  # seconds that the last look for changes took
 
     dirty = False      # it has changes that nobody saved
@@ -237,7 +239,29 @@ class Session(Handed, Kept):
         if self.recorder:
             quiet(self.recorder.stop)
             self.recorder = None
+        quiet(self.guard, True)
         self.stage.close()
+        for name in PASSING:  # they are drawn again the next time, and a studio has hundreds of reviews
+            shutil.rmtree(os.path.join(self.dir, name), ignore_errors=True)
+
+    def guard(self, last=False):
+        """Values that are being tried may never slip into the project with somebody's save."""
+        for x in self.stage.guard(last):
+            name, asset = x["asset"].rsplit("/", 1)[-1], x["asset"]
+            lines = ["%s: %s, was %s" % (S.short(n), S.shown(now), S.shown(was)) for n, (was, now) in x["values"].items()]
+            if x["is"] == "open":
+                self.tell("%s has changes that nobody saved. If you save it now, what you are trying goes into it too (%s). You will be asked about that." % (name, "; ".join(lines[:3])), 15000)
+            else:
+                E.ask("Review", "%s was saved while this review tries values in it, so these are in its file now:\n\n%s\n\nPut back what was there and save it again? Your review keeps the values." % (name, "\n".join(lines[:12])), lambda yes, a=asset, n=name: self.guarded(a, n, yes))
+
+    def guarded(self, asset, name, yes):
+        if not yes:
+            self.stage.leave_in(asset)
+            return self.tell("They stay in %s." % name)
+        if self.stage.take_out(asset):
+            self.tell("%s is as it was, and saved." % name)
+        else:
+            self.tell("%s is as it was, but it could not be saved now: save it yourself." % name, 15000)
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
@@ -764,6 +788,9 @@ class Session(Handed, Kept):
         if now - self.beat > 2.0:
             self.beat = now
             self.say_to_page({"is": "beat"})
+        if now - self.watched > 0.5:
+            self.watched = now
+            quiet(self.guard)
         if now - self.marked > max(SAME_EVERY, 50 * self.looking):
             self.look_again()
             self.looking = time.monotonic() - now  # what uses hundreds of other assets takes a while, so it's asked less often

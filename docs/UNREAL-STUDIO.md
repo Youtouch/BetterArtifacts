@@ -49,7 +49,7 @@ submit, and one more file if you want to set things for the whole team.
 | `tracker` | Adds a field for the task to **Hand it over**. The key then opens your tracker from the review, and stands first in the submit's description |
 | `notify` | Where a line goes when a review is handed over or answered: a webhook of Slack, Teams (Workflows), Discord, Mattermost, or anything that takes `{"text": "…"}`. It names the people, the asset and the task, and nothing of the notes. A webhook's address works like a password, so rather write `env:NAME` and set that variable on your computers |
 | `team` | A folder everybody can reach, for the reviews, instead of `ReviewKit/team` in the project |
-| `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join |
+| `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join. `"agents"`: no other program can use the editor through the plugin |
 
 ## Who waits for whom
 
@@ -82,6 +82,8 @@ your own can ask for it.
 | What does it send out? | Nothing by itself: no account, no telemetry, no update check, no server of ours. Two things go out when you turn them on: the line to the address in `notify`, and a live review to the people who were given its code |
 | Does it listen on the network? | Only between **Make a code** and leaving that review, on one TCP port from 41780 to 41799. `"off": ["live"]` ends that for everybody |
 | What does it write? | `ReviewKit/` and `Saved/ReviewKit/` in the project. Into assets only after **Apply**, a question that lists the changes, and a check-out |
+| What if somebody saves an asset while values are being tried in it? | The review warns when such an asset has unsaved changes, notices the save, lists the values that went into the file, and puts back what was there when the person says yes |
+| Can another program drive the editor through it? | Only after the person said yes to that on their own computer, once for each project. Such a program can read values and take pictures of the viewport; it writes only what the person then says yes to. `"off": ["agents"]` ends it for everybody |
 | What does it submit? | The review's own new files, when the box in **Hand it over** is ticked. Never an asset |
 | What does it read outside the project? | Feedback files in the person's Downloads folder, when they press **Bring in feedback** |
 | Who can read the reviews? | Whoever can read the project, or the shared folder |

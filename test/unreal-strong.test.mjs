@@ -1,9 +1,9 @@
 // What a big team does to the review window: hundreds of reviews, a server that is slow or away, a mistake somewhere in it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { skip, EFFECT, Editor, openEffect } from './py/window/editor.mjs';
+import { skip, EFFECT, Editor, openEffect, slide, stopAt } from './py/window/editor.mjs';
 
 const HANDED = `
 import json, os, time
@@ -86,5 +86,57 @@ unreal.LOG[:] = [m for m in unreal.LOG if "no such thing" not in m]`);
   await fails(100);
   await e.until(() => e.d.getElementById('sel') && e.said.some((m) => /closed because this kept going wrong: no such thing/.test(m.text || '')), 'the first page, and why');
   assert.ok(/NS_Trail/.test(e.d.getElementById('list').textContent), 'the review is in the list');
+  await e.end();
+});
+
+test('somebody saves an asset while a review tries values in it: it is noticed, and what was there is put back on their word', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-save');
+  await e.py(EFFECT + 'unreal.save(unreal.DATA)'); await openEffect(e);
+  await e.py('s = W.session; s.on_setup({"frames": 30, "fps": 60, "path": None, "cameras": s.setup["cameras"], "values": s.setup["values"] + [{"name": "/Game/Weapons/DA_Trail.Speed", "min": 100, "max": 900}]})');
+  await e.until(() => /Live/.test(e.bar) && e.w.ReviewKit.versions()[0].tokens.speed === 400, 'the speed on the page');
+  const file = () => e.py('out = open(unreal.SystemLibrary.get_system_path(unreal.DATA)).read()'), now = () => e.py('out = unreal.DATA.props["speed"]');
+  slide(e, 'speed', 250); await e.until(async () => (await now()) === 250, 'the value tried');
+  // their own change, not saved yet
+  await e.py('unreal.DATA.set_editor_property("brightness", 5)');
+  await e.until(() => e.said.some((m) => /DA_Trail has changes that nobody saved.*Speed: 250, was 400/.test(m.text || '')), 'a word before it is too late');
+  await e.py('S["answers"].append(unreal.AppReturnType.YES); unreal.save(unreal.DATA)');
+  assert.match(await file(), /'speed', '250/, 'the save took it along');
+  await e.until(() => e.said.some((m) => /DA_Trail is as it was, and saved/.test(m.text || '')), 'it back');
+  assert.match(await e.py('out = S["asked"][-1]'), /DA_Trail was saved while this review tries values in it[^]*Speed: 250, was 400/);
+  assert.match(await file(), /'brightness', '5'\), \('speed', '400/); assert.deepEqual(await e.py('out = sorted(S["dirty"])'), []);
+  assert.equal(await now(), 250, 'the review goes on with it');
+  // and with a no they stay, also after the review
+  await e.py('S["answers"].append(unreal.AppReturnType.NO)\nunreal.save(unreal.DATA)');
+  await e.until(() => e.said.some((m) => /They stay in DA_Trail/.test(m.text || '')), 'a no');
+  await e.py('review_window.close_review()');
+  assert.equal(await now(), 250, 'the project has it now, so closing takes nothing back');
+  await e.end();
+});
+
+test('sixty reviews on one computer: found by name, removed with an undo, and no pictures left behind', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-many'), at = (...p) => join(e.project, 'Saved/ReviewKit/window', ...p);
+  await openEffect(e); await stopAt(e, 4);
+  await e.until(() => existsSync(at()) && readdirSync(at()).some((d) => existsSync(at(d, 'shots'))), 'its pictures');
+  const id = readdirSync(at()).find((d) => existsSync(at(d, 'shots')));
+  await e.py(`
+import json, os
+from review_kit_core import setup as ST
+for n in range(60):
+    s = ST.new_setup("effect", "/Game/FX/NS_%d" % n, "Trail %d" % n); d = os.path.join(${JSON.stringify(at())}, "trail-%d" % n); os.makedirs(d); json.dump(s, open(os.path.join(d, "setup.json"), "w"))`);
+  e.click('[data-ue="home"]');
+  const list = () => [...e.d.querySelectorAll('#list li b')].map((b) => b.textContent);
+  await e.until(() => e.d.getElementById('list') && list().length === 12, 'the newest twelve');
+  assert.ok(!existsSync(at(id, 'shots')), 'closing a review takes away the pictures that are drawn again anyway');
+  assert.match(e.d.getElementById('all').textContent, /Show all 61/);
+  const find = e.d.getElementById('findown'); find.value = 'trail 41'; find.dispatchEvent(new e.w.Event('input'));
+  assert.deepEqual(list(), ['Trail 41']);
+  e.click('#list .x');
+  await e.until(() => /Trail 41 is off this computer/.test(e.d.getElementById('say').textContent) && !list().length, 'it gone');
+  assert.ok(!existsSync(at('trail-41')));
+  e.click('#say button');
+  await e.until(() => list().join() === 'Trail 41', 'it back');
+  e.click('#list .x'); await e.until(() => existsSync(at('removed', 'trail-41')), 'gone again');
+  await e.py('W.tidied = False; W.home()');
+  await e.until(() => !existsSync(at('removed')), 'gone for good with the next start');
   await e.end();
 });

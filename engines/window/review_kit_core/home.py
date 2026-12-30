@@ -1,8 +1,10 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """The first page of the window: what is selected, the running game, what waits for you, and every review so far."""
+import glob
 import os
 import re
 import shutil
+import threading
 import time
 
 from . import pages
@@ -11,12 +13,30 @@ from . import studio
 from .engine import ENGINE as E
 from .files import folder, quiet, read_json, results_folder, write
 from .moment import Moment
-from .session import LIVE_SIZE, Session
+from .session import LIVE_SIZE, PASSING, Session
 from .team import SHELF, control, get_latest, open_item, rows, save_overview
 from .together import LIVE
 
 LOOK_EVERY = 0.5
 MOST_LISTED = 500
+REMOVED = "removed"  # the folder of the ones taken out of the list
+
+
+def tidy():
+    """Once after the editor started, beside it: what was removed goes, and so do pictures left behind when it ended with a review open."""
+    where, now = folder(), time.time()
+
+    def go():
+        shutil.rmtree(os.path.join(where, REMOVED), ignore_errors=True)
+        for at in glob.glob(os.path.join(glob.escape(where), "*", "*")):
+            if os.path.basename(at) in PASSING and os.path.isdir(at):
+                for file in glob.glob(os.path.join(glob.escape(at), "**", "*"), recursive=True):
+                    try:
+                        if os.path.isfile(file) and os.stat(file).st_mtime < now - 86400:  # not the ones of another editor that is open
+                            os.remove(file)
+                    except OSError:
+                        pass
+    threading.Thread(target=go, name="review-tidy", daemon=True).start()
 
 
 class Home:
@@ -95,6 +115,27 @@ class Home:
         host = kept.get("with")
         return Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"), group=kept.get("group"),
                            remote=bool(host) and kept["source"] != "game" and not E.exists(kept["asset"]))
+
+    def on_remove(self, m):
+        """Takes a review of this computer out of the list. It is there for Undo until the editor is started the next time."""
+        id_ = os.path.basename(str(m.get("id")))
+        if not os.path.isfile(folder(id_, "setup.json")):
+            raise S.Problem("That review is not on this computer any more.")
+        shutil.rmtree(folder(REMOVED, id_), ignore_errors=True)
+        os.makedirs(folder(REMOVED), exist_ok=True)
+        try:
+            os.rename(folder(id_), folder(REMOVED, id_))
+        except OSError as error:  # another program has a file of it open
+            raise S.Problem("It could not be removed now: %s" % error)
+        self.looked = 0.0
+        self.say_to_page({"is": "removed", "id": id_, "name": str((read_json(folder(REMOVED, id_, "setup.json")) or {}).get("name") or "It")})
+
+    def on_unremove(self, m):
+        id_ = os.path.basename(str(m.get("id")))
+        if not os.path.isdir(folder(REMOVED, id_)) or os.path.exists(folder(id_)):
+            raise S.Problem("It can't be brought back any more.")
+        os.rename(folder(REMOVED, id_), folder(id_))
+        self.looked = 0.0
 
     def on_team(self, m):
         """A review that somebody handed over."""

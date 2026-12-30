@@ -110,8 +110,10 @@ up to 5 MB each. Files are served only from inside the pages folder.
 - `review.mjs apply` writes only JSON and Godot text files inside the project, only fields that are there, and never a
   tool's own files (`package.json`, anything in `node_modules` or in a file or folder whose name starts with a dot).
 - The editor inbox (`<project>/ReviewKit/inbox`) runs commands from any program that can write there. That is the
-  same reach as anything already running as the developer. Capture can write its pictures to any folder it is
-  given.
+  same reach as anything already running as the developer. In Unreal the folder alone is not enough, because it could come to
+  everybody with source control: the first command asks the developer whether programs may use this editor, once for each project
+  and computer; a command that writes values always asks again, whatever it says itself; pictures go into the project's folder
+  only; and `"off": ["agents"]` in `ReviewKit/settings.json` ends it for the whole studio.
 
 ## For agents
 

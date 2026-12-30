@@ -106,6 +106,19 @@ class Stage:
     def restore(self):
         """Puts back what try_values() changed."""
 
+    def guard(self, last=False):
+        """Asked twice a second while values are tried: did one of them get out of memory? [{ asset, is, values }], each once.
+        is "open": the asset has changes nobody saved, so a save now would take the tried values along. is "saved": that
+        happened. values: { name: (was, tried) }. last: the review is about to close, so nothing can wait. An engine whose tried values can't be saved has nothing to say here."""
+        return []
+
+    def take_out(self, asset):
+        """After "saved": puts what was there back into the asset and saves it again. False when it could not be saved now: then
+        it is there, as a change to save. The review goes on trying its values."""
+
+    def leave_in(self, asset):
+        """After "saved": the person wants them in the project, so that is what the project has from now on."""
+
     def waits(self):
         """Why the running game doesn't have the values of the last go() yet, and what to do for it, or "". For gameplay data."""
         return ""

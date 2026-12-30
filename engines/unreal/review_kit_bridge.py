@@ -517,6 +517,50 @@ def run_command(cmd, answer=None):
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
 
+def _allowed(ask=False):
+    """Whether programs may use this editor through the inbox. Each person says so once for each project, on their own computer:
+    the folder can come to everybody with source control, a yes can't. The studio can end it for all ("off": ["agents"])."""
+    try:
+        with open(os.path.join(_root(), "ReviewKit", "settings.json"), encoding="utf-8-sig") as f:
+            if "agents" in (json.load(f).get("off") or []):
+                return False
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    file = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "ReviewKit", "agents.json")
+    try:
+        with open(file, encoding="utf-8") as f:
+            return json.load(f).get("allowed") is True
+    except (OSError, ValueError, AttributeError):
+        pass
+    if not ask or unreal.SystemLibrary.is_unattended():
+        return False
+    text = ("A program on this computer, such as an AI agent, wants to use this editor for reviews in this project.\n\nIt could read values of assets and take pictures "
+            "of the viewport. It writes nothing into the project before you say yes to the exact values, each time.\n\nAllow it?")
+    try:
+        yes = unreal.EditorDialog.show_message("Review Kit", text, unreal.AppMsgType.YES_NO) == unreal.AppReturnType.YES
+    except Exception:  # nobody can be asked
+        return False
+    allow(yes)
+    return yes
+
+
+def allow(yes=True):
+    """Remembers the answer for this project on this computer."""
+    _write(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "ReviewKit", "agents.json"), {"allowed": bool(yes)})
+
+
+def _from_inbox(cmd):
+    """A command as the inbox may run it: it always asks before it writes, and its pictures stay in the project."""
+    if not _allowed(ask=True):
+        return None, "the developer hasn't allowed programs to use this editor. They can, with Tools > Review Kit > Start Review Inbox"
+    root, out = (os.path.normcase(os.path.realpath(p)) for p in (_root(), _abs(str(cmd.get("out") or "ReviewKit/captures"))))
+    if not out.startswith(os.path.join(root, "")):
+        return None, "captures can only go into the project's folder"
+    if any(not re.fullmatch(r"[\w-]{1,80}", str(k)) for k in cmd.get("options") or {}):
+        return None, "an option's id can have letters, digits, - and _"
+    return dict(cmd, confirm=True), None
+
+
 def _write(path, result):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -552,7 +596,8 @@ def _tick(_delta=0.0):
             continue  # half written: next poll
         os.remove(src)
         target = os.path.join(outbox, name)
-        result = run_command(cmd, lambda r, target=target: _write(target, r))
+        cmd, wrong = _from_inbox(cmd if isinstance(cmd, dict) else {})
+        result = {"ok": False, "error": wrong} if wrong else run_command(cmd, lambda r, target=target: _write(target, r))
         if result is not None:
             _write(target, result)
         unreal.log(f"Review Kit: {name} -> {(result or {}).get('summary') or (result or {}).get('error') or 'capturing'}")
@@ -562,7 +607,8 @@ def start_inbox(root=None, create=True):
     """Answers ReviewKit/inbox/<name>.json in ReviewKit/outbox/<name>.json about every half second.
 
     create=False (what the BetterArtifacts plugin does at editor start) leaves the folder alone: the inbox
-    only answers once an agent or the review tools make ReviewKit/inbox, and costs nothing until then.
+    only answers once an agent or the review tools make ReviewKit/inbox, and costs nothing until then. The first
+    command asks the developer whether programs may use this editor. With create, they said so by calling this.
     """
     stop_inbox()
     if root:
@@ -570,6 +616,7 @@ def start_inbox(root=None, create=True):
     inbox = os.path.join(_root(), "ReviewKit", "inbox")
     if create:
         os.makedirs(inbox, exist_ok=True)
+        allow()
     _INBOX["handle"] = unreal.register_slate_post_tick_callback(_tick)
     unreal.log(f"Review Kit: inbox {'open' if os.path.isdir(inbox) else 'waiting for the folder'} at {inbox}")
 

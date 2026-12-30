@@ -4,7 +4,7 @@
   team      a shared folder for the reviews, instead of the project's own ReviewKit/team
   tracker   the address of a task, with {task} in it
   notify    where a line goes when a review is handed over or answered: a chat's webhook, or env:NAME for a variable that has it
-  off       what nobody should use here: "live", "web"
+  off       what nobody should use here: "live", "web", "agents" (programs that drive the editor)
   folders   for a folder of the project: reviewers, checklist, limits, values, screens. The closest folder that says something counts
 
 A mistake in it is said in the window and never stops anybody.
@@ -20,7 +20,7 @@ from .engine import ENGINE as E
 from .files import quiet, results_folder
 from .rounds import TASK
 
-SWITCHES = ("live", "web")
+SWITCHES = ("live", "web", "agents")
 LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds"}
 OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens")
 
@@ -82,7 +82,7 @@ def clean(raw):
         del out["notify"]
     off = raw.get("off", [])
     if not isinstance(off, list) or any(x not in SWITCHES for x in off):
-        bad.append("off can have %s" % " and ".join('"%s"' % x for x in SWITCHES))
+        bad.append("off can have %s" % ", ".join('"%s"' % x for x in SWITCHES))
     out["off"] = [x for x in off if x in SWITCHES] if isinstance(off, list) else []
     folders = raw.get("folders", {})
     if not isinstance(folders, dict):

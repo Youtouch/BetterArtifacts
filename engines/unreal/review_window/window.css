@@ -44,9 +44,17 @@
 .ue-sheet p{margin:0 0 10px}.ue-sheet textarea{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid #555;border-radius:4px;background:#0f0f0f;color:#f2f2f2;font:14px/1.4 ui-monospace,Consolas,monospace;word-break:break-all;resize:none}
 .ue-bar .ue-onair{border-color:#36cfc9;color:#7fe9e4}.ue-bar button[hidden]{display:none}
 .ue-live .rk-livepill{display:none}
+.ue-team{flex:none;max-width:45%;padding:3px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:10px;background:#3a3a3a;color:#f2f2f2;font-weight:600;font-size:12px}.ue-team[hidden]{display:none}
+.ue-team[data-kind=approved]{background:#1c5c34}.ue-team[data-kind=changes],.ue-team[data-kind=notes]{background:#7a3d06}.ue-team[data-kind=waiting]{background:#174a7c}
+.ue-drop{position:relative;flex:none}.ue-menu{position:absolute;right:0;top:32px;z-index:3;display:flex;flex-direction:column;width:290px;max-width:88vw;padding:6px;box-sizing:border-box;border:1px solid #000;border-radius:8px;background:#242424;box-shadow:0 8px 24px rgba(0,0,0,.5)}.ue-menu[hidden]{display:none}
+.ue-bar .ue-menu button{padding:8px 10px;border-color:transparent;background:none;text-align:left;font-weight:400}.ue-bar .ue-menu button:hover{background:#3a3a3a}.ue-menu b,.ue-menu small{display:block}.ue-menu small{margin-top:2px;color:#bdbdbd;font-size:12px;white-space:normal}
+.ue-sheet .ue-wide{display:block;margin:0 0 10px}.ue-wide input,.ue-wide textarea{display:block;width:100%;margin-top:4px}.ue-sheet .ue-wide textarea{font:13px/1.4 system-ui,sans-serif}
+.ue-names{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}.ue-names:empty,.ue-sheet [hidden]{display:none}.ue-warn{margin:0 0 12px;padding:8px 12px 8px 26px;border-radius:6px;background:#4a3205;color:#ffe2ae}.ue-closeit{margin-right:auto}
+.ue-sheet .ue-say{display:flex;align-items:flex-start;gap:10px;margin:0 0 6px;padding:9px 10px;border:1px solid #444;border-radius:6px;cursor:pointer}.ue-say:hover{background:#2f2f2f}.ue-say b,.ue-say small{display:block}.ue-say small{color:#bdbdbd}.ue-say input{flex:none;min-height:0;margin:2px 0 0}
 .ue-give{display:flex;gap:8px;align-items:stretch}.ue-give textarea{flex:1;min-width:0}
 /* the sound's own name is on the panel already */
 .ue-live .rk-sound-head>b{visibility:hidden}
 /* while values change, what is under review keeps half of a small window: only what the page shows by itself needs this */
 .ue-look.ue-values .rk[data-sheet=half]{--rk-sheet:34vh!important}
 .ue-look.ue-values .rk-fhead,.ue-look.ue-values .rk-tabs button:only-child{display:none}.ue-look.ue-values .rk-frame{grid-template-rows:minmax(0,1fr)}
+.ue-sheet .ue-file{display:block;width:100%;margin:0 0 6px;padding:9px 12px;text-align:left;font-weight:400}.ue-file b,.ue-file small{display:block}.ue-file small{color:#bdbdbd;overflow-wrap:anywhere}.ue-file:disabled{opacity:.5}

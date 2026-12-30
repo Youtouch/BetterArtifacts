@@ -18,7 +18,8 @@ import review_kit_bridge as rk
 
 from . import setup as S
 from .editor import quiet
-from .session import Session, file_of, folder, hash_of, put, read_json, results_folder, safe_name, write
+from .session import SAME_EVERY, Session, file_of, folder, hash_of, put, read_json, results_folder, safe_name, write
+from .team import SHELF
 from .together import LIVE
 
 TEXT = (".md", ".markdown", ".mdown", ".mkd", ".mdx", ".mdc", ".txt", ".text", ".rst", ".adoc", ".org")
@@ -56,6 +57,14 @@ def config_in(html):
     except ValueError:
         return None
     return out if isinstance(out, dict) and out.get("review") else None
+
+
+def with_extra(html, config, extra):
+    """The page with where it was handed over in it: the rounds before. What it says itself stays."""
+    if not extra:
+        return html
+    a, b = CONFIG.search(html).span(1)
+    return html[:a] + S._script(dict(extra, **config)) + html[b:]
 
 
 def pages():
@@ -158,6 +167,23 @@ def open_path(typed, say):
     raise S.Problem("This opens review pages (.html) and texts: .md, .txt, .rst, .adoc or .org")
 
 
+def open_given(raw, bodies, item, say):
+    """A page or text that a colleague handed over. bodies: a text as it was in each round, the last one is what to read."""
+    path = os.path.normpath(os.path.join(project(), str(raw.get("asset"))))
+    if not path.startswith(os.path.normpath(project()) + os.sep) or not path.lower().endswith(TEXT if raw["source"] == "text" else (".html", ".htm")):
+        raise S.Problem("The review that came is not one this window can show.")
+    if raw["source"] == "text":
+        given = [b for b in bodies if b is not None]
+        if not given:
+            raise S.Problem("This review is not complete here yet. Get the project's latest, then open it again.")
+        s = Text(path, say)
+        s.given = given
+        return s
+    if not os.path.isfile(path):
+        raise S.Problem("%s isn't in your project yet. Get the project's latest, then open the review again." % in_project(path))
+    return Page(path, say)
+
+
 def open_kept(kept, say):
     return {"page": Page, "text": Text}[kept["source"]](kept["asset"], say)
 
@@ -175,9 +201,10 @@ class Page(Session):
         self.host, self.remote, self.fresh, self.note = None, False, not self.kept, None
         self.stage = self.mark = self.next = self.new = self.recorder = self.catcher = None
         self.beat, self.marked, self.reload, self.home, self.tried = 0.0, 0.0, False, False, {}
-        self.setup = {"v": 1, "source": self.source, "asset": path, "name": os.path.basename(path), "round": 1, "shots": [], "values": [], "cameras": []}
+        self.setup = {"v": 1, "source": self.source, "asset": path, **{k: self.kept[k] for k in ("team", "extra", "part") if self.kept.get(k)}, "name": os.path.basename(path), "round": 1, "shots": [], "values": [], "cameras": []}
 
     in_level = game = False
+    given = None  # the text as it was handed over, round by round
 
     @property
     def flat(self):
@@ -189,12 +216,12 @@ class Page(Session):
         if not config:
             raise S.Problem("%s is not a review page" % self.short)
         self.setup.update(review=safe_name(config["review"], "review"), round=max(1, int(S.number(config.get("round"), 1))), name=str(config.get("title") or config["review"])[:80])
-        self.plain = html
+        self.plain = with_extra(html, config, self.setup.get("extra"))
         self.values = any(isinstance(t, str) and re.search(r"(^|\s)~/", t) or isinstance(t, dict) and str(t.get("src", "")).startswith("/") for t in (config.get("tokens") or {}).values())
         self.save()
 
     def info(self, **more):
-        return dict({"source": self.source, "flat": True, "name": self.setup["name"], "frames": 1, "fps": 60, "cameras": [], "live": True, "me": LIVE.me(), "writes": self.writes()}, **more)
+        return dict({"source": self.source, "flat": True, "name": self.setup["name"], "frames": 1, "fps": 60, "cameras": [], "live": True, "me": LIVE.me(), "writes": self.writes(), "reviewing": self.reviewing, "store": self.setup.get("team")}, **more)
 
     def writes(self):
         return self.values
@@ -221,14 +248,23 @@ class Page(Session):
     def game_over(self):
         pass
 
+    def again(self):
+        self.open()
+
     def look_again(self):
-        pass
+        self.marked = time.monotonic()
+        self.team_look()
+
+    def to_give(self):
+        return {"setup": {"source": self.source, "asset": self.short, "name": self.setup["name"]}}
 
     def tick(self):
         now = time.monotonic()
         if now - self.beat > 2.0:
             self.beat = now
             self.say_to_page({"is": "beat"})
+        if now - self.marked > SAME_EVERY:
+            self.look_again()
 
     def welcome(self, n):
         return "Your notes are kept here, and Send puts them in the project's ReviewKit folder.%s" % self.applies()
@@ -264,27 +300,37 @@ class Text(Page):
     source = "text"
 
     def open(self):
-        body, _, _ = text_of(self.path)
+        body = self.given[-1] if self.given else text_of(self.path)[0]
         id_ = re.sub(r"[^\w.-]+", "-", os.path.splitext(os.path.basename(self.path))[0]).strip("-") or "text"
         head = re.search(r"^#\s+(.{1,79})$", body, re.M)
         review = S.slug(self.short.rsplit(".", 1)[0].replace("/", "-"), 60)
         round_ = max(1, int(S.number(self.kept.get("round"), 1)))
-        was = self.copy_of(round_)
+        was = self.copy_of(round_) if not self.given else None
+        if self.given:
+            round_ = self.item["round"]
+        elif self.item:
+            round_, was = self.item["round"], None
         if was is not None and was != body and glob.glob(os.path.join(results_folder(), "%s-r%d*.feedback.json" % (glob.escape(review), round_))):
             round_ += 1  # it was sent, and has changed since: another round, with what is new marked
-        before = self.copy_of(round_ - 1)
+        before = self.copy_of(round_ - 1) if not self.given else None
+        texts = self.given or (self.handed() if self.item else [])
+        if texts:  # what is new since the last time it was handed over
+            before = next((t for t in reversed(texts) if t != body), None)
         self.setup.update(review=review, round=round_, name=os.path.basename(self.path))
         self.body = body
-        put(self.copy(round_), body.encode("utf-8"))
+        if not self.given:
+            put(self.copy(round_), body.encode("utf-8"))
         one = {"file": self.short if in_project(self.path) else os.path.basename(self.path), "id": id_, "body": body}
         if before is not None:
             one["was"] = before
         images = pictures_of(body, self.path)
         if images:
             one["images"] = images
-        self.plain = S.empty_page(head.group(1).strip() if head else self.setup["name"], {
+        config = {
             "format": S.FORMAT, "review": review, "round": round_, "title": head.group(1).strip() if head else self.setup["name"], "question": "Is this right? Mark what should change.",
-            "theme": {"accent": "#58a6ff"}, "text": {"files": [one]}})
+            "theme": {"accent": "#58a6ff"}, "text": {"files": [one]}}
+        self.bare = S.empty_page(config["title"], config)
+        self.plain = S.empty_page(config["title"], dict(config, **(self.setup.get("extra") or {})))
         self.save()
 
     def copy(self, round_):
@@ -297,8 +343,14 @@ class Text(Page):
         except (OSError, UnicodeDecodeError):
             return None
 
+    def handed(self):
+        return [t for t in (SHELF.beside(self.item["id"], e, ".text.txt") for e in self.item["all"]) if t is not None]
+
     def writes(self):
         return True
+
+    def to_give(self):
+        return dict(super().to_give(), **{".text.txt": text_of(self.path)[0]})
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
@@ -310,7 +362,7 @@ class Text(Page):
 
     def on_share(self, m):
         """The text as a page for people without Unreal."""
-        self.write_out(self.plain)
+        self.write_out(self.bare)
 
     def on_apply(self, m):
         """Only into the file this review is about, and only when it is still what was read."""

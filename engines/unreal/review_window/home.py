@@ -13,6 +13,7 @@ from .check import Check
 from .editor import chosen, name_of, quiet, selection
 from .game import APART, Catch, Watch, apart, describe, path_of, worlds
 from .session import LIVE_SIZE, Session, folder, read_json, results_folder, write
+from .team import SHELF, get_latest, open_item, provider, rows, SYNCS
 from .together import LIVE
 
 LOOK_EVERY = 0.5
@@ -24,7 +25,7 @@ class Home:
         self.say_to_page, self.note = say, note
         self.home = self.reload = False
         self.next = self.catcher = self.watch = self.check = self.finding = None
-        self.agent = ""
+        self.agent, self.syncs = "", None
         self.paged, self.found = 0.0, None
         self.heard, self.last, self.looked, self.running, self.wants = {}, None, 0.0, [], None
 
@@ -83,11 +84,30 @@ class Home:
         kept = read_json(os.path.join(folder(os.path.basename(str(m.get("id")))), "setup.json"))
         if not kept:
             raise S.Problem("That review is not on this computer any more.")
+        if kept.get("team") and SHELF.read(kept["team"]):
+            return self.on_team({"id": kept["team"]})
+        self.start(self.again(kept))
+
+    def again(self, kept):
+        """A review of this computer, as it was left."""
         if kept["source"] in ("page", "text"):
-            return self.start(pages.open_kept(kept, self.say_to_page))
+            return pages.open_kept(kept, self.say_to_page)
         host = kept.get("with")
-        self.start(Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"),
-                           remote=bool(host) and kept["source"] != "game" and not unreal.EditorAssetLibrary.does_asset_exist(kept["asset"])))
+        return Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"),
+                           remote=bool(host) and kept["source"] != "game" and not unreal.EditorAssetLibrary.does_asset_exist(kept["asset"]))
+
+    def on_team(self, m):
+        """A review that somebody handed over."""
+        self.start(open_item(str(m.get("id")), self.say_to_page, self.again))
+
+    def on_name(self, m):
+        LIVE.called(m.get("name"))
+        self.last = None
+
+    def on_latest(self, m):
+        get_latest()
+        SHELF.all()
+        self.tell("Up to date.")
 
     def on_file(self, m):
         """A review page or a text of the project."""
@@ -168,13 +188,15 @@ class Home:
     def look(self):
         was = [w["world"].get_path_name() for w in self.running]
         self.running = worlds()
+        if self.syncs is None:
+            self.syncs = provider() in SYNCS and provider()
         if [w["world"].get_path_name() for w in self.running] != was:
             self.watch = Watch(self.running) if self.running else None
             if not self.running:
                 self.heard = {}
         state = {"is": "home", "selected": self.selected(), "game": describe(self.running), "waiting": bool(self.wants),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "joining": bool(LIVE.visiting)}
+                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "joining": bool(LIVE.visiting)}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)
@@ -202,7 +224,7 @@ class Home:
         sent = results_folder()
         for path in glob.glob(folder("*", "setup.json")):
             kept = read_json(path)
-            if not kept or not kept.get("review"):
+            if not kept or not kept.get("review") or kept.get("team") in SHELF.items:
                 continue
             files = glob.glob(os.path.join(sent, "%s-r*.feedback.json" % glob.escape(kept["review"])))
             out.append({"id": os.path.basename(os.path.dirname(path)), "name": kept["name"], "source": kept["source"], "versions": len(kept.get("shots") or []), "with": kept.get("with") or "",

@@ -59,11 +59,11 @@ class Together:
         return " ".join(w[:1].upper() + w[1:] for w in login.replace("_", ".").split(".") if w)[:40]
 
     def called(self, name):
-        from .session import write
+        from .session import read_json, write
         if not str(name or "").strip():
             raise S.Problem("Put your name first, so the others know who is who.")
         self.name = clean_name(name)
-        write(self.file(), json.dumps({"name": self.name}))
+        write(self.file(), json.dumps(dict(read_json(self.file()) or {}, name=self.name)))
         return self.name
 
     # ---------- start and stop ----------

@@ -125,6 +125,20 @@ try {
     await click('[data-screenpick="ball"]'); await until(seen, 'its picture', 'ball'); await wait(300); await shot('pair');
     await page.click('.asset[data-source=effect]');
   });
+  await step('a review that a colleague handed over: it waits, opens, and gets an answer', async () => {
+    await click('[data-ue="home"]'); await until((d) => d.querySelector('#todo button'), 'what waits'); await wait(300); await shot('team-home'); await click('#todo button');
+    await until((d) => /From Kim/.test(d.querySelector('.ue-team')?.textContent), 'whose it is'); await until(live, 'the review'); await wait(500); await shot('team-review');
+    await click('[data-ue="answer"]'); await until((d) => d.querySelector('.ue-say'), 'the four answers'); await inside((d) => { d.querySelector('.ue-say input[value="approved"]').click(); return true; }); await wait(200); await shot('team-answer');
+    await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; }); await until((d) => /You approved it/.test(d.querySelector('.ue-team').textContent), 'that it went out');
+  });
+  await step('one is handed over, and the answer comes back with a note', async () => {
+    await opened('model', 'SM_AmmoCrate'); await click('[data-ue="menu"]'); await until((d) => !d.querySelector('.ue-menu').hidden, 'the ways to share'); await wait(200); await shot('team-menu');
+    await click('[data-ue="hand"]'); await until((d) => d.querySelector('.ue-sheet [name="to"]'), 'the form'); await click('.ue-names button'); await inside((d) => { d.querySelector('.ue-sheet [name="note"]').value = 'Are the straps too clean?'; return true; }); await wait(200); await shot('team-hand');
+    await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; }); await until((d) => /Waiting for Kim/.test(d.querySelector('.ue-team')?.textContent), 'that it waits');
+    await until((d, w) => /Kim asks for changes/.test(d.querySelector('.ue-team').textContent) && w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the answer'); await wait(500); await shot('team-answered');
+    await click('[data-ue="home"]'); await until((d) => /SM_AmmoCrate/.test(d.getElementById('todo')?.textContent), 'that it is your turn'); await wait(200); await shot('team-turn');
+    await page.click('.asset[data-source=effect]');
+  });
   await step('a colleague joins with a code and sees the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.querySelector('#list li button'), 'the list');
     await inside((d) => { [...d.querySelectorAll('#list button')].find((b) => /Effect by itself/.test(b.textContent)).click(); return true; }); await until(live, 'the effect again');

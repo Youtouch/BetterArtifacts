@@ -97,3 +97,29 @@ test('a page an agent made: listed, reviewed in the window, its values applied, 
   assert.deepEqual(readdirSync(join(e.project, 'ReviewKit/trail')), ['index.html']);
   await e.end();
 });
+
+test('a page an agent made is handed over, and answered in another project', { skip, timeout: 60000 }, async () => {
+  const a = new Editor('hand-page-a'), b = new Editor('hand-page-b'), shared = join(a.project, '..', 'shared-pages');
+  for (const e of [a, b]) {
+    mkdirSync(join(e.project, 'ReviewKit'), { recursive: true });
+    writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ team: shared }));
+    writeFileSync(join(e.project, 'review.json'), JSON.stringify({ review: 'hud', title: 'HUD', options: [{ id: 'today', label: 'Today' }, { id: 'a', label: 'Wide' }], tokens: { width: { type: 'number', min: 0, max: 10, default: 3 } }, panels: [{ text: '{width} wide' }] }));
+    execFileSync(process.execPath, [join(root, 'tools/review.mjs'), join(e.project, 'review.json'), join(e.project, 'ReviewKit/hud')], { cwd: e.project, stdio: 'pipe' });
+    await e.py('from review_window import team\nteam.EVERY = 0.2');
+  }
+  await b.py('from review_window.together import LIVE; LIVE.called("Kim")');
+  await first(a); await a.until(() => a.d.querySelector('#pages button'), 'the page in the list'); a.d.querySelector('#pages button').click();
+  await a.until(() => /From the project/.test(a.bar), 'the page in the window');
+  a.click('[data-ue="hand"]'); await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');
+  const f = a.d.querySelector('.ue-sheet form'), loads = a.loads; f.elements.to.value = 'Kim'; f.elements.me.value = 'Alex'; f.dispatchEvent(new a.w.Event('submit', { bubbles: true, cancelable: true }));
+  await a.until(() => a.loads > loads && /Waiting for Kim/.test(a.d.querySelector('.ue-team')?.textContent), 'that it waits');
+  await first(b); await b.until(() => b.d.querySelector('#todo button'), 'it waits for Kim'); b.d.querySelector('#todo button').click();
+  await b.until(() => /From Alex/.test(b.d.querySelector('.ue-team')?.textContent), 'the page, as a review from Alex');
+  assert.equal(b.w.ReviewKit.config.from, 'Alex');
+  b.click('[data-ue="answer"]'); b.d.querySelector('.ue-say input[value="approved"]').checked = true;
+  b.d.querySelector('.ue-sheet form').dispatchEvent(new b.w.Event('submit', { bubbles: true, cancelable: true }));
+  await b.until(() => /You approved it/.test(b.d.querySelector('.ue-team').textContent), 'that it went out');
+  await a.until(() => /Approved by Kim/.test(a.d.querySelector('.ue-team').textContent), 'the approval', 20000);
+  assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  await a.end(); await b.end();
+});

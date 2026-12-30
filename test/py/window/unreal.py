@@ -7,10 +7,12 @@ read which frame, camera, world and values a picture shows. Names and order of a
 import json
 
 import os
+import shutil
 import sys
 
 LOG, WORLDS, OBJECTS, TICKS, ASSETS = [], [], [], [], {}
-STATE = {"answers": [], "asked": [], "transactions": [], "checked_out": [], "others": {}, "selected_actors": [], "selected_assets": [], "pilot": None, "play": None, "opened": [], "dirty": set(), "t3d": True, "modified": [], "refused": [], "held": [], "no_viewport": False}
+STATE = {"answers": [], "asked": [], "transactions": [], "checked_out": [], "others": {}, "selected_actors": [], "selected_assets": [], "pilot": None, "play": None, "opened": [], "dirty": set(), "t3d": True, "modified": [], "refused": [], "held": [], "no_viewport": False,
+         "provider": "Perforce", "depot": None, "added": [], "submitted": [], "mine": set(), "offline": False}
 PROJECT = os.environ.get("RK_PROJECT", "/tmp/rk-project")
 
 
@@ -1486,6 +1488,7 @@ class SourceControlState:
     def __init__(self, other):
         self.is_valid = self.is_source_controlled = self.is_current = True
         self.is_checked_out_other, self.checked_out_other = bool(other), other or ""
+        self.is_checked_out = self.is_modified = self.is_added = False
 
 
 class SourceControl:
@@ -1498,13 +1501,56 @@ class SourceControl:
         return SourceControlState(STATE["others"].get(file))
 
     @staticmethod
+    def query_file_states(files, silent=False):
+        out = [SourceControlState(STATE["others"].get(f)) for f in files]
+        for f, state in zip(files, out):
+            state.is_checked_out = state.is_modified = f in STATE["mine"]
+        return out
+
+    @staticmethod
+    def is_available():
+        return True
+
+    @staticmethod
+    def current_provider():
+        return STATE["provider"]
+
+    @staticmethod
+    def mark_files_for_add(files, silent=False):
+        assert all(os.path.isfile(f) and "\\" not in f for f in files), files
+        STATE["added"] += files
+        return True
+
+    @staticmethod
+    def check_in_files(files, description, silent=False, keep_checked_out=False):
+        """Into the depot: a folder that several editors of a test have in common."""
+        if STATE["offline"]:
+            return False
+        STATE["submitted"].append([description, [os.path.relpath(f, PROJECT).replace(os.sep, "/") for f in files]])
+        for f in files if STATE["depot"] else []:
+            to = os.path.join(STATE["depot"], os.path.relpath(f, PROJECT))
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            assert not os.path.exists(to), to  # nobody ever writes over what is there
+            shutil.copyfile(f, to)
+        return True
+
+    @staticmethod
+    def sync_file(file, silent=False):
+        if STATE["offline"]:
+            return False
+        at = os.path.join(STATE["depot"] or "", os.path.relpath(file, PROJECT))
+        if STATE["depot"] and os.path.isdir(at):
+            shutil.copytree(at, file, dirs_exist_ok=True)
+        return True
+
+    @staticmethod
     def check_out_or_add_file(file, silent=False):
         STATE["checked_out"].append(file)
         return True
 
     @staticmethod
     def last_error_msg():
-        return ""
+        return "the server is not there" if STATE["offline"] else ""
 
 
 class ScopedEditorTransaction:
@@ -1549,6 +1595,10 @@ class Exporter:
 
 
 class Paths:
+    @staticmethod
+    def get_project_file_path():
+        return PROJECT + "/Shooter.uproject"
+
     @staticmethod
     def project_dir():
         return PROJECT

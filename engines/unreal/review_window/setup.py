@@ -521,10 +521,11 @@ def _read(name):
 
 def page(s, data, options=None):
     """The whole review page as text. data becomes window.RK_UNREAL: live, or the pictures of a saved page."""
+    config = dict(config_of(s, options, data.get("media")), **(s.get("extra") or {} if data.get("live") and not data.get("web") else {}))  # what colleagues said in earlier rounds stays in the studio
     info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT,
                  "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
     info.pop("media", None)  # the page's config has them
-    return dress(empty_page(s["name"], config_of(s, options, data.get("media"))), info, views_html(s))
+    return dress(empty_page(s["name"], config), info, views_html(s))
 
 
 def empty_page(title, config):

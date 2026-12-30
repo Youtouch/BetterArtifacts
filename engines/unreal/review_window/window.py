@@ -12,6 +12,7 @@ from .home import Home
 from .link import Pieces, call, in_address
 from .session import file_url
 from .setup import Problem
+from .team import SHELF
 from .together import LIVE
 
 PLACES = ("/Temp/ReviewKit", "/Game/ReviewKit")  # /Temp is the editor's own scratch folder: never saved with the project
@@ -195,6 +196,7 @@ class Window:
             self.session.got(m)
         self.session.tick()
         LIVE.tick(self.session)
+        SHELF.tick()
         if self.session.home:
             return self.go(Home(self.say))
         if self.session.reload:

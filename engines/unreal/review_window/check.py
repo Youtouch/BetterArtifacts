@@ -15,7 +15,7 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from . import flats, names, pages, screens, things, toolset
+from . import flats, names, pages, screens, team, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .live import Guest, Host, write_code
 
@@ -133,6 +133,7 @@ class Check:
         chrome = re.search(r"Chrome/(\d+)", self.agent or "")
         self.add(True, "the page talks to Unreal, in Chromium", chrome.group(1) if chrome else "version unknown")
         self.names()
+        self.handing()
         yield
         yield from self.effect()
         yield from self.others()
@@ -154,6 +155,14 @@ class Check:
         missing += [n for n, kinds in names.ANY.items() if not any(has("%s.%s" % (k, n)) for k in kinds.split())]
         count = len(names.TOP) + len(names.EXACT) + len(names.ANY)
         self.add(not missing, "the names it uses of Unreal's Python", ", ".join(missing[:40]) if missing else "all %d" % count)
+
+    def handing(self):
+        """Where reviews for others go. Nothing is written there, and source control is only asked whether it is on."""
+        at = team.place()
+        while not os.path.isdir(at) and os.path.dirname(at) != at:
+            at = os.path.dirname(at)
+        how = team.provider() or ("a shared folder" if team.settings().get("team") else "the project's files, no source control is on here")
+        self.add(os.access(at, os.W_OK), "reviews can be handed over", "with %s" % how)
 
     def effect(self):
         path, own = None, True

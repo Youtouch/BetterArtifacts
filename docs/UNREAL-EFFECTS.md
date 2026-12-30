@@ -129,6 +129,13 @@ from three cameras around the shot.
 
 To see another version, change a value and press **Shoot this version**. Your next shot is caught with it, beside the first.
 
+### Any other moment of the game
+
+A jump, a hit, a door that opens: press **Catch a moment** instead, and choose 1, 2 or 4 seconds. When the game runs, press **Catch it now**: you have three
+seconds to go back into the game, then that stretch is caught frame by frame from every player's screen, and by two cameras that go along with the first player, from the side and the front.
+Change the code, a data asset or anything else, and **Catch it again** puts the next one beside it as a version. While it is caught the game stands still
+between two frames, so a longer stretch keeps you waiting: about four pictures for every frame.
+
 **Network delay** runs on the real clock, which goes on while the pictures are taken. A delay that players notice can look
 shorter in a caught shot.
 

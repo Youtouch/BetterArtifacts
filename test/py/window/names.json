@@ -154,7 +154,7 @@
   "UpdatePositionMethod": {"b": ["EnumBase"], "m": {}, "p": ["SCRUB"]},
   "UserWidget": {"b": ["Widget"], "m": {"flush_animations": [[], 0, "None"], "pause_animation": [["animation"], 0, "float"], "play_animation": [["animation", "start_at_time", "num_loops_to_play", "play_mode", "playback_speed", "restore_state"], 5, "WidgetAnimationHandle"], "pre_construct": [["is_design_time"], 0, "None"], "tick": [["my_geometry", "delta_time"], 0, "None"]}, "p": ["is_enabled"]},
   "UserWidgetBlueprint": {"b": ["Blueprint"], "m": {}, "p": []},
-  "Vector": {"b": ["StructBase"], "m": {"__init__": [["x", "y", "z"], 3, "None"], "add": [["b"], 0, "Vector"], "length": [[], 0, "float"]}, "p": ["x", "y", "z"]},
+  "Vector": {"b": ["StructBase"], "m": {"__init__": [["x", "y", "z"], 3, "None"], "add": [["b"], 0, "Vector"], "length": [[], 0, "float"]}, "p": ["UP", "x", "y", "z"]},
   "Vector2D": {"b": ["StructBase"], "m": {"__init__": [["x", "y"], 2, "None"], "add": [["b"], 0, "Vector2D"], "length": [[], 0, "float"]}, "p": ["x", "y"]},
   "VisibilityBasedAnimTickOption": {"b": ["EnumBase"], "m": {}, "p": ["ALWAYS_TICK_POSE_AND_REFRESH_BONES"]},
   "Visual": {"b": ["Object"], "m": {}, "p": []},

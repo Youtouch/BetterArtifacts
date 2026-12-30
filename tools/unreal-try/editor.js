@@ -44,7 +44,7 @@
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
     return m.el.querySelector('canvas');
   }
-  const alone = () => at in setups && at !== 'game'; // something by itself in the level, not a shot from the game
+  const alone = () => at in setups && !shots[at]; // something by itself in the level, not a shot from the game
   const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : at === 'data' ? RKThings.look() : at === 'screen' ? RKScreens.see(setups.screen.cameras.find((c) => c.id === cam).laid, frame, tokens) : RKThings.see(setups[at].source, cam, frame, setups[at].frames, tokens));
   const onScreen = [{ cv: $('view-1'), tag: $('tag-1') }, { cv: $('view-2'), tag: $('tag-2') }];
   function paint(i, from, name) { const g = onScreen[i].cv.getContext('2d'); g.drawImage(from, 0, 0, 1280, 720); onScreen[i].tag.textContent = name; }
@@ -66,15 +66,15 @@
   /* ---------- the editor ---------- */
   const CONTENT = ['effect', 'animation', 'model', 'material', 'material-b', 'sound', 'screen', 'data'], PAIR = ['material', 'material-b']; // the two that can be compared
   let selected = 'effect', playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
-  const versions = []; // shots caught in the game: { id, label, summary, tokens, pictures }
+  const shots = { game: [], moment: [] }, versions = shots.game; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
-    say({ is: 'home', selected: selected && (!playing || selected === 'data') ? { name: setups[selected].name, source: setups[selected].source, count: selected === 'pair' ? 2 : 1 } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting,
+    say({ is: 'home', selected: selected && (!playing || selected === 'data') ? { name: setups[selected].name, source: setups[selected].source, count: selected === 'pair' ? 2 : 1 } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting, moment: !!waiting?.moment,
       heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews: reviews.filter((x) => !team.has(x.id) || !same(team.get(x.id).from, ME())), me: ME(), team: rows(), sync: 'Perforce', joining: !!room && !room.host && !room.hosting });
   }
   function kept(source, more) { reviews = reviews.filter((r) => r.id !== source); reviews.unshift({ id: source, name: setups[source].name, source: setups[source].source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
   function look() {
-    $('split').dataset.two = playing && at !== 'data'; $('play').textContent = playing ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', playing); $('fire').hidden = !playing || at === 'data'; $('rework').hidden = playing || !REWORK[at] || !!room?.host;
-    for (const b of $('drawer').children) b.setAttribute('aria-pressed', b.dataset.source === selected || (selected === 'pair' && PAIR.includes(b.dataset.source))); $('hint').textContent = at === 'data' ? (playing ? 'The soldier runs and jumps with the values on the right. Change them, and it does at once.' : 'Press Play, then change the values while the game runs.') : playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
+    const one = at === 'data' || at === 'moment' || !!waiting?.moment; $('split').dataset.two = playing && !one; $('play').textContent = playing ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', playing); $('fire').hidden = !playing || one; $('rework').hidden = playing || !REWORK[at] || !!room?.host;
+    for (const b of $('drawer').children) b.setAttribute('aria-pressed', b.dataset.source === selected || (selected === 'pair' && PAIR.includes(b.dataset.source))); $('hint').textContent = at === 'data' ? (playing ? 'The soldier runs and jumps with the values on the right. Change them, and it does at once.' : 'Press Play, then change the values while the game runs.') : one && playing ? 'The soldier runs and jumps, as if somebody played.' : playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
   }
   function say2(text) { say({ is: 'say', text, ms: 9000 }); }
   let fired = false;
@@ -84,12 +84,13 @@
   }
   // gameplay values: the game goes on by itself and reads them at every moment
   let tuned = null, last = 0;
-  const live = () => at === 'data' && playing && tuned;
+  const SOLDIER = Object.fromEntries(setups.data.values.map((v) => [v.name.split('.').slice(-2).join('-').toLowerCase(), v.value]));
+  const live = () => playing && !busy && (at === 'data' ? tuned : (waiting?.moment || at === 'moment') && SOLDIER);
   function run() {
     if (!live()) { last = 0; return; }
-    const t = performance.now(); if (last) paint(0, RKThings.play(tuned, Math.min(0.1, (t - last) / 1000)), 'The game'); last = t; requestAnimationFrame(run);
+    const t = performance.now(); if (last) paint(0, RKThings.play(live(), Math.min(0.1, (t - last) / 1000)), 'The game'); last = t; requestAnimationFrame(run);
   }
-  async function idle() { await ready; if (at === 'data') { paint(0, RKThings.look(), playing ? 'The game' : 'Perspective'); if (playing && !last) { last = performance.now(); run(); } return; } paint(0, await see('shooter', today, 0), playing ? 'Client 1' : 'Perspective'); if (playing) paint(1, await see('target', today, 0), 'Client 2'); }
+  async function idle() { await ready; if (at === 'data' || at === 'moment' || waiting?.moment) { paint(0, RKThings.look(), playing ? 'The game' : 'Perspective'); if (playing && !last) { last = performance.now(); run(); } return; } paint(0, await see('shooter', today, 0), playing ? 'Client 1' : 'Perspective'); if (playing) paint(1, await see('target', today, 0), 'Client 2'); }
   async function fire() {
     if (busy || !playing) return;
     busy = true; fired = true; $('fire').disabled = true;
@@ -98,6 +99,21 @@
       await idle(); if (at === 'home') homeState();
     }
     busy = false; $('fire').disabled = false;
+  }
+  // any moment of the game: a few seconds to go back into it, then every frame of it from the player and from two cameras that go along
+  let counting = 0;
+  async function count() {
+    if (counting || !waiting?.moment) return; const mine = waiting; counting = 1;
+    for (let n = 3; n > 0; n--) { say({ is: 'count', left: n }); await sleep(1000); if (waiting !== mine || !playing) { counting = 0; return; } }
+    counting = 0; busy = true; const id = 'shot-' + (shots.moment.length + 1), n = 60 * mine.moment, pictures = {}, from = at; waiting = null; $('hint').textContent = 'Caught it. The game stands still between two frames.';
+    for (let f = 0; f < n; f++) {
+      if (f % 3 === 0) { say(from === 'home' ? { is: 'progress', text: `Caught it. Frame ${f + 1} of ${n}`, part: f / n } : { is: 'caught', text: `Caught it. Frame ${f + 1} of ${n}`, kind: 'on' }); await sleep(0); }
+      if (RKThings.drawn) RKThings.play(SOLDIER, 1 / 60);
+      for (const c of setups.moment.cameras) pictures[`${c.id}-${id}-${String(f).padStart(3, '0')}`] = RKThings.along(c.id).toDataURL('image/webp', 0.8);
+      paint(0, RKThings.along('player'), 'Player');
+    }
+    shots.moment.push({ id, label: 'Shot ' + (shots.moment.length + 1), summary: 'Caught in the game.', tokens: {}, pictures }); setups.moment.frames = n;
+    busy = false; last = 0; kept('moment', { versions: shots.moment.length }); openGame('moment'); look(); idle(); if (room?.hosting) for (const to of room.mates.keys()) give(to);
   }
   async function caught() { // every view of the same instant, frame by frame, while the game stands still
     const w = waiting, id = 'shot-' + (versions.length + 1), t = { ...today, ...w.tokens }, pictures = {}, cams = setups.game.cameras; waiting = null;
@@ -132,7 +148,7 @@
     const who = x.to.find((n) => !x.answers[n]), round = x.round; if (!who) return;
     setTimeout(() => {
       if (team.get(source) !== x || x.round !== round || x.state === 'closed') return;
-      const first = JSON.parse(/id="rk-config">([\s\S]*?)<\/script>/.exec(P[source === 'game' ? 'game' : source])[1]), opt = source === 'game' ? 'shot-1' : first.options?.[0]?.id || 'today', again = round > 1;
+      const first = JSON.parse(/id="rk-config">([\s\S]*?)<\/script>/.exec(P[source])[1]), opt = shots[source] ? 'shot-1' : first.options?.[0]?.id || 'today', again = round > 1;
       x.answers[who] = { format: 'betterartifacts.feedback/1.3', review: first.review, round, reviewer: who, status: 'sent', approval: again ? 'approved' : 'changes-required', overall: again ? 'That is it.' : 'Nearly. One thing, see the note.',
         options: first.text ? {} : { [opt]: { label: 'Today', marks: again ? [] : [{ n: 1, id: 'k1', kind: 'pin', at: [0.55, 0.48], meaning: 'change', label: 'A bit softer here' }] } } };
       x.at = Date.now(); if (at !== source) { if (at === 'home') homeState(); return; }
@@ -142,8 +158,8 @@
   const checksOf = () => (at === 'model' ? { bad: ['SM_AmmoCrate has 24,576 triangles. The limit is 20,000.'], warn: [], count: 2 } : { bad: [], warn: [], count: 1 }); // made up: in Unreal, Data Validation and the studio's limits
   /* ---------- a look that is kept as pictures, while the asset goes on changing ---------- */
   const looks = new Map(), dirty = new Set(), REWORK = { effect: { width: 5.5, length: 6, color: '#7fd4ff' }, material: { tint: '#3f8f5a', roughness: 0.75, wear: 0.05 } };
-  const kept_ = (source) => looks.get(source) || [], picturesOf = (source) => (source === 'game' ? versions : kept_(source)).map((v) => v.pictures).reduce((a, b) => Object.assign(a, b), {});
-  const known = (source) => (source === 'game' ? versions.map((v) => ({ id: v.id })) : kept_(source).map((v) => ({ id: v.id, kept: true, of: v.of, frames: v.frames })));
+  const kept_ = (source) => looks.get(source) || [], picturesOf = (source) => (shots[source] || kept_(source)).map((v) => v.pictures).reduce((a, b) => Object.assign(a, b), {});
+  const known = (source) => (shots[source] ? shots[source].map((v) => ({ id: v.id })) : kept_(source).map((v) => ({ id: v.id, kept: true, of: v.of, frames: v.frames })));
   function withLooks(source, html, stay) { // the page of now, with the kept ones as versions beside it
     if (!kept_(source).length && !dirty.has(source)) return html;
     html = html.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => {
@@ -176,10 +192,10 @@
   const dress = (html, info) => html.replace(/(<script>window\.RK_WINDOW=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_WINDOW,' + JSON.stringify(info) + ');' + z);
   const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
   const openAlone = (source, stay) => { if (['sound', 'screen', 'text'].includes(source)) idle(); if (source === 'data') setTimeout(() => { look(); idle(); }, 0); show(source, withTeam(source, withLooks(source, dress(pageOf(source), about()), stay))); look(); };
-  const gamePage = () => P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
-  function openGame() {
-    const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
-    show('game', withTeam('game', dress(gamePage(), info)));
+  const gamePage = (which) => P[which].replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.loop = setups[which].frames / 60; cfg.options = shots[which].map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
+  function openGame(which = 'game') {
+    const info = { shots: picturesOf(which), versions: known(which), frames: setups[which].frames, show: room?.host ? null : shots[which][shots[which].length - 1].id, ...about() };
+    show(which, withTeam(which, dress(gamePage(which), info)));
   }
 
   /* ---------- two people: in Unreal two editors connect over the network, here two windows of one browser ---------- */
@@ -194,13 +210,13 @@
   function leave() { if (!room) return; const r = room; post({ k: 'bye' }); room = null; setTimeout(() => r.ch.close(), 50); }
   const bytesOf = (url) => Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
   async function giveBrowser(id) { // it has no editor to make the page: it gets the page, and the pictures after it
-    const line = room.web.get(id), all = picturesOf(at), game = at === 'game';
-    const info = { host: room.name, me: room.mates.get(id), web: true, remote: true, store: 'try-with-' + room.name, ...(known(at).length ? { shots: Object.fromEntries(Object.keys(all).map((k) => [k, k])), versions: known(at) } : {}) };
-    const html = dress(game ? gamePage() : withLooks(at, pageOf(at)), info).replace('/*RK-KIT*/', () => KIT);
+    const line = room.web.get(id), all = picturesOf(at), game = !!shots[at];
+    const info = { host: room.name, me: room.mates.get(id), web: true, remote: true, store: 'try-with-' + room.name, ...(known(at).length ? { shots: Object.fromEntries(Object.keys(all).map((k) => [k, k])), versions: known(at), frames: setups[at].frames } : {}) };
+    const html = dress(game ? gamePage(at) : withLooks(at, pageOf(at)), info).replace('/*RK-KIT*/', () => KIT);
     line.sendFile('html', new Uint8Array(await new Response(new Response(html).body.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()));
     for (const [k, url] of Object.entries(all)) { line.sendFile('game:' + k, bytesOf(url)); await sleep(2); }
   }
-  const give = (to) => room.web.has(to) ? giveBrowser(to) : post({ to, k: 'review', name: room.name, at, versions: at === 'game' ? versions : [], looks: kept_(at), dirty: dirty.has(at) });
+  const give = (to) => room.web.has(to) ? giveBrowser(to) : post({ to, k: 'review', name: room.name, at, versions: shots[at] || [], frames: setups[at].frames, looks: kept_(at), dirty: dirty.has(at) });
   const taken = (name) => [room.name, ...room.mates.values()].some((n) => n.toLowerCase() === name.toLowerCase()), why = (name) => `${name} is already in this review. Join with another name, like ${name} 2.`;
   let asked = []; // pictures for browsers
   const ids = new Map(); // a guest's letters -> the number the page knows them by
@@ -230,7 +246,7 @@
   };
   const GUEST = {
     no(m) { leave(); say2(m.why); homeState(); },
-    review(m) { room.boss = m.from; room.host = m.name; versions.splice(0, versions.length, ...m.versions); looks.set(m.at, m.looks || []); dirty[m.dirty ? 'add' : 'delete'](m.at); if (m.at === 'game') openGame(); else openAlone(m.at in setups ? m.at : 'effect'); },
+    review(m) { room.boss = m.from; room.host = m.name; if (shots[m.at]) { shots[m.at].splice(0, 99, ...m.versions); setups[m.at].frames = m.frames; } looks.set(m.at, m.looks || []); dirty[m.dirty ? 'add' : 'delete'](m.at); if (shots[m.at]) openGame(m.at); else openAlone(m.at in setups ? m.at : 'effect'); },
     again() { greet(); },
     page(m) { say({ is: 'live', do: 'got', id: 0, s: m.s }); },
     bye(m) { const n = room.host; if (!n) return; room.ch.close(); room = null; say({ is: 'live', do: 'gone', id: 0 }); people(); say2(`${n} ended the live review. Your notes are kept.`); },
@@ -254,24 +270,24 @@
   const on = {
     'home:hello': () => homeState(),
     'home:selected': () => { given = false; kept(selected); openAlone(selected); },
-    'home:open': (m) => (given = false, m.id === 'game' ? openGame() : openAlone(m.id)),
-    'home:team': (m) => (given = true, m.id === 'game' ? openGame() : openAlone(m.id)),
+    'home:open': (m) => (given = false, shots[m.id] ? openGame(m.id) : openAlone(m.id)),
+    'home:team': (m) => (given = true, shots[m.id] ? openGame(m.id) : openAlone(m.id)),
     'home:latest': () => { homeState(); say2('Up to date.'); },
-    hand: (m) => { doc[at] = m.doc; const x = here(at); say({ is: 'hand', me: ME(), names: ['Kim', 'Sam'], to: x ? x.to : [], round: x ? x.round + (Object.keys(x.answers).length ? 1 : 0) : 1, control: 'Perforce', shared: false, submit: true, pictures: ['game', 'data', 'text'].includes(at) ? 0 : at === 'sound' ? 1 : setups[at].frames * setups[at].cameras.length, along: dirty.has(at), dirty: dirty.has(at), kept: kept_(at).length, task: x?.task || '', tracker: true, chat: false, checks: checksOf(), warn: dirty.has(at) ? [`${setups[at].name} has changes that nobody saved. Send pictures along, or save first.`] : [], stop: false, state: x ? wordsOf(x) : '', open: !!x && x.state !== 'closed' }); },
+    hand: (m) => { doc[at] = m.doc; const x = here(at); say({ is: 'hand', me: ME(), names: ['Kim', 'Sam'], to: x ? x.to : [], round: x ? x.round + (Object.keys(x.answers).length ? 1 : 0) : 1, control: 'Perforce', shared: false, submit: true, pictures: ['game', 'moment', 'data', 'text'].includes(at) ? 0 : at === 'sound' ? 1 : setups[at].frames * setups[at].cameras.length, along: dirty.has(at), dirty: dirty.has(at), kept: kept_(at).length, task: x?.task || '', tracker: true, chat: false, checks: checksOf(), warn: dirty.has(at) ? [`${setups[at].name} has changes that nobody saved. Send pictures along, or save first.`] : [], stop: false, state: x ? wordsOf(x) : '', open: !!x && x.state !== 'closed' }); },
     handed: async (m) => {
       name = String(m.name || name).trim(); const to = [...new Set(m.to.split(',').map((n) => n.trim()).filter((n) => n && !same(n, name)))];
       if (!to.length) return say2('Write the name of someone else who should look at it.');
       const was = here(at), task = /^[\w#][\w\-#/.:]*$/.test(m.task || '') ? m.task : '', next = was && Object.keys(was.answers).length, x = { from: name, to, note: m.note, task, checks: checksOf(), state: 'open', at: Date.now(), round: was ? was.round + (next ? 1 : 0) : 1, answers: next || !was ? {} : was.answers, history: was ? was.history : [] };
       if (next) { x.history = [...was.history, { round: was.round, date: new Date(was.at).toISOString(), reviewers: Object.keys(was.answers), approval: Object.values(was.answers)[0].approval, overall: Object.values(was.answers).map((d) => d.overall).join('\n'), message: m.note, openOnly: true }]; doc[at] = null; }
       if (m.along?.length && !await keep(m.along, 'Round ' + x.round, x.round)) return;
-      const source = at; team.set(source, x); if (source === 'game') openGame(); else openAlone(source); setTimeout(() => say2(`Handed over to ${to.join(' and ')}. In Unreal it's submitted with the project's files. Here a made-up colleague answers in a moment.`), 900); later(source, x);
+      const source = at; team.set(source, x); if (shots[source]) openGame(source); else openAlone(source); setTimeout(() => say2(`Handed over to ${to.join(' and ')}. In Unreal it's submitted with the project's files. Here a made-up colleague answers in a moment.`), 900); later(source, x);
     },
     closed: () => { const x = team.get(at); if (x) { x.state = 'closed'; teamState(); say2('Closed.'); } },
     check: () => say({ is: 'checks', checks: checksOf() }),
     'home:name': (m) => { name = m.name.trim() || name; homeState(); },
     'home:overview': () => say2('In Unreal this writes one web page with all of them, for producers: what waits, for whom, since when.'),
     came: () => say({ is: 'came', files: [] }),
-    'home:catch': () => { waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },
+    'home:catch': (m) => { if (m.moment) { if (waiting?.moment) return count(); waiting = { moment: m.moment }; if (playing) { look(); idle(); homeState(); return count(); } return play(true); } waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },
     'home:texts': () => say({ is: 'texts', texts: ['Docs/bullet-trail.md'] }),
     'home:file': (m) => { if (!/bullet-trail\.md$/.test(m.path)) return say2('Here there is only one text: Docs/bullet-trail.md. In Unreal it is any Markdown or text file of the project.'); kept('text'); openAlone('text'); },
     'home:check': () => say2('In Unreal this tries everything the window needs, for about a minute, and writes a short report.'),
@@ -284,7 +300,7 @@
     },
     record: (m) => { const wav = RKScreens.sound(m.values); say({ is: 'heard', key: m.key, name: 'values-' + (++takes), data: RKScreens.url(wav) }); if (room) for (const l of room.web.values()) l.sendFile('heard:' + m.key, wav); },
     hello: () => {
-      say({ is: 'ready', text: `${at === 'game' ? 'Shots from the game' : at === 'sound' || at === 'text' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : at === 'data' ? 'The game has these values at once' : 'Live in the viewport'}. Nothing in your project has changed` });
+      say({ is: 'ready', text: `${shots[at] ? 'Shots from the game' : at === 'sound' || at === 'text' ? 'From the project' : at === 'screen' ? 'Drawn by Unreal' : at === 'data' ? 'The game has these values at once' : 'Live in the viewport'}. Nothing in your project has changed` });
       if (room?.hosting) { room.up.clear(); post({ k: 'again' }); } else if (room?.host) greet();
       say({ is: 'dirty', on: dirty.has(at) }); people(); teamState(); if (here(at) && !theirs()) for (const [n, d] of Object.entries(here(at).answers)) say({ is: 'open', doc: d, name: n });
     },
@@ -305,6 +321,7 @@
     stop: () => { stopped = true; },
     at: (m) => { spot = { screen: m.cameras.length === 1 ? m.cameras[0] : 'all', ...(m.playing ? {} : { t: (m.frame + 0.5) / setups[at].fps }) }; if (alone() && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
+    'moment:catch': () => { if (waiting?.moment) return count(); waiting = { moment: setups.moment.frames / 60 }; if (playing) return count(); say({ is: 'count', left: null }); play(true); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },
     settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, flat: s.source === 'sound', longest: 30, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${{ material: 'material', sound: 'sound', screen: 'screen' }[s.source] || 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',
       values: s.values.map((v) => ({ ...v, shown: String(v.value) })), kept: kept_(at).map((x) => ({ id: x.id, label: x.label, summary: x.summary })) }); },

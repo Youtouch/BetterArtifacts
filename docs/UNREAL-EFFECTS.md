@@ -1,8 +1,8 @@
-# Review effects inside Unreal
+# Review inside Unreal
 
 A bullet trail lives for a few frames. Reviewing one used to mean standing at the desk of the person who makes it. The
 review window does it inside the editor: frame by frame, from several cameras, with the values at hand. Animations, models,
-materials, sounds, textures and interface screens are reviewed in the same window.
+materials, sounds, textures, interface screens, levels, texts and the pages an agent made are reviewed in the same window.
 
 **[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
 

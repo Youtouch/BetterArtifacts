@@ -15,6 +15,7 @@ S["selected_assets"] = [HUD]`;
 const open = async (e, name, python) => {
   await e.py(python + '\nreview_window.open_window()');
   await e.until(() => e.d.getElementById('sel-name')?.textContent === `Review ${name}`, 'what is selected on the first page');
+  assert.match(e.d.getElementById('sel-text').textContent, /several sizes of screen/);
   e.click('#sel');
   await e.until(() => /Drawn by Unreal/.test(e.bar), 'the review page');
 };

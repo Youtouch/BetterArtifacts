@@ -57,12 +57,13 @@ progress{width:100%}
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id), L = window.RKLink;
-  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material', sound: 'Sound', picture: 'Texture' };
+  const KIND = { effect: 'Effect by itself', sequence: 'Level sequence', game: 'From the game', animation: 'Animation', model: 'Model', material: 'Material', sound: 'Sound', picture: 'Texture', screen: 'Interface screen' };
   const ABOUT = {
     effect: 'It plays by itself in the level. Step through it, change the camera, try values.', sequence: 'Step through the sequence and change the camera.',
     animation: 'Its character stands in the level. Step through it frame by frame, change the camera.', model: 'It turns in the level. Stop it anywhere, change the camera and the level of detail.',
     material: 'On a ball, a box and a flat sheet in the level. Turn it, and try other values.',
     sound: 'As a waveform to play, loop and mark, with its loudness. Try it louder or higher.', picture: 'As the picture it is: zoom in, and lay one over the other.',
+    screen: 'Drawn on several sizes of screen. Try other texts and values, and step through its animations.',
   };
   let sayTimer = 0, waiting = false;
   function say(text) { $('say').textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('say').textContent = ''; }, 12000); }

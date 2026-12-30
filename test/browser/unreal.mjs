@@ -17,7 +17,7 @@ mkdirSync(out, { recursive: true });
 const html = tryPage(), web = createServer((q, a) => { a.writeHead(q.url === '/' ? 200 : 204, { 'content-type': 'text/html; charset=utf-8' }); a.end(q.url === '/' ? html : ''); }); // two windows of one site can talk
 await new Promise((ok) => web.listen(0, '127.0.0.1', ok));
 const url = `http://127.0.0.1:${web.address().port}/`;
-const browser = await (await import('puppeteer-core')).default.launch({ browser: name === 'firefox' ? 'firefox' : 'chrome', executablePath: exe, headless: true, protocolTimeout: 120000, args: name === 'firefox' ? [] : ['--no-sandbox', '--disable-dev-shm-usage'] });
+const browser = await (await import('puppeteer-core')).default.launch({ browser: name === 'firefox' ? 'firefox' : 'chrome', executablePath: exe, headless: true, protocolTimeout: 120000, args: name === 'firefox' ? [] : ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader' /* WebGL with no graphics card */], extraPrefsFirefox: { 'webgl.force-enabled': true } });
 const page = await browser.newPage(), errors = [], done = [];
 await page.setViewport({ width: 1600, height: 900 });
 page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e)));
@@ -70,18 +70,19 @@ try {
   });
   await step('an animation, a model and a material, each by itself', async () => {
     await page.evaluate(() => { const b = document.getElementById('play'); if (b.getAttribute('aria-pressed') === 'true') b.click(); });
-    for (const [source, name, cam, to, tweak] of [['animation', 'A_SoldierRun', 'side', 6], ['model', 'SM_AmmoCrate', 'front', 33, ['lod', 3]], ['material', 'MI_PaintedMetal', 'ball', 4, ['wear', 0.8]]]) {
+    for (const [source, what, cam, to, tweak] of [['animation', 'A_SoldierRun', 'side', 6], ['model', 'SM_AmmoCrate', 'front', 33, ['lod', 3]], ['material', 'MI_PaintedMetal', 'ball', 4, ['wear', 0.8]]]) {
       await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); await page.click(`.asset[data-source=${source}]`);
-      await until((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, 'what is selected', name); await click('#sel'); await until(live, 'the review of ' + name); await until((d) => d.querySelector('.rk-time'), 'its clock');
+      await until((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, 'what is selected', what); await click('#sel'); await until(live, 'the review of ' + what); await until((d) => d.querySelector('.rk-time'), 'its clock');
       if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
       const frame = () => inside((d) => +/frame (\d+)/.exec(d.querySelector('.rk-time').textContent)[1]);
       for (let i = 0; i < 60 && await frame() !== to; i++) await click(`[data-act="step${await frame() > to ? '-' : '+'}"]`);
       await click(`[data-screenpick="${cam}"]`); await until(seen, 'its picture', cam); await wait(300); await shot(source);
       const look = () => inside((d, w, c) => { const cv = [...d.querySelectorAll(`.ue-cam[data-cam="${c}"]`)].find((x) => x.offsetParent).querySelector('canvas'), g = cv.getContext('2d').getImageData(0, 0, 1280, 720).data; let n = 0; for (let i = 0; i < g.length; i += 4) n = (n * 31 + g[i] + g[i + 1] * 7) >>> 0; return String(n); }, cam);
+      const drawn = await page.evaluate('RKThings.drawn'); if (!drawn) { if (name === 'firefox') { console.log('     (no WebGL here: ' + what + ' says so in words)'); continue; } throw new Error('Chrome has no WebGL'); }
       const was = await look(); if (!tweak) { await click('[data-act="step+"]'); } else {
         await click('[data-panel="tweak"]'); await inside((d, w, [k, v]) => { const r = d.querySelector(`.rk-range[data-k="${k}"]`); r.value = v; for (const t of ['input', 'change']) r.dispatchEvent(new w.Event(t, { bubbles: true })); return true; }, tweak);
       }
-      await wait(300); await until(seen, 'the next picture', cam); if (await look() === was) throw new Error(`${name} looks the same after ${tweak ? tweak.join(' ') : 'one step'}`);
+      await wait(300); await until(seen, 'the next picture', cam); if (await look() === was) throw new Error(`${what} looks the same after ${tweak ? tweak.join(' ') : 'one step'}`);
       await wait(300); await shot(source + '-next');
     }
   });

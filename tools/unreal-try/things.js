@@ -158,14 +158,21 @@ void main() {
       gl.uniform3fv(at('J[0]'), pose(frame % RUN).flat()); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   }
-  let canvas = null, paint = null;
-  /** A canvas of one moment of one of them, or null where this browser has no WebGL. */
+  let canvas = null, paint = null, said = null;
+  /** A canvas of one moment of one of them. Without WebGL it says so, in words. */
   function see(source, cam, frame, frames, tokens) {
     if (!canvas) { canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720; const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }); paint = gl && painter(gl); }
-    if (!paint) return null;
+    if (!paint) {
+      if (!said) {
+        said = document.createElement('canvas'); said.width = 1280; said.height = 720;
+        const g = said.getContext('2d'); g.fillStyle = '#14161c'; g.fillRect(0, 0, 1280, 720); g.fillStyle = '#e2e2e2'; g.font = '600 34px system-ui, sans-serif'; g.textAlign = 'center';
+        g.fillText('This browser has WebGL turned off, so it can\u2019t be drawn here.', 640, 345); g.font = '28px system-ui, sans-serif'; g.fillStyle = '#a9adb8'; g.fillText('In Unreal this is the real one, in your level.', 640, 395);
+      }
+      return said;
+    }
     paint(source, cam, frame, frames, tokens, 1280, 720);
     return canvas;
   }
-  return { see, painter, pose, RUN };
+  return { see, painter, pose, RUN, get drawn() { return !!paint; } };
 })();
 if (typeof module !== 'undefined') module.exports = RKThings;

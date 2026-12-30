@@ -45,7 +45,7 @@
     return m.el.querySelector('canvas');
   }
   const alone = () => at in setups && at !== 'game'; // something by itself in the level, not a shot from the game
-  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : RKThings.see(at, cam, frame, setups[at].frames, tokens) || see('shooter', today, 0));
+  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : RKThings.see(at, cam, frame, setups[at].frames, tokens));
   const onScreen = [{ cv: $('view-1'), tag: $('tag-1') }, { cv: $('view-2'), tag: $('tag-2') }];
   function paint(i, from, name) { const g = onScreen[i].cv.getContext('2d'); g.drawImage(from, 0, 0, 1280, 720); onScreen[i].tag.textContent = name; }
 

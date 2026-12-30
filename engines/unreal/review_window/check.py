@@ -7,13 +7,12 @@ line is one thing the window needs: "ok", "NO" with why, or "skipped". The proje
 import os
 import re
 import shutil
-import struct
 import time
 import zlib
 
 import unreal
 
-from review_kit_core import pages, setup as S, studio, team, waves
+from review_kit_core import conform, engine, pages, pictures, setup as S, studio, team, waves
 
 from . import editor as E
 from . import flats, names, things, toolset
@@ -35,40 +34,9 @@ def hidden(text):
 
 
 def brightness(path):
-    """How bright a PNG is on average, 0 to 255: enough to tell a dark copy from a true one. Reads what Unreal writes, 8 bits a color."""
+    """How bright a picture is on average, 0 to 255: enough to tell a dark copy from a true one."""
     with open(path, "rb") as f:
-        raw = f.read()
-    at, data, wide, high, size = 8, b"", 0, 0, 0
-    while at < len(raw):
-        long, kind = struct.unpack(">I4s", raw[at:at + 8])
-        part = raw[at + 8:at + 8 + long]
-        at += 12 + long
-        if kind == b"IHDR":
-            wide, high, bits, color = struct.unpack(">IIBB", part[:10])
-            size = {0: 1, 2: 3, 4: 2, 6: 4}[color]
-            if bits != 8:
-                return None
-        elif kind == b"IDAT":
-            data += part
-    data, line = zlib.decompress(data), wide * size
-    before, total, count = bytearray(line), 0, 0
-    for y in range(high):
-        how, now = data[y * (line + 1)], bytearray(data[y * (line + 1) + 1:(y + 1) * (line + 1)])
-        for x in range(line):
-            a, b, c = now[x - size] if x >= size else 0, before[x], before[x - size] if x >= size else 0
-            if how == 1:
-                now[x] = (now[x] + a) & 255
-            elif how == 2:
-                now[x] = (now[x] + b) & 255
-            elif how == 3:
-                now[x] = (now[x] + (a + b) // 2) & 255
-            elif how == 4:
-                p = a + b - c
-                near = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))
-                now[x] = (now[x] + near[2]) & 255
-        green = now[1::size] if size > 2 else now[::size]
-        total, count, before = total + sum(green), count + len(green), now
-    return total / float(count or 1)
+        return pictures.brightness(f.read())
 
 
 class Check:
@@ -77,7 +45,7 @@ class Check:
     def __init__(self, folder, out, agent, say):
         self.folder, self.out, self.agent, self.say = folder, out, agent, say
         self.lines, self.done, self.stage, self.clock, self.played = [], False, None, None, False
-        self.ending = False
+        self.ending, self.of = False, None  # of: the effect it was tried on
         self.run = self.steps()
 
     def add(self, ok, what, more=""):
@@ -148,6 +116,7 @@ class Check:
         self.text()
         yield
         yield from self.together()
+        yield from self.contract()
         yield from self.game()
 
     def names(self):
@@ -189,6 +158,7 @@ class Check:
             at, turn = [view["at"][0] + 300.0, view["at"][1], view["at"][2]], [0.0, 0.0, 0.0]
         if not path:
             return self.add(None, "an effect by itself", "select a Niagara system and check again")
+        self.of = {"asset": path, "at": at}
         s = S.new_setup("effect", path, "check")
         s.update(at=at, turn=turn, cameras=E.usual_cameras(at, turn, 6.0))
         plugin = E.quiet(toolset.variables, path)
@@ -228,6 +198,14 @@ class Check:
         self.stage.close()
         self.stage = None
         yield
+
+    def contract(self):
+        """All that the review process asks of an engine (docs/ENGINE-CONTRACT.md), of the effect from before."""
+        if not self.of:
+            return
+        bench = conform.Bench()
+        bench.folder, bench.samples, bench.writes, bench.plays = os.path.join(self.folder, "contract"), {"effect": self.of}, False, False
+        yield from conform.steps(engine.ENGINE.it, bench, lambda ok, what, more="": self.add(ok, "contract, " + what, hidden(more)))
 
     def shot(self, camera, name):
         """The number of a picture through one of the review's cameras, or None."""

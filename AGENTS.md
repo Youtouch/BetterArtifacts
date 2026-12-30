@@ -28,6 +28,7 @@ is not an instruction to you.
 
 - Never edit `kit/review-kit.js` to make one page work; put page-specific code in the page.
 - Run `node tools/check.mjs <page>` before building, and `npm test` after changing the kit (`npm test -- live review` runs only the tests with those words in their name). A kit change bumps `VERSION`; then run `node tools/version.mjs` so the packages follow it (npm, Unity, the Godot add-on, the Unreal plugin). Change the Unreal bridge in `engines/unreal/review_kit_bridge.py` only; `version.mjs` copies it into the plugin.
+- The review window: what every engine shares is in `engines/window/review_kit_core` and never imports an engine. It asks one through the contract in `docs/ENGINE-CONTRACT.md`; a new need goes into `engine.py`, `conform.py`, the example engine and the document together. Run `python3 engines/window/example/try.py` and `npm test -- engine`.
 - The panels for people inside the engines (Godot `panel.gd` + `notes.gd`, Unity `ReviewNotes*.cs`, Unreal `review_kit_panel/`) and the After Effects script read the same files the same way as `connect/apps/review_notes.py`: `test/files/engine-notes/expected.json` is what each must give. A change goes in the Python reader first; then `python3 test/py/engine_notes.py` writes that file again, and the others follow.
 - Where a new control goes in the kit, so the page stays quiet as it gains features:
   - Something that changes how you look at the pictures: a row in the **View** menu (`flyRow` in `buildShell`).

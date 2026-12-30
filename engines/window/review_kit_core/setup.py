@@ -308,7 +308,7 @@ def from_other(raw):
                 raise bad
             v = c.get("view") if isinstance(c.get("view"), dict) else {}
             cam = {"id": c["id"], "name": text(c.get("name"), 24) or c["id"], "from": text(c.get("from"), 60), "on": True,
-                   "view": {"at": three(v.get("at")), "turn": three(v.get("turn")), "fov": max(1.0, min(170.0, number(v.get("fov"), 90)))}}
+                   "view": dict({"at": three(v.get("at")), "turn": three(v.get("turn"))}, **({"wide": max(1e-3, min(1e9, number(v["wide"], 1.0)))} if v.get("wide") else {"fov": max(1.0, min(170.0, number(v.get("fov"), 90)))}))}
             if re.fullmatch(ACTOR, str(c.get("actor") or "")):
                 cam["actor"] = c["actor"]
             if raw["source"] == "screen":

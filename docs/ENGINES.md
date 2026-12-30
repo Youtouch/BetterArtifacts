@@ -85,6 +85,7 @@ claude.ai the same page uses the artifact database instead; nothing in the page 
 ## Unreal: `engines/unreal/review_kit_bridge.py`
 
 Effects frame by frame inside the editor: [UNREAL-EFFECTS.md](UNREAL-EFFECTS.md).
+The same review window for another engine: [what it needs](ENGINE-CONTRACT.md).
 Needs the Python Editor Script Plugin. Step by step for an agent: [QUICKSTART-UNREAL.md](QUICKSTART-UNREAL.md).
 `rk.start_inbox()` answers the same JSON commands as the Unity bridge (`ping`, `export`, `capture`, `apply`)
 through `ReviewKit/inbox` and `ReviewKit/outbox`; the editor closed, `-run=pythonscript -script="… --command

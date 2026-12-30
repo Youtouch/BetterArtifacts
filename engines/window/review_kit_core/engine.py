@@ -1,5 +1,5 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""What the review process needs of an engine, and nothing more: the contract. In words: spec/engine/README.md.
+"""What the review process needs of an engine, and nothing more: the contract. In words: docs/ENGINE-CONTRACT.md.
 
 An add-on writes an Engine and hands it over once, with use(). Everything else in this folder asks ENGINE and never the
 engine itself. What goes in and out is plain data (texts, numbers, lists and dictionaries that JSON can write, and the bytes

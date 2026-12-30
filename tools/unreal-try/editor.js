@@ -158,7 +158,7 @@
     invite: (m) => {
       if (!room) enter('RKU-' + [...crypto.getRandomValues(new Uint8Array(24))].map((n) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'[n % 56]).join(''), m.name, true);
       say({ is: 'invite', code: room.code, me: room.name }); people();
-      say2('To try it here, open this page in a second window of this browser and join with the code. In Unreal it works between two computers.');
+      $('hint').textContent = 'To try it here, open this page in a second window of this browser and join with the code. In Unreal it works between two computers.';
     },
     leave: () => { leave(); people(); },
     live: (m) => { if (room) post({ to: room.hosting ? [...ids].find(([, n]) => n === m.id)?.[0] : room.boss, k: 'page', s: m.s }); },

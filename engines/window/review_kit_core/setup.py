@@ -11,9 +11,10 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAT = "betterartifacts.review/1.3"
 ENGINE = {"name": "The editor", "example": "/Game/Weapons/DA_Trail.Speed"}  # engine.use() puts in what it is called, and how the address of a value looks
-KINDS = ("float", "int", "bool", "color", "vec3", "text")
+KINDS = ("float", "int", "bool", "color", "vec3", "text", "choice")
 AXES = ("x", "y", "z")
 MOST_TEXT = 2000
+MOST_CHOICES = 60
 STAGE = (1920, 1080)
 WHICH = {
     "effect": "Which of these effects reads best? Step through them, change the camera, and mark what feels wrong.",
@@ -147,6 +148,11 @@ def clean_value(v):
         out["value"] = now is True or str(now).strip().lower() in ("true", "1", "yes", "on")
     elif kind == "text":
         out["value"] = str("" if now is None else now)[:MOST_TEXT]
+    elif kind == "choice":
+        out["value"] = str(now)
+        out["options"] = [str(x) for x in v.get("options") or []][:MOST_CHOICES]
+        if out["value"] not in out["options"]:
+            out["options"].insert(0, out["value"])
     else:
         out["value"] = three(now) if kind == "vec3" else int(round(number(now))) if kind == "int" else number(now)
         low, high = usual_range(kind, out["value"])
@@ -194,7 +200,9 @@ def clean_setup(s, changes, read):
                 got = read(v["name"])
             if not got:
                 raise Problem("There is no value called %s. Copy its name from %s, or write another asset's property like %s" % (short(v["name"]), {"material": "the material's parameters", "screen": "the screen's variables", "sound": "the MetaSound's inputs"}.get(s["source"], "the effect's own parameters"), ENGINE["example"]))
-            v["kind"], v["value"] = got
+            v["kind"], v["value"] = got[:2]
+            if v["kind"] == "choice":
+                v["options"] = got[2]
         values.append(clean_value(v))
     out["values"] = values
     cams, ids, was = [], set(), {c["id"] for c in s["cameras"]}
@@ -401,6 +409,8 @@ def tokens_of(s):
             put(key, "bool =%s %s" % ("true" if v["value"] else "false", tail), (name, None, kind), v.get("help"))
         elif kind == "text":  # written out, because a text can hold anything the short form has a meaning for
             put(key, {"type": "text", "default": v["value"], "group": group, "label": words(called), "src": src}, (name, None, kind), v.get("help"))
+        elif kind == "choice":
+            put(key, {"type": "select", "options": [{"value": x, "label": words(x)} for x in v["options"]], "default": v["value"], "group": group, "label": words(called), "src": src}, (name, None, kind), v.get("help"))
         elif kind == "vec3":
             for i, axis in enumerate(AXES):
                 put("%s-%s" % (key, axis), "%s..%s =%s @%s :%s_%s ~%s.%s" % (plain(v["min"]), plain(v["max"]), plain(v["value"][i]), re.sub(r"\s", "_", group), label, axis.upper(), src, axis.upper()), (name, i, kind), v.get("help"))
@@ -432,7 +442,7 @@ def tokens_with(s, values):
     for key, (name, axis, kind) in back.items():
         if name in values:
             v = values[name][axis] if axis is not None else values[name]
-            out[key] = gain(v) if kind == "gain" else v if kind in ("color", "bool", "text") else number(plain(v))
+            out[key] = gain(v) if kind == "gain" else v if kind in ("color", "bool", "text", "choice") else number(plain(v))
     return out
 
 
@@ -452,6 +462,8 @@ def values_from(s, tokens):
             out[name][axis] = number(raw, out[name][axis])
         elif kind == "text":
             out[name] = str(raw)[:MOST_TEXT]
+        elif kind == "choice":
+            out[name] = str(raw) if str(raw) in next(v["options"] for v in s["values"] if v["name"] == name) else out[name]
         elif kind == "gain":
             out[name] = round(10 ** (number(raw, gain(out[name])) / 20), 4)
         elif kind == "int":

@@ -18,7 +18,7 @@ from review_kit_core.files import quiet
 from review_kit_core.setup import slug
 
 from . import editor
-from .editor import kind_of, load, playing, viewport_view
+from .editor import data_kind, kind_of, load, playing, viewport_view
 
 READY = 12     # how many values are on from the start, when there are more than ALL
 ALL = 24
@@ -78,7 +78,7 @@ def values_of(path, folder):
     asset = load(path)
     if isinstance(asset, unreal.DataTable):
         name = lambda x: re.sub(r"[^\w\-]+", "_", x)
-        return [("%s.%s.%s" % (path, name(row), name(column)), value, "") for row, column, text in rk.table_cells(asset) for value in [rk._cell_value(text)] if kind_of(value)]
+        return [("%s.%s.%s" % (path, name(row), name(column)), value, "") for row, column, text in rk.table_cells(asset) for value in [rk._cell_value(text)] if data_kind(value)]
     if not asset:
         return []
     holder = rk._holder(asset)
@@ -116,7 +116,12 @@ class Data:
 
     def found(self, folder):
         got = [x for p in self.paths for x in values_of(p, folder)][:MOST]
-        return [dict({"name": a, "kind": kind_of(v)[0], "value": kind_of(v)[1], "on": len(got) <= ALL or i < READY}, **({"help": t} if t else {})) for i, (a, v, t) in enumerate(got)]
+        out = []
+        for i, (address, value, says) in enumerate(got):
+            kind, now, *options = kind_of(value)
+            out.append({"name": address, "kind": kind, "value": now, "on": kind != "text" and (len(got) <= ALL or i < READY)})  # a text is more often a name that other things go by
+            out[-1].update({"help": says} if says else {}, **({"options": options[0]} if options else {}))
+        return out
 
     def cameras(self):
         """What each player sees, or the viewport while no game runs."""

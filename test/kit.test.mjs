@@ -2817,7 +2817,7 @@ test('issues: marks and notes become issues for a tracker, each with the referen
   assert.deepEqual(notes.map((x) => x.by), ['Sam', 'Lee'], 'a merged note is split by reviewer');
   assert.ok(feedbackIssues(merged, { all: true }).some((x) => x.labels.includes('like')));
   // one reviewer's file, with where the part lives, input, and a reopened note
-  const doc = { review: 'hud', round: 2, title: 'HUD', reviewer: 'Alex', options: { a: { label: 'Focused', where: { minimap: 'Assets/UI/Minimap.prefab' },
+  const doc = { review: 'hud', round: 2, title: 'HUD', reviewer: 'Ada', options: { a: { label: 'Focused', where: { minimap: 'Assets/UI/Minimap.prefab' },
     marks: [{ n: 1, kind: 'pin', on: ['minimap'], meaning: 'dislike', label: 'covers the boss', t: 0.6, moment: 'Contact +0.05s', play: { seconds: 3, presses: [{ key: 'Space', at: 0.2, held: 0.1 }] } }] } },
     lastRound: { 'b#2': { ok: false, text: 'still clips' } } };
   const one = feedbackIssues(doc);
@@ -4797,17 +4797,17 @@ async function liveJoined(an = 'Ana', bn = 'Ben') {
 }
 
 test('live review: one name in two windows is caught before they join', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const { a, b, live } = await liveJoined('Alex', 'alex');
-  assert.match(live(b).querySelector('.rk-lerr').textContent, /Alex is already in this live review\. Put another name in this window/);
+  const { a, b, live } = await liveJoined('Ada', 'ada');
+  assert.match(live(b).querySelector('.rk-lerr').textContent, /Ada is already in this live review\. Put another name in this window/);
   assert.equal(live(b).querySelector('[data-livecode]'), null, 'no answer made');
   // with another name it goes through
-  const i = live(b).querySelector('[data-livename]'); i.value = 'Alex 2'; i.dispatchEvent(new b.w.Event('change', { bubbles: true }));
+  const i = live(b).querySelector('[data-livename]'); i.value = 'Ada 2'; i.dispatchEvent(new b.w.Event('change', { bubbles: true }));
   live(b).querySelector('[data-live="answer"]').click();
   await until(() => live(b).querySelector('[data-livecode]'));
   live(a).querySelector('[data-livein]').value = live(b).querySelector('[data-livecode]').value;
   live(a).querySelector('[data-live="accept"]').click();
   await until(() => a.w.ReviewKit.live().on && b.w.ReviewKit.live().on);
-  assert.deepEqual(JSON.parse(JSON.stringify(a.w.ReviewKit.live().with)), ['Alex 2']);
+  assert.deepEqual(JSON.parse(JSON.stringify(a.w.ReviewKit.live().with)), ['Ada 2']);
   assert.deepEqual(a.errs, []);
   assert.deepEqual(b.errs, []);
 });
@@ -4944,15 +4944,15 @@ test('live review: a follower’s own version of the same id stays theirs, and t
 });
 
 test('a window with a name of its own keeps it, and its own draft, across a reload', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const pre = (w) => { w.localStorage.setItem('rk:reviewer', 'Alex'); w.sessionStorage.setItem('rk:reviewer', 'Alex 2'); };
+  const pre = (w) => { w.localStorage.setItem('rk:reviewer', 'Ada'); w.sessionStorage.setItem('rk:reviewer', 'Ada 2'); };
   const p = await load(example, pre);
-  assert.match(p.w.ReviewKit.feedback().reviewer, /^Alex 2$/);
+  assert.match(p.w.ReviewKit.feedback().reviewer, /^Ada 2$/);
   p.d.querySelector('[data-panel="feedback"]').click();
   const ta = p.d.querySelector('textarea[data-note="*"]'); ta.value = 'from the second window'; ta.dispatchEvent(new p.w.Event('input', { bubbles: true }));
   const keys = Object.keys(p.w.localStorage);
-  assert.ok(keys.some((k) => /@alex-2$/.test(k) && p.w.localStorage.getItem(k).includes('from the second window')), 'its draft is kept apart');
+  assert.ok(keys.some((k) => /@ada-2$/.test(k) && p.w.localStorage.getItem(k).includes('from the second window')), 'its draft is kept apart');
   assert.equal(keys.filter((k) => /^rk:[^@]*:r\d+$/.test(k)).some((k) => p.w.localStorage.getItem(k).includes('from the second window')), false, 'not over the first window’s');
-  assert.equal(p.w.localStorage.getItem('rk:reviewer'), 'Alex', 'the browser’s name is left as it was');
+  assert.equal(p.w.localStorage.getItem('rk:reviewer'), 'Ada', 'the browser’s name is left as it was');
   assert.deepEqual(p.errs, []);
 });
 
@@ -5041,7 +5041,7 @@ test('opening your own file can be undone whole, and words in the note box are k
 });
 
 test('names in any script get files and drafts of their own', { skip: !JSDOM && 'jsdom not installed' }, async () => {
-  const keyOf = async (name) => { const p = await load(example, (w) => { w.localStorage.setItem('rk:reviewer', 'Alex'); w.sessionStorage.setItem('rk:reviewer', name); }); say(p, name); return [Object.keys(p.w.localStorage).find((k) => k.includes('@')), p.w.ReviewKit.saveFile()]; };
+  const keyOf = async (name) => { const p = await load(example, (w) => { w.localStorage.setItem('rk:reviewer', 'Ada'); w.sessionStorage.setItem('rk:reviewer', name); }); say(p, name); return [Object.keys(p.w.localStorage).find((k) => k.includes('@')), p.w.ReviewKit.saveFile()]; };
   const got = []; for (const n of ['さくら', 'Борис', '🦊', '🐸', 'José']) got.push(...await keyOf(n));
   assert.equal(new Set(got).size, 10, got.join(' ')); assert.ok(got.includes('combat-hud-r1-さくら.feedback.json')); assert.ok(got.includes('combat-hud-r1-josé.feedback.json'));
 });

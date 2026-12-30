@@ -428,7 +428,7 @@
     }
     sheet.querySelector('p').textContent = m.text; sheet.querySelector('progress').value = m.part || 0;
   }
-  const KINDS = { float: 'number', int: 'whole number', bool: 'on or off', color: 'color', vec3: 'direction', text: 'text' };
+  const KINDS = { float: 'number', int: 'whole number', bool: 'on or off', color: 'color', vec3: 'direction', text: 'text', choice: 'choice' };
   function settings(m) {
     const body = el('div', '', '<fieldset class="ue-long"><legend>Length</legend><label>Record at most <input name="longest" type="number" min="1" max="120"> seconds of a sound that has no end</label></fieldset>'
       + '<fieldset class="ue-level"><legend>Length</legend><label>Frames <input name="frames" type="number" min="1" max="600" required></label>'

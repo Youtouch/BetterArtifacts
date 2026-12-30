@@ -208,7 +208,7 @@ try {
   // ---- two tabs of one browser, one name ----
   const C = await browser.createBrowserContext();
   const c1 = await open(C, 'tab 1'), c2 = await open(C, 'tab 2');
-  for (const [p, n] of [[c1, 'Alex'], [c2, 'Alex']]) await box(p, (n) => {
+  for (const [p, n] of [[c1, 'Ada'], [c2, 'Ada']]) await box(p, (n) => {
     document.querySelector('[data-act="live"]').click();
     const i = document.querySelector('.rk-livebox [data-livename]'); i.value = n; i.dispatchEvent(new Event('change', { bubbles: true }));
   }, n);
@@ -220,7 +220,7 @@ try {
   await c2.bringToFront();
   await box(c2, (code) => { document.querySelector('.rk-livebox [data-live="join"]').click(); document.querySelector('.rk-livebox [data-livein]').value = code; document.querySelector('.rk-livebox [data-live="answer"]').click(); }, inv);
   await check('one name in two tabs is caught, with what to do', c2, () => /Put another name in this window/.test(document.querySelector('.rk-livebox .rk-lerr')?.textContent || ''));
-  await box(c2, () => { const i = document.querySelector('.rk-livebox [data-livename]'); i.value = 'Alex 2'; i.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('.rk-livebox [data-live="answer"]').click(); });
+  await box(c2, () => { const i = document.querySelector('.rk-livebox [data-livename]'); i.value = 'Ada 2'; i.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('.rk-livebox [data-live="answer"]').click(); });
   await c2.waitForFunction(() => document.querySelector('.rk-livebox [data-livecode]')?.value, { timeout: 20000, polling: 100 });
   const ans = await box(c2, () => document.querySelector('.rk-livebox [data-livecode]').value);
   await c1.bringToFront();
@@ -234,9 +234,9 @@ try {
     await c2.bringToFront();
     await pin(c2, 'from the second tab');
     await c1.bringToFront();
-    await check('a mark from the other tab crosses', c1, () => window.ReviewKit.others().some((r) => r.name === 'Alex 2' && r.labels.includes('from the second tab')));
-    await check('and is listed under Alex 2', c1, () => [...document.querySelectorAll('.rk-olist li')].some((li) => /from the second tab/.test(li.textContent)));
-    await check('the first tab keeps its own name', c1, () => window.ReviewKit.live().with.includes('Alex 2') && !window.ReviewKit.live().with.includes('Alex'));
+    await check('a mark from the other tab crosses', c1, () => window.ReviewKit.others().some((r) => r.name === 'Ada 2' && r.labels.includes('from the second tab')));
+    await check('and is listed under Ada 2', c1, () => [...document.querySelectorAll('.rk-olist li')].some((li) => /from the second tab/.test(li.textContent)));
+    await check('the first tab keeps its own name', c1, () => window.ReviewKit.live().with.includes('Ada 2') && !window.ReviewKit.live().with.includes('Ada'));
   }
   await C.close();
 } catch (e) {

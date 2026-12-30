@@ -22,9 +22,9 @@ class EnumBase:
 
 def enum(name, *values):
     cls = type(name, (EnumBase,), {})
-    for v in values:
+    for i, v in enumerate(values):
         one = cls()
-        one.name = v
+        one.name, one.value = v, i
         setattr(cls, v, one)
     return cls
 

@@ -44,14 +44,14 @@ async function together(name, setup = '') {
   const a = new Editor(name + '-a'), b = new Editor(name + '-b');
   await openEffect(a);
   await b.py(EFFECT + setup + '\nreview_window.open_window()');
-  await join_(b, await invite(a, 'Alex'), 'Kim');
+  await join_(b, await invite(a, 'Ada'), 'Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
   return [a, b];
 }
 
 test('two editors with the same effect: one frame, one camera, one set of values, in both viewports', { skip, timeout: 60000 }, async () => {
   const [a, b] = await together('same');
-  assert.equal([live(a).with, live(b).with, live(b).presenter].join(), 'Kim,Alex,Alex');
+  assert.equal([live(a).with, live(b).with, live(b).presenter].join(), 'Kim,Ada,Ada');
   assert.equal(a.d.querySelector('.ue-sheet'), null, 'the code goes away when someone is here');
   assert.match(a.d.querySelector('[data-ue="live"]').textContent, /Live · 2/);
   assert.equal(b.d.querySelector('[data-ue="apply"]'), null, 'the project the pick goes into is the one of who invited');
@@ -84,7 +84,7 @@ test('an animation together: the same pose on a character in both levels', { ski
   await a.until(() => /A_Reload/.test(a.d.getElementById('sel-name')?.textContent), 'the animation on the first page');
   a.click('#sel');
   await a.until(() => /Live in the viewport/.test(a.bar), 'its review');
-  await join_(b, await invite(a, 'Alex'), 'Kim');
+  await join_(b, await invite(a, 'Ada'), 'Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
   assert.match(b.bar, /Live in the viewport/, 'it plays in the second level too');
   await stopAt(a, 20);
@@ -105,9 +105,9 @@ review_window.open_window()`);
   assert.equal(a.d.getElementById('sel').textContent, 'Compare them');
   a.click('#sel');
   await a.until(() => /Live in the viewport/.test(a.bar), 'the review');
-  await join_(b, await invite(a, 'Alex'), 'Kim');
+  await join_(b, await invite(a, 'Ada'), 'Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
-  assert.match(b.bar, /Pictures from Alex's Unreal/);
+  assert.match(b.bar, /Pictures from Ada's Unreal/);
   await stopAt(a, 5);
   const ball = (e) => e.shows('ball')?.things.find((t) => !t.hidden)?.wears.Roughness;
   await both(a, b, () => ball(a) === 0.8 && ball(b) === 0.8, 'the first one on both');
@@ -124,13 +124,13 @@ test('a sound together: a colleague without it gets the recording, and one in a 
   await a.until(() => /S_Shot/.test(a.d.getElementById('sel-name')?.textContent), 'the sound on the first page');
   a.click('#sel');
   await a.until(() => /From the project/.test(a.bar), 'the review');
-  await join_(b, await invite(a, 'Alex'), 'Kim');
+  await join_(b, await invite(a, 'Ada'), 'Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
-  assert.match(b.bar, /From Alex's project/);
+  assert.match(b.bar, /From Ada's project/);
   const sound = (html) => JSON.parse(/<script[^>]*id="rk-config"[^>]*>([\s\S]*?)<\/script>/.exec(html)[1]).data.sounds.today;
   const mine = sound(readFileSync(a.file, 'utf8'));
   await both(a, b, () => sound(readFileSync(b.file, 'utf8')) === mine, 'the same recording in the other window');
-  assert.equal(sound(await a.py('out = W.session.page_for("Sam", "Alex")')), mine);
+  assert.equal(sound(await a.py('out = W.session.page_for("Sam", "Ada")')), mine);
   slide(a, 'snd-gain', -3);
   await both(a, b, () => b.said.some((m) => m.is === 'live' && /"snd-gain":-3/.test(m.s || '')), 'the volume goes to the other page');
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
@@ -143,7 +143,7 @@ test('a screen together: a colleague without it sees the size and the values tha
   await a.until(() => /WBP_HUD/.test(a.d.getElementById('sel-name')?.textContent), 'the screen on the first page');
   a.click('#sel');
   await a.until(() => a.d.getElementById('rk-config') && a.shows('Full-HD'), 'the screen');
-  await invite(a, 'Alex');
+  await invite(a, 'Ada');
   let there = false; b.open(a.link.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
   await a.until(() => there, 'the door'); b.join('Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
@@ -158,7 +158,7 @@ test('a screen together: a colleague without it sees the size and the values tha
 
 test('a colleague with another version of the effect gets pictures from the first Unreal, until both are the same', { skip, timeout: 60000 }, async () => {
   const [a, b] = await together('other', 'unreal.TRAIL.users["User.Width"] = 5.0');
-  assert.match(b.bar, /Pictures from Alex's Unreal/);
+  assert.match(b.bar, /Pictures from Ada's Unreal/);
   await stopAt(a, 6);
   const p = await both(a, b, () => { const x = b.shows('shooter'); return x?.effects[0]?.frame === 6 && x; }, 'the picture from the other editor');
   assert.equal(p.effects[0].values['User.Width'], 3);
@@ -173,7 +173,7 @@ test('a colleague with another version of the effect gets pictures from the firs
   await both(a, b, () => /Live in the viewport/.test(b.bar) && live(b)?.on, 'the second editor shows the effect itself');
   // and when the first one saves a change, pictures again
   await a.py('unreal.TRAIL.users["User.Smoke"] = False; unreal.save(unreal.TRAIL)');
-  await both(a, b, () => /Pictures from Alex's Unreal/.test(b.bar) && live(b)?.on, 'the effects differ again');
+  await both(a, b, () => /Pictures from Ada's Unreal/.test(b.bar) && live(b)?.on, 'the effects differ again');
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
   await a.end(); await b.end();
 });
@@ -183,7 +183,7 @@ test('a shot from the game reaches the colleague, and so does the next one; thei
   await a.py(EFFECT + 'review_window.catch_shot()');
   await shot(a, 'client');
   await b.py('review_window.open_window()');
-  await join_(b, await invite(a, 'Alex'), 'Kim');
+  await join_(b, await invite(a, 'Ada'), 'Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
   await stopAt(a, 3);
   const cam = a.w.RK_WINDOW.cameras[0].id;
@@ -201,7 +201,7 @@ test('a shot from the game reaches the colleague, and so does the next one; thei
   b.click('[data-panel="feedback"]');
   type(b, b.d.querySelector('.rk-pbody textarea'), 'The end comes too soon');
   b.click('[data-act="send"]');
-  await both(a, b, () => a.files().some((n) => /-r1-kim\.feedback\.json$/.test(n)), 'Kim\'s feedback in Alex\'s project');
+  await both(a, b, () => a.files().some((n) => /-r1-kim\.feedback\.json$/.test(n)), 'Kim\'s feedback in Ada\'s project');
   assert.match(readFileSync(join(a.project, 'ReviewKit', a.files().find((n) => /kim/.test(n))), 'utf8'), /The end comes too soon/);
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
   await a.end(); await b.end();
@@ -213,11 +213,11 @@ test('a MetaSound together: someone in a browser hears the values that are being
   await a.until(() => /MS_Hum/.test(a.d.getElementById('sel-name')?.textContent), 'the sound on the first page');
   a.click('#sel');
   await a.until(() => a.d.getElementById('rk-config') && /From the project/.test(a.bar) && a.w.ReviewKit.versions()[0].summary.includes('stereo'), 'its recording');
-  await invite(a, 'Alex');
+  await invite(a, 'Ada');
   let there = false; b.open(a.link.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
   await a.until(() => there, 'the door'); b.join('Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
-  assert.match(b.bar, /From Alex's project/);
+  assert.match(b.bar, /From Ada's project/);
   const came = []; b.w.ReviewKit.sound = (name, src) => { if (src) came.push(src); };
   slide(a, 'level', 0.3);
   await both(a, b, () => came.length, 'the recording in the browser');
@@ -229,16 +229,16 @@ test('a MetaSound together: someone in a browser hears the values that are being
 test('someone without Unreal opens the link: the same frame, every frame, and their feedback in the project', { skip, timeout: 60000 }, async () => {
   const a = new Editor('web-a'), b = new Browser();
   await openEffect(a);
-  await invite(a, 'Alex');
+  await invite(a, 'Ada');
   assert.match(a.link, /^http:\/\/[\d.]+:\d+\/#RKU-/);
   let there = false; b.open(a.link.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
   await a.until(() => there, 'the door');
   assert.doesNotMatch(b.door.document.documentElement.outerHTML, /NS_Trail/, 'the door says nothing of the review');
-  b.join('Alex');
+  b.join('Ada');
   await both(a, b, () => /already in this review/.test(b.door.document.getElementById('say').textContent), 'a name that is taken');
   b.join('Kim');
   await both(a, b, () => live(a)?.on && live(b)?.on, 'both are in one review');
-  assert.match(b.bar, /Pictures from Alex's Unreal/);
+  assert.match(b.bar, /Pictures from Ada's Unreal/);
   for (const x of ['home', 'apply', 'settings', 'share']) assert.equal(b.d.querySelector(`[data-ue="${x}"]`), null);
   await stopAt(a, 6); slide(a, 'width', 7);
   await both(a, b, () => { const x = b.shows('shooter'); return x?.effects[0]?.frame === 6 && x.effects[0].values['User.Width'] === 7; }, 'the picture of the presenter\'s frame, with their values');
@@ -259,7 +259,7 @@ test('someone without Unreal opens the link: the same frame, every frame, and th
   const form = a.d.querySelector('.ue-sheet form'); form.elements.frames.value = 20; submit(a, form);
   await both(a, b, () => b.w.RK_WINDOW?.frames === 20 && live(a)?.on && live(b)?.on, 'the new set up in the browser');
   await a.py('review_window.close_review()');
-  await both(a, b, () => !b.door.document.getElementById('over').hidden && /Alex ended the live review/.test(b.door.document.getElementById('over').textContent), 'the end of it, in words');
+  await both(a, b, () => !b.door.document.getElementById('over').hidden && /Ada ended the live review/.test(b.door.document.getElementById('over').textContent), 'the end of it, in words');
   assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
   await a.end(); b.close();
 });
@@ -279,8 +279,8 @@ test('both change the values: one version, live in both viewports, that each kee
   slide(b, 'width', 8);
   await both(a, b, async () => await width(a) === 8 && await width(b) === 8, 'Kim\'s value in both viewports');
   slide(a, 'width', 5);
-  await both(a, b, async () => await width(a) === 5 && await width(b) === 5, 'Alex\'s value in both viewports');
-  // the pick goes into Alex's project like any version
+  await both(a, b, async () => await width(a) === 5 && await width(b) === 5, 'Ada\'s value in both viewports');
+  // the pick goes into Ada's project like any version
   await a.py('S["answers"].append(unreal.AppReturnType.YES)');
   a.click('[data-ue="apply"]');
   await both(a, b, () => a.said.some((m) => /Left for you: set Width = 5|is in the project/.test(m.text)), 'Apply');

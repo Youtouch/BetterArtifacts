@@ -85,7 +85,7 @@ test('a page an agent made: listed, reviewed in the window, its values applied, 
   assert.deepEqual(await e.py('out = [unreal.DATA.props["brightness"], S["checked_out"]]'), [8, ['/Game/Weapons/DA_Trail']]);
   // together with someone who has no Unreal
   e.click('[data-ue="live"]');
-  const form = e.d.querySelector('.ue-sheet form'); form.elements.me.value = 'Alex'; form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
+  const form = e.d.querySelector('.ue-sheet form'); form.elements.me.value = 'Ada'; form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
   await e.until(() => e.d.querySelectorAll('.ue-sheet textarea')[1]?.value, 'the link');
   assert.equal(e.d.querySelector('.ue-withcode').hidden, true);
   const b = new Browser(); let there = false; b.open(e.d.querySelectorAll('.ue-sheet textarea')[1].value.replace(/\/\/[\d.]+/, '//127.0.0.1')).then(() => { there = true; });
@@ -111,11 +111,11 @@ test('a page an agent made is handed over, and answered in another project', { s
   await first(a); await a.until(() => a.d.querySelector('#pages button'), 'the page in the list'); a.d.querySelector('#pages button').click();
   await a.until(() => /From the project/.test(a.bar), 'the page in the window');
   a.click('[data-ue="hand"]'); await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');
-  const f = a.d.querySelector('.ue-sheet form'), loads = a.loads; f.elements.to.value = 'Kim'; f.elements.me.value = 'Alex'; f.dispatchEvent(new a.w.Event('submit', { bubbles: true, cancelable: true }));
+  const f = a.d.querySelector('.ue-sheet form'), loads = a.loads; f.elements.to.value = 'Kim'; f.elements.me.value = 'Ada'; f.dispatchEvent(new a.w.Event('submit', { bubbles: true, cancelable: true }));
   await a.until(() => a.loads > loads && /Waiting for Kim/.test(a.d.querySelector('.ue-team')?.textContent), 'that it waits');
   await first(b); await b.until(() => b.d.querySelector('#todo button'), 'it waits for Kim'); b.d.querySelector('#todo button').click();
-  await b.until(() => /From Alex/.test(b.d.querySelector('.ue-team')?.textContent), 'the page, as a review from Alex');
-  assert.equal(b.w.ReviewKit.config.from, 'Alex');
+  await b.until(() => /From Ada/.test(b.d.querySelector('.ue-team')?.textContent), 'the page, as a review from Ada');
+  assert.equal(b.w.ReviewKit.config.from, 'Ada');
   b.click('[data-ue="answer"]'); b.d.querySelector('.ue-say input[value="approved"]').checked = true;
   b.d.querySelector('.ue-sheet form').dispatchEvent(new b.w.Event('submit', { bubbles: true, cancelable: true }));
   await b.until(() => /You approved it/.test(b.d.querySelector('.ue-team').textContent), 'that it went out');

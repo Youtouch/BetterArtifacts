@@ -165,7 +165,7 @@ try {
   await step('a colleague joins with a code and sees the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.querySelector('#list li button'), 'the list');
     await inside((d) => { [...d.querySelectorAll('#list button')].find((b) => /Effect by itself/.test(b.textContent)).click(); return true; }); await until(live, 'the effect again');
-    await click('[data-ue="live"]'); await inside((d, w) => { const f = d.querySelector('.ue-sheet form'); f.elements.me.value = 'Alex'; f.requestSubmit(); return true; });
+    await click('[data-ue="live"]'); await inside((d, w) => { const f = d.querySelector('.ue-sheet form'); f.elements.me.value = 'Ada'; f.requestSubmit(); return true; });
     const code = await until((d) => d.querySelector('.ue-sheet textarea')?.value, 'the code'); await wait(300); await shot('invite');
     const second = await browser.newPage(); await second.setViewport({ width: 1600, height: 900 }); second.on('pageerror', (e) => errors.push('script error in the second window: ' + (e?.message || e)));
     await second.goto(url, { waitUntil: 'load' }); cur = second;
@@ -209,7 +209,7 @@ try {
     const e = new Editor('browser'), real = await browser.newPage(); await real.setViewport({ width: 1366, height: 768 }); real.on('pageerror', (x) => errors.push('script error behind the door: ' + (x?.message || x)));
     let go = true, broke = null; const pump = (async () => { try { while (go) { while (e.lines.length) await e.ask({ line: e.lines.shift() }); await e.ask({ tick: 2 }); await wait(10); } } catch (x) { broke = x; } });
     await openEffect(e); await stopAt(e, 7);
-    e.click('[data-ue="live"]'); let form = e.d.querySelector('.ue-sheet form'); form.elements.me.value = 'Alex'; form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
+    e.click('[data-ue="live"]'); let form = e.d.querySelector('.ue-sheet form'); form.elements.me.value = 'Ada'; form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
     await e.until(() => e.d.querySelectorAll('.ue-sheet textarea')[1]?.value, 'the link');
     const link = e.d.querySelectorAll('.ue-sheet textarea')[1].value.replace(/\/\/[\d.]+/, '//127.0.0.1'), running = pump();
     await real.goto(link, { waitUntil: 'load' }); await real.type('#name', 'Robin'); await real.click('#go'); cur = real;

@@ -151,7 +151,7 @@ def property_value(src):
         return None
     if isinstance(value, unreal.DataTable):
         cell = quiet(rk._cell, value, path)
-        return kind_of(cell[2]) if cell else None
+        return data_kind(cell[2]) if cell else None
     value = rk._holder(value)
     for p in path:
         value = quiet(value.get_editor_property, rk._own_name(value, p))
@@ -175,7 +175,16 @@ def kind_of(value):
         return "float", value
     if isinstance(value, (unreal.LinearColor, unreal.Color)):
         return "color", rk._hex(value)
+    if rk._is_enum(value):
+        return "choice", value.name, rk._enum_members(value)
+    if isinstance(value, str):
+        return "text", value
     return None
+
+
+def data_kind(value):
+    """The same for a cell of a data table. Its texts are left out: one can be a choice or the address of an asset, and nothing says which."""
+    return None if isinstance(value, str) else kind_of(value)
 
 
 def as_text(kind, value):

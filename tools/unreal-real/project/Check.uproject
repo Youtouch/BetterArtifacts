@@ -1,0 +1,11 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "",
+	"Category": "",
+	"Description": "An empty project, to see in a real Unreal whether the review window's Python works there",
+	"Plugins": [
+		{ "Name": "BetterArtifacts", "Enabled": true },
+		{ "Name": "NiagaraToolsets", "Enabled": true, "Optional": true },
+		{ "Name": "DataValidation", "Enabled": true, "Optional": true }
+	]
+}

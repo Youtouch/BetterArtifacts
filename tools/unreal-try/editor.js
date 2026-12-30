@@ -1,5 +1,5 @@
 /* A stand-in for Unreal's editor, to try the review window in a browser. The window on the right is the real one; what
-   answers it here is this file instead of Unreal, with the bullet trail example's frames as the game. */
+   answers it here is this file instead of Unreal, with the bullet trail example's frames as the game, and things.js for the rest. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,7 +24,6 @@
   const raf = requestAnimationFrame.bind(window), caf = cancelAnimationFrame.bind(window), off = new Set();
   window.requestAnimationFrame = (f) => { let done = false, id = 0; const go = (t) => { if (done) return; done = true; if (!off.delete(id)) f(t); }; id = raf(go); if (document.hidden) setTimeout(() => go(performance.now()), 16); else setTimeout(() => go(performance.now()), 400); return id; };
   window.cancelAnimationFrame = (id) => { off.add(id); caf(id); };
-  const NAMES = { speed: 'speed', length: 'length', lead: 'lead', width: 'width', fade: 'fade', bright: 'bright', color: 'color', smoke: 'smoke', 'smoke-life': 'smoke-life' };
   const today = { speed: 400, length: 2.5, lead: 0, width: 3, fade: 1.6, bright: 1, color: '#ffc46b', smoke: 0, 'smoke-life': 0.3 };
   const VIEW = { shooter: 'shooter', side: 'side', target: 'target', muzzle: 'muzzle', 'client-1': 'shooter', 'client-2': 'target' };
 
@@ -45,6 +44,8 @@
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
     return m.el.querySelector('canvas');
   }
+  const alone = () => at in setups && at !== 'game'; // something by itself in the level, not a shot from the game
+  const moment = (cam, tokens, frame) => (!alone() || at === 'effect' ? see(VIEW[cam] || 'shooter', tokens, frame) : RKThings.see(at, cam, frame, setups[at].frames, tokens) || see('shooter', today, 0));
   const onScreen = [{ cv: $('view-1'), tag: $('tag-1') }, { cv: $('view-2'), tag: $('tag-2') }];
   function paint(i, from, name) { const g = onScreen[i].cv.getContext('2d'); g.drawImage(from, 0, 0, 1280, 720); onScreen[i].tag.textContent = name; }
 
@@ -63,16 +64,17 @@
   setInterval(() => { say({ is: 'beat' }); if (room) for (const l of room.web.values()) l.send({ k: 'here' }); }, 2000);
 
   /* ---------- the editor ---------- */
-  let selected = true, playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
+  const CONTENT = ['effect', 'animation', 'model', 'material'];
+  let selected = 'effect', playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
   const versions = []; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
-    say({ is: 'home', selected: selected && !playing ? { name: 'NS_BulletTrail', source: 'effect' } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting,
+    say({ is: 'home', selected: selected && !playing ? { name: setups[selected].name, source: selected } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting,
       heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews, joining: !!room && !room.host && !room.hosting });
   }
-  function kept(source, more) { reviews = reviews.filter((r) => r.source !== source); reviews.unshift({ id: source, name: 'NS_BulletTrail', source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
+  function kept(source, more) { reviews = reviews.filter((r) => r.source !== source); reviews.unshift({ id: source, name: setups[source].name, source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
   function look() {
     $('split').dataset.two = playing; $('play').textContent = playing ? 'Stop' : 'Play'; $('play').setAttribute('aria-pressed', playing); $('fire').hidden = !playing;
-    $('asset').setAttribute('aria-pressed', selected); $('hint').textContent = playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
+    for (const b of $('drawer').children) b.setAttribute('aria-pressed', b.dataset.source === selected); $('hint').textContent = playing ? (waiting ? 'Fire. The shot is caught on both screens.' : 'Two clients and a server are running. Press Fire.') : 'The viewport';
   }
   function say2(text) { say({ is: 'say', text, ms: 9000 }); }
   let fired = false;
@@ -107,7 +109,7 @@
   }
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_UNREAL=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_UNREAL,' + JSON.stringify(info) + ');' + z);
-  const openEffect = () => show('effect', dress(P.effect, about()));
+  const openAlone = (source) => { show(source, dress(P[source], about())); };
   const gamePage = () => P.game.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.options = versions.map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame() {
     const shots = Object.assign({}, ...versions.map((v) => v.pictures)), info = { shots, versions: versions.map((v) => ({ id: v.id })), show: room?.host ? null : versions[versions.length - 1].id, ...about() };
@@ -128,7 +130,7 @@
   async function giveBrowser(id) { // it has no editor to make the page: it gets the page, and the pictures after it
     const line = room.web.get(id), all = Object.assign({}, ...versions.map((v) => v.pictures)), game = at === 'game';
     const info = { host: room.name, me: room.mates.get(id), web: true, remote: true, store: 'try-with-' + room.name, ...(game ? { shots: Object.fromEntries(Object.keys(all).map((k) => [k, k])), versions: versions.map((v) => ({ id: v.id })) } : {}) };
-    const html = dress(game ? gamePage() : P.effect, info).replace('/*RK-KIT*/', () => KIT);
+    const html = dress(game ? gamePage() : P[at], info).replace('/*RK-KIT*/', () => KIT);
     line.sendFile('html', new Uint8Array(await new Response(new Response(html).body.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()));
     if (game) for (const [k, url] of Object.entries(all)) { line.sendFile('game:' + k, bytesOf(url)); await sleep(2); }
   }
@@ -162,7 +164,7 @@
   };
   const GUEST = {
     no(m) { leave(); say2(m.why); homeState(); },
-    review(m) { room.boss = m.from; room.host = m.name; versions.splice(0, versions.length, ...m.versions); if (m.at === 'game') openGame(); else openEffect(); },
+    review(m) { room.boss = m.from; room.host = m.name; versions.splice(0, versions.length, ...m.versions); if (m.at === 'game') openGame(); else openAlone(CONTENT.includes(m.at) ? m.at : 'effect'); },
     again() { greet(); },
     page(m) { say({ is: 'live', do: 'got', id: 0, s: m.s }); },
     bye(m) { const n = room.host; if (!n) return; room.ch.close(); room = null; say({ is: 'live', do: 'gone', id: 0 }); people(); say2(`${n} ended the live review. Your notes are kept.`); },
@@ -171,13 +173,13 @@
   addEventListener('pagehide', leave);
 
   /* ---------- what the window asks, as review_window/session.py and home.py answer it ---------- */
-  const shot = async (x) => { const cv = await see(VIEW[x.camera], x.values, x.frame); say({ is: 'shot', option: x.option, vals: x.vals, camera: x.camera, frame: x.frame, src: cv.toDataURL('image/webp', 0.9) }); return cv; };
+  const shot = async (x) => { const cv = await moment(x.camera, x.values, x.frame); say({ is: 'shot', option: x.option, vals: x.vals, camera: x.camera, frame: x.frame, src: cv.toDataURL('image/webp', 0.9) }); return cv; };
   let running = false;
   async function work() {
     if (running) return; running = true; await ready;
     while (want || queue.length || asked.length) {
-      if (want) { const m = want; want = null; const cam = m.cameras.length === 1 ? m.cameras[0] : 'shooter'; paint(0, await see(VIEW[cam], m.values, m.frame), setups.effect.cameras.find((c) => c.id === cam).name); } else if (queue.length) await shot(queue.shift()); else {
-        const x = asked.shift(), cv = await see(VIEW[x.camera], x.values, x.frame); room?.web.get(x.to)?.sendFile('shot:' + x.n, bytesOf(cv.toDataURL('image/jpeg', 0.85)));
+      if (want) { const m = want; want = null; if (!alone()) continue; const s = setups[at], cam = m.cameras.length === 1 ? m.cameras[0] : s.cameras[0].id; paint(0, await moment(cam, m.values, m.frame), s.cameras.find((c) => c.id === cam).name); } else if (queue.length) await shot(queue.shift()); else {
+        const x = asked.shift(), cv = await moment(x.camera, x.values, x.frame); room?.web.get(x.to)?.sendFile('shot:' + x.n, bytesOf(cv.toDataURL('image/jpeg', 0.85)));
       }
     }
     running = false;
@@ -185,8 +187,8 @@
   const ask = (title, text) => new Promise((done) => { const d = $('ask'); d.querySelector('h2').textContent = title; d.querySelector('p').textContent = text; d.returnValue = 'no'; d.onclose = () => done(d.returnValue === 'yes'); d.showModal(); });
   const on = {
     'home:hello': () => homeState(),
-    'home:selected': () => { kept('effect'); openEffect(); },
-    'home:open': (m) => (m.id === 'game' ? openGame() : openEffect()),
+    'home:selected': () => { kept(selected); openAlone(selected); },
+    'home:open': (m) => (m.id === 'game' ? openGame() : openAlone(m.id)),
     'home:catch': () => { waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },
     'home:check': () => say2('In Unreal this tries everything the window needs, for about a minute, and writes a short report.'),
     'home:stop': () => { waiting = null; look(); homeState(); },
@@ -211,10 +213,10 @@
     restore: () => { if (doc[at]) say({ is: 'open', doc: doc[at], name: 'the editor' }); },
     keep: (m) => { doc[at] = m.doc; },
     home: (m) => { doc[at] = m.doc; waiting = null; leave(); show('home', P.home); look(); },
-    at: (m) => { if (at === 'effect' && !playing) { want = m; queue = []; work(); } },
+    at: (m) => { if (alone() && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },
-    settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: 'Values come from the effect by themselves.',
+    settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${at === 'material' ? 'material' : 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',
       values: s.values.map((v) => ({ ...v, shown: String(v.value) })) }); },
     setup: () => say2('Unreal would save that and open the review again. This stand-in keeps its own cameras and values.'),
     sent: (m) => { doc[at] = m.doc; const r = reviews.find((x) => x.id === at); if (r) r.sent = 1; if (room?.host) { post({ to: room.boss, k: 'sent', name: room.name }); return say2(`Sent to ${room.host}.`); } say2(`Sent. In Unreal it's in the project's ReviewKit folder. Apply writes its values into the project.`); },
@@ -222,14 +224,17 @@
     share: () => say2('Unreal would write one web page with every frame from every camera into the ReviewKit folder. The bullet trail example in the gallery is such a page.'),
     apply: async (m) => {
       const v = m.versions.find((x) => x.id === m.pick); if (!v) return say2('Choose a version first, then apply it.');
-      const base = m.versions[0].base, changed = Object.keys(NAMES).filter((k) => String(v.tokens[k]) !== String(at === 'game' ? today[k] : base[k]));
+      const was = at === 'game' ? today : m.versions[0].base, changed = Object.keys(was).filter((k) => k !== 'lod' && String(v.tokens[k]) !== String(was[k])); // a level of detail is only for looking
       if (!changed.length) return say2(`${v.label} has the same values as today, so there is nothing to change.`);
-      const yes = await ask('Apply', `Put the values of ${v.label} into the project?\n\n${changed.map((k) => `${k[0].toUpperCase() + k.slice(1).replace('-', ' ')}: ${v.tokens[k]}, was ${at === 'game' ? today[k] : base[k]}`).join('\n')}\n\nIt is one undo step. Nothing is saved until you save.`);
+      const yes = await ask('Apply', `Put the values of ${v.label} into the project?\n\n${changed.map((k) => `${k[0].toUpperCase() + k.slice(1).replace('-', ' ')}: ${v.tokens[k]}, was ${was[k]}`).join('\n')}\n\nIt is one undo step. Nothing is saved until you save.`);
       if (yes) say2(`${v.label} is in the project, as one undo step. Save when you're happy with it.`);
     },
   };
   $('play').onclick = () => play(!playing); $('fire').onclick = fire;
-  $('asset').onclick = () => { selected = !selected; look(); if (at === 'home') homeState(); };
+  for (const source of CONTENT) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'asset'; b.dataset.source = source; b.append(document.createElement('i'), setups[source].name);
+    b.onclick = () => { selected = selected === source ? null : source; look(); if (at === 'home') homeState(); }; $('drawer').append(b);
+  }
   $('review').onclick = () => { waiting = null; leave(); show('home', P.home); look(); };
   look(); idle(); show('home', P.home);
 })();

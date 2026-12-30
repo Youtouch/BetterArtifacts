@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The Unreal review window in a real browser, on the stand-in page people can try (tools/unreal-try.mjs): review the
 // selected effect, step it, change a value, catch a shot from the "game" with two players, shoot another version, apply,
+// review an animation, a model and a material,
 // look at one effect together from two windows, and from a browser that has no Unreal, also through the door that the
 // window's own Python opens.
 //   node test/browser/unreal.mjs --browser chrome --exe /usr/bin/google-chrome --out shots/unreal
@@ -66,6 +67,23 @@ try {
     await inside((d, w) => { d.querySelector('[data-opt="shot-2"],[data-option="shot-2"]')?.click(); return true; }); await wait(300);
     await click('[data-ue="apply"]'); await page.waitForSelector('#ask[open]', { timeout: 5000 }); await shot('apply'); await page.click('#ask button[value="yes"]');
     await until((d) => /one undo step/.test(d.querySelector('.rk-toast')?.textContent), 'the answer');
+  });
+  await step('an animation, a model and a material, each by itself', async () => {
+    await page.evaluate(() => { const b = document.getElementById('play'); if (b.getAttribute('aria-pressed') === 'true') b.click(); });
+    for (const [source, name, cam, to, tweak] of [['animation', 'A_SoldierRun', 'side', 6], ['model', 'SM_AmmoCrate', 'front', 33, ['lod', 3]], ['material', 'MI_PaintedMetal', 'ball', 4, ['wear', 0.8]]]) {
+      await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); await page.click(`.asset[data-source=${source}]`);
+      await until((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, 'what is selected', name); await click('#sel'); await until(live, 'the review of ' + name); await until((d) => d.querySelector('.rk-time'), 'its clock');
+      if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
+      const frame = () => inside((d) => +/frame (\d+)/.exec(d.querySelector('.rk-time').textContent)[1]);
+      for (let i = 0; i < 60 && await frame() !== to; i++) await click(`[data-act="step${await frame() > to ? '-' : '+'}"]`);
+      await click(`[data-screenpick="${cam}"]`); await until(seen, 'its picture', cam); await wait(300); await shot(source);
+      const look = () => inside((d, w, c) => { const cv = [...d.querySelectorAll(`.ue-cam[data-cam="${c}"]`)].find((x) => x.offsetParent).querySelector('canvas'), g = cv.getContext('2d').getImageData(0, 0, 1280, 720).data; let n = 0; for (let i = 0; i < g.length; i += 4) n = (n * 31 + g[i] + g[i + 1] * 7) >>> 0; return String(n); }, cam);
+      const was = await look(); if (!tweak) { await click('[data-act="step+"]'); } else {
+        await click('[data-panel="tweak"]'); await inside((d, w, [k, v]) => { const r = d.querySelector(`.rk-range[data-k="${k}"]`); r.value = v; for (const t of ['input', 'change']) r.dispatchEvent(new w.Event(t, { bubbles: true })); return true; }, tweak);
+      }
+      await wait(300); await until(seen, 'the next picture', cam); if (await look() === was) throw new Error(`${name} looks the same after ${tweak ? tweak.join(' ') : 'one step'}`);
+      await wait(300); await shot(source + '-next');
+    }
   });
   await step('a colleague joins with a code and sees the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.querySelector('#list li button'), 'the list');

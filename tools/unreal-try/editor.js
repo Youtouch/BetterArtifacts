@@ -65,7 +65,7 @@
 
   /* ---------- the editor ---------- */
   const CONTENT = ['effect', 'animation', 'model', 'material', 'material-b', 'sound', 'screen', 'data'], PAIR = ['material', 'material-b']; // the two that can be compared
-  let selected = 'effect', playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = [];
+  let selected = 'effect', playing = false, waiting = null, busy = false, want = null, queue = [], doc = {}, reviews = []; const gone = new Map();
   const shots = { game: [], moment: [] }, versions = shots.game; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
     say({ is: 'home', selected: selected && (!playing || selected === 'data') ? { name: setups[selected].name, source: setups[selected].source, count: selected === 'pair' ? 2 : 1 } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting, moment: !!waiting?.moment,
@@ -318,6 +318,8 @@
     live: (m) => { if (room) post({ to: room.hosting ? [...ids].find(([, n]) => n === m.id)?.[0] : room.boss, k: 'page', s: m.s }); },
     restore: () => { if (doc[at]) say({ is: 'open', doc: doc[at], name: 'the editor' }); },
     keep: (m) => { doc[at] = m.doc; },
+    remove: (m) => { const x = reviews.find((r) => r.id === m.id); if (!x) return; gone.set(m.id, x); reviews = reviews.filter((r) => r !== x); homeState(); say({ is: 'removed', id: m.id, name: x.name }); },
+    unremove: (m) => { if (gone.has(m.id)) { reviews.unshift(gone.get(m.id)); gone.delete(m.id); homeState(); } },
     home: (m) => { spot = null; doc[at] = m.doc; waiting = null; leave(); show('home', P.home); look(); },
     'data:at': (m) => { tuned = m.values; if (!playing) idle(); },
     'data:fresh': () => {},

@@ -92,6 +92,10 @@ class Paths:
     ROOT = "/tmp"
 
     @staticmethod
+    def project_saved_dir():
+        return Paths.ROOT + "/Saved"
+
+    @staticmethod
     def project_dir():
         return Paths.ROOT + "/"
 
@@ -104,6 +108,10 @@ class SystemLibrary:
     @staticmethod
     def get_engine_version():
         return "5.4.0-stand-in"
+
+    @staticmethod
+    def is_unattended():
+        return False
 
 
 class AppMsgType:

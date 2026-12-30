@@ -11,7 +11,7 @@ import traceback
 
 from .engine import ENGINE as E
 from .files import file_url, quiet
-from .home import Home
+from .home import Home, tidy
 from .link import Pieces, call, in_address
 from .team import SHELF
 from .together import LIVE
@@ -23,6 +23,7 @@ TRIES = 6  # so many mistakes in a short time, and what is open is closed
 class Desk:
     def __init__(self):
         self.session, self.pieces, self.inbox, self.out, self.address = None, Pieces(), collections.deque(), collections.deque(), 0
+        self.tidied = False
         self.wrong, self.rest = [], 0.0  # when something went wrong lately, and until when nothing is tried
 
     # ---------- what the add-on does ----------
@@ -54,6 +55,9 @@ class Desk:
 
     # ---------- from page to page ----------
     def home(self, note=None):
+        if not self.tidied:
+            self.tidied = True
+            quiet(tidy)
         return Home(self.say, note)
 
     def go(self, to):

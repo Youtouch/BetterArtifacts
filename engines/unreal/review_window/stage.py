@@ -12,7 +12,7 @@ from review_kit_core.files import quiet
 from review_kit_core.setup import Problem, effect_name, file_of
 
 from . import data, flats, screens, things, toolset
-from .editor import Effect, Eye, load, Level, Sequence, actor_view, as_text, kind_of, level_cameras, playing, property_value, rotator, set_quietly, subsystem, usual_cameras, vector, viewport_view
+from .editor import Effect, Eye, load, Level, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, playing, property_value, rotator, set_quietly, subsystem, unsaved, usual_cameras, vector, viewport_view
 from .game import Lens, OwnEyes
 
 
@@ -25,6 +25,7 @@ class Stage(engine.Stage):
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
         self.looking, self.home, self.props, self.late = None, None, {}, False
+        self.files = {}  # asset -> (whether it has changes nobody saved, when its file was written)
         self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
 
     def open(self):
@@ -134,8 +135,47 @@ class Stage(engine.Stage):
         new = {n: v for n, v in new.items() if n not in late}
         for n, v in new.items():
             was = set_quietly(n, v)
-            self.props.setdefault(n, {"was": was})["now"] = v
+            self.props.setdefault(n, {"was": was}).update({"now": v, "is": property_value(n)})
+            self.files.setdefault(n.split(".")[0], (False, written(n.split(".")[0])))
         return bool(new)
+
+    def guard(self, last=False):
+        """Nothing in Unreal's Python can stop a save, so it is noticed: the file of an asset that is being tried was written, and
+        what is in memory is still what is tried. A file that came from source control is loaded anew, and then it isn't."""
+        out, dirty, tried = [], unsaved() if self.props else (), {}
+        for n, p in self.props.items():
+            tried.setdefault(n.split(".")[0], {})[n] = p
+        self.files = {a: f for a, f in self.files.items() if a in tried}
+        for asset, props in tried.items():
+            now = (asset in dirty, written(asset))
+            was = self.files.get(asset, (False, now[1]))
+            if now[1] != was[1] and playing() and not last:
+                self.files[asset] = was
+                continue  # nothing can be saved while a game runs, so this waits for its end
+            values = {n: (kind_of(p["was"])[1], p["is"][1]) for n, p in props.items() if p["is"] and kind_of(p["was"]) != p["is"] == property_value(n)}
+            if values and now[1] != was[1]:
+                out.append({"asset": asset, "is": "saved", "values": values})
+            elif values and now[0] and not was[0]:
+                out.append({"asset": asset, "is": "open", "values": values})
+            self.files[asset] = now
+        return out
+
+    def take_out(self, asset):
+        props = {n: p for n, p in self.props.items() if n.split(".")[0] == asset}
+        for n, p in props.items():
+            quiet(set_quietly, n, p["was"], True)
+        thing = load(asset)
+        quiet(thing.modify, True)  # Unreal saves what is marked as changed
+        saved = quiet(unreal.EditorAssetLibrary.save_asset, asset, False)
+        for n, p in props.items():
+            quiet(set_quietly, n, p["now"])
+        self.files[asset] = (not saved, written(asset))
+        return bool(saved)
+
+    def leave_in(self, asset):
+        for n in [n for n in self.props if n.split(".")[0] == asset]:
+            del self.props[n]
+        self.files.pop(asset, None)
 
     def waits(self):
         return "The game reads a data table when it starts: stop it and play again to feel these values" if self.late else ""
@@ -337,6 +377,15 @@ class Stage(engine.Stage):
         text = ",".join(S.plain(x) for x in value) if kind == "vec3" else as_text(kind, value)
         asset = load(path)
         return bool(quiet(helper.set_effect_value, asset, name, kind, text))
+
+
+def written(asset):
+    """When the file of an asset was last written. 0 when there is none yet."""
+    file = quiet(file_of_package, asset)
+    try:
+        return os.stat(file).st_mtime_ns if file else 0
+    except OSError:
+        return 0
 
 
 def check_out(files):

@@ -55,7 +55,8 @@ set is listed in the dialog and the Output Log.
 
 When the editor opens, the plugin starts the review inbox. It answers JSON commands an agent writes to
 `<project>/ReviewKit/inbox/<name>.json` in `ReviewKit/outbox/<name>.json`, once that folder exists (it never makes
-the folder by itself):
+the folder by itself). The first command asks you whether programs on this computer may use the editor in this project. `"off": ["agents"]` in
+`ReviewKit/settings.json` says no for everybody:
 
 | Command | What it does |
 |---|---|

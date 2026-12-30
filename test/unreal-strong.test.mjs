@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { skip, EFFECT, Editor, openEffect, slide, stopAt } from './py/window/editor.mjs';
+import { skip, EFFECT, Editor, openEffect, sleep, slide, stopAt } from './py/window/editor.mjs';
 
 const HANDED = `
 import json, os, time
@@ -116,7 +116,7 @@ test('somebody saves an asset while a review tries values in it: it is noticed, 
 test('sixty reviews on one computer: found by name, removed with an undo, and no pictures left behind', { skip, timeout: 60000 }, async () => {
   const e = new Editor('strong-many'), at = (...p) => join(e.project, 'Saved/ReviewKit/window', ...p);
   await openEffect(e); await stopAt(e, 4);
-  await e.until(() => existsSync(at()) && readdirSync(at()).some((d) => existsSync(at(d, 'shots'))), 'its pictures');
+  await e.until(() => existsSync(at()) && readdirSync(at()).some((d) => existsSync(at(d, 'shots')) && readdirSync(at(d, 'shots')).length), 'its pictures');
   const id = readdirSync(at()).find((d) => existsSync(at(d, 'shots')));
   await e.py(`
 import json, os
@@ -126,7 +126,7 @@ for n in range(60):
   e.click('[data-ue="home"]');
   const list = () => [...e.d.querySelectorAll('#list li b')].map((b) => b.textContent);
   await e.until(() => e.d.getElementById('list') && list().length === 12, 'the newest twelve');
-  assert.ok(!existsSync(at(id, 'shots')), 'closing a review takes away the pictures that are drawn again anyway');
+  await e.until(() => !readdirSync(at(id, 'shots')).length, 'closing a review takes away the pictures that are drawn again anyway');
   assert.match(e.d.getElementById('all').textContent, /Show all 61/);
   const find = e.d.getElementById('findown'); find.value = 'trail 41'; find.dispatchEvent(new e.w.Event('input'));
   assert.deepEqual(list(), ['Trail 41']);
@@ -138,5 +138,17 @@ for n in range(60):
   e.click('#list .x'); await e.until(() => existsSync(at('removed', 'trail-41')), 'gone again');
   await e.py('W.tidied = False; W.home()');
   await e.until(() => !existsSync(at('removed')), 'gone for good with the next start');
+  await e.end();
+});
+
+test('an editor that is slow to answer: the page goes back to the quick way of talking once it does', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-slow');
+  await e.py('S["selected_assets"] = []\nreview_window.open_window()');
+  await sleep(2800); // the editor is busy opening the project; the page tries its address meanwhile
+  assert.match(e.w.location.hash, /^#rkw=/);
+  await e.until(() => /None yet/.test(e.d.getElementById('none')?.textContent), 'the first page');
+  assert.equal(e.w.RKLink.slow(), false);
+  e.w.RKLink.tell('name', { name: 'Kim' });
+  await e.until(() => /You are Kim/.test(e.d.getElementById('who').textContent) || e.d.getElementById('me').value === 'Kim' || e.said.some((m) => m.me === 'Kim'), 'what the page says after that');
   await e.end();
 });

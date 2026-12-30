@@ -1,21 +1,25 @@
-# BetterArtifacts Review Bridge for Unreal Engine
+# BetterArtifacts for Unreal Engine
 
-An editor plugin for [BetterArtifacts](https://github.com/Youtouch/BetterArtifacts) review pages. A review page
-shows how a thing looks today next to three proposals (colors, sizes, timings, effects), live and side by side. The
-developer tweaks, draws, picks one and sends the feedback. This plugin writes that pick back into your assets, as
-one undo step, and answers a review agent's requests while the editor runs.
+Reviews inside Unreal's editor, for [BetterArtifacts](https://github.com/Youtouch/BetterArtifacts). Step the real effect, animation or shot
+frame by frame, look at it from several cameras, try values, leave notes on the picture, and hand it to a colleague or look at it
+together, each in your own editor. What a review decides goes into your assets as one undo step, after a question.
 
-Unreal Engine 5. Editor only: nothing in it ships in your game. No server, no account, nothing leaves your computer.
-It needs the **Python Editor Script Plugin** (Unreal turns it on with this plugin).
+Editor only: nothing in it ships in your game. No server and no account, and nothing leaves your computer unless you send it.
 
 ## Install
 
-- **From Fab:** add it to your library, then install it to your engine from the Epic Games Launcher.
-- **By hand:** copy this folder to `<your project>/Plugins/BetterArtifacts` and open the project. Unreal builds the
-  plugin when the project opens; a Blueprint-only project needs a C++ compiler for that (Visual Studio on Windows,
-  Xcode on Mac).
+There are two downloads with the same reviews. Take the first one.
 
-Then check it is on: **Edit > Plugins**, search "BetterArtifacts".
+| Download | For whom |
+|---|---|
+| `betterartifacts-unreal-python-X.Y.Z.zip` | Everybody. Python only: nothing to compile, also in a Blueprint-only project |
+| `betterartifacts-unreal-X.Y.Z-UE5.8.zip` | Projects that build C++. It adds two entries to the Tools menu, which apply feedback from the clipboard or from a file. Unreal builds it when the project opens |
+
+1. Unzip it into your project's `Plugins` folder, so that `Plugins/BetterArtifacts/BetterArtifacts.uplugin` is there. Make the folder if there is none.
+2. Restart the editor. **Review** is in the toolbar, beside Play. Unreal turns on the plugins it needs with it.
+3. Submit the folder, and everybody has it after their next sync. To update, replace the folder and submit it again; reviews are kept elsewhere.
+
+To check it: open **Review** and press **Check this Unreal** at the bottom.
 
 ## The review window
 
@@ -25,26 +29,24 @@ sounds, textures, interface screens, the open level, texts and the pages an agen
 and later, best in 5.8. [The guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/UNREAL-EFFECTS.md). Not tried in a real
 editor yet.
 
-## The Review menu
+## Feedback and Pages
 
-**Review** in the menu bar, no agent needed:
+**Tools > Feedback and Pages**, for feedback that came back as files:
 
 - **Open feedback** lists the feedback files in the project's `ReviewKit` folder and, when you ask, in your Downloads folder.
 - **Notes**, by the version they're on: show what a note is about in the Content Browser or the level, mark it done, answer
   it, and write the reply files reviewers open to see your answers. **Apply** lists what a pick would change, then writes it.
 - **Send to review:** pictures of the viewport as versions, made into one web page to send.
+- **Let programs use this editor**, for an AI agent. The same place ends it.
 
-Steps: [the guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/engines.md). The plugin also comes without
-the C++ menu below (`betterartifacts-unreal-python`), for projects with no compiler.
+Steps: [the guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/connect/engines.md).
 
-## Use it from the menu
-
-**Tools > Review Kit**
+## What the C++ download adds to the Tools menu
 
 - **Apply Feedback From Clipboard** writes the option picked on a review page into your assets. On the page, press
   Send (it copies the feedback), then pick this. It lists the values and asks first.
 - **Apply Feedback From File...** does the same from the feedback file a page saved.
-- **Start Review Inbox** makes `ReviewKit/inbox` in the project, so a review agent can talk to the editor.
+- **Start Review Inbox** makes `ReviewKit/inbox` in the project and lets a review agent talk to the editor.
 - **Open the Guide** opens the Unreal guide in your web browser.
 
 The apply is one transaction (one **Ctrl+Z**) and saves the assets it changed. Values are converted to each
@@ -71,11 +73,11 @@ From Python: `import review_kit_bridge as rk`, then `rk.apply_feedback(...)`, `r
 
 ## What is inside
 
-- `Source/BetterArtifactsEditor`: the editor module (C++) that adds the Tools menu.
+- `Source/BetterArtifactsEditor`: the editor module (C++) that adds three entries to the Tools menu.
 - `Content/Python/review_kit_bridge.py`: the bridge itself, the same file the repository's guides use.
-- `Content/Python/review_kit_panel`: the Review menu. It is put in when the plugin is packaged (`node tools/engines.mjs`), or by
+- `Content/Python/review_kit_panel`: Tools > Feedback and Pages. It is put in when the plugin is packaged (`node tools/engines.mjs`), or by
   `review.mjs doctor --fix`; a plain copy of this folder from the repository doesn't have it.
-- `Content/Python/init_unreal.py`: starts the inbox and the Review menu when the editor opens.
+- `Content/Python/init_unreal.py`: starts the inbox, the Review button and the menus when the editor opens.
 
 ## License
 

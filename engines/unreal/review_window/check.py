@@ -15,7 +15,7 @@ import unreal
 
 from . import editor as E
 from . import setup as S
-from . import flats, screens, things, toolset
+from . import flats, pages, screens, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
 from .live import Guest, Host, write_code
 
@@ -137,6 +137,8 @@ class Check:
         yield from self.others()
         yield from self.files()
         yield from self.screen()
+        self.text()
+        yield
         yield from self.together()
         yield from self.game()
 
@@ -268,6 +270,19 @@ class Check:
             except Exception as error:
                 self.add(False, words, hidden(error).replace(path.rsplit("/", 1)[-1], "it"))
             yield
+
+    def text(self):
+        """A text that is read for a review, and written back with an edit in it."""
+        words, path = "a text read, and written back letter for letter", os.path.join(self.folder, "text.md")
+        try:
+            with open(path, "wb") as f:
+                f.write("\ufeff# One\r\n\r\nTwo \u00e9\r\n".encode("utf-8"))
+            body, ends, marked = pages.text_of(path)
+            pages.write_text(path, body.replace("Two", "Three"), ends, marked)
+            with open(path, "rb") as f:
+                self.add(f.read().decode("utf-8") == "\ufeff# One\r\n\r\nThree \u00e9\r\n", words)
+        except Exception as error:
+            self.add(False, words, hidden(error))
 
     def screen(self):
         """An interface screen: the one that is selected, or a small one made in the editor's own scratch folder."""

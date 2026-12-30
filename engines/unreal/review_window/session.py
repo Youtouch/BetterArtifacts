@@ -663,7 +663,10 @@ class Session:
             to = LIVE.give_feedback(os.path.join(results_folder(), name))
             self.tell("Sent to %s, and kept in your project's ReviewKit folder as %s" % (to, name) if to else "%s isn't connected, so it's kept here: send them %s from your project's ReviewKit folder." % (self.host, name), 12000)
             return
-        self.tell("Sent. It's in the project's ReviewKit folder as %s. Apply writes its values into the project." % name, 9000)
+        self.tell("Sent. It's in the project's ReviewKit folder as %s.%s" % (name, self.applies()), 9000)
+
+    def applies(self):
+        return " Apply writes its values into the project."
 
     # ---------- the pick, into the project ----------
     def on_apply(self, m):

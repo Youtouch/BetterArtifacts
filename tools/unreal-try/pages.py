@@ -69,6 +69,35 @@ s = setups["sound"] = S.new_setup("sound", "/Game/Audio/MS_RifleShot", "MS_Rifle
 s.update(media={"today": {"file": "today.wav", "about": "0.81 s, mono"}})
 s["values"] = [S.clean_value(v) for v in ({"name": S.VOLUME, "kind": "float", "value": 1.0, "min": 0, "max": 2}, {"name": S.PITCH, "kind": "float", "value": 1.0, "min": 0.4, "max": 2},
                                           {"name": "Sound.Punch", "kind": "float", "value": 0.6, "min": 0, "max": 1}, {"name": "Sound.Tail", "kind": "float", "value": 0.35, "min": 0, "max": 1})]
+# a text to read and mark
+TEXT = """# The bullet trail
+
+The trail tells a player where a shot came from, in the time it takes to look up.
+
+## What it has to do
+
+- Be there on the first frame after the shot.
+- Start at the muzzle, also for the other players.
+- Be gone before the next shot, which is 100 ms later.
+
+## How it looks
+
+| Part | Today | Why |
+|---|---|---|
+| Width | 3 cm | Readable at 40 m on a handheld |
+| Color | #ffc46b | The color of our side |
+| Smoke | none | It hid the target in the last test |
+
+A trail is brightest at its head. It must not glow through walls, and it should probably never be longer than the distance the bullet flew.
+
+## Open
+
+Do we want another color for armor piercing rounds?
+"""
+s = setups["text"] = S.new_setup("text", "Docs/bullet-trail.md", "bullet-trail.md")
+text_page = S.dress(S.empty_page("The bullet trail", {"format": S.FORMAT, "review": "docs-bullet-trail", "round": 1, "title": "The bullet trail", "question": "Is this right? Mark what should change.",
+                                                      "theme": {"accent": "#58a6ff"}, "text": {"files": [{"file": "Docs/bullet-trail.md", "id": "bullet-trail", "body": TEXT}]}}),
+                    {"source": "text", "flat": True, "name": "bullet-trail.md", "frames": 1, "fps": 60, "cameras": [], "live": True, "writes": True, "share": True})
 with open(os.path.join(here, "home.html"), encoding="utf-8") as f:
     home = f.read()
 with open(os.path.join(here, "link.js"), encoding="utf-8") as f:
@@ -76,5 +105,6 @@ with open(os.path.join(here, "link.js"), encoding="utf-8") as f:
 with open(os.path.join(here, "join.html"), encoding="utf-8") as f, open(os.path.join(here, "join.js"), encoding="utf-8") as j:
     join = f.read().replace("/*RK-JOIN*/", j.read(), 1)
 sys.stdout.reconfigure(encoding="utf-8")
-pages = {k: S.page(s, {"live": True, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k == "game" else {})}) for k, s in setups.items()}
+pages = {k: S.page(s, {"live": True, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k == "game" else {})}) for k, s in setups.items() if k != "text"}
+pages["text"] = text_page
 json.dump({"home": home, "join": join, **pages, "setups": setups}, sys.stdout)

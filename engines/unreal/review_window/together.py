@@ -150,6 +150,8 @@ class Together:
             html = who.page_for(self.inviting.names[id_], self.inviting.name)
             self.inviting.lines[id_].drop_files(lambda name: name == "html")
             self.inviting.send_file(id_, "html", zlib.compress(html.encode("utf-8"), 6))
+        elif not who.stage:  # a page or a text: it has no part in their Unreal, and what comes from here is never run there
+            return self.inviting.send(id_, {"k": "say", "text": "%s is looking at a page. Ask them for the link beside the code: it opens in your web browser." % self.inviting.name})
         else:
             self.inviting.send(id_, {"k": "review", "setup": S.for_others(who.setup, who.stage.view_of), "print": who.mark})
         for key, raw in who.tried.items():

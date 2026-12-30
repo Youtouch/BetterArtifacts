@@ -3,17 +3,13 @@
 
 The tab is an Editor Utility Widget made here, so there is no file to add to the project and nothing to compile.
 """
-import collections
-
 import unreal
 
-from .editor import quiet, subsystem
-from .home import Home
-from review_kit_core.link import Pieces, call, in_address
-from .session import file_url
+from review_kit_core.desk import Desk
+from review_kit_core.files import quiet
 from review_kit_core.setup import Problem
-from .team import SHELF
-from .together import LIVE
+
+from .editor import subsystem
 
 PLACES = ("/Temp/ReviewKit", "/Game/ReviewKit")  # /Temp is the editor's own scratch folder: never saved with the project
 ASSET = "BetterArtifactsReview"
@@ -24,11 +20,11 @@ def tell(text):
     quiet(unreal.EditorDialog.show_message, "Review", text, unreal.AppMsgType.OK)
 
 
-class Window:
+class Window(Desk):
     def __init__(self):
-        self.blueprint = self.tab = self.widget = self.browser = self.session = self.handle = None
-        self.pieces, self.inbox, self.out, self.address, self.busy = Pieces(), collections.deque(), collections.deque(), 0, False
-        self.wait, self.events, self.other_level = 0, [], False
+        super().__init__()
+        self.blueprint = self.tab = self.widget = self.browser = self.handle = None
+        self.wait, self.events, self.moved, self.busy = 0, [], False, False
 
     # ---------- the tab ----------
     def make(self):
@@ -85,20 +81,11 @@ class Window:
     def on_address(self, text, *_rest):
         self.look_at_address(str(text))
 
-    def look_at_address(self, url):
-        got = in_address(url)
-        if got and got[0] != self.address:
-            self.address = got[0]
-            self.take(got[1])
-            self.say({"is": "ack", "n": got[0]})
+    def show_page(self, address):
+        self.browser.load_url(address)
 
-    def take(self, line):
-        m = self.pieces.take(line)
-        if m:
-            self.inbox.append(m)  # done in the next tick: Unreal is in the middle of the browser's own work now
-
-    def say(self, message):
-        self.out.append(message)
+    def run_script(self, script):
+        self.browser.execute_javascript(script)
 
     # ---------- open, close and every tick ----------
     def open(self, start=None):
@@ -106,7 +93,7 @@ class Window:
         utility = subsystem("EditorUtilitySubsystem")
         if not (self.browser and self.tab and quiet(utility.does_tab_exist, self.tab)):
             self.show()
-        home = Home(self.say)
+        home = self.home()
         self.go(home)
         if not self.handle:
             self.handle = unreal.register_slate_post_tick_callback(self.tick)
@@ -123,27 +110,10 @@ class Window:
                 self.events.append((on, do))
 
     def on_game_over(self, *_):
-        if self.session and hasattr(self.session, "game_over"):
-            quiet(self.session.game_over)
+        self.game_over()
 
     def on_level(self, *_):
-        self.other_level = True
-
-    def go(self, to):
-        """Shows the home page or a review: either has page_file(), got(), tick() and close()."""
-        if self.session and self.session is not to:
-            quiet(self.session.close)
-            if isinstance(to, Home) and not isinstance(self.session, Home):
-                LIVE.close()  # leaving the review is leaving the others
-        self.session = to
-        self.load()
-
-    def load(self):
-        self.pieces, self.address = Pieces(), 0
-        self.inbox.clear()
-        self.out.clear()
-        LIVE.page_gone()
-        self.browser.load_url(file_url(self.session.page_file()))
+        self.moved = True
 
     def close(self, tab=True):
         if self.handle:
@@ -152,10 +122,7 @@ class Window:
         for on, do in self.events:
             quiet(on.remove_callable, do)
         self.events = []
-        quiet(LIVE.close)
-        if self.session:
-            quiet(self.session.close)
-            self.session = None
+        self.leave()
         if tab and self.tab:
             quiet(subsystem("EditorUtilitySubsystem").close_tab_by_id, self.tab)
         self.tab = self.widget = self.browser = None
@@ -180,30 +147,15 @@ class Window:
                 return self.close(tab=False)
         if self.wait % 2 == 0:
             self.look_at_address(str(quiet(self.browser.get_url) or ""))
-        if self.other_level or not quiet(unreal.SystemLibrary.is_valid, self.browser):
-            self.other_level = False
+        if self.moved or not quiet(unreal.SystemLibrary.is_valid, self.browser):
+            self.moved = False
             if not quiet(unreal.SystemLibrary.is_valid, self.browser):
                 if not self.join_again():
-                    self.other_level = True  # not there yet: Unreal is still busy with the level
+                    self.moved = True  # not there yet: Unreal is still busy with the level
                     return
                 self.load()
-            if getattr(self.session, "in_level", False):  # its effect and cameras went with the level it was in
-                self.go(Home(self.say, note="Another level was opened, so the review was closed. It's kept in the list below."))
-        while self.inbox and self.session:
-            m = self.inbox.popleft()
-            if m["is"] == "at" and any(x["is"] == "at" for x in self.inbox):
-                continue  # only where the page is now matters
-            self.session.got(m)
-        self.session.tick()
-        LIVE.tick(self.session)
-        SHELF.tick()
-        if self.session.home:
-            return self.go(Home(self.say))
-        if self.session.reload:
-            self.session.reload = False
-            return self.go(self.session.next or self.session)
-        while self.out:
-            self.browser.execute_javascript(call(self.out.popleft()))
+            self.other_level()
+        super().step()
 
 
 WINDOW = Window()

@@ -234,7 +234,7 @@ test('Unreal 5.8 with Niagara Toolsets on: Apply writes the effect\'s own values
 
 test('another level closes a review of an effect in the old one, and a picture needs no open viewport', { skip, timeout: 60000 }, async () => {
   const e = new Editor('level');
-  await e.py(EFFECT + 'S["no_viewport"] = True\nimport review_window.session as X\nX.WAIT = 0.3\nreview_window.open_window()');
+  await e.py(EFFECT + 'S["no_viewport"] = True\nimport review_kit_core.session as X\nX.WAIT = 0.3\nreview_window.open_window()');
   await e.until(() => /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the first page');
   e.click('#sel');
   await e.until(() => /Live in the viewport/.test(e.bar), 'the review');

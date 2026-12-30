@@ -74,7 +74,7 @@ test('two editors with the same effect: one frame, one camera, one set of values
   // leaving ends it, and nothing listens any more
   await a.py('review_window.close_review()');
   await both(a, b, () => !live(b).on && b.said.some((m) => m.is === 'say' && /ended the live review/.test(m.text)), 'the second one hears that it ended');
-  assert.equal(await a.py('from review_window.together import LIVE; out = LIVE.on'), false);
+  assert.equal(await a.py('from review_kit_core.together import LIVE; out = LIVE.on'), false);
   await a.end(); await b.end();
 });
 

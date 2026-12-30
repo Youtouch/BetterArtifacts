@@ -13,10 +13,12 @@ import zlib
 
 import unreal
 
+from review_kit_core import pages, setup as S, studio, team, waves
+
 from . import editor as E
-from review_kit_core import setup as S
-from . import flats, names, pages, screens, studio, team, things, toolset
+from . import flats, names, things, toolset
 from .game import Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
+from .stage import Stage
 from review_kit_core.live import Guest, Host, write_code
 
 WALK = "/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd"
@@ -81,6 +83,10 @@ class Check:
     def add(self, ok, what, more=""):
         self.lines.append("%-8s%s%s" % ("ok" if ok else "skipped" if ok is None else "NO", what, ": %s" % more if more != "" else ""))
         self.say(what)
+
+    @property
+    def bad(self):
+        return sum(1 for x in self.lines if x.startswith("NO"))
 
     def tick(self):
         try:
@@ -171,7 +177,7 @@ class Check:
     def effect(self):
         path, own = None, True
         try:
-            source, path, _, at, turn, _ = E.selection()
+            source, path, _, at, turn, _ = E._selection()
             if source != "effect":
                 path = None
         except S.Problem:
@@ -189,7 +195,7 @@ class Check:
         self.add(None if plugin is None else True, "Niagara Toolsets, to write an effect's own values", "not on, and optional" if plugin is None else "%d values" % len(plugin))
         names = S.names_in_text(E.quiet(E.effect_text, path, self.folder) or "")
         self.add(bool(names) or (None if not own else False), "names of the effect's values", len(names))
-        self.stage = E.Stage(s)
+        self.stage = Stage(s)
         self.stage.open()
         read = [n for n in names if self.stage.read(n)]
         if names:
@@ -203,8 +209,8 @@ class Check:
                 yield
             file = os.path.join(self.folder, "frame-%d.png" % len(prints))
             began = time.monotonic()
-            task = self.stage.picture("side", file, SIZE)
-            there = yield from self.waits(lambda: task.is_task_done() and os.path.exists(file) and os.path.getsize(file) > 0, 20)
+            self.stage.picture("side", file, SIZE)
+            there = yield from self.waits(lambda: self.stage.drawn() and os.path.exists(file) and os.path.getsize(file) > 0, 20)
             took.append(time.monotonic() - began)
             if not there:
                 self.add(False, "a picture through a camera", "none in 20 seconds")
@@ -226,8 +232,8 @@ class Check:
     def shot(self, camera, name):
         """The number of a picture through one of the review's cameras, or None."""
         file = os.path.join(self.folder, name)
-        task = self.stage.picture(camera, file, SIZE)
-        there = yield from self.waits(lambda: task.is_task_done() and os.path.exists(file) and os.path.getsize(file) > 0, 20)
+        self.stage.picture(camera, file, SIZE)
+        there = yield from self.waits(lambda: self.stage.drawn() and os.path.exists(file) and os.path.getsize(file) > 0, 20)
         if not there:
             return None
         with open(file, "rb") as f:
@@ -236,7 +242,7 @@ class Check:
     def put_up(self, source, path, view):
         s = S.new_setup(source, path, "check")
         s.update(at=[0.0, 0.0, 0.0], turn=[0.0, view["turn"][1] + 180, 0.0])
-        self.stage = E.Stage(s)
+        self.stage = Stage(s)
         self.stage.open()
         thing = self.stage.source
         s["at"] = thing.stand_before(view)
@@ -248,7 +254,7 @@ class Check:
         """An animation, a model and a material. What is selected is used where it is one of those, or else Unreal's own."""
         view = E.quiet(E.viewport_view) or {"at": [0.0, 0.0, 200.0], "turn": [0.0, 0.0, 0.0]}
         try:
-            picked = E.selection()[:2]
+            picked = E._selection()[:2]
         except S.Problem:
             picked = (None, None)
         exists = lambda p: E.quiet(unreal.EditorAssetLibrary.does_asset_exist, p)
@@ -272,7 +278,7 @@ class Check:
     def files(self):
         """What the page shows by itself: a texture, a sound, and a sound that has to be played to be heard."""
         try:
-            picked = E.selection()[:2]
+            picked = E._selection()[:2]
         except S.Problem:
             picked = (None, None)
         for source, words, stock in FILES:
@@ -292,7 +298,7 @@ class Check:
                         yield
                         recorder.tick()
                     raw = recorder.raw
-                self.add(True, words, "%d by %d" % flats.png_size(raw) if source == "picture" else flats.words_of(raw))
+                self.add(True, words, "%d by %d" % waves.picture_size(raw) if source == "picture" else waves.words_of(raw))
             except Exception as error:
                 self.add(False, words, hidden(error).replace(path.rsplit("/", 1)[-1], "it"))
             yield
@@ -314,7 +320,7 @@ class Check:
         """An interface screen: the one that is selected, or a small one made in the editor's own scratch folder."""
         words, path, own = "an interface screen drawn", None, False
         try:
-            source, path = E.selection()[:2]
+            source, path = E._selection()[:2]
             own = source == "screen"
         except S.Problem:
             pass
@@ -333,7 +339,7 @@ class Check:
                     unreal.BlueprintEditorLibrary.compile_blueprint(asset)
             s = S.new_setup("screen", path, "check")
             s.update(at=[0, 0, 0], turn=[0, 0, 0], cameras=[{"id": "one", "name": "One", "on": True, "screen": [640, 360]}])
-            self.stage = E.Stage(s)
+            self.stage = Stage(s)
             self.stage.open()
             thing = self.stage.source
             yield

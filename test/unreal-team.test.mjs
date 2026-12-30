@@ -29,11 +29,11 @@ async function answer(e, say) {
 /** An editor that looks often, so a test doesn't have to wait. */
 async function editor(name_, more = '') {
   const e = new Editor(name_);
-  await e.py('from review_window import team, session, pages\nteam.EVERY = 0.2; session.SAME_EVERY = pages.SAME_EVERY = 0.2\n' + more);
+  await e.py('from review_kit_core import team, session, pages\nteam.EVERY = 0.2; session.SAME_EVERY = pages.SAME_EVERY = 0.2\n' + more);
   return e;
 }
 const pages = (e) => e.files('team').map((id) => [id, e.files('team', id)]);
-const name = (e, n) => e.py(`from review_window.together import LIVE; LIVE.called("${n}")`);
+const name = (e, n) => e.py(`from review_kit_core.together import LIVE; LIVE.called("${n}")`);
 
 test('an artist hands an effect over, the lead asks for changes later, and approves the next round', { skip, timeout: 90000 }, async () => {
   const a = await editor('team-artist'), b = await editor('team-lead'), depot = join(a.project, '..', 'depot-1'), perforce = `\nS["depot"] = ${JSON.stringify(depot)}\n`;
@@ -71,7 +71,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   assert.ok(said(b, /Sent your changes to Alex\. It's submitted to Perforce\./));
 
   // the artist gets the project's latest while the review is still open
-  await a.py('from review_window import team; team.get_latest()');
+  await a.py('from review_kit_core import team; team.get_latest()');
   await a.until(() => /Kim asks for changes/.test(pill(a)), 'what the lead said', 15000);
   await a.until(() => a.w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the lead\'s notes on the page');
   assert.ok(said(a, /Kim asks for changes, with 2 notes/));
@@ -85,7 +85,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   assert.equal(pill(a), 'Waiting for Kim');
   assert.equal(a.w.ReviewKit.config.history[0].approval, 'changes-required');
 
-  await b.until(async () => { await b.py('from review_window import team; team.get_latest()'); return said(b, /Alex handed over round 2/); }, 'that there is another round', 15000);
+  await b.until(async () => { await b.py('from review_kit_core import team; team.get_latest()'); return said(b, /Alex handed over round 2/); }, 'that there is another round', 15000);
   b.click('[data-ue="home"]');
   (await b.until(() => row(b, 'todo', /round 2/), 'round 2 in the list', 15000)).click();
   await b.until(() => b.w.ReviewKit?.config?.round === 2 && pill(b) === 'From Alex', 'round 2');
@@ -93,7 +93,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   assert.deepEqual([...last.items].map((x) => [x.key, x.said, x.status, x.reply]), [['today#1', 'Too long here', 'done', 'Shorter now'], ['overall', 'Close, but not yet', 'answered', 'Half as long, and thinner']]);
   assert.match(b.d.body.textContent, /Alex answered 2 of 2/);
   await answer(b, 'approved');
-  await a.py('from review_window import team; team.get_latest()');
+  await a.py('from review_kit_core import team; team.get_latest()');
   await a.until(() => pill(a) === 'Approved by Kim', 'the approval', 15000);
   // changed after it was approved
   await a.py('unreal.TRAIL.users["User.Width"] = 5.0; unreal.save(unreal.TRAIL)');
@@ -164,7 +164,7 @@ test('a text goes round: the reader gets the words as they were handed over, and
   await a.until(() => a.d.querySelector('.rk-doc'), 'the text');
   await hand(a, 'Kim', 'Is the cost right?', 'Alex');
   const open = async (round) => {
-    await b.py('from review_window import team; team.get_latest(); team.SHELF.all(); review_window.open_window()');
+    await b.py('from review_kit_core import team; team.get_latest(); team.SHELF.all(); review_window.open_window()');
     (await b.until(() => row(b, 'todo', new RegExp(round > 1 ? 'round ' + round : 'Dash|dash')), 'it waits for Kim', 15000)).click();
     await b.until(() => b.d.querySelector('.rk-doc') && pill(b), 'the text on the other computer');
   };

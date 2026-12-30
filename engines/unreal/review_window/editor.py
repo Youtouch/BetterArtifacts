@@ -13,6 +13,7 @@ import unreal
 import review_kit_bridge as rk
 
 from . import toolset
+from review_kit_core.files import quiet
 from review_kit_core import setup as S
 from review_kit_core.setup import Problem, effect_name, names_in_text
 
@@ -27,15 +28,6 @@ def settings_of(name):
 
 def subsystem(name):
     return unreal.get_editor_subsystem(getattr(unreal, name))
-
-
-def quiet(f, *args, **kw):
-    """f(...), or None where this Unreal can't: for what is nice to have."""
-    try:
-        return f(*args, **kw)
-    except Exception as error:  # Unreal's Python raises plain exceptions for anything
-        unreal.log(f"Review: {getattr(f, '__name__', f)}: {error}")
-        return None
 
 
 def forward(rot):
@@ -400,180 +392,9 @@ def usual_cameras(at, turn, distance_m):
     ]
 
 
-class Stage:
-    """Everything the review has in the level. go() for a moment, look() for a camera, picture() for a file, close() to leave no trace."""
-
-    def __init__(self, setup):
-        self.setup = setup
-        self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
-        self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
-        self.looking, self.home, self.props = None, None, {}
-        self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
-
-    def open(self):
-        from . import things
-        self.home = quiet(viewport_view) if self.setup["source"] != "screen" else None  # a screen is drawn elsewhere
-        s = self.setup
-
-        def make(asset):
-            if s["source"] == "sequence":
-                return Sequence(asset)
-            if s["source"] == "level":
-                return Level(asset)
-            return things.KINDS[s["source"]](asset, s["at"], s["turn"], s) if s["source"] in things.KINDS else Effect(asset, s["at"], s["turn"], s.get("seed", 1))
-        for x in S.compared(s):  # all of them in one place, and all but one out of sight
-            self.each[x["id"]] = self.source = make(x["asset"])
-            self.source.spawn()
-            self.source.show(False)
-        if not self.each:
-            self.source = make(s["asset"])
-            self.source.spawn()
-        self.turn_to(next(iter(self.each), None))
-        if s["source"] not in S.FLAT:
-            quiet(subsystem("LevelEditorSubsystem").editor_set_viewport_realtime, True)
-
-    def turn_to(self, version):
-        """The asset of this version in sight, and the others not."""
-        if version in self.each and self.source is not self.each[version]:
-            self.source.show(False)
-            self.source = self.each[version]
-        if self.each:
-            self.source.show(True)
-
-    # values that live in other assets: tried in memory only, and put back at the end
-    def try_properties(self, values):
-        new = {n: self.property_text(n, v) for n, v in values.items() if not effect_name(n)}
-        new = {n: v for n, v in new.items() if self.props.get(n, {}).get("now") != v}
-        for n, v in new.items():
-            was = set_quietly(n, v)
-            self.props.setdefault(n, {"was": was})["now"] = v
-        return bool(new)
-
-    def property_text(self, name, value):
-        """How the bridge takes it. A color keeps how see-through it is, which the page has no word for."""
-        text = as_text(self.kinds[name], value)
-        if self.kinds[name] == "color":
-            now = kind_of(self.props[name]["was"]) if name in self.props else property_value(name)
-            text += now[1][7:] if now and now[0] == "color" else ""
-        return text
-
-    def restore_properties(self):
-        back, self.props = self.props, {}
-        for n, p in back.items():
-            quiet(set_quietly, n, p["was"], True)
-
-    def read(self, name):
-        """(kind, value) of a value as the project has it now, or None."""
-        if not effect_name(name):
-            return property_value(name)
-        return self.source.read(name) if self.source else None
-
-    def now(self, name, otherwise):
-        """What a property holds in the project: not a value that this review is trying in it."""
-        got = kind_of(self.props[name]["was"]) if name in self.props else property_value(name)
-        return got[1] if got else otherwise
-
-    def go(self, frame, values, flight, version=None):
-        self.turn_to(version)
-        if self.try_properties(values) and not isinstance(self.source, (Sequence, Level)):
-            for other in self.each.values():
-                other.remove()  # they are made again when it is their turn
-            self.source.spawn()  # a Blueprint reads its assets when it is made
-        self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
-        quiet(subsystem("LevelEditorSubsystem").editor_invalidate_viewports)
-
-    def view_of(self, camera_id):
-        c = next((c for c in self.setup["cameras"] if c["id"] == camera_id), None)
-        if not c:
-            return None
-        if c.get("actor"):
-            a = quiet(unreal.find_object, None, c["actor"])
-            if a:
-                return actor_view(a)  # where it is now: a camera in a sequence moves
-        return c.get("view")
-
-    def look(self, camera_id, again=False):
-        """The viewport through one of the cameras; None gives it back to the person."""
-        level = subsystem("LevelEditorSubsystem")
-        view = self.view_of(camera_id) if camera_id else None
-        if not view:
-            if self.looking:
-                quiet(level.eject_pilot_level_actor)
-                quiet(level.set_exact_camera_view, False)
-            self.looking = None
-            return
-        moves = self.setup["source"] == "sequence"
-        if camera_id == self.looking and not again and not moves:
-            return
-        actor = self.eye.at(view)
-        if camera_id != self.looking or again:
-            level.pilot_level_actor(actor)
-            quiet(level.set_exact_camera_view, True)
-        self.looking = camera_id
-
-    def picture(self, camera_id, file, size):
-        """Starts a picture through a camera. Returns Unreal's task, to ask when it is done."""
-        if self.setup["source"] == "screen":
-            self.clear(file)
-            return self.source.draw(self.size_of(camera_id), file)
-        view = self.view_of(camera_id)
-        if not view:
-            raise Problem("That camera is not in the level any more")
-        self.clear(file)
-        return unreal.AutomationLibrary.take_high_res_screenshot(size[0], size[1], file, self.lens.at(view), force_game_view=True)
-
-    @staticmethod
-    def clear(file):
-        os.makedirs(os.path.dirname(file), exist_ok=True)
-        if os.path.exists(file):
-            os.remove(file)
-
-    def size_of(self, camera_id):
-        c = next((c for c in self.setup["cameras"] if c["id"] == camera_id), None)
-        if not c:
-            raise Problem("That size of screen is not in this review any more")
-        return c["screen"]
-
-    def plain_picture(self, camera_id, file, size):
-        """The same picture without the viewport, for when that gives none: a camera of its own draws it, at once."""
-        if self.setup["source"] == "screen":
-            raise Problem("Unreal draws nothing right now. Is a level viewport open, and is the editor not minimized?")
-        from .game import Lens
-        view = self.view_of(camera_id)
-        if not view:
-            raise Problem("That camera is not in the level any more")
-        lens = Lens(subsystem("UnrealEditorSubsystem").get_editor_world(), size)
-        try:
-            lens.picture(view, file)
-        finally:
-            lens.remove()
-
-    def close(self):
-        if not self.source or self.setup["source"] in S.FLAT:  # nothing was put in the level
-            quiet(self.restore_properties)
-            return
-        self.look(None)
-        for source in list(self.each.values()) or [self.source]:
-            quiet(source.remove)
-        self.eye.remove()
-        self.lens.remove()
-        quiet(self.restore_properties)
-        if self.home:
-            quiet(subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info, vector(self.home["at"]), rotator(*self.home["turn"]))
-        self.source, self.each = None, {}
-
-
 # ---------- is it the same effect on two computers? ----------
 
 _seen = {}  # file -> (its time and size, its letters)
-
-
-def fingerprint_of(setup):
-    """The same for all a review shows. None when one of them has none."""
-    if setup["source"] == "level":
-        return None  # it uses too much to tell whether two are the same: a colleague gets pictures of this one
-    marks = [fingerprint(x["asset"]) for x in S.compared(setup) or [setup]]
-    return "+".join(marks) if all(marks) else None
 
 
 def uses(asset_path):
@@ -630,8 +451,12 @@ def _asset_path(obj):
 
 
 def selection():
-    """(source, asset path, name, place, turn, more) of what the person has selected, or else of the level that is open.
-    more goes into the setup as it is."""
+    """{ source, asset, name, title, at, turn, more } of what the person has selected, or else of the level that is open."""
+    got = _selection()
+    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got))
+
+
+def _selection():
     from . import things
     picked = subsystem("EditorActorSubsystem").get_selected_level_actors()
     for a in picked:
@@ -700,12 +525,13 @@ def name_of(got):
 def chosen():
     """The selection when someone wants to review it: a Blueprint without an effect in it is reviewed as a model."""
     from . import things
-    got = selection()
+    got = _selection()
+    out = lambda x, title: dict(zip(("source", "asset", "name", "at", "turn", "more"), x), title=title)
     asset = unreal.EditorAssetLibrary.load_asset(got[1]) if got[0] == "effect" else None
     if not isinstance(asset, unreal.Blueprint) or things.blueprint_source(asset) == "effect":
-        return got[:2] + (name_of(got),) + got[3:]
+        return out(got, name_of(got))
     got[5].pop("compare", None)
-    return "model", got[1], got[2], [0.0, 0.0, 0.0], [0.0, things.facing("model", asset, viewport_view()["turn"][1]), 0.0], {"new": True}
+    return out(("model", got[1], got[2], [0.0, 0.0, 0.0], [0.0, things.facing("model", asset, viewport_view()["turn"][1]), 0.0], {"new": True}), got[2])
 
 
 def effect_text(asset_path, folder):

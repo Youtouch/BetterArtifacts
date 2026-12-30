@@ -5,7 +5,13 @@ Press Review in the toolbar, or right click an effect, animation, model or mater
 """
 import unreal
 
-from .window import catch_shot, close_review, open_review, open_window
+from review_kit_core.engine import use
+
+from .driver import Unreal
+
+use(Unreal())
+
+from .window import catch_shot, close_review, open_review, open_window  # noqa: E402  (they ask the engine from here on)
 
 # where, section, name, words, tip, what it does
 ENTRIES = (

@@ -414,7 +414,7 @@
     checks = c;
     const b = bar && bar.querySelector('.ue-checks'); if (!b) return;
     const n = c.bad.length, w = c.warn.length;
-    b.hidden = !n && !w && !(c.good || []).length; b.dataset.bad = n ? '1' : ''; b.textContent = n ? n + (n === 1 ? ' problem' : ' problems') : w ? w + (w === 1 ? ' warning' : ' warnings') : 'Checks passed'; b.title = 'What Data Validation and your studio\'s limits say';
+    b.hidden = !n && !w && !(c.good || []).length; b.dataset.bad = n ? '1' : ''; b.dataset.good = n || w ? '' : '1'; b.textContent = n ? n + (n === 1 ? ' problem' : ' problems') : w ? w + (w === 1 ? ' warning' : ' warnings') : 'Checks passed'; b.title = 'What Data Validation and your studio\'s limits say';
   }
   function checkWords(c) { return c.bad.length ? c.bad.length + (c.bad.length === 1 ? ' problem' : ' problems') + ' found' : c.warn.length ? 'No problems, ' + c.warn.length + (c.warn.length === 1 ? ' warning' : ' warnings') : c.count ? 'Everything your project checks is fine' : 'This project has no checks for it yet'; }
   function checkRows(c) {
@@ -426,7 +426,7 @@
     return u;
   }
   function checkList(c) {
-    const body = el('div', '', '<p></p><p class="ue-hint">From the project\'s own checks and the limits in ReviewKit/settings.json. They are asked when somebody presses Check it, and when a review is handed over.</p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
+    const body = el('div', '', '<p></p><p class="ue-hint">From the project\'s own checks, the limits in ReviewKit/settings.json, and what builds and tests said. The checks are asked when somebody presses Check it, and when a review is handed over.</p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
     const form = open('What the project says about it', body); form.querySelector('p').textContent = checkWords(c) + '.'; form.querySelector('.ue-hint').before(checkRows(c));
     form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
   }

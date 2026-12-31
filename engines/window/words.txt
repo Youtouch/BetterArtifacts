@@ -3834,3 +3834,11 @@ de {0}, und dieser Ordner wartet darauf. Wähle eine andere Antwort.
 pt {0}, e esta pasta aguarda isso. Escolha outra resposta.
 ja {0}。このフォルダーはその結果を待っています。別の回答を選んでください。
 zh {0}，而此文件夹在等待它。请选择其他答复。
+
+From the project's own checks, the limits in ReviewKit/settings.json, and what builds and tests said. The checks are asked when somebody presses Check it, and when a review is handed over.
+fr D'après les vérifications du projet, les limites de ReviewKit/settings.json et ce que disent les builds et les tests. Les vérifications sont lancées quand quelqu'un appuie sur Vérifier et quand une review est transmise.
+es De las comprobaciones del proyecto, los límites de ReviewKit/settings.json y lo que dijeron las compilaciones y pruebas. Las comprobaciones se lanzan cuando alguien pulsa Comprobar y cuando se entrega una revisión.
+de Aus den Prüfungen des Projekts, den Grenzen in ReviewKit/settings.json und dem, was Builds und Tests gesagt haben. Die Prüfungen laufen, wenn jemand auf „Prüfen lassen“ drückt und wenn ein Review übergeben wird.
+pt Das verificações do projeto, dos limites em ReviewKit/settings.json e do que builds e testes disseram. As verificações rodam quando alguém aperta Verificar e quando uma revisão é entregue.
+ja プロジェクト自身のチェック、ReviewKit/settings.json の上限、ビルドとテストの結果によるものです。チェックは、誰かが「チェックする」を押したときと、レビューを渡すときに行われます。
+zh 来自项目自身的检查、ReviewKit/settings.json 中的限制，以及构建和测试的结果。有人按下“检查”或移交评审时会进行检查。

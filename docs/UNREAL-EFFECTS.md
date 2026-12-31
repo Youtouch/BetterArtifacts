@@ -137,6 +137,14 @@ from every camera, or the file itself for a sound or a texture.
 - **Apply** can write the values of a kept one back. Anything else that changed since stays: for that, take the earlier file from source control.
 - Kept looks go with the review when you hand it over, look at it together or save a web page.
 
+### An earlier one from Perforce or Git
+
+You don't have to have kept it. Press **Earlier ones**: the window lists what was submitted of this asset, by whom, when and with which words. Press one, and it comes beside
+today's as a version of its own, with its values and pictures of every frame from every camera. Now you see what a colleague changed since last week, or what to go back to.
+
+The file in your project stays as it is and nothing is checked out: the earlier one is put into the project's `Saved` folder and opened from there. What the asset uses, like a material or a texture, is the one of today.
+For everything with a file of its own: effects, animations, models, materials, interface screens, sounds and textures. Unreal has to be connected to your source control, and for Perforce the `p4` command has to be installed.
+
 Not for shots from the game, which are pictures already, and not for gameplay values, where a version holds everything there is.
 
 ## Catch a shot from the game

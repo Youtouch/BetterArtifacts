@@ -145,54 +145,28 @@ def some(bench, folder, say, only):
 
 
 def dice(bench, folder, say, shot):
-    """Whether an effect with chance in it is the same again when somebody goes back to a frame, and what makes it so."""
-    import ctypes
-    import sys
-    say("the dice: %s" % E.quiet(lambda: ctypes.CDLL("ucrtbase" if sys.platform == "win32" else None).srand))
-    throw = lambda n: ctypes.CDLL("ucrtbase" if sys.platform == "win32" else None).srand(n)
-    path = bench.samples["effect"]["asset"]
-    system = E.load(path)
-    say("determinism of the system: %s, seed %s" % (E.quiet(system.get_editor_property, "determinism"), E.quiet(system.get_editor_property, "random_seed")))
-    all_ = [str(a.package_name) for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_class(unreal.TopLevelAssetPath("/Script/Niagara", "NiagaraSystem"))]
-    say("others: %s" % all_[:12])
-    from review_window.editor import Effect
-    today = Effect.go
-
-    def by_frame(self, frame, fps, values, kinds, flight=None):
-        if self.frame is None or frame < self.frame:
-            throw(1)
-            self.flight = flight
-            self.restart(values, kinds, fps)
-            self.applied = (dict(values), None, fps)
-        while self.frame < frame:
-            self.frame += 1
-            for c in self.parts:
-                throw(1 + self.frame)
-                c.set_paused(False)
-                c.advance_simulation(1, 1.0 / fps)
-                c.set_paused(True)
-
-    for how, go in (("as it is", today), ("with the same dice", by_frame)):
-        Effect.go = go
-        s = S.new_setup("effect", path, "dice")
-        s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
-        for n in range(2):  # and another one of it
-            stage = Stage(s)
-            stage.open()
-            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
-            s["cameras"] = stage.cameras()
-            stage.know(s)
-            got = []
-            for frame in (20, 30, 20, 40, 5, 20):
-                got.append((yield from shot(stage, "side", frame, {}, "%s, frame %d" % (how, frame), show=n == 0 and frame == 20)))
-            back = got[0], got[2], got[5]
-            if n:
-                back += (first,)
-            else:
-                first = got[0]
-            say("%s: the same frame again: %s" % (how, ["%.2f/%.2f" % pictures.apart(back[0], x) for x in back[1:] if x and back[0]]))
-            stage.close()
-    Effect.go = today
+    """Whether an effect with chance in it is the same again when somebody goes back to a frame."""
+    path, first = bench.samples["effect"]["asset"], None
+    lib = getattr(unreal, "NiagaraSimCacheFunctionLibrary", None)
+    say("its cache: %s, %s" % (lib and [x for x in dir(lib) if "cache" in x], [x for x in dir(unreal.NiagaraComponent) if "cache" in x or "seed" in x]))
+    say("how to fill it: %s" % str(getattr(lib, "capture_niagara_sim_cache_immediate", None).__doc__)[:900] if lib else "")
+    p = E.quiet(unreal.NiagaraSimCacheCreateParameters)
+    say("what goes in: %s" % str(p)[:900])
+    say("modes: %s" % [x for x in dir(getattr(unreal, "NiagaraSimCacheAttributeCaptureMode", object)) if x.isupper()])
+    s = S.new_setup("effect", path, "dice")
+    s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+    stage = Stage(s)
+    stage.open()
+    s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+    s["cameras"] = stage.cameras()
+    stage.know(s)
+    got = {}
+    for n, frame in enumerate((20, 30, 20, 40, 5, 20, 30, 45, 40)):
+        raw = yield from shot(stage, "side", frame, {}, "frame %d, %d" % (frame, n), show=True)
+        c = stage.source.parts[0]
+        say("  frame %d: remembers %d, active %s, paused %s, by cache %s, %s" % (frame, len(getattr(stage.source, "past", ())), E.quiet(c.is_active), E.quiet(c.is_paused), bool(E.quiet(c.get_sim_cache)), "first" if frame not in got else "%.2f/%.2f from the first" % pictures.apart(got[frame], raw)))
+        got.setdefault(frame, raw)
+    stage.close()
 
 
 def earlier(bench, folder, say):

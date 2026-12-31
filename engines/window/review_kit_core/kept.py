@@ -109,7 +109,7 @@ class Kept:
         it = E.stage(dict({k: v for k, v in s.items() if k != "compare"}, asset=asset))
         if not self.flat:
             self.stage.close()
-        self.guest, self.stage = self.stage, it
+        self.guest, self.stage, self.job = self.stage, it, None
         try:
             it.open()
             if not self.flat:

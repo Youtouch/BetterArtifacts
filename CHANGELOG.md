@@ -8,6 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- **Earlier ones**, in Unreal: what Perforce or Git has of an asset, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
 - Notes that know their spot in the level, in Unreal: **Note from here** makes a picture of where you stand to note on, and **Show it in the level** takes whoever reads the note there and selects what it is on.
 - `ReviewKit.host.place`: a program that shows a review page can offer something of its own under each note that has a place on the picture.
 - A studio's own tracker hears when a review is handed over, answered or closed in Unreal (`events` in `ReviewKit/settings.json`), so its automation can move the task once everything for it is approved.

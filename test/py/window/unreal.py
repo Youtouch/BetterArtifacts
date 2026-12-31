@@ -7,6 +7,7 @@ read which frame, camera, world and values a picture shows. Names and order of a
 import json
 
 import os
+import re
 import shutil
 import sys
 
@@ -781,7 +782,7 @@ def _from_saved(path):
     if hasattr(it, "users"):
         with open(file, encoding="utf-8") as f:
             said = dict(re.findall(r"\('([^']+)', '([^']*)'\)", f.read()))
-        it.users = {k: type(v)(float(said[k])) if isinstance(v, (int, float)) and not isinstance(v, bool) else v for k, v in today.users.items() if k in said}
+        it.users = {k: type(v)(float(said[k])) if k in said and isinstance(v, (int, float)) and not isinstance(v, bool) else v for k, v in today.users.items()}
     ASSETS[path] = it
     return it
 

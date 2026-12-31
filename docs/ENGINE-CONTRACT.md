@@ -66,8 +66,13 @@ runs too, and `also: ["data"]` offers the values of something that can be looked
 ### What changed since
 
 With every hand over goes a list of how it is: the values, `marks()` with a few letters for each file behind the asset, and for a level `standing()`, with a name, a
-place and a look for everything in it. Two of them side by side say what changed, so no engine has to open an older version. `under()` says which of them a spot of a picture shows, and `go_to()` puts one of them in front of the
+place and a look for everything in it. Two of them side by side say what changed, so no engine has to open an older version for that. `under()` says which of them a spot of a picture shows, and `go_to()` puts one of them in front of the
 person. All three are optional.
+
+### An earlier one beside today's
+
+Where an engine can open a file of an asset as it was before beside today's, `earlier(asset, id)` says where that file has to lie and by which name `stage()` opens it from there, and `file_of(asset)` where today's is. The core
+gets the file from Perforce or Git, takes its pictures on the same frames and cameras, and keeps them as a version. It has to be another asset that nobody else sees, and today's may not notice. Optional.
 
 ### Several at once
 

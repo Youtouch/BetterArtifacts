@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { skip, Editor, openEffect } from './py/window/editor.mjs';
+import { skip, Editor, openEffect, stopAt } from './py/window/editor.mjs';
 
 const said = (e, re) => e.said.some((m) => re.test(m.text || ''));
 const again = async (e, f, what) => { const n = e.loads; await f(); await e.until(() => e.loads > n && e.bar && !/Connecting/.test(e.bar), what, 20000); };
@@ -23,6 +23,7 @@ test('an earlier one comes beside today\'s, on the same frame, and today\'s stay
   const { e, submit } = await withGit('earlier');
   await openEffect(e);
   await again(e, () => e.py(short), 'a short one');
+  await stopAt(e, 1);
   // never submitted: said, and nothing happens
   e.click('[data-ue="earlier"]');
   await e.until(() => said(e, /(was never saved, so there is no earlier one|It was never submitted)/), 'that there is none');
@@ -35,7 +36,7 @@ test('an earlier one comes beside today\'s, on the same frame, and today\'s stay
   assert.match(e.d.querySelector('.ue-sheet').textContent, /What Git LFS 2 has of it.*Wider, as Sam asked.*the last one submitted, [0-9a-f]{7,}, Kim.*First try/s);
   await again(e, () => e.d.querySelectorAll('.ue-sheet .ue-file')[1].click(), 'the page with the earlier one');
   const v = e.w.ReviewKit.versions();
-  assert.deepEqual(v.map((x) => x.tokens.width), [9, 2], 'with the values of then');
+  assert.deepEqual([...v].map((x) => x.tokens.width).join(), '9,2', 'with the values of then');
   assert.match(v[1].label, /^[0-9a-f]{7,} by Kim$/);
   await e.until(() => said(e, /by Kim is beside today's now, on the same frame and camera/), 'that it is there');
   e.w.ReviewKit.show(v[1].id);
@@ -43,7 +44,15 @@ test('an earlier one comes beside today\'s, on the same frame, and today\'s stay
   assert.equal(readFileSync(file, 'utf8'), today, 'the file in the project is the same');
   e.w.ReviewKit.show(v[0].id);
   await e.until(() => e.shows('side')?.effects[0].values['User.Width'] === 9, 'and of the one of now');
-  assert.deepEqual(await e.py('out = [W.session.stage.source.path if hasattr(W.session.stage.source, "path") else "", W.session.guest is None, len([a for a in unreal.WORLDS[0].actors if not a.dead and "Review" in str(a.label)])]').then((x) => x.slice(1, 2)), [true], 'today\'s stands in the level again');
+  assert.deepEqual(await e.py('out = [W.session.stage.source.path, W.session.guest is None]'), ['/Game/FX/NS_Trail', true], 'today\'s stands in the level again');
+  // stopped halfway, or a file that Git can't give: today's is there all the same
+  await e.until(() => e.bar && e.d.querySelector('[data-ue="earlier"]'), 'the bar');
+  e.click('[data-ue="earlier"]');
+  await e.until(() => e.d.querySelectorAll('.ue-sheet .ue-file').length === 2, 'the list again');
+  e.d.querySelectorAll('.ue-sheet .ue-file')[0].click();
+  await e.until(async () => await e.py('out = bool(W.session.guest and W.session.run)'), 'that it is being drawn');
+  await e.py('W.session.on_stop({})');
+  await e.until(async () => await e.py('out = W.session.guest is None and W.session.stage.source.path == "/Game/FX/NS_Trail" and len(W.session.setup["shots"]) == 1'), 'today\'s again');
   await e.end();
 });
 

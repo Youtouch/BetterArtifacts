@@ -933,7 +933,7 @@ class Session(Handed, Kept):
 
     def took(self, j):
         x = j["x"]
-        if self.run:
+        if self.run and "key" in x:  # without one it was on its way for the page when the run began
             self.run["files"][x["key"]] = E.smaller(j["file"])
             self.run["at"] += 1
             if self.run["at"] % 5 == 0:

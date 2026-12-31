@@ -44,9 +44,7 @@ TUNED = ("initial_speed", "max_speed", "projectile_gravity_scale", "bounciness",
 
 def kind_words(asset):
     """What kind of asset it is, as people say it: PhysicalMaterial -> "Physical material", also for a class of the project's own."""
-    name = asset.get_class().get_name()
-    words = re.sub(r"_", " ", re.sub(r"_C$", "", name))
-    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", words).split()
+    words = re.findall(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[^\W\d_A-Z]+|\d+[A-Z]?(?![a-z])|[A-Z]+|\d+", re.sub(r"_C$", "", asset.get_class().get_name()))
     return " ".join([w if i == 0 or w.isupper() and len(w) > 1 else w.lower() for i, w in enumerate(words)])
 
 

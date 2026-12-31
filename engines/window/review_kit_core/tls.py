@@ -165,14 +165,11 @@ class Secure:
             except BlockingIOError:
                 pass
 
-    def recv(self, size):
-        try:
-            self.flush()
-        except BlockingIOError:
-            pass
+    def _turn(self, what, *args):
+        """What came is taken in until there is an answer. b"" when the other end is gone."""
         while True:
             try:
-                return self._do("read", size)
+                return self._do(what, *args)
             except BlockingIOError:
                 part = self.sock.recv(262144)  # raises the same when there is nothing yet
                 if not part:
@@ -181,9 +178,16 @@ class Secure:
             except (ssl.SSLZeroReturnError, ssl.SSLEOFError):
                 return b""
 
+    def recv(self, size):
+        try:
+            self.flush()
+        except BlockingIOError:
+            pass
+        return self._turn("read", size)
+
     def send(self, data):
         self.flush()
-        return self._do("write", data[:262144])
+        return self._turn("write", data[:262144]) or 0
 
     def fileno(self):
         return self.sock.fileno()

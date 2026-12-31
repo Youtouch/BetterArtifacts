@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and
+  `gate.py` answers a computer, a build machine or Epic's Submit Tool. An approval is for the file as it was looked at, so one that was saved again needs another.
 - **Earlier ones**, in Unreal: what Perforce or Git has of an asset, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
 - A note from a colleague brings the picture it was made on, in Unreal: sparks that fall in other places on the author's computer, or a value that was changed since, no longer make it hard to see what was
   meant. On every review page, a colleague's note shows the pictures they attached to it; those were kept in the file and not shown.

@@ -48,6 +48,11 @@ def start():
         entry.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, "", "import review_window; review_window.%s()" % does)
         menu.add_menu_entry(section, entry)
     menus.refresh_all_widgets()
+    try:
+        from . import guard
+        guard.start()
+    except Exception as error:  # an Unreal without Data Validation, or with an older one: gate.py still answers a build machine
+        unreal.log(f"Review: a submit isn't asked for approvals: {error}")
 
 
 __all__ = ["open_window", "open_review", "catch_shot", "close_review", "start"]

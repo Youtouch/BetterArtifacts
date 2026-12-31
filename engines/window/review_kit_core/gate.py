@@ -1,0 +1,136 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""Whether what somebody is about to submit was approved: for the folders where ReviewKit/settings.json says "approval".
+
+    python Plugins/BetterArtifacts/Content/Python/review_kit_core/gate.py <the project's folder> [files]
+
+files: paths, --files=<a text file with one path to a line>, or - for the same from another program. Without any it asks Perforce or
+Git what is open. It says one line for each file the rule is about, and ends with 1 when one that needs an approval has none. So
+Epic's Submit Tool, a build machine or a hook of Git can stand on it, and the editor asks the same before it submits (guard.py).
+
+An approval is for the file as it was looked at. When the file is another one now, it isn't approved.
+"""
+import hashlib
+import os
+import re
+import sys
+
+if not __package__:  # run by itself
+    sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+    __package__ = "review_kit_core"
+
+from . import proof, rounds as R, studio  # noqa: E402
+from .engine import ENGINE  # noqa: E402
+
+HOW = {"must": "needs an approval", "warn": "should have an approval"}
+APART = re.compile(r"/__External(Actors|Objects)__/")  # what stands in a level that is kept in parts: thousands of files with no names
+
+
+def letters(file):
+    """What is in a file, in a few letters. A text is the same with either kind of line end."""
+    out, text = hashlib.blake2b(digest_size=12), os.path.splitext(file)[1].lower() not in (".uasset", ".umap")
+    with open(file, "rb") as f:
+        if text and os.path.getsize(file) < 4000000:
+            raw = f.read()
+            out.update(raw if b"\0" in raw else raw.replace(b"\r\n", b"\n"))
+        else:
+            for part in iter(lambda: f.read(1 << 20), b""):
+                out.update(part)
+    return out.hexdigest()
+
+
+def short(project, file):
+    """The path as the project says it, or None for one that isn't in it. A path of the server (//depot/Game/Content/A.uasset#3) counts by its end."""
+    file = re.sub(r"(#\d+|@\d+)?( - .*)?$", "", str(file).strip().strip('"')).replace("\\", "/")
+    project = os.path.abspath(project).replace("\\", "/").rstrip("/")
+    if not file.startswith("//"):
+        there = os.path.normpath(file if os.path.isabs(file) else os.path.join(project, file)).replace("\\", "/")
+        if os.path.normcase(there).startswith(os.path.normcase(project + "/")):
+            if os.path.isabs(file) or os.path.exists(there):
+                return there[len(project) + 1:]
+        elif os.path.isabs(file):
+            return None
+    parts = [p for p in file.split("/") if p not in ("", ".", "..")]
+    return next(("/".join(parts[n:]) for n in range(len(parts)) if os.path.exists(os.path.join(project, *parts[n:]))), None)
+
+
+def asset_of(path):
+    """How the settings call a file: Content/FX/NS_A.uasset is /Game/FX/NS_A, and the one of a plugin starts with its name."""
+    base = os.path.splitext(path)[0]
+    if path.startswith("Content/"):
+        return "/Game/" + base[8:]
+    got = re.match(r"Plugins/(?:.*/)?([^/]+)/Content/(.*)", base)
+    return "/%s/%s" % got.groups() if got else "/" + path
+
+
+def approved(item, path, now):
+    """(whether it was approved as it is now, what to say) of one review."""
+    item = R.state_of(item["id"], [e for e in item["events"] if e["kind"] != "closed"])
+    if item["state"] != "approved":
+        return False, item["words"][:1].lower() + item["words"][1:]
+    if len(item["own"]) == len(item["answers"]):
+        return False, "approved only from the own account of %s" % item["from"]
+    others = [who for who, e in item["answers"].items() if e["seen"].get(path) != now]
+    if others:
+        return False, "changed since %s approved it" % R.and_(others) if all(item["answers"][w]["seen"] for w in others) else "approved with an earlier BetterArtifacts, which didn't say for which file. Hand it over again"
+    return True, item["words"][:1].lower() + item["words"][1:]
+
+
+def look(project, paths, items):
+    """[{ path, how, ok, words }] of the files that a folder's "approval" is about. paths: as short() gives them."""
+    out = []
+    for path in paths:
+        how = None if APART.search("/" + path) or path.startswith("ReviewKit/") else studio.of(asset_of(path), "approval")
+        file = os.path.join(project, *path.split("/"))
+        if how not in HOW or not os.path.isfile(file):  # one that is being deleted has nothing to look at
+            continue
+        about = sorted((i for i in items if any(path in e["seen"] for e in i["events"])), key=lambda i: i["last"], reverse=True)
+        now = letters(file) if about else ""
+        said = [approved(i, path, now) for i in about]
+        ok, words = next((x for x in said if x[0]), said[0] if said else (False, "nobody was asked to review it"))
+        out.append({"path": path, "how": how, "ok": ok, "words": words})
+    return out
+
+
+class _Alone:
+    """The project, when no editor is there."""
+    def __init__(self, folder):
+        self.folder = folder
+
+    def project(self):
+        name = next((f[:-9] for f in sorted(os.listdir(self.folder)) if f.endswith(".uproject")), os.path.basename(self.folder))
+        return {"folder": self.folder, "name": name}
+
+
+def main(args):
+    listed = [a[8:] for a in args if a.startswith("--files=")]
+    args = [a for a in args if not a.startswith("--files=")]
+    if not args or not os.path.isdir(args[0]):
+        print(__doc__.strip())
+        return 2
+    project, files = os.path.abspath(args[0]), [a for a in args[1:] if a != "-"]
+    ENGINE.it = _Alone(project)
+    for name in listed:
+        with open(name, encoding="utf-8-sig") as f:
+            files += f.read().splitlines()
+    if "-" in args[1:]:
+        files += sys.stdin.read().splitlines()
+    if not listed and len(args) == 1:
+        got = proof.opened(project, "Git" if proof.ask(["git", "rev-parse", "--show-toplevel"], project) else "Perforce")
+        if got is None:
+            print("Neither Perforce nor Git answered, so say which files.")
+            return 2
+        files = [path for path, _ in got]
+    if studio.wrong() and not studio.settings():
+        print("NO   %s" % studio.wrong())  # rules that can't be read must not look like none
+        return 1
+    from .team import place
+    found = look(project, sorted({p for p in (short(project, f) for f in files if f.strip()) if p}), R.read_all(place()))
+    for x in found:
+        print("%s %s: %s" % ("ok  " if x["ok"] else "NO  " if x["how"] == "must" else "note", x["path"], x["words"]))
+    bad = sum(1 for x in found if not x["ok"] and x["how"] == "must")
+    print("%d of %d files %s and %s it." % (bad, len(found), "needs an approval" if bad == 1 else "need an approval", "doesn't have" if bad == 1 else "don't have") if bad else "Nothing here waits for an approval." if not found else "Nothing here lacks an approval.")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

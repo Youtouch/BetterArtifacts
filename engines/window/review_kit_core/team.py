@@ -23,7 +23,7 @@ import shutil
 import threading
 import time
 
-from . import proof, setup as S
+from . import gate, proof, setup as S
 from . import since
 from . import studio
 from . import waves
@@ -117,6 +117,25 @@ def mark_of(setup):
         return None
     marks = [E.mark(a) for a in shown(setup)]
     return "+".join(marks) if all(marks) else None
+
+
+def files_of(setup):
+    """{ file: its letters } of the assets themselves, for a rule that asks for an approval (gate.py)."""
+    if setup["source"] in ("page", "text"):
+        paths = [os.path.join(E.project()["folder"], setup["asset"])]
+    else:
+        paths = [quiet(E.file_of, a) for a in shown(setup) + ([E.level()["asset"]] if setup["source"] == "level" else [])]
+    return letters_of(filter(None, (gate.short(E.project()["folder"], p) for p in paths if p)))
+
+
+def letters_of(files, instead=None):
+    """instead: the letters to take when there is no such file on this computer, or all of them when it was looked at from pictures."""
+    out = {}
+    for f in files:
+        got = quiet(gate.letters, os.path.join(E.project()["folder"], *f.split("/"))) or (instead or {}).get(f)
+        if got:
+            out[f] = got
+    return out
 
 
 def not_there_yet(setup):
@@ -783,7 +802,7 @@ class Handed:
         if doc:
             files[".feedback.json"] = json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False)
         words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(steps[0]))
-        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")), **dict({"batch": self.batch} if self.batch else {}, **({"steps": steps} if len(steps) > 1 else {})))
+        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), seen=quiet(files_of, s) or {}, task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")), **dict({"batch": self.batch} if self.batch else {}, **({"steps": steps} if len(steps) > 1 else {})))
         if not self.batch:  # with others the whole of it goes out at once, when the last one is written
             remember_submit(m.get("submit"))
             told = deliver(paths, words, bool(m.get("submit")))
@@ -897,11 +916,12 @@ class Handed:
         if verdict == "approved" and high_in(doc):
             raise S.Problem("A note of yours is marked High, so it isn't right yet. Lower it, or choose another answer.")
         doc = self.with_pictures(dict(doc, reviewer=me))
-        paths = SHELF.add(item["id"], "answer", me, dict({".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, **self.my_spots(doc)), round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
+        paths = SHELF.add(item["id"], "answer", me, dict({".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, **self.my_spots(doc)), round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup),
+                          seen=item["handed"]["seen"] if self.absent else letters_of(item["handed"]["seen"], item["handed"]["seen"]))
         turn = [i for i in self.mates() if i["id"] != item["id"] and todo(i, me)]
         others = turn if all_ and verdict else []
         for i in others:
-            paths += SHELF.add(i["id"], "answer", me, {".feedback.json": json.dumps({"review": i["name"], "reviewer": me, "round": i["round"], "approval": verdict, "options": {}}, indent=1, ensure_ascii=False)}, round=i["round"], verdict=verdict, notes=0, mark=i["handed"]["mark"])
+            paths += SHELF.add(i["id"], "answer", me, {".feedback.json": json.dumps({"review": i["name"], "reviewer": me, "round": i["round"], "approval": verdict, "options": {}}, indent=1, ensure_ascii=False)}, round=i["round"], verdict=verdict, notes=0, mark=i["handed"]["mark"], seen=i["handed"]["seen"])
         now = self.item
         after = " It is %s's turn now." % and_(now["waits"]) if now["state"] == "waiting" and now["step"] > item["step"] else ""
         what = item["name"] if not others else "%s and %d more of %s" % (item["name"], len(others), item["batch"]["name"])

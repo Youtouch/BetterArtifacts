@@ -35,7 +35,7 @@ test('a folder that needs an approval: what a build machine is told, from nobody
 from review_window import guard; guard.start(); guard._read[1] = -99.0
 got = unreal.EditorValidatorSubsystem().is_object_valid(unreal.TRAIL, unreal.DataValidationUsecase.${use}); out = [got[0].name, [str(x) for x in got[1]], [str(x) for x in got[2]]]`);
   assert.deepEqual(await ask('SAVE'), ['NOT_VALIDATED', [], []], 'saving is nobody\'s business');
-  assert.deepEqual(await ask('PRE_SUBMIT'), ['INVALID', ['NS_Trail needs an approval before it is submitted: nobody was asked to review it. Press Review to see it.'], []]);
+  assert.deepEqual(await ask('PRE_SUBMIT'), ['INVALID', ['NS_Trail needs an approval before it is submitted: nobody was asked to review it. Press Review to see it'], []]);
   // handed over
   e.click('[data-ue="hand"]'); const form = await e.until(() => e.d.querySelector('.ue-sheet form'), 'the form');
   assert.equal(form.querySelector('.ue-state').textContent, 'Nothing in this folder is submitted without an approval.');

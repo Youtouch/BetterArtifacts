@@ -51,7 +51,7 @@ class ReviewGuard(unreal.EditorValidatorBase):
         if not wrong:
             self.asset_passes(asset)
             return unreal.DataValidationResult.VALID
-        words = unreal.Text("%s %s before it is submitted: %s. Press Review to see it." % (asset.get_name(), gate.HOW[wrong["how"]], wrong["words"]))
+        words = unreal.Text("%s %s before it is submitted: %s. Press Review to see it" % (asset.get_name(), gate.HOW[wrong["how"]], wrong["words"]))
         if wrong["how"] == "must":
             self.asset_fails(asset, words)
             return unreal.DataValidationResult.INVALID

@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- What changed since you last looked, in Unreal: round 2 lists the values that are others now, with what they were, the files that were saved again, and in a level every actor that is new, gone, moved,
+  turned or shows another mesh, with a button to go there. After an approval it lists what changed since that. Worlds that are loaded in parts too, from Unreal's own list of them.
 - Hand over everything of a changelist at once, in Unreal: what is selected, or all that Perforce or Git says you have open. Each asset keeps a review of its own; the reader goes from one to the
   next, and the author gets one line for the changelist with how many are approved.
 - A live review between two Unreal editors goes over TLS 1.3 now, with the OpenSSL in Unreal's Python and a certificate made for that one review, instead of an encryption of our own. A studio can name its
@@ -82,6 +84,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- A review in Unreal that is opened again starts with the values the project has now. It showed the ones from the first time as today's, when the asset had been changed in between.
 - What a real Unreal 5.8.4 showed that our stand-in didn't: the window needed the Web Browser plugin and never turned it on, it could not open where Unreal counts the arguments of what it calls, undo after a review took back steps of the review
   instead of the person's own, and a shot was missed when a player joined the server late. All four are fixed, and the stand-in is as strict as Unreal now.
 - In Unreal, an answer to a colleague is no longer set to **Approve** before anybody chose, there is one button to answer with, and a narrow window keeps its status line and readable words on the picture. A form that has something typed in it no longer closes when somebody clicks beside it, and its

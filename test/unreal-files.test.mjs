@@ -48,7 +48,7 @@ test('a sound: its own recording, with the volume and pitch it has in the projec
   // changed in the project while the review was closed: opened again, it starts with what the project has
   e.click('[data-ue="home"]'); await e.until(() => e.d.getElementById('sel'), 'the first page');
   await e.py('unreal.ASSETS["/Game/Audio/S_Shot"].props["volume"] = 1.0'); e.click('#list button');
-  await e.until(() => /From the project/.test(e.bar), 'the review again'); assert.equal(e.w.ReviewKit.versions()[0].tokens['snd-gain'], 0);
+  await e.until(() => /From the project/.test(e.bar), 'the review again'); assert.match(String(config(e).tokens['snd-gain']), / =-?0/);
   assert.deepEqual(e.pageErrors, []);
   await e.end();
 });

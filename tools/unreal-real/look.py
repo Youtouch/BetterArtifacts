@@ -179,8 +179,8 @@ def settle(bench, folder, say):
             tell = lambda: "%s, age %.3f, complete %s" % ("on" if c.is_active() else "off", E.quiet(getattr(c, "get_desired_age", None)) or -1, E.quiet(getattr(c, "is_complete", None)))
             say("  round %d: ready after %.1f s, %s" % (turn, time.monotonic() - began, tell()))
             last = None
-            for n in range(12):
-                stage.go(20, {}, None, None)
+            for n in range(14):
+                stage.go(0 if n == 12 else 20, {}, None, None)  # the last two: away from there, and back
                 for _ in range(3):
                     yield
                 file = os.path.join(folder, "settle-%d-%d.png" % (turn, n))
@@ -191,7 +191,7 @@ def settle(bench, folder, say):
                     raw = f.read()
                 far = pictures.apart(last, raw) if last else [0.0]
                 say("    %.1f s: %.2f to %.2f from the one before, brightness %.2f, %s" % (time.monotonic() - began, min(far), max(far), pictures.brightness(raw) or -1, tell()))
-                if n in (0, 1, 11):
+                if n in (0, 1, 11, 12, 13):
                     say("PIC settle-%d-%d %s" % (turn, n, base64.b64encode(raw).decode()))
                 last = raw
         finally:

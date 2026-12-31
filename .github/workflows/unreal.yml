@@ -60,8 +60,8 @@ jobs:
         if: always() && steps.image.outputs.there && inputs.draw
         env:
           RK_DRAW: "1"
-          RK_LONGEST: "1500"
-          RK_MOST: "1300"
+          RK_LONGEST: "3000"
+          RK_MOST: "2800"
           WAYS: ${{ inputs.ways }}
         run: |
           tools/unreal-real/software.sh /real/unreal

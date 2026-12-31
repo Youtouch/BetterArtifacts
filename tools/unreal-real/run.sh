@@ -23,11 +23,11 @@ there() {
   if [ -n "${RK_HOST:-}" ]; then
     sudo mkdir -p /work && sudo mount --bind "$work" /work
     # shellcheck disable=SC2086
-    sudo timeout -k 30 "${RK_LONGEST:-2400}" unshare --net --mount-proc --fork --pid sh -c 'ip link set lo up; exec "$@"' sh setpriv --reuid 1000 --regid 1000 --clear-groups env -i PATH="$PATH" $e "$@"; local code=$?
+    sudo timeout -k 30 "${RK_LONGEST:-2400}" unshare --net --mount-proc --fork --pid sh -c 'ip link set lo up; "$@"' sh setpriv --reuid 1000 --regid 1000 --clear-groups env -i PATH="$PATH" $e "$@"; local code=$?
     sudo umount /work; return $code
   fi
   local v=(); for x in $e; do v+=(--env "$x"); done
-  sudo timeout -k 30 "${RK_LONGEST:-2400}" podman run --rm --user 1000:1000 --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 --shm-size 2g ${RK_GDB:+--cap-add SYS_PTRACE} "${v[@]}" --volume "$work:/work" --rootfs "$image" "$@"
+  sudo timeout -k 30 "${RK_LONGEST:-2400}" podman run --rm --init --user 1000:1000 --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 --shm-size 2g ${RK_GDB:+--cap-add SYS_PTRACE} "${v[@]}" --volume "$work:/work" --rootfs "$image" "$@"
 }
 # as nobody special (Unreal refuses to run as root), with no way out to the network and nothing of ours but the project
 set +e

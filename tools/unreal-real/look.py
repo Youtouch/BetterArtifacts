@@ -49,6 +49,8 @@ def look(bench, folder, say, only):
 
     if "contract" in only:
         return (yield from some(bench, folder, say, only))
+    if "late" in only:
+        return (yield from late(bench, say))
     if "guard" in only:
         return (yield from guarded(bench, say))
     if "dice" in only:
@@ -124,6 +126,45 @@ def look(bench, folder, say, only):
             say("%s: %s: %s" % (source, type(error).__name__, str(error)[:300]))
         finally:
             E.quiet(stage.close)
+
+
+def late(bench, say):
+    """An effect that was made a moment ago doesn't always start, not even minutes later. When does it, and what helps?"""
+    system = E.load(bench.samples["effect"]["asset"])
+    command = lambda words: unreal.SystemLibrary.execute_console_command(None, words)
+
+    def rest(seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            yield
+
+    def starts(when):
+        actor = E.put_in_level(system, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+        c = actor.get_components_by_class(unreal.NiagaraComponent)[0]
+        at_once = c.is_active()
+        yield from rest(3)
+        later = c.is_active()
+        c.reinitialize_system()
+        c.advance_simulation(20, 1.0 / 60.0)
+        again = c.is_active()
+        lib = unreal.NiagaraSimCacheFunctionLibrary
+        cache = E.quiet(lib.create_niagara_sim_cache, c)
+        kept = cache and E.quiet(lib.capture_niagara_sim_cache_immediate, cache, unreal.NiagaraSimCacheCreateParameters(), c, False, 0.0)
+        say("  %s: on at once %s, after 3 s %s, started again %s, has a frame %s" % (when, at_once, later, again, bool(kept)))
+        E.destroy(actor)
+        return later or again
+    for n in range(6):
+        if (yield from starts("made %d s ago" % (n * 6))):
+            break
+        yield from rest(3)
+    for what, do in (("loading finished", unreal.AutomationLibrary.finish_loading_before_screenshot),
+                     ("compiled ahead", lambda: command("fx.Niagara.OnDemandCompileEnabled 0")),
+                     ("opened in its editor", lambda: unreal.get_editor_subsystem(unreal.AssetEditorSubsystem).open_editor_for_assets([system]))):
+        if (yield from starts("before: " + what)):
+            break
+        E.quiet(do)
+        yield from rest(8)
+        yield from starts("after: " + what)
 
 
 def guarded(bench, say):

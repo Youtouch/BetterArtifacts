@@ -84,6 +84,11 @@ class Run:
             sys.path.insert(0, os.path.dirname(OUT))
             import bench
             import look
+            if "late" in os.environ["RK_LOOK"].split(","):  # the check first, as the whole of it goes: what is made after that is new to Unreal
+                check = E.check(folder("check"), os.path.join(OUT, "check.txt"), "", say)
+                while not check.done:
+                    check.tick()
+                    yield
             yield from look.look(bench.Bench(os.path.join(OUT, "contract"), say), os.path.join(OUT, "contract"), say, os.environ["RK_LOOK"].split(","))
             return say("the check is done")
         report = os.path.join(OUT, "check.txt")

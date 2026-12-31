@@ -11,6 +11,7 @@ Written from Epic's Python API reference (5.8) and tested against a stand-in for
 """
 import math
 import os
+import time
 
 import unreal
 
@@ -144,10 +145,18 @@ class Watch:
 
 
 class Heard(Watch):
-    """The same for the first page: which assets were heard."""
+    """The same for the first page: which assets were heard. It only fills a list there, so it takes a twentieth of the game's
+    time at most: with thousands of effects in the level it looks less often."""
+    rest = 0.0
 
     def new(self):
-        return [{"asset": path_of(asset), "name": asset.get_name()} for _, _, asset in super().new()]
+        start = time.perf_counter()
+        if start < self.rest:
+            return []
+        out = [{"asset": path_of(asset), "name": asset.get_name()} for _, _, asset in super().new()]
+        now = time.perf_counter()
+        self.rest = now + 20 * (now - start)
+        return out
 
 
 class Lens:

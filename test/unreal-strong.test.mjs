@@ -198,3 +198,20 @@ test('a long day: a picture that is not on the disk any more is taken again', { 
   assert.equal(lost.length, 1);
   await e.end();
 });
+
+test('the first page beside a running game: thousands of effects in the level take a small part of its time', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-game');
+  const [busy, all, n] = await e.py(`
+import time
+from review_window import game
+class One:
+    def is_active(self): time.sleep(0.00002); return False
+unreal.ObjectIterator, was = (lambda kind: [One()] * 200), unreal.ObjectIterator
+w, looks, spent, start = game.Heard([]), 0, 0.0, time.perf_counter()
+while time.perf_counter() - start < 1.0:
+    t = time.perf_counter(); w.new(); took = time.perf_counter() - t; spent += took; looks += took > 0.001; time.sleep(0.002)
+unreal.ObjectIterator = was
+out = [spent, time.perf_counter() - start, looks]`);
+  assert.ok(busy / all < 0.12 && n >= 2, `${busy} of ${all}, ${n} looks`);
+  await e.end();
+});

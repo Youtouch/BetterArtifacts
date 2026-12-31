@@ -3346,3 +3346,11 @@ de Kim, Sam: beide gleichzeitig. Kim > Sam: Sam, sobald Kim zugestimmt hat.
 pt Kim, Sam: os dois ao mesmo tempo. Kim > Sam: Sam depois que Kim aprovar.
 ja Kim, Sam：同時に依頼。Kim > Sam：Kim の承認後に Sam へ。
 zh Kim, Sam：同时请两人看。Kim > Sam：Kim 批准后再请 Sam 看。
+
+{0#} handed over to {1}, then {2}.
+fr {0#} remis à {1}, puis à {2}.
+es {0#} entregados a {1}, después a {2}.
+de {0#} an {1} übergeben, danach an {2}.
+pt {0#} entregues a {1}, depois a {2}.
+ja {0#}件を {1} に渡しました。その後は {2} です。
+zh 已将 {0#} 项交给 {1}，然后是 {2}。

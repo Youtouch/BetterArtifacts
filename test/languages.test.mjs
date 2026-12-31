@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { langsOf, makeSay, readWords, wordsTag } from '../tools/words.mjs';
+import { windowWords } from '../tools/engines.mjs';
 import { specPage } from '../tools/rounds.mjs';
 
 const { names, lines } = readWords(readFileSync(new URL('../kit/words.txt', import.meta.url), 'utf8'));
@@ -12,6 +13,13 @@ test('every line is there in every language, with the same names, numbers and ma
   for (const l of Object.keys(names)) {
     assert.deepEqual(all.filter((k) => !lines[l][k]), [], l);
     for (const k of all) for (const re of [/\{\d#?\}/g, /‹\d›/g]) assert.deepEqual([...new Set((lines[l][k].match(re) || []).map((x) => x.replace('#', '')))].sort(), [...new Set((k.match(re) || []).map((x) => x.replace('#', '')))].sort(), `${l}: ${k}`);
+  }
+});
+test('the same for the lines of the review window', () => {
+  const { names: ns, lines: own } = windowWords();
+  for (const l of Object.keys(ns)) for (const k of Object.keys(own.fr)) {
+    assert.ok(own[l][k], `${l}: ${k}`);
+    for (const re of [/\{\d#?\}/g, /‹\d›/g, /RK-ENGINE/g]) assert.deepEqual([...new Set((own[l][k].match(re) || []).map((x) => x.replace('#', '')))].sort(), [...new Set((k.match(re) || []).map((x) => x.replace('#', '')))].sort(), `${l}: ${k}`);
   }
 });
 test('a line, a line with names in it, several sentences', () => {

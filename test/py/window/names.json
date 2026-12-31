@@ -69,6 +69,7 @@
   "ImageWriteOptions": {"b": ["StructBase"], "m": {"__init__": [["format", "on_complete", "compression_quality", "overwrite_file", "async_"], 5, "None"]}, "p": ["format"]},
   "Info": {"b": ["Actor"], "m": {}, "p": ["hidden"]},
   "Interface": {"b": ["Object"], "m": {}, "p": []},
+  "InternationalizationLibrary": {"b": ["BlueprintFunctionLibrary"], "m": {"get_current_language": [[], 0, "str"]}, "p": []},
   "LevelEditorSubsystem": {"b": ["EditorSubsystem"], "m": {"editor_invalidate_viewports": [[], 0, "None"], "editor_request_begin_play": [[], 0, "None"], "editor_request_end_play": [[], 0, "None"], "editor_set_viewport_realtime": [["realtime", "viewport_config_key"], 1, "None"], "eject_pilot_level_actor": [["viewport_config_key"], 1, "None"], "get_pilot_level_actor": [["viewport_config_key"], 1, "Actor"], "is_in_play_in_editor": [[], 0, "bool"], "pilot_level_actor": [["actor_to_pilot", "viewport_config_key"], 1, "None"], "set_exact_camera_view": [["exact_camera_view", "viewport_config_key"], 1, "None"]}, "p": []},
   "LevelSequence": {"b": ["MovieSceneSequence"], "m": {}, "p": []},
   "LevelSequenceEditorBlueprintLibrary": {"b": ["BlueprintFunctionLibrary"], "m": {"get_current_level_sequence": [[], 0, "LevelSequence"], "is_playing": [[], 0, "bool"], "open_level_sequence": [["level_sequence"], 0, "bool"], "pause": [[], 0, "None"], "play": [[], 0, "None"], "set_current_time": [["new_frame"], 0, "None"], "set_global_position": [["playback_params", "time_unit"], 1, "None"]}, "p": []},

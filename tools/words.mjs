@@ -83,5 +83,7 @@ function boot(makeSay) {
   new MutationObserver((list) => { for (const m of list) if (m.type === 'attributes') { if (!m.target.parentElement?.closest(NO)) attrs(m.target); } else if (m.type === 'characterData') start(m.target); else m.addedNodes.forEach(start); }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
 }
 
+/** The same script by itself: an engine's window has its lines in a file (tools/engines.mjs). */
+export const speakScript = () => `(${boot})(${makeSay});\n`;
 /** The tags that go ahead of the kit. `picked` is { fr: lines, … }, one language or more. */
 export const wordsTag = (picked) => (Object.keys(picked).length ? `<script type="application/json" id="rk-words">${JSON.stringify(picked).replace(/</g, '\\u003c')}</script>\n<script>\n(${boot})(${makeSay});\n</script>\n` : '');

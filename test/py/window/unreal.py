@@ -1613,6 +1613,12 @@ class EditorLevelLibrary:
         return [w for w in WORLDS if include_dedicated_server or w.kind != "server"]
 
 
+class InternationalizationLibrary:
+    @staticmethod
+    def get_current_language():
+        return STATE.get("language", "en")
+
+
 class SystemLibrary:
     @staticmethod
     def get_engine_version():

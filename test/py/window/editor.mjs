@@ -95,11 +95,11 @@ unreal.DATA = unreal.DataAsset("/Game/Weapons/DA_Trail"); unreal.DATA.props.upda
 S["selected_assets"] = [unreal.TRAIL]
 `;
 export const key = (e, k) => e.d.body.dispatchEvent(new e.w.KeyboardEvent('keydown', { key: k, bubbles: true }));
-export async function openEffect(e) {
+export async function openEffect(e, live = /Live in the viewport/) {
   await e.py(EFFECT + 'review_window.open_window()');
   await e.until(() => /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the selected effect on the first page');
   e.click('#sel');
-  await e.until(() => /Live in the viewport/.test(e.bar), 'the review page');
+  await e.until(() => live.test(e.bar), 'the review page');
 }
 export function slide(e, k, v) {
   e.click('[data-panel="tweak"]');

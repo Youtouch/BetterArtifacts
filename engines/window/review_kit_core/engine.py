@@ -183,6 +183,10 @@ class Engine:
         """What the person is called on this computer, or ""."""
         return ""
 
+    def language(self):
+        """The language the editor is in, like "ja" or "pt-BR". The window follows it where it has the words (speak.py)."""
+        return ""
+
     def log(self, text, bad=False):
         raise NotImplementedError
 

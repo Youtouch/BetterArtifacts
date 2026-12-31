@@ -14,6 +14,7 @@ from .engine import ENGINE as E
 from .files import folder, quiet, read_json, results_folder, write
 from .moment import Moment
 from .session import LIVE_SIZE, PASSING, Session
+from .speak import about, choose, into
 from .team import SHELF, control, get_latest, open_item, rows, save_overview
 from .together import LIVE
 
@@ -51,7 +52,7 @@ class Home:
 
     def page_file(self):
         out = folder("home.html")
-        write(out, S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1))
+        write(out, into(S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1)))
         return out
 
     def close(self):
@@ -144,6 +145,10 @@ class Home:
     def on_name(self, m):
         LIVE.called(m.get("name"))
         self.last = None
+
+    def on_speak(self, m):
+        choose(bool(m.get("english")))
+        self.last, self.reload = None, True
 
     def on_overview(self, m):
         self.paper = save_overview()
@@ -253,7 +258,7 @@ class Home:
         SHELF.look_again()
         state = {"is": "home", "selected": self.selected(), "game": self.game["words"], "waiting": bool(self.wants), "moment": bool(self.wants and self.wants.get("moment")),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "away": SHELF.away, "joining": bool(LIVE.visiting)}
+                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "away": SHELF.away, "joining": bool(LIVE.visiting), "speaks": about()}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)

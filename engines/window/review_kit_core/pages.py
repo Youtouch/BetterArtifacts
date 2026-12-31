@@ -17,6 +17,7 @@ from . import studio
 from .engine import ENGINE as E
 from .files import folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
 from .session import SAME_EVERY, Session
+from .speak import into
 from .team import SHELF
 from .together import LIVE
 
@@ -228,7 +229,7 @@ class Page(Session):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
         self.opened = re.sub(r"\.html?$", "", self.path, flags=re.I) + OPEN
         try:
-            write(self.opened, S.dress(self.plain, self.info()))
+            write(self.opened, into(S.dress(self.plain, self.info())))
         except OSError:
             self.opened = None
             raise S.Problem("The folder of %s can't be written to, and its pictures have to be beside it" % self.short)

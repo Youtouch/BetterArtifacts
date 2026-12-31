@@ -68,6 +68,9 @@ class Unreal(engine.Engine):
     def user(self):
         return str(unreal.SystemLibrary.get_platform_user_name())
 
+    def language(self):
+        return str(unreal.InternationalizationLibrary.get_current_language())
+
     def log(self, text, bad=False):
         (unreal.log_error if bad else unreal.log)("Review: %s" % text)
 

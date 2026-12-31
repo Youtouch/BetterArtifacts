@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { kitVersion } from './version.mjs';
 import { pageTemplate } from './connect.mjs';
+import { readWords, speakScript } from './words.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const GODOT_ADDON = join(root, 'engines/godot/addons/betterartifacts');
@@ -87,10 +88,17 @@ export function addUnrealPanel(python) {
 
 /** What the review window is made of, by its folder in Unreal's Content/Python: Unreal's own part, and the one every engine shares. */
 export const UNREAL_WINDOW = { review_window: 'engines/unreal/review_window', review_kit_core: 'engines/window/review_kit_core' };
+/** The words of the review and of its window in other languages. */
+export function windowWords() {
+  const [kit, own] = ['kit/words.txt', 'engines/window/words.txt'].map((f, i) => readWords((i ? readFileSync(join(root, 'kit/words.txt'), 'utf8').match(/^@ .+$/gm).join('\n') + '\n\n' : '') + readFileSync(join(root, f), 'utf8')));
+  return { names: kit.names, lines: Object.fromEntries(Object.keys(kit.names).map((l) => [l, { ...kit.lines[l], ...own.lines[l] }])) };
+}
 /** Puts the review window in a Content/Python, with the empty page it fills in. */
 export function addUnrealWindow(python) {
   for (const [name, from] of Object.entries(UNREAL_WINDOW)) copy(join(root, from), join(python, name));
   writeFileSync(join(python, 'review_kit_core/template.html'), pageTemplate());
+  writeFileSync(join(python, 'review_kit_core/words.json'), JSON.stringify(windowWords()));
+  writeFileSync(join(python, 'review_kit_core/speak.js'), speakScript());
   rmSync(join(python, 'review_window/template.html'), { force: true }); // where it was up to 0.39
   return join(python, 'review_window');
 }

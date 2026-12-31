@@ -130,7 +130,7 @@ has no way of its own to show it, you get what every asset has:
 - **Open it**, for its own editor in Unreal
 - everything of the process: versions, a hand over, answers, what changed since, **Differences**, the checks and an approval
 
-An actor in the level that was written in C++ is reviewed as the model it shows. A studio can also [teach the window its own kinds of asset](UNREAL-EXTEND.md).
+An actor in the level that was written in C++ is reviewed as the model it shows.
 
 ## Review the level
 

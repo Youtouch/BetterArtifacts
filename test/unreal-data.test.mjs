@@ -254,3 +254,21 @@ S["selected_assets"] = [T]`, 'DT_Guns');
   assert.deepEqual(await e.py('out = [r["FireMode"] for r in T.rows.values()]'), ['SemiAuto', 'SemiAuto'], 'one that no row has is refused');
   await e.end();
 });
+
+test('a table with thousands of rows: read once for many of its values, and again after a change', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data big');
+  await e.py(`
+import time
+import review_kit_bridge as rk
+from review_window import editor as ED
+T = unreal.DataTable("/Game/Data/DT_Items", {"Item_%04d" % i: {"C%d" % k: float(k) for k in range(8)} for i in range(1000)})
+N = [0]; read = rk.table_cells
+def counted(t): N[0] += 1; return read(t)
+rk.table_cells = counted
+FIRST = [ED.property_value("/Game/Data/DT_Items.Item_%04d.C3" % i) for i in range(20)]
+ONCE = N[0]; ED.set_quietly("/Game/Data/DT_Items.Item_0002.C3", "7")
+AFTER = ED.property_value("/Game/Data/DT_Items.Item_0002.C3")
+rk.table_cells = read`);
+  assert.deepEqual(await e.py('out = [ONCE <= 2, FIRST[2][1], AFTER[1], T.rows["Item_0002"]["C3"]]'), [true, 3, 7, 7]);
+  await e.end();
+});

@@ -187,3 +187,14 @@ test('the words are for colleagues: no agent where people review with people, an
   assert.equal(e.d.getElementById('start').previousElementSibling.id, 'team');
   await e.end();
 });
+
+test('a long day: a picture that is not on the disk any more is taken again', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('strong-long');
+  await openEffect(e); await stopAt(e, 2); await e.until(() => e.shows('shooter')?.effects[0]?.frame === 2, 'frame 2');
+  const lost = [];
+  e.w.Image = class { set src(v) { this._s = v; if (lost.length < 1) { lost.push(v); this.gone = true; setTimeout(() => this.onerror(), 0); } } get src() { return this._s; } get complete() { return true; } get naturalWidth() { return this.gone ? 0 : 1280; } get naturalHeight() { return 720; } };
+  await stopAt(e, 5);
+  await e.until(() => e.shows('shooter')?.effects[0]?.frame === 5, 'frame 5, from a new picture');
+  assert.equal(lost.length, 1);
+  await e.end();
+});

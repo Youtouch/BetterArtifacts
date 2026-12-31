@@ -248,6 +248,39 @@ def shapes(folder, say):
     child = E.quiet(E.Picked, (list(unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(B.AT + "/BP_Child")) or [None])[0])
     say("  its parent: %s" % (child and [str(child.about.get_tag_value(t)) for t in ("ParentClass", "NativeParentClass")]))
 
+    def shot():
+        """A rifle's shot that comes from the shot of all weapons: the parent has the part that flies, the child tunes it."""
+        base = B.new("BP_Shot", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=unreal.Actor)
+        subs, sub = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem), unreal.SubobjectDataBlueprintFunctionLibrary
+        root = subs.k2_gather_subobject_data_for_blueprint(base)[0]
+        for kind in (unreal.ProjectileMovementComponent, unreal.PointLightComponent):
+            subs.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=root, new_class=kind, blueprint_context=base))
+        for h in subs.k2_gather_subobject_data_for_blueprint(base):
+            part = sub.get_object_for_blueprint(sub.get_data(h), base)
+            if isinstance(part, unreal.ProjectileMovementComponent):
+                part.set_editor_property("initial_speed", 3000.0)
+        lib.compile_blueprint(base)
+        B.save(base)
+        child = B.new("BP_Shot_Rifle", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=lib.generated_class(base))
+        lib.compile_blueprint(child)
+        flies = lambda of: [p for p in (sub.get_object_for_blueprint(sub.get_data(h), of) for h in subs.k2_gather_subobject_data_for_blueprint(of)) if isinstance(p, unreal.ProjectileMovementComponent)]
+        speed = lambda of: [(p.get_path_name(), p.get_editor_property("initial_speed")) for p in flies(of)]
+        say("  a part that the parent has: %s; the child's: %s" % (speed(base), speed(child)))
+        for h in subs.k2_gather_subobject_data_for_blueprint(child):
+            d = sub.get_data(h)
+            say("    %s inherited %s native %s: %s" % (sub.get_variable_name(d), sub.is_inherited_component(d), sub.is_native_component(d), E.quiet(lambda: sub.get_object_for_blueprint(d, child).get_path_name())))
+        for p in flies(child):
+            p.set_editor_property("initial_speed", 9000.0)
+        say("  set in the child: the parent's %s; the child's %s" % (speed(base), speed(child)))
+        lib.compile_blueprint(child)
+        put = E.subsystem("EditorActorSubsystem").spawn_actor_from_object
+        for of in (base, child):
+            actor = put(of, E.vector((0, 0, 0)), E.rotator(0, 0), True)
+            say("    one of %s in the level starts at %s" % (of.get_name(), [c.get_editor_property("initial_speed") for c in actor.get_components_by_class(unreal.ProjectileMovementComponent)]))
+            E.destroy(actor)
+        return B.save(child)
+    make("a Blueprint that tunes a part of its parent's", shot)
+
     def other_letters():
         B.AT = "/Game/Shapes/Prüfung/武器"
         try:

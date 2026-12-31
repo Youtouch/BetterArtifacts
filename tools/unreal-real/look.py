@@ -217,6 +217,26 @@ def shapes(folder, say):
         return B.save(table)
     make("a table of a struct made in the editor", own_table)
 
+    def inside():
+        """What Unreal's Python says of such a struct, since its reference doesn't."""
+        asset = E.load(B.AT + "/DA_Squad")
+        row = asset.get_editor_property("Row")
+        say("  the struct is a %s of %s, its text %r, its tuple %r" % (type(row).__name__, [k.__name__ for k in type(row).__mro__][:4], E.quiet(row.export_text), E.quiet(row.to_tuple)))
+        say("  its class says %r" % (type(row).__doc__ or "")[:400])
+        names = [m for m in __import__("re").findall(r"(\w+)=", E.quiet(row.export_text) or "")] + ["MemberVar_0", "member_var_0"]
+        for n in names:
+            try:
+                was = row.get_editor_property(n)
+                row.set_editor_property(n, True)
+                asset.set_editor_property("Row", row)
+                say("  %s: %r, then %r" % (n, was, asset.get_editor_property("Row").get_editor_property(n)))
+                row.set_editor_property(n, was)
+                asset.set_editor_property("Row", row)
+            except Exception as error:
+                say("  %s: %s" % (n, " ".join(str(error).split())[:200]))
+        return B.AT + "/S_Row"
+    make("the struct itself", inside)
+
     def heir():
         base = B.new("BP_Base", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=unreal.Character)
         kept(base, "Health", number, 100.0)
@@ -225,6 +245,8 @@ def shapes(folder, say):
         unreal.get_default_object(lib.generated_class(child)).set_editor_property("Health", 60.0)
         return B.save(child)
     make("a Blueprint that comes from another", heir)
+    child = E.quiet(E.Picked, (list(unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(B.AT + "/BP_Child")) or [None])[0])
+    say("  its parent: %s" % (child and [str(child.about.get_tag_value(t)) for t in ("ParentClass", "NativeParentClass")]))
 
     def other_letters():
         B.AT = "/Game/Shapes/Prüfung/武器"
@@ -296,6 +318,8 @@ def shapes(folder, say):
         s["cameras"] = stage.cameras() or [{"id": "view", "name": "View", "on": True, "from": "here", "view": E.viewport_view()}]
         stage.know(s)
         from review_kit_core import since
+        parts = E.quiet(unreal.WorldPartitionBlueprintLibrary.get_actor_descs)
+        say("  Unreal's list of it: %s; loaded %d; %s" % (type(parts).__name__ + " of %d" % len(parts or []), len(E.subsystem("EditorActorSubsystem").get_all_level_actors()), [E.quiet(E.described, d, True) for d in list(parts or [])[:2]]))
         facts = since.facts(s, stage)
         say("  a world in parts: %s, %d cameras, it knows %d actors, an approval is for %s" % (there["asset"], len(s["cameras"]), len((facts or {}).get("level") or []), sorted(team.files_of(s))[:3]))
         stage.close()

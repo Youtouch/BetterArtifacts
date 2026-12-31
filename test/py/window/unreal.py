@@ -1463,6 +1463,24 @@ def take_out(actor):
             actor.outer.effects.remove(c)
 
 
+class WorldPartitionBlueprintLibrary:
+    """S["parts"]: what Unreal's list of a world that is loaded in parts has, as [ActorDesc], or None in a level of the old kind."""
+    @staticmethod
+    def get_actor_descs():
+        return STATE.get("parts")
+
+
+class Box:
+    def __init__(self, min=None, max=None):
+        self.min, self.max = min or Vector(), max or Vector()
+
+
+class ActorDesc(Object):
+    def __init__(self, name, label, native_class, low, high, actor_package):
+        super().__init__(None, name)
+        self.props.update(name=name, label=label, native_class=native_class, bounds=Box(Vector(*low), Vector(*high)), actor_package=actor_package, actor_path="/Game/Maps/Big.Big:PersistentLevel." + name)
+
+
 class EditorActorSubsystem:
     @not_in_play
     def spawn_actor_from_object(self, object_to_use, location, rotation=None, transient=False):
@@ -1496,6 +1514,10 @@ class EditorActorSubsystem:
     @not_in_play
     def get_all_level_actors(self):
         return list(EDITOR.actors)
+
+    @not_in_play
+    def set_selected_level_actors(self, actors_to_select):
+        STATE["selected_actors"] = list(actors_to_select)
 
     @not_in_play
     def get_selected_level_actors(self):
@@ -1690,7 +1712,7 @@ class AssetRegistryDependencyOptions:
 
 class AssetRegistry:
     def get_assets_by_package_name(self, package_name, include_only_on_disk_assets=False, skip_ar_filtered_assets=True):
-        return [ASSETS[package_name]] if package_name in ASSETS else []
+        return [AssetData(ASSETS[package_name])] if package_name in ASSETS else []
 
     def get_dependencies(self, package_name, dependency_options):
         assert dependency_options.hard

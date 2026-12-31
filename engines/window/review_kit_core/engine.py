@@ -200,13 +200,18 @@ class Engine:
     # ---------- what there is ----------
     def selected(self):
         """{ source, asset, name, title, at, turn, more } of what is selected, or else of the open level. Asked twice a second, also
-        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
+        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. several: how many things() would give, where it can tell. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
         engine itself wants to find in the setup. Raises Problem with what to select."""
         raise NotImplementedError
 
     def chosen(self, source=None):
         """The same when the person presses Review: now it may load the asset to look closer. source: the one they want of also."""
         return self.selected()
+
+    def things(self, files=None):
+        """The same for several at once, each to be a review by itself: [{ source, asset, name, title, at, turn, more }]. files: the ones
+        in these files of the project, or else what is selected. What can't be reviewed here is left out. [] where the engine can't tell."""
+        return []
 
     def exists(self, asset):
         raise NotImplementedError
@@ -231,6 +236,19 @@ class Engine:
         """A few letters that are the same on two computers when the asset and all it uses are. None when something of it isn't
         saved. here: also only in the same level."""
         raise NotImplementedError
+
+    def marks(self, asset):
+        """{ asset: a few letters } of the asset and each it uses: which of them was saved again since? What isn't saved now has other letters too."""
+        return {}
+
+    def standing(self):
+        """{ id: { name, what, at, turn, size } } of all that stands in the open level, or {} where nobody can tell. The id is the same on every
+        computer and after a new start; what is the asset it shows, or its kind."""
+        return {}
+
+    def go_to(self, id):
+        """Selects one of standing() and puts it in front of the person. Raises Problem when it isn't there."""
+        raise setup.Problem("This can't be shown here")
 
     def not_saved(self, asset):
         """The names of what this asset uses, itself too, that has changes nobody saved."""

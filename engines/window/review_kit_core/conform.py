@@ -26,6 +26,7 @@ class Bench:
     number of its own (User.Width) and the address of a number in another asset that it uses, where there are any."""
 
     samples = {}
+    files = ()           # the files on the disk of some of these samples, as source control would name them
     folder = ""          # for the pictures on the way
     answers = False      # ask() is answered with yes by itself, as nobody sits here
     writes = True        # the project is there to be written into; without it nothing in it is touched
@@ -154,6 +155,9 @@ def steps(engine, bench, add):
         return x
     one("what is selected", lambda: item(engine.selected()))
     one("what is selected, looked at closer", lambda: item(engine.chosen()))
+    one("several at once, what is selected", lambda: [item(x) for x in engine.things()], lambda got: len(got))
+    if bench.files:
+        one("several at once, by their files", lambda: true((lambda got: len(got) == len(bench.files) and [item(x) for x in got])(engine.things(list(bench.files))), "one for each of %d files" % len(bench.files)), lambda got: ", ".join(x["name"] for x in got))
     one("the open level", lambda: true(plain(engine.level())["asset"], "asset and name"))
     one("where the person looks from", lambda: view_is(engine.view()))
     one("the cameras of the level", lambda: cameras_are(engine.cameras()), lambda got: len(got))
@@ -162,6 +166,8 @@ def steps(engine, bench, add):
     one("one that nobody made is not", lambda: true(engine.exists((first or "/x/y") + "_that_nobody_made") is False, "exists() said yes"))
     one("the program's own check of an asset", lambda: true((lambda v: v is None or {"looked", "bad", "warn"} <= set(v))(plain(engine.validate(first))), "looked, bad and warn"))
     one("what can be counted of an asset", lambda: plain(engine.measured(first)))
+    one("the files behind an asset, each with its letters", lambda: true((lambda m: all(isinstance(k, str) and isinstance(v, str) for k, v in m.items()) and (not m or m == engine.marks(first)))(plain(engine.marks(first))), "{ asset: letters }, the same twice"), lambda got: "")
+    one("what stands in the level", lambda: true((lambda s: all({"name", "what", "at", "turn", "size"} <= set(x) for x in s.values()) and (not s or s == engine.standing()))(plain(engine.standing())), "name, what, at, turn and size of each, the same twice"))
     control = one("source control", engine.control, lambda got: got.name if got else "none here")
     if control:
         one("what the others don't have yet", lambda: true(isinstance(plain(control.not_submitted([first])), (list, tuple)), "a list of names"))

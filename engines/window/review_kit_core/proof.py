@@ -56,25 +56,37 @@ def merged(out, k, name, sure, wrote):
         it.update(by=name, sure=sure)
 
 
+NOTHING = re.compile(r"no such file|not in client view|not under client|file\(s\) not on client|file\(s\) not opened")
+
+
+def plain(path):
+    """A path as p4 takes it, with its own signs written out."""
+    return os.path.abspath(path).replace("%", "%25").replace("@", "%40").replace("#", "%23").replace("*", "%2A")
+
+
+def answers(raw):
+    """What p4 -G says, one after the other, as text."""
+    text, stream = lambda v: v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v), io.BytesIO(raw)
+    while True:
+        try:
+            got = marshal.load(stream)
+        except (EOFError, ValueError, TypeError):
+            return
+        yield {text(k): text(v) for k, v in got.items()} if isinstance(got, dict) else {}
+
+
 def perforce(files, folder, options=()):
     """options: how to reach the server, as p4 takes them, where its own settings (P4CONFIG, p4 set) don't say it."""
     p4 = shutil.which("p4")
     if not p4:
         return None
-    safe = lambda p: os.path.abspath(p).replace("%", "%25").replace("@", "%40").replace("#", "%23").replace("*", "%2A")
     # -i: a file that came from another stream was written there, and only merged here
-    raw = ask([p4, "-G", "-d", folder] + list(options) + ["filelog", "-i"] + [safe(f) for f in files], folder)
+    raw = ask([p4, "-G", "-d", folder] + list(options) + ["filelog", "-i"] + [plain(f) for f in files], folder)
     if raw is None:
         return None
-    text = lambda v: v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v)
-    out, wrote, stream = {}, {}, io.BytesIO(raw)
-    while True:
-        try:
-            got = marshal.load(stream)
-        except (EOFError, ValueError, TypeError):
-            break
-        got = {text(k): text(v) for k, v in got.items()} if isinstance(got, dict) else {}
-        if got.get("code") == "error" and not re.search(r"no such file|not in client view|not under client|file\(s\) not on client", got.get("data", "")):
+    out, wrote = {}, {}
+    for got in answers(raw):
+        if got.get("code") == "error" and not NOTHING.search(got.get("data", "")):
             return None  # not signed in, or no server: that says nothing about the files
         n = 0
         while got.get("depotFile") and "user%d" % n in got:
@@ -84,6 +96,29 @@ def perforce(files, folder, options=()):
         real = [x for x in all_ if x[2]] or all_
         for _, user, _ in sorted(real, reverse=True):
             merged(out, k, user, True, True)
+    return out
+
+
+def opened(folder, kind, options=()):
+    """What this person changed and did not submit yet: [(path, changelist)], or None when there is nobody to ask. Files that are
+    about to be deleted are left out."""
+    if kind.startswith("Git"):
+        top = ask(["git", "rev-parse", "--show-toplevel"], folder)
+        raw = top and ask(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--", "."], folder)
+        if raw is None or not top:
+            return None
+        lines = [x for x in raw.decode("utf-8", "replace").split("\0") if len(x) > 3]
+        return [(os.path.join(top.decode("utf-8", "replace").strip(), x[3:]), "") for x in lines if "D" not in x[:2]]
+    p4 = shutil.which("p4") if kind.startswith("Perforce") else None
+    raw = p4 and ask([p4, "-G", "-d", folder] + list(options) + ["fstat", "-Ro", "-T", "clientFile,action,change", os.path.join(plain(folder), "...")], folder)
+    if raw is None:
+        return None
+    out = []
+    for got in answers(raw):
+        if got.get("code") == "error" and not NOTHING.search(got.get("data", "")):
+            return None
+        if got.get("clientFile") and "delete" not in got.get("action", ""):
+            out.append((got["clientFile"], got.get("change", "")))
     return out
 
 

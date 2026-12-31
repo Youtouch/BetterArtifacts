@@ -3,7 +3,8 @@
 
 Each is a copy in the level that is never saved with it, and a material is tried on a copy of its own, so nothing in the
 project changes before Apply. They answer to the same calls as an effect does (editor.Effect): spawn, go, read, remove.
-Written from Epic's Python API reference and tested against a stand-in for the unreal module, not inside Unreal.
+Written from Epic's Python API reference and tested against a stand-in for the unreal module, and
+in Unreal 5.8.4 without a graphics card.
 """
 import math
 
@@ -416,11 +417,11 @@ def facing(source, kind, yaw):
 
 
 def blueprint_source(asset):
-    """A Blueprint is reviewed for its effects, or as a model when it has none. Only a copy in the level can tell."""
+    """A Blueprint is reviewed for its effects, or as a model when it has none, or for its values when there is nothing to see. Only a copy in the level can tell."""
     actor = put_in_level(asset, (0, 0, 0), (0, 0))
     if not actor:
         return "effect"
     try:
-        return "model" if not actor.get_components_by_class(unreal.NiagaraComponent) and actor.get_components_by_class(unreal.MeshComponent) else "effect"
+        return "effect" if actor.get_components_by_class(unreal.NiagaraComponent) else "model" if actor.get_components_by_class(unreal.MeshComponent) else "data"
     finally:
         destroy(actor)

@@ -154,6 +154,14 @@ try {
     await click('[data-ue="answer"]'); await until((d) => d.querySelector('.ue-say'), 'the four answers'); await inside((d) => { d.querySelector('.ue-say input[value="approved"]').click(); return true; }); await wait(200); await shot('team-answer');
     await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; }); await until((d) => /You approved it/.test(d.querySelector('.ue-team').textContent), 'that it went out');
   });
+  await step('two that belong together: answered one after the other', async () => {
+    await click('[data-ue="home"]'); await until((d) => /2 for you/.test(d.querySelector('#todo .batch')?.textContent), 'one line for the two'); await click('#todo .batch .open'); await wait(200); await shot('batch-home'); await click('#todo .batch button');
+    await until((d) => d.querySelector('.ue-beside span')?.textContent === '1 of 2', 'where it stands'); await until(live, 'the first one'); await shot('batch-first');
+    await click('[data-ue="answer"]'); await inside((d) => { const f = d.querySelector('.ue-sheet form'); f.querySelector('input[value="approved"]').click(); return true; }); await wait(200); await shot('batch-answer'); await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; });
+    await until((d) => /^Next: /.test(d.querySelector('.ue-sheet .ue-main')?.textContent), 'the way on'); await shot('batch-next'); await click('.ue-sheet .ue-main');
+    await until((d) => d.querySelector('.ue-beside span')?.textContent === '2 of 2', 'the second one'); await until(live, 'its review');
+    await click('[data-ue="answer"]'); await inside((d) => { const f = d.querySelector('.ue-sheet form'); f.querySelector('input[value="approved"]').click(); f.requestSubmit(); return true; }); await until((d) => /You approved it/.test(d.querySelector('.ue-team').textContent), 'the answer');
+  });
   await step('one is handed over, and the answer comes back with a note', async () => {
     await opened('model', 'SM_AmmoCrate'); await click('[data-ue="menu"]'); await until((d) => !d.querySelector('.ue-menu').hidden, 'the ways to share'); await wait(200); await shot('team-menu');
     await click('[data-ue="hand"]'); await until((d) => d.querySelector('.ue-sheet [name="to"]'), 'the form'); await click('.ue-names button'); await inside((d) => { d.querySelector('.ue-sheet [name="note"]').value = 'Are the straps too clean?'; return true; }); await wait(200); await shot('team-hand');
@@ -162,6 +170,14 @@ try {
     await click('[data-ue="home"]'); await until((d) => /SM_AmmoCrate/.test(d.getElementById('todo')?.textContent), 'that it is your turn'); await wait(200); await shot('team-turn');
     await page.click('.asset[data-source=effect]'); await click('#todo button'); await until(live, 'the review again');
     await click('[data-ue="menu"]'); await click('[data-ue="line"]'); await until((d) => /submitted to Perforce by/.test(d.querySelector('.ue-sent')?.textContent), 'who submitted the answer'); await wait(200); await shot('team-line'); await click('.ue-cancel');
+  });
+  await step('all of a changelist is handed over at once', async () => {
+    await click('[data-ue="home"]'); await until((d) => d.getElementById('changed') && !d.getElementById('changed').hidden, 'the way to it'); await click('#changed'); await until((d) => d.querySelectorAll('#s-list input').length === 3, 'what was changed'); await wait(300); await shot('several');
+    await inside((d) => { d.getElementById('several').requestSubmit(); return true; }); await until((d) => d.getElementById('several').hidden && [...d.querySelectorAll('.batch')].some((x) => /Changelist 4812/.test(x.textContent)), 'one line for it'); await until((d) => /1 to change/.test(d.querySelector('#todo .batch')?.textContent), 'the one that came back', null, 60000); await wait(300); await shot('several-back');
+  });
+  await step('round 2 lists what changed since', async () => { // the painted metal is in the changelist, and somebody goes on working on it
+    await inside((d) => { [...d.querySelectorAll('#todo .batch ul button, #todo .batch button')].find((b) => /to change|asks for/.test(b.textContent)).click(); return true; }); await until(live, 'the review of it');
+    await page.evaluate(() => { const b = document.getElementById('rework'); if (!b.hidden) b.click(); }); await wait(1200); await until((d) => /changed/.test(d.querySelector('.ue-since:not([hidden])')?.textContent), 'how much changed'); await click('[data-ue="since"]'); await until((d) => d.querySelectorAll('.ue-changed li').length > 2, 'the list'); await shot('since'); await click('.ue-sheet .ue-cancel');
   });
   await step('the window in the editor\'s language, with nothing cut off', async () => {
     for (const [lang, title] of [['de', 'Reviews'], ['ja', 'レビュー']]) {

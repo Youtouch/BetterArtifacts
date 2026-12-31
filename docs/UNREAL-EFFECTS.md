@@ -169,6 +169,22 @@ they should look at, and press the button. They find it under **Waiting for you*
 - **You see where it stands** on the first page and over the review: *Waiting for Kim*, *Kim asks for changes*, *Approved by Kim*. The answer opens beside your own notes.
 - **Hand it over again** after your changes and it is round 2. The reader sees each of their notes with what you answered to it, and the rounds before under **History**.
 - **Changed since Kim approved it** appears when the asset, or anything it uses, was saved after the approval.
+- **3 changed** in the bar lists what is not as it was in the round the reader answered: values with what they were, files that were saved again, and in a level every actor that is new, gone, moved, turned or shows
+  another mesh, with **Show it** to go there. After an approval it lists what changed since that.
+
+### Everything of one piece of work at once
+
+Work is rarely one asset. Select several in the Content Browser and press **Hand over all 6**, or press **Hand over everything you
+changed**: Perforce or Git is asked what you have open and did not submit yet, and you tick what should go.
+
+- **Each stays a review of its own**, with its own rounds, because one of six can be wrong. Together they are one line in the lists, with how many are approved.
+- **The reader goes from one to the next**: the bar says *2 of 6*, with arrows, and after an answer the next one that waits is one press away. **The same answer for the others** is there for what doesn't need a look, and it says so.
+- **One submit, one line**: the reviews go into source control together, and **Line for the changelist** says `Harbour props: 6 assets, 5 approved, 1 to change`, with a line for each under it.
+
+A Blueprint with something to see is reviewed for that, and one without for its values. Code, maps and actors that a level keeps in files of their own are
+counted and left out: open the level and review it as one.
+
+### How it travels
 
 It travels the way your project does. The review is a few small files in `ReviewKit/team`, and nothing else has to be set up:
 

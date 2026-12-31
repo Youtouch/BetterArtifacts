@@ -213,6 +213,7 @@
     sent(m) { whoSent(m.told); },
     checks(m) { status(fine, 'on'); checked(m.checks); checkList(m.checks); },
     capture(m) { progress(m); },
+    since(m) { changes = m; const b = bar && bar.querySelector('.ue-since'); if (!b) return; b.hidden = !m.count; b.textContent = m.count + ' changed'; b.title = 'What changed since ' + m.since; },
   };
   if (LIVE) window.RKLink.on(answers);
 
@@ -227,7 +228,7 @@
       + (!REMOTE && !GAME && !FLAT && !PAGE ? button('fresh', 'New picture', DATA ? 'Takes the picture again, of the game as it is now' : 'Takes the picture again, with the changes that nobody saved yet', DATA ? '' : 'ue-fresh') : '')
       + (KEEPS && !REVIEWING ? button('look', 'Keep<span> this ' + (U.source === 'sound' ? 'sound' : 'look') + '</span>', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
-      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><span class="ue-team" hidden></span>')
+      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
         + '<span class="ue-drop">' + button('menu', 'Share', 'Show it to others') + '<span class="ue-menu" hidden>'
         + (REVIEWING ? '' : button('hand', '<b>Hand it over</b><small>A colleague looks when they have time, and approves it or asks for changes</small>', ''))
@@ -257,10 +258,12 @@
       drop(false);
       if (id === 'hand') return tell('hand', { doc: window.ReviewKit.feedback() });
       if (id === 'answer') return answerForm();
+      if (id === 'before' || id === 'after') return team && team.batch && team.batch[id] && beside(team.batch[id]);
       if (id === 'came') return tell('came');
       if (id === 'task') return tell('task');
       if (id === 'check') { status('Checking', ''); return tell('check'); }
       if (id === 'checks') return checkList(checks);
+      if (id === 'since') return changes && sinceList(changes);
       if (id === 'line') return tell('line');
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
@@ -355,18 +358,39 @@
     q('.ue-stop').onclick = () => { tell('leave'); close(); };
   }
   /* ---------- handed over: a colleague looks at it later, and their answer comes back with the project's files ---------- */
-  let team = null;
+  let team = null, answered = false;
+  function beside(x) { tell('beside', { id: x.id, doc: window.ReviewKit.feedback() }); }
+  function nextOne(g) { // after an answer: the next one that waits for you, one press away
+    const body = el('div', '', '<p></p><p class="ue-row"><button type="button" class="ue-cancel">Stay here</button><button type="submit" class="ue-main">Next: <b></b></button></p>'), form = open('Sent', body);
+    form.querySelector('p').textContent = g.left + ' more of ' + g.name + (g.left === 1 ? ' waits for you.' : ' wait for you.'); form.querySelector('.ue-main b').textContent = g.next.name;
+    form.querySelector('.ue-cancel').onclick = close; form.onsubmit = (e) => { e.preventDefault(); close(); beside(g.next); }; form.querySelector('.ue-main').focus();
+  }
   function teamed(m) {
     team = m.text ? m : null;
     const t = bar && bar.querySelector('.ue-team'); if (!t) return;
     t.hidden = !team; t.textContent = m.text || ''; t.title = [m.text, m.signed ? 'Answered by ' + m.signed : '', m.note].filter(Boolean).join('. '); t.dataset.kind = m.kind || '';
     const k = bar.querySelector('.ue-task'); k.hidden = !m.task; k.textContent = m.task || ''; k.disabled = !m.tracked; k.title = m.tracked ? 'Open the task in your tracker' : 'The task it is for';
     if (m.checks) checked(m.checks);
+    const g = m.batch, b1 = bar.querySelector('.ue-beside'); b1.hidden = !g;
+    if (g) { b1.children[1].textContent = g.at + ' of ' + g.of; b1.title = g.name + (g.left ? ', ' + g.left + ' more for you' : ''); for (const k of ['before', 'after']) { const x = b1.querySelector('[data-ue="' + k + '"]'); x.disabled = !g[k]; x.title = g[k] ? g[k].name : ''; } }
+    if (answered && g && g.done && g.next) { answered = false; nextOne(g); }
     bar.querySelector('[data-ue="line"]').hidden = !team;
     const b = bar.querySelector('[data-ue="answer"]'); if (b && m.from) b.textContent = 'Answer ' + m.from;
   }
   /* what the project itself says: the engine's checks, and the limits in ReviewKit/settings.json */
-  let checks = null;
+  let checks = null, changes = null;
+  function sinceList(m) {
+    const body = el('div', '', '<p></p><ul class="ue-changed"></ul><p class="ue-hint"></p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>'), form = open('What changed since ' + m.since, body), list = form.querySelector('ul');
+    const kinds = { value: 'Values', file: 'Files', level: 'In the level' }; let last = '';
+    form.querySelector('p').textContent = m.count === 1 ? 'One thing is not as it was.' : m.count + ' things are not as they were.';
+    for (const r of m.rows) {
+      if (r.kind !== last && m.rows.some((x) => x.kind !== r.kind)) { const h = el('li', 'ue-kind'); h.textContent = kinds[r.kind]; list.append(h); } last = r.kind;
+      const li = el('li'), b = el('b'), t = el('span'); b.textContent = r.what; b.dataset.verbatim = ''; t.textContent = r.text; li.append(b, t);
+      if (r.id) { const go = el('button'); go.type = 'button'; go.textContent = 'Show it'; go.onclick = () => tell('thing', { id: r.id }); li.append(go); }
+      list.append(li);
+    }
+    form.querySelector('.ue-hint').textContent = m.more ? 'And ' + m.more + ' more.' : ''; form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
+  }
   function checked(c) {
     checks = c;
     const b = bar && bar.querySelector('.ue-checks'); if (!b) return;
@@ -425,13 +449,15 @@
   const SAYS = [['approved', 'Approve', 'It is right as it is'], ['approved-with-changes', 'Approve with changes', 'My notes go in, and nobody has to show it again'], ['changes-required', 'Ask for changes', 'I want to see it again'], ['', 'Only send my notes', 'No decision yet']];
   function answerForm() {
     const doc = window.ReviewKit.feedback(), n = Object.keys(doc.options || {}).reduce((k, id) => k + ((doc.options[id].marks || []).length) + (doc.options[id].note ? 1 : 0), doc.overall ? 1 : 0), who = team ? team.from : '';
-    const body = el('div', '', '<div class="ue-says"></div><p class="ue-hint"></p><p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Send it</button></p>');
+    const body = el('div', '', '<div class="ue-says"></div><p class="ue-hint"></p><label class="ue-check ue-all"><input name="all" type="checkbox"> <span></span></label><p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Send it</button></p>');
     const form = open('Your answer to ' + who, body), says = form.querySelector('.ue-says'), now = doc.approval, send = form.querySelector('.ue-main'), ready = () => { send.disabled = !form.querySelector('.ue-say input:checked'); };
     for (const [k, word, what] of SAYS) { const l = el('label', 'ue-say', '<input type="radio" name="say"><span><b></b><small></small></span>'), i = l.querySelector('input'); i.value = k; i.checked = k === now; l.querySelector('b').textContent = word; l.querySelector('small').textContent = what; says.append(l); }
+    const more = team && team.batch ? team.batch.left : 0, every = form.elements.all;
+    every.parentNode.hidden = !more; every.nextElementSibling.textContent = 'The same answer for the ' + (more === 1 ? 'other one' : more + ' others') + ' of ' + (more ? team.batch.name : '') + (more === 1 ? ' that still waits' : ' that still wait') + ' for you, without looking at ' + (more === 1 ? 'it' : 'them');
     ready(); says.onchange = ready; // nobody approves by pressing Enter
     form.querySelector('.ue-hint').textContent = n ? 'Your ' + (n === 1 ? 'note goes' : n + ' notes go') + ' with it.' : 'You left no notes. Cancel to add some: Note and Draw are at the bottom.';
     form.querySelector('.ue-cancel').onclick = close;
-    form.onsubmit = (e) => { e.preventDefault(); const say = form.elements.say.value; close(); tell('sent', { doc: Object.assign(window.ReviewKit.feedback(), { status: 'sent', sentAt: new Date().toISOString(), approval: say || null }) }); };
+    form.onsubmit = (e) => { e.preventDefault(); const say = form.elements.say.value, all = !!more && every.checked && !!say; close(); answered = !all; tell('sent', { all, doc: Object.assign(window.ReviewKit.feedback(), { status: 'sent', sentAt: new Date().toISOString(), approval: say || null }) }); };
   }
   function whereTo(doc) { // the author pressed Send: who is it for?
     const body = el('div', '', '<div class="ue-files"></div><p class="ue-row"><button type="button" class="ue-cancel">Cancel</button></p>'), form = open('Send it to whom?', body);

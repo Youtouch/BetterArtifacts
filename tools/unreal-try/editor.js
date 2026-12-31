@@ -73,7 +73,7 @@
   const shots = { game: [], moment: [] }, versions = shots.game; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
     say({ is: 'home', selected: selected && (!playing || selected === 'data') ? { name: setups[selected].name, source: setups[selected].source, count: selected === 'pair' ? 2 : 1 } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting, moment: !!waiting?.moment,
-      heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews: reviews.filter((x) => !team.has(x.id) || !same(team.get(x.id).from, ME())), me: ME(), team: rows(), sync: 'Perforce', joining: !!room && !room.host && !room.hosting, speaks: lang ? { name: WORDS.names[lang], now: !plain } : null });
+      heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews: reviews.filter((x) => !team.has(x.id) || !same(team.get(x.id).from, ME())), me: ME(), team: rows(), sync: 'Perforce', changes: playing ? '' : 'Perforce', joining: !!room && !room.host && !room.hosting, speaks: lang ? { name: WORDS.names[lang], now: !plain } : null });
   }
   function kept(source, more) { reviews = reviews.filter((r) => r.id !== source); reviews.unshift({ id: source, name: setups[source].name, source: setups[source].source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
   function look() {
@@ -138,14 +138,24 @@
   }
   /* ---------- handed over: in Unreal it travels with the project's files, here a made-up colleague hands one over and answers ---------- */
   let name = 'Ada', given = false; const ME = () => name, same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
-  const team = new Map([['animation', { from: 'Kim', to: ['Ada'], round: 1, note: 'Does the left foot slide when it lands?', task: 'ANIM-207', state: 'waiting', at: Date.now() - 5400000, answers: {}, history: [] }]]);
+  const team = new Map([['animation', { from: 'Kim', to: ['Ada'], round: 1, note: 'Does the left foot slide when it lands?', task: 'ANIM-207', state: 'waiting', at: Date.now() - 5400000, answers: {}, history: [] }],
+    ...['sound', 'material-b'].map((id, i) => [id, { from: 'Kim', to: ['Ada'], round: 1, note: 'Do they feel like the same gun?', task: 'GUN-31', state: 'waiting', at: Date.now() - 9000000, answers: {}, history: [], batch: { id: 'kim-1', name: 'Pistol, second pass', n: i + 1, of: 2 } }])]);
+  const mates = (x) => (x?.batch ? [...team].filter(([, o]) => o.batch?.id === x.batch.id).sort((a, b) => a[1].batch.n - b[1].batch.n) : []), waits = (x) => !same(x.from, ME()) && stateOf(x) === 'waiting' && !x.answers[ME()];
+  function besides(x) {
+    const all = mates(x), n = all.findIndex(([, o]) => o === x), name = (e) => (e ? { id: e[0], name: setups[e[0]].name } : null), turn = all.slice(n + 1).concat(all.slice(0, Math.max(0, n))).filter(([, o]) => waits(o));
+    return all.length < 2 ? {} : { batch: { name: x.batch.name, at: n + 1, of: all.length, before: name(all[n - 1]), after: name(all[n + 1]), next: name(turn[0]), left: theirs() ? turn.length : 0, done: !!theirs() && !waits(x) } };
+  }
   const wordsOf = (x) => { const who = Object.keys(x.answers), say = who.map((n) => x.answers[n].approval); return x.state === 'closed' ? 'Closed by ' + x.from : say.includes('changes-required') ? who.join(' and ') + ' asks for changes' : who.length < x.to.length ? 'Waiting for ' + x.to.filter((n) => !who.includes(n)).join(' and ') : say.includes(null) ? who.join(' and ') + ' sent notes' : `Approved${say.includes('approved-with-changes') ? ' with changes' : ''} by ${who.join(' and ')}`; };
   const stateOf = (x) => { const say = Object.values(x.answers).map((d) => d.approval); return x.state === 'closed' ? 'closed' : say.includes('changes-required') ? 'changes' : say.length < x.to.length ? 'waiting' : say.includes(null) ? 'notes' : 'approved'; };
-  const rows = () => [...team].map(([id, x]) => ({ id, name: setups[id].name, source: setups[id].source, from: x.from, mine: same(x.from, ME()), words: wordsOf(x), state: stateOf(x), round: x.round, to: x.to, task: x.task || '', bad: x.checks ? x.checks.bad.length : 0, open: !['approved', 'closed'].includes(stateOf(x)), note: x.note, since: new Date(x.at).toISOString(), todo: same(x.from, ME()) ? ['changes', 'notes'].includes(stateOf(x)) : stateOf(x) === 'waiting' })).sort((a, b) => b.todo - a.todo);
+  const rows = () => [...team].map(([id, x]) => ({ id, name: setups[id].name, source: setups[id].source, from: x.from, mine: same(x.from, ME()), words: wordsOf(x), state: stateOf(x), round: x.round, to: x.to, task: x.task || '', batch: x.batch || null, bad: x.checks ? x.checks.bad.length : 0, open: !['approved', 'closed'].includes(stateOf(x)), note: x.note, since: new Date(x.at).toISOString(), todo: same(x.from, ME()) ? ['changes', 'notes'].includes(stateOf(x)) : stateOf(x) === 'waiting' })).sort((a, b) => b.todo - a.todo);
   const here = (id) => { const x = team.get(id); return x && (given || same(x.from, ME())) ? x : null; }; // a review of your own of the same thing is another one
   const theirs = () => { const x = here(at); return x && !same(x.from, ME()) ? x : null; };
-  function teamState() { const x = here(at), mine = x && theirs() && x.answers[ME()]; say({ is: 'team', text: !x ? '' : !theirs() ? wordsOf(x) : mine ? 'You ' + { approved: 'approved it', 'approved-with-changes': 'approved it with changes', 'changes-required': 'asked for changes' }[mine.approval || ''] : 'From ' + x.from, kind: x ? stateOf(x) : '', from: x?.from || '', reviewing: !!theirs(), round: x?.round, note: x?.note, task: x?.task || '', tracked: false, checks: x?.checks }); }
-  const lineOf = (x) => `${x.task ? x.task + ' ' : ''}${setups[at].name}: ${wordsOf(x)[0].toLowerCase()}${wordsOf(x).slice(1)}, round ${x.round}`;
+  function teamState() { const x0 = here(at), s = setups[at]; setTimeout(() => { // what is another one since: here only the two that Change the asset is for
+      const rows = x0 && dirty.has(at) ? s.values.filter((v) => v.was != null && v.was !== v.value).map((v) => ({ kind: 'value', what: v.name.split('.').pop(), text: `${v.value}, was ${v.was}` })).concat({ kind: 'file', what: s.name, text: 'was changed' }) : [];
+      say({ is: 'since', count: rows.length, since: stateOf(x0 || { answers: {}, to: [1] }) === 'approved' ? 'it was approved' : 'round 1', rows, more: 0 });
+    }); const x = here(at), mine = x && theirs() && x.answers[ME()]; say({ is: 'team', text: !x ? '' : !theirs() ? wordsOf(x) : mine ? 'You ' + { approved: 'approved it', 'approved-with-changes': 'approved it with changes', 'changes-required': 'asked for changes' }[mine.approval || ''] : 'From ' + x.from, kind: x ? stateOf(x) : '', from: x?.from || '', reviewing: !!theirs(), round: x?.round, note: x?.note, task: x?.task || '', tracked: false, checks: x?.checks, ...besides(x) }); }
+  const CHANGED = ['model', 'material', 'screen']; // what the made-up changelist holds
+  const lineOf = (x, id = at) => `${x.task ? x.task + ' ' : ''}${setups[id].name}: ${wordsOf(x)[0].toLowerCase()}${wordsOf(x).slice(1)}, round ${x.round}`;
   function withTeam(source, html) {
     const x = here(source); if (!x) return html;
     const mine = same(x.from, ME()), more = { round: x.round, history: x.history, ...(mine ? {} : { from: x.from, question: x.note }) };
@@ -155,7 +165,7 @@
     const who = x.to.find((n) => !x.answers[n]), round = x.round; if (!who) return;
     setTimeout(() => {
       if (team.get(source) !== x || x.round !== round || x.state === 'closed') return;
-      const first = JSON.parse(/id="rk-config">([\s\S]*?)<\/script>/.exec(P[source])[1]), opt = shots[source] ? 'shot-1' : first.options?.[0]?.id || 'today', again = round > 1;
+      const first = JSON.parse(/id="rk-config">([\s\S]*?)<\/script>/.exec(P[source])[1]), opt = shots[source] ? 'shot-1' : first.options?.[0]?.id || 'today', again = round > 1 || (x.batch && x.batch.n !== 2);
       x.answers[who] = { format: 'betterartifacts.feedback/1.3', review: first.review, round, reviewer: who, status: 'sent', approval: again ? 'approved' : 'changes-required', overall: again ? 'That is it.' : 'Nearly. One thing, see the note.',
         options: first.text ? {} : { [opt]: { label: 'Today', marks: again ? [] : [{ n: 1, id: 'k1', kind: 'pin', at: [0.55, 0.48], meaning: 'change', label: 'A bit softer here' }] } } };
       x.at = Date.now(); if (at !== source) { if (at === 'home') homeState(); return; }
@@ -282,6 +292,14 @@
     'home:selected': () => { given = false; kept(selected); openAlone(selected); },
     'home:open': (m) => (given = false, shots[m.id] ? openGame(m.id) : openAlone(m.id)),
     'home:team': (m) => (given = true, shots[m.id] ? openGame(m.id) : openAlone(m.id)),
+    'home:several': () => say({ is: 'several', things: CHANGED.map((id) => ({ source: setups[id].source, asset: id, name: setups[id].name, of: '' })), more: 0, left: 1, name: 'Changelist 4812', me: ME(), to: ['Kim'], names: ['Kim', 'Sam'], tracker: true, control: 'Perforce', submit: true, shared: false }),
+    'home:handall': (m) => {
+      name = String(m.me || name).trim(); const to = [...new Set(m.to.split(',').map((n) => n.trim()).filter((n) => n && !same(n, name)))], ids = m.which.map((n) => CHANGED[n]), id = 'own-' + Date.now();
+      if (!to.length) return say2('Write the name of someone else who should look at it.');
+      ids.forEach((source, i) => { const x = { from: name, to, note: m.note, task: m.task || '', checks: { bad: [], warn: [], count: 1 }, state: 'open', at: Date.now(), round: 1, answers: {}, history: [], batch: { id, name: m.called || ids.length + ' together', n: i + 1, of: ids.length } }; team.set(source, x); setTimeout(() => later(source, x), i * 1500); });
+      homeState(); say({ is: 'handing', done: true, wrong: [] }); say2(`${ids.length} handed over to ${to.join(' and ')}. In Unreal they're submitted with the project's files. Here a made-up colleague answers in a moment.`);
+    },
+    beside: (m) => { doc[at] = m.doc; if (shots[m.id]) openGame(m.id); else openAlone(m.id); },
     'home:latest': () => { homeState(); say2('Up to date.'); },
     hand: (m) => { doc[at] = m.doc; const x = here(at); say({ is: 'hand', me: ME(), names: ['Kim', 'Sam'], to: x ? x.to : [], round: x ? x.round + (Object.keys(x.answers).length ? 1 : 0) : 1, control: 'Perforce', shared: false, submit: true, pictures: ['game', 'moment', 'data', 'text'].includes(at) ? 0 : at === 'sound' ? 1 : setups[at].frames * setups[at].cameras.length, along: dirty.has(at), dirty: dirty.has(at), kept: kept_(at).length, task: x?.task || '', tracker: true, chat: false, checks: checksOf(), warn: dirty.has(at) ? [`${setups[at].name} has changes that nobody saved. Send pictures along, or save first.`] : [], stop: false, state: x ? wordsOf(x) : '', open: !!x && x.state !== 'closed' }); },
     handed: async (m) => {
@@ -294,7 +312,7 @@
     },
     closed: () => { const x = team.get(at); if (x) { x.state = 'closed'; teamState(); say2('Closed.'); } },
     check: () => say({ is: 'checks', checks: checksOf() }),
-    line: () => { const x = here(at), said = x ? Object.keys(x.answers) : []; say({ is: 'line', line: x ? lineOf(x) : '', asking: !!said.length }); if (said.length) setTimeout(() => say({ is: 'sent', told: said.map((n) => `${n}'s answer was submitted to Perforce by ${n.toLowerCase()}.lee.`).concat('In Unreal your source control is asked. Here it is only an example.') }), 600); },
+    line: () => { const x = here(at), said = x ? Object.keys(x.answers) : []; say({ is: 'line', line: !x ? '' : mates(x).length < 2 ? lineOf(x) : [`${x.batch.name}: ${mates(x).length} assets, ${mates(x).filter(([, o]) => stateOf(o) === 'approved').length} approved`].concat(mates(x).map(([id, o]) => '  ' + lineOf(o, id))).join('\n'), asking: !!said.length }); if (said.length) setTimeout(() => say({ is: 'sent', told: said.map((n) => `${n}'s answer was submitted to Perforce by ${n.toLowerCase()}.lee.`).concat('In Unreal your source control is asked. Here it is only an example.') }), 600); },
     'home:name': (m) => { name = m.name.trim() || name; homeState(); },
     'home:speak': (m) => { plain = m.english; show('home', P.home); },
     'home:overview': () => say2('In Unreal this writes one web page with all of them, for producers: what waits, for whom, since when.'),
@@ -340,7 +358,7 @@
     settings: () => { const s = setups[at]; say({ is: 'settings', source: s.source, flat: s.source === 'sound', longest: 30, frames: s.frames, fps: s.fps, path: null, cameras: s.cameras, hint: s.values.length ? `Values come from the ${{ material: 'material', sound: 'sound', screen: 'screen' }[s.source] || 'effect'} by themselves.` : 'In Unreal you can add a value of another asset here.',
       values: s.values.map((v) => ({ ...v, shown: String(v.value) })), kept: kept_(at).map((x) => ({ id: x.id, label: x.label, summary: x.summary })) }); },
     setup: (m) => { const now = kept_(at), left = now.filter((x) => m.kept.some((k) => k.id === x.id)).map((x) => ({ ...x, label: m.kept.find((k) => k.id === x.id).label || x.label })); if (JSON.stringify(left.map((x) => x.label)) !== JSON.stringify(now.map((x) => x.label))) { looks.set(at, left); return openAlone(at); } say2('Unreal would save that and open the review again. This stand-in keeps its own cameras and values.'); },
-    sent: (m) => { doc[at] = m.doc; const x = theirs(); if (x) { x.answers[ME()] = { ...m.doc, approval: m.doc.approval || null }; x.at = Date.now(); teamState(); return say2(`Sent to ${x.from}. In Unreal it's submitted, and ${x.from} finds it there.`); } const r = reviews.find((x) => x.id === at); if (r) r.sent = 1; if (room?.host) { post({ to: room.boss, k: 'sent', name: room.name }); return say2(`Sent to ${room.host}.`); } say2(`Sent. In Unreal it's in the project's ReviewKit folder. Apply writes its values into the project.`); },
+    sent: (m) => { doc[at] = m.doc; const x = theirs(); if (x) { x.answers[ME()] = { ...m.doc, approval: m.doc.approval || null }; x.at = Date.now(); if (m.all) for (const [, o] of mates(x)) if (waits(o)) { o.answers[ME()] = { approval: m.doc.approval || null }; o.at = Date.now(); } teamState(); return say2(`Sent to ${x.from}. In Unreal it's submitted, and ${x.from} finds it there.`); } const r = reviews.find((x) => x.id === at); if (r) r.sent = 1; if (room?.host) { post({ to: room.boss, k: 'sent', name: room.name }); return say2(`Sent to ${room.host}.`); } say2(`Sent. In Unreal it's in the project's ReviewKit folder. Apply writes its values into the project.`); },
     save: (m) => { const a = document.createElement('a'); a.href = 'data:application/octet-stream;base64,' + m.data; a.download = m.name; a.click(); },
     share: () => say2('Unreal would write one web page with every frame from every camera into the ReviewKit folder. The bullet trail example in the gallery is such a page.'),
     apply: async (m) => {

@@ -169,7 +169,7 @@ class Bench(conform.Bench):
     def __init__(self, far, hello, folder):
         self.folder, self.far = folder, far
         for k, v in (hello.get("bench") or {}).items():
-            if k in ("samples", "writes", "plays", "answers"):
+            if k in ("samples", "files", "writes", "plays", "answers"):
                 setattr(self, k, v)
         for name in ("scene", "undo", "own_step", "own_step_there", "fire", "end_game", "felt"):
             if "bench." + name in far.line.has:

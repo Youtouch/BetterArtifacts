@@ -17,6 +17,7 @@ import zlib
 
 from review_kit_core import engine
 from review_kit_core import setup as S
+from review_kit_core.files import quiet
 
 
 def kind_of(v):
@@ -48,7 +49,7 @@ class Paper(engine.Engine):
 
     def __init__(self, folder):
         self.folder, self.open_, self.dirty, self.undo_, self.later, self.lines = folder, {}, set(), [], [], []
-        self.picked, self.things, self.eye, self.answer = [], [], {"at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "wide": 200.0}, True
+        self.picked, self.placed, self.eye, self.answer = [], [], {"at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "wide": 200.0}, True
         self.players, self.fired, self.live = [], [], {}  # live: { address: value } that a review tries, which the game reads too
 
     def turn(self):
@@ -99,6 +100,12 @@ class Paper(engine.Engine):
         self.later.append(lambda: then(self.answer))  # a question that doesn't hold up the editor
 
     # ---------- what there is ----------
+    def things(self, files=None):
+        assets = self.picked if files is None else ["res://" + os.path.relpath(f, self.folder).replace(os.sep, "/") for f in files if f.endswith(".json")]
+        kinds = {a: (quiet(self.load, a) or {}).get("kind") for a in assets}
+        name = lambda a: a.rsplit("/", 1)[-1].split(".")[0]
+        return [{"source": kinds[a], "asset": a, "name": name(a), "title": name(a), "at": list(self.eye["at"]), "turn": [0.0, 0.0, 0.0], "more": {}} for a in assets if kinds[a] in ("effect", "data")]
+
     def selected(self):
         assets = [a for a in self.picked if self.load(a)["kind"] == "effect"]
         if not assets and self.picked:
@@ -184,10 +191,10 @@ class Drawing(engine.Stage):
             self.paper.load(x["asset"])
             self.each[x["id"]] = x["asset"]
         self.turn_to(next(iter(self.each)))
-        self.paper.things.append(self)
+        self.paper.placed.append(self)
 
     def close(self):
-        self.paper.things = [t for t in self.paper.things if t is not self]
+        self.paper.placed = [t for t in self.paper.placed if t is not self]
         self.each = {}
         self.restore()
 

@@ -109,7 +109,9 @@ class Session(Handed, Kept):
                 self.new = S.asset_of(s, "")["id"]  # the page opens on the first one
             self.stage.turn_to(S.asset_of(s, "")["id"])
             s["values"] += studio.more_values(s["asset"], self.stage.read, [v["name"] for v in s["values"]]) if not s.get("sheet") else []
-        elif self.moved and self.in_level:  # where it stands now is another place than the last time
+        elif (self.in_level or self.flat) and here and not self.reviewing and s["source"] not in ("level", "sequence"):  # somebody may have worked on it since
+            self.as_the_project_has_them()
+        if self.moved and self.in_level and not self.fresh:  # where it stands now is another place than the last time
             usual = {c["id"]: c for c in self.stage.usual()}
             s["cameras"] = [dict(c, view=usual[c["id"]]["view"]) if c.get("from") == S.PLACED and c["id"] in usual else c for c in s["cameras"]]
         if not s["cameras"] and not self.flat:
@@ -663,7 +665,7 @@ class Session(Handed, Kept):
         doc = m.get("doc") or {}
         if self.reviewing and self.item:
             self.on_keep(m)
-            return self.answer(doc)
+            return self.answer(doc, bool(m.get("all")))
         who = "-" + S.slug(doc["reviewer"], 24) if doc.get("reviewer") else ""
         name = "%s-r%s%s.feedback.json" % (self.setup["review"], self.setup["round"], who)
         write(os.path.join(results_folder(), name), json.dumps(doc, indent=1, ensure_ascii=False))

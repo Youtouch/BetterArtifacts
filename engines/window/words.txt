@@ -2674,3 +2674,563 @@ de Hineinzoomen und markieren, was sich ändern soll.
 pt Amplie e marque o que deve mudar.
 ja 拡大して、変更点に印を付けてください。
 zh 放大查看，并标出需要修改的地方。
+
+Hand over all {0#}
+fr Remettre les {0#}
+es Entregar los {0#}
+de Alle {0#} übergeben
+pt Entregar os {0#}
+ja {0#}件すべてを渡す
+zh 全部 {0#} 项一起交出
+
+Hand over everything you changed
+fr Remettre tout ce que vous avez modifié
+es Entregar todo lo que has cambiado
+de Alles übergeben, was du geändert hast
+pt Entregar tudo o que você mudou
+ja 変更したものをすべて渡す
+zh 交出你改动的全部内容
+
+Each is a review by itself, and your colleague goes from one to the next
+fr Chacun est une revue à part, et votre collègue passe de l'un à l'autre
+es Cada uno es una revisión aparte, y tu colega pasa de uno a otro
+de Jedes ist ein eigenes Review, und dein Kollege geht vom einen zum nächsten
+pt Cada um é uma revisão à parte, e seu colega passa de um para o outro
+ja それぞれが独立したレビューで、同僚は順番に見ていきます
+zh 每一项都是单独的评审，同事可以逐项查看
+
+What you have open in {0} and did not submit yet.
+fr Ce que vous avez ouvert dans {0} et pas encore envoyé.
+es Lo que tienes abierto en {0} y aún no has enviado.
+de Was du in {0} offen und noch nicht eingereicht hast.
+pt O que você tem aberto no {0} e ainda não enviou.
+ja {0} で開いていて、まだサブミットしていないものです。
+zh 你在 {0} 中已打开但尚未提交的内容。
+
+You choose which
+fr Vous choisissez lesquels
+es Tú eliges cuáles
+de Du wählst aus, welche
+pt Você escolhe quais
+ja どれを渡すかは自分で選べます
+zh 由你选择哪些
+
+Hand them over together
+fr Les remettre ensemble
+es Entregarlos juntos
+de Zusammen übergeben
+pt Entregar todos juntos
+ja まとめて渡す
+zh 一起交出
+
+Each is a review by itself: one can come back while the others are approved.
+fr Chacun est une revue à part : l'un peut revenir alors que les autres sont approuvés.
+es Cada uno es una revisión aparte: uno puede volver mientras los demás se aprueban.
+de Jedes ist ein eigenes Review: Eines kann zurückkommen, während die anderen freigegeben sind.
+pt Cada um é uma revisão à parte: um pode voltar enquanto os outros são aprovados.
+ja それぞれが独立したレビューです。1つだけ差し戻され、ほかは承認されることもあります。
+zh 每一项都是单独的评审：其中一项可以被退回，而其他项照常通过。
+
+{0#} other file you changed can't be reviewed here.
+fr {0#} autre fichier modifié ne peut pas être passé en revue ici.
+es {0#} archivo más que has cambiado no se puede revisar aquí.
+de {0#} weitere geänderte Datei kann hier nicht geprüft werden.
+pt {0#} outro arquivo que você mudou não pode ser revisado aqui.
+ja 変更したほかのファイル{0#}件は、ここではレビューできません。
+zh 你改动的另外 {0#} 个文件无法在这里评审。
+
+{0#} other files you changed can't be reviewed here.
+fr {0#} autres fichiers modifiés ne peuvent pas être passés en revue ici.
+es {0#} archivos más que has cambiado no se pueden revisar aquí.
+de {0#} weitere geänderte Dateien können hier nicht geprüft werden.
+pt {0#} outros arquivos que você mudou não podem ser revisados aqui.
+ja 変更したほかのファイル{0#}件は、ここではレビューできません。
+zh 你改动的另外 {0#} 个文件无法在这里评审。
+
+These are the first {0#}, and there are {1#} more.
+fr Ce sont les {0#} premiers, et il y en a {1#} de plus.
+es Estos son los primeros {0#}, y hay {1#} más.
+de Das sind die ersten {0#}, und es gibt {1#} weitere.
+pt Estes são os primeiros {0#}, e há mais {1#}.
+ja 最初の{0#}件です。ほかに{1#}件あります。
+zh 这是前 {0#} 项，另外还有 {1#} 项。
+
+Who should look at them?
+fr Qui doit les regarder ?
+es ¿Quién debe verlos?
+de Wer soll sie sich ansehen?
+pt Quem deve olhar para eles?
+ja 誰に見てもらいますか？
+zh 请谁来看？
+
+Do they belong together?
+fr Vont-ils bien ensemble ?
+es ¿Combinan bien?
+de Passen sie zusammen?
+pt Eles combinam?
+ja まとまりはありますか？
+zh 它们搭配吗？
+
+What to call it
+fr Comment l'appeler
+es Cómo llamarlo
+de Wie es heißen soll
+pt Como chamar
+ja 名前
+zh 名称
+
+Harbour props
+fr Accessoires du port
+es Objetos del puerto
+de Hafen-Requisiten
+pt Objetos do porto
+ja 港の小物
+zh 港口道具
+
+Submit the reviews to {0} now, so they get them.
+fr Envoyer les revues dans {0} maintenant, pour qu'ils les reçoivent.
+es Enviar las revisiones a {0} ahora, para que las reciban.
+de Die Reviews jetzt in {0} einreichen, damit sie ankommen.
+pt Enviar as revisões ao {0} agora, para que as recebam.
+ja レビューを今すぐ {0} にサブミットして、相手に届くようにする。
+zh 现在就把评审提交到 {0}，让对方收到。
+
+Only their own new files, nothing else of yours
+fr Seulement leurs propres nouveaux fichiers, rien d'autre de vous
+es Solo sus propios archivos nuevos, nada más tuyo
+de Nur ihre eigenen neuen Dateien, sonst nichts von dir
+pt Só os novos arquivos delas, nada mais seu
+ja レビュー自体の新しいファイルだけで、ほかのファイルは含みません
+zh 只包括评审自己的新文件，不包括你的其他文件
+
+Where your colleague doesn't have yours yet, pictures of it go along.
+fr Si votre collègue n'a pas encore votre version, des images l'accompagnent.
+es Si tu colega aún no tiene tu versión, se envían imágenes de ella.
+de Wo dein Kollege deine Version noch nicht hat, gehen Bilder davon mit.
+pt Se seu colega ainda não tem a sua versão, imagens dela vão junto.
+ja 同僚の手元にまだないものには、画像が付きます。
+zh 如果同事还没有你的版本，会附上它的图片。
+
+That takes a moment for each.
+fr Cela prend un instant pour chacun.
+es Eso tarda un momento con cada uno.
+de Das dauert jeweils einen Moment.
+pt Isso leva um momento para cada um.
+ja 1件ごとに少し時間がかかります。
+zh 每一项需要一点时间。
+
+Hand over {0#}
+fr En remettre {0#}
+es Entregar {0#}
+de {0#} übergeben
+pt Entregar {0#}
+ja {0#}件を渡す
+zh 交出 {0#} 项
+
+Asking what you changed
+fr Recherche de ce que vous avez modifié
+es Consultando lo que has cambiado
+de Es wird abgefragt, was du geändert hast
+pt Consultando o que você mudou
+ja 変更した内容を問い合わせています
+zh 正在查询你改动的内容
+
+{0#} together
+fr {0#} ensemble
+es {0#} juntos
+de {0#} zusammen
+pt {0#} juntos
+ja {0#}件まとめて
+zh 共 {0#} 项
+
+{0#} for you
+fr {0#} pour vous
+es {0#} para ti
+de {0#} für dich
+pt {0#} para você
+ja あなたに{0#}件
+zh {0#} 项等你处理
+
+All approved
+fr Tous approuvés
+es Todos aprobados
+de Alle freigegeben
+pt Todos aprovados
+ja すべて承認済み
+zh 全部通过
+
+{0#} to change
+fr {0#} à modifier
+es {0#} por cambiar
+de {0#} zu ändern
+pt {0#} a mudar
+ja 修正が必要{0#}件
+zh {0#} 项需修改
+
+{0#} of {1#} approved
+fr {0#} sur {1#} approuvés
+es {0#} de {1#} aprobados
+de {0#} von {1#} freigegeben
+pt {0#} de {1#} aprovados
+ja {1#}件中{0#}件を承認
+zh 已通过 {0#}/{1#}
+
+Hide them
+fr Les masquer
+es Ocultarlos
+de Ausblenden
+pt Ocultar
+ja 隠す
+zh 收起
+
+Show them
+fr Les afficher
+es Mostrarlos
+de Anzeigen
+pt Mostrar
+ja 表示する
+zh 展开
+
+{0#} of {1#}: {2}
+fr {0#} sur {1#} : {2}
+es {0#} de {1#}: {2}
+de {0#} von {1#}: {2}
+pt {0#} de {1#}: {2}
+ja {0#}/{1#}：{2}
+zh {0#}/{1#}：{2}
+
+{0#} handed over to {1}.
+fr {0#} remis à {1}.
+es {0#} entregados a {1}.
+de {0#} an {1} übergeben.
+pt {0#} entregues a {1}.
+ja {0#}件を {1} に渡しました。
+zh 已将 {0#} 项交给 {1}。
+
+Not these: {0}.
+fr Sauf ceux-ci : {0}.
+es Estos no: {0}.
+de Diese nicht: {0}.
+pt Estes não: {0}.
+ja 渡せなかったもの：{0}。
+zh 以下除外：{0}。
+
+Nothing was handed over.
+fr Rien n'a été remis.
+es No se entregó nada.
+de Es wurde nichts übergeben.
+pt Nada foi entregue.
+ja 何も渡していません。
+zh 没有交出任何内容。
+
+{0#} of {1#}
+fr {0#} sur {1#}
+es {0#} de {1#}
+de {0#} von {1#}
+pt {0#} de {1#}
+ja {0#}/{1#}
+zh {0#}/{1#}
+
+The one before
+fr Le précédent
+es El anterior
+de Das vorige
+pt O anterior
+ja 前のもの
+zh 上一项
+
+The next one
+fr Le suivant
+es El siguiente
+de Das nächste
+pt O próximo
+ja 次のもの
+zh 下一项
+
+{0#} more of {1} waits for you.
+fr Encore {0#} de {1} vous attend.
+es Queda {0#} de {1} esperándote.
+de {0#} weiteres von {1} wartet auf dich.
+pt Mais {0#} de {1} espera por você.
+ja {1} の残り{0#}件があなたを待っています。
+zh {1} 中还有 {0#} 项等你处理。
+
+{0#} more of {1} wait for you.
+fr Encore {0#} de {1} vous attendent.
+es Quedan {0#} de {1} esperándote.
+de {0#} weitere von {1} warten auf dich.
+pt Mais {0#} de {1} esperam por você.
+ja {1} の残り{0#}件があなたを待っています。
+zh {1} 中还有 {0#} 项等你处理。
+
+Stay here
+fr Rester ici
+es Quedarse aquí
+de Hier bleiben
+pt Ficar aqui
+ja ここにとどまる
+zh 留在这里
+
+Next: ‹1›
+fr Suivant : ‹1›
+es Siguiente: ‹1›
+de Weiter: ‹1›
+pt Próximo: ‹1›
+ja 次：‹1›
+zh 下一项：‹1›
+
+The same answer for the {0#} others of {1} that still wait for you, without looking at them
+fr La même réponse pour les {0#} autres de {1} qui vous attendent encore, sans les regarder
+es La misma respuesta para los otros {0#} de {1} que aún te esperan, sin verlos
+de Dieselbe Antwort für die {0#} anderen von {1}, die noch auf dich warten, ohne sie anzusehen
+pt A mesma resposta para os outros {0#} de {1} que ainda esperam por você, sem olhar para eles
+ja {1} の残り{0#}件にも、見ずに同じ回答をする
+zh 对 {1} 中其余 {0#} 项等你处理的内容给出同样的答复，不逐项查看
+
+The same answer for the other one of {0} that still waits for you, without looking at it
+fr La même réponse pour l'autre de {0} qui vous attend encore, sans le regarder
+es La misma respuesta para el otro de {0} que aún te espera, sin verlo
+de Dieselbe Antwort für das andere von {0}, das noch auf dich wartet, ohne es anzusehen
+pt A mesma resposta para o outro de {0} que ainda espera por você, sem olhar para ele
+ja {0} の残り1件にも、見ずに同じ回答をする
+zh 对 {0} 中另一项等你处理的内容给出同样的答复，不查看
+
+{0}, {1#} more for you
+fr {0}, encore {1#} pour vous
+es {0}, {1#} más para ti
+de {0}, {1#} weitere für dich
+pt {0}, mais {1#} para você
+ja {0}、あなたにあと{1#}件
+zh {0}，还有 {1#} 项等你处理
+
+This project has no source control here, so nobody can tell what you changed.
+fr Ce projet n'a pas de gestion de versions ici, donc personne ne peut dire ce que vous avez modifié.
+es Este proyecto no tiene control de versiones aquí, así que nadie puede decir qué has cambiado.
+de Dieses Projekt hat hier keine Versionsverwaltung, also lässt sich nicht sagen, was du geändert hast.
+pt Este projeto não tem controle de versão aqui, então ninguém pode dizer o que você mudou.
+ja このプロジェクトはここでソース管理を使っていないため、変更した内容を調べられません。
+zh 这个项目在这里没有版本控制，因此无法得知你改动了什么。
+
+Select the assets instead.
+fr Sélectionnez plutôt les assets.
+es Selecciona los assets en su lugar.
+de Wähle stattdessen die Assets aus.
+pt Selecione os assets em vez disso.
+ja 代わりにアセットを選択してください。
+zh 请改为选中资源。
+
+Nothing among it can be reviewed here.
+fr Rien de tout cela ne peut être passé en revue ici.
+es Nada de eso se puede revisar aquí.
+de Nichts davon kann hier geprüft werden.
+pt Nada disso pode ser revisado aqui.
+ja この中にここでレビューできるものはありません。
+zh 其中没有可以在这里评审的内容。
+
+Select what belongs together in the Content Browser first.
+fr Sélectionnez d'abord ce qui va ensemble dans le Content Browser.
+es Selecciona primero en el Content Browser lo que va junto.
+de Wähle zuerst im Content Browser aus, was zusammengehört.
+pt Selecione primeiro no Content Browser o que vai junto.
+ja まずコンテンツブラウザでまとめたいものを選択してください。
+zh 请先在内容浏览器中选中属于一起的内容。
+
+Tick at least one of them.
+fr Cochez-en au moins un.
+es Marca al menos uno.
+de Hake mindestens eines an.
+pt Marque pelo menos um.
+ja 少なくとも1つにチェックを入れてください。
+zh 请至少勾选一项。
+
+Stop the game first: each of them is opened for a moment.
+fr Arrêtez d'abord le jeu : chacun est ouvert un instant.
+es Detén primero el juego: cada uno se abre un momento.
+de Stoppe zuerst das Spiel: Jedes wird kurz geöffnet.
+pt Pare o jogo primeiro: cada um é aberto por um momento.
+ja 先にゲームを止めてください。それぞれを少しの間開きます。
+zh 请先停止游戏：每一项都会短暂打开。
+
+{0} could not be asked what you changed.
+fr Impossible de demander à {0} ce que vous avez modifié.
+es No se pudo preguntar a {0} qué has cambiado.
+de {0} konnte nicht gefragt werden, was du geändert hast.
+pt Não foi possível perguntar ao {0} o que você mudou.
+ja 変更した内容を {0} に問い合わせできませんでした。
+zh 无法向 {0} 查询你改动的内容。
+
+{0#} changed
+fr {0#} changements
+es {0#} cambios
+de {0#} geändert
+pt {0#} mudanças
+ja 変更{0#}件
+zh {0#} 处改动
+
+What changed since round {0#}
+fr Ce qui a changé depuis le tour {0#}
+es Qué ha cambiado desde la ronda {0#}
+de Was sich seit Runde {0#} geändert hat
+pt O que mudou desde a rodada {0#}
+ja ラウンド{0#}からの変更点
+zh 自第 {0#} 轮以来的改动
+
+What changed since it was approved
+fr Ce qui a changé depuis l'approbation
+es Qué ha cambiado desde que se aprobó
+de Was sich seit der Freigabe geändert hat
+pt O que mudou desde a aprovação
+ja 承認後の変更点
+zh 自通过以来的改动
+
+One thing is not as it was.
+fr Une chose n'est plus comme avant.
+es Una cosa ya no es como antes.
+de Eines ist nicht mehr, wie es war.
+pt Uma coisa não está como antes.
+ja 1つが以前と違います。
+zh 有一处与之前不同。
+
+{0#} things are not as they were.
+fr {0#} choses ne sont plus comme avant.
+es {0#} cosas ya no son como antes.
+de {0#} Dinge sind nicht mehr, wie sie waren.
+pt {0#} coisas não estão como antes.
+ja {0#}か所が以前と違います。
+zh 有 {0#} 处与之前不同。
+
+Files
+fr Fichiers
+es Archivos
+de Dateien
+pt Arquivos
+ja ファイル
+zh 文件
+
+In the level
+fr Dans le niveau
+es En el nivel
+de Im Level
+pt No nível
+ja レベル内
+zh 关卡中
+
+{0}, was {1}
+fr {0}, avant {1}
+es {0}, antes {1}
+de {0}, vorher {1}
+pt {0}, antes {1}
+ja {0}（以前は{1}）
+zh {0}，之前是 {1}
+
+is {0}, was {1}
+fr est {0}, avant {1}
+es es {0}, antes {1}
+de ist {0}, vorher {1}
+pt é {0}, antes {1}
+ja {0}（以前は{1}）
+zh 是 {0}，之前是 {1}
+
+was changed
+fr a été modifié
+es ha cambiado
+de wurde geändert
+pt foi alterado
+ja 変更されました
+zh 已改动
+
+is used now
+fr est maintenant utilisé
+es ahora se usa
+de wird jetzt verwendet
+pt agora é usado
+ja 新しく使われています
+zh 现在使用了
+
+is used no more
+fr n'est plus utilisé
+es ya no se usa
+de wird nicht mehr verwendet
+pt não é mais usado
+ja 使われなくなりました
+zh 不再使用
+
+is new
+fr est nouveau
+es es nuevo
+de ist neu
+pt é novo
+ja 新規
+zh 新增
+
+is gone
+fr a disparu
+es ya no está
+de ist weg
+pt não existe mais
+ja なくなりました
+zh 已移除
+
+moved
+fr déplacé
+es movido
+de verschoben
+pt movido
+ja 移動
+zh 已移动
+
+turned
+fr tourné
+es girado
+de gedreht
+pt girado
+ja 回転
+zh 已旋转
+
+moved, turned
+fr déplacé, tourné
+es movido, girado
+de verschoben, gedreht
+pt movido, girado
+ja 移動、回転
+zh 已移动、旋转
+
+has another size
+fr a une autre taille
+es tiene otro tamaño
+de hat eine andere Größe
+pt tem outro tamanho
+ja 大きさの変更
+zh 大小已改
+
+moved, has another size
+fr déplacé, a une autre taille
+es movido, tiene otro tamaño
+de verschoben, hat eine andere Größe
+pt movido, tem outro tamanho
+ja 移動、大きさの変更
+zh 已移动、大小已改
+
+Show it
+fr Le montrer
+es Mostrarlo
+de Zeigen
+pt Mostrar
+ja 表示
+zh 显示
+
+And {0#} more.
+fr Et {0#} de plus.
+es Y {0#} más.
+de Und {0#} weitere.
+pt E mais {0#}.
+ja ほか{0#}件。
+zh 另外还有 {0#} 项。
+
+That part of the world isn't loaded here
+fr Cette partie du monde n'est pas chargée ici
+es Esa parte del mundo no está cargada aquí
+de Dieser Teil der Welt ist hier nicht geladen
+pt Essa parte do mundo não está carregada aqui
+ja ワールドのその部分はここでは読み込まれていません
+zh 世界的这一部分在这里没有加载

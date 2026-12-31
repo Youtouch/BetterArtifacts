@@ -87,6 +87,9 @@ class Unreal(engine.Engine):
     def chosen(self, source=None):
         return editor.chosen(source)
 
+    def things(self, files=None):
+        return editor.several(files)
+
     def exists(self, asset):
         return editor.exists(asset)
 
@@ -113,6 +116,15 @@ class Unreal(engine.Engine):
 
     def mark(self, asset, here=False):
         return editor.fingerprint(asset, level=None if here else "")
+
+    def marks(self, asset):
+        return editor.marks(asset)
+
+    def standing(self):
+        return editor.standing()
+
+    def go_to(self, id):
+        editor.go_to(id)
 
     def uses(self, asset):
         return editor.uses(asset)

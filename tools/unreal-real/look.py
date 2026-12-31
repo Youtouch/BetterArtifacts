@@ -423,7 +423,9 @@ def along(bench, say):
 
 def guarded(bench, say):
     """Whether Unreal asks our rule when somebody submits, and only then."""
-    from review_kit_core import gate, rounds, studio, team
+    import subprocess
+    import sys
+    from review_kit_core import gate, results, rounds, studio, team
     from review_kit_core.engine import ENGINE
     from review_window import guard
     asset, usecase = bench.samples["model"]["asset"], unreal.DataValidationUsecase
@@ -451,6 +453,15 @@ def guarded(bench, say):
             json.dump(more, f)
     said("approved")
     say("  the same without Unreal: %s" % gate.look(ENGINE.project()["folder"], list(file), rounds.read_all(team.place())))
+    with open(studio.path(), "w") as f:
+        f.write('{"folders": {"/Game": {"approval": "must", "results": ["Automation tests"]}}}')
+    os.utime(studio.path(), (time.time() + 9,) * 2)
+    said("no result")
+    for state in ("failed", "passed"):  # as a build machine says it: with the program, by itself
+        print_ = subprocess.run([sys.executable if "python" in os.path.basename(sys.executable).lower() else unreal.get_interpreter_executable_path(), results.__file__, ENGINE.project()["folder"], "--name=Automation tests", "--state=" + state,
+                                 "--words=3 of 412", *file], capture_output=True, text=True)
+        say("  the program: %s %s" % (print_.stdout.strip(), print_.stderr.strip()[-300:]))
+        said(state)
     yield
 
 

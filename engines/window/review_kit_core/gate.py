@@ -95,7 +95,10 @@ def look(project, paths, items, place=None):
         wanted = studio.of(asset_of(path), "results") or []
         said = [approved(i, path, now) for i in about]
         ok, words = next((x for x in said if x[0]), said[0] if said else (False, "nobody was asked to review it"))
-        lacks = (results.lacks(results.of(place, path) if place else [], wanted, now) if ok and wanted else []) + ([] if not ok else extend.lacks(asset_of(path), about[next(n for n, x in enumerate(said) if x[0])]))
+        lacks = []
+        if ok:  # what builds and tests say, and then the studio's own rules
+            lacks = results.lacks(results.of(place, path) if place else [], wanted, now) if wanted else []
+            lacks += extend.lacks(asset_of(path), about[next(n for n, x in enumerate(said) if x[0])])
         if lacks:
             ok, words = False, "%s, but %s" % (words, "; ".join(lacks))
         out.append({"path": path, "how": how, "ok": ok, "words": words})

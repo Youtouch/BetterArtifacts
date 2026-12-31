@@ -163,6 +163,12 @@ class Bench(conform.Bench):
         w = next((w["world"] for w in worlds() if w["screen"]), None)
         effect = w and unreal.NiagaraFunctionLibrary.spawn_system_at_location(w, E.load(asset), unreal.Vector(0, 0, 120))
         self.fired = getattr(self, "fired", 0) + 1
+        if effect and not effect.is_active() and self.fired in (2, 3):  # what would bring it to life?
+            effect.activate(True) if self.fired == 2 else effect.reinitialize_system()
+            self.say("  %s: %s, paused %s, visible %s, asset %s" % ("activate()" if self.fired == 2 else "reinitialize_system()", effect.is_active(), effect.is_paused(), effect.is_visible(), effect.get_asset().get_name()))
+            self.said_of = effect
+        elif getattr(self, "said_of", None) and self.fired in (3, 4, 5):
+            self.say("  the one before, later: %s" % E.quiet(self.said_of.is_active))
         if self.fired < 9:
             self.say("fired in one of %d games, %.2f s into it: %s" % (len(worlds()), unreal.GameplayStatics.get_time_seconds(w) if w else -1, "it is on" if effect and effect.is_active() else "it isn't on" if effect else "no effect came"))
         return bool(effect)

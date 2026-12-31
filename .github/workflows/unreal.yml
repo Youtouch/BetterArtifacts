@@ -72,6 +72,7 @@ jobs:
               screen) RK_SCREEN=1 RK_HOW="-vulkan -sm5" try screen && exit 0;;
               six) RK_HOW="-vulkan -RenderOffscreen" try six && exit 0;;
               five) try five && exit 0;;
+              look:*) RK_LOOK=${way#look:} RK_HOST=1 try look && exit 0;;
               here) RK_HOST=1 try here && exit 0;;
               here-six) RK_HOST=1 RK_HOW="-vulkan -RenderOffscreen" try here-six && exit 0;;
               here-screen) RK_HOST=1 RK_SCREEN=1 RK_HOW="-vulkan -sm5" try here-screen && exit 0;;

@@ -5,7 +5,7 @@
 set -euo pipefail
 image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")")
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
-cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$work/"
+cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here"/look.py "$work/"
 mkdir -p "$work/out"
 if [ "${RK_DRAW:-0}" = 1 ]; then
   cat "$here/software.ini" >> "$work/Config/DefaultEngine.ini"
@@ -19,7 +19,7 @@ start=("/${editor#"$image"/}"); [ -n "${RK_HOST:-}" ] && start=("$editor")
 [ -n "${RK_GDB:-}" ] && start=(gdb -batch -ex "handle SIGUSR1 SIGUSR2 SIGPIPE nostop noprint" -ex run -ex "bt 30" --args "${start[@]}")
 # RK_HOST=1: in this machine's own system instead of the image's, for its newer Mesa (software.sh host)
 there() {
-  local e="HOME=/tmp RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_ICD:+VK_ICD_FILENAMES=$RK_ICD VK_DRIVER_FILES=$RK_ICD}"
+  local e="HOME=/tmp RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK} ${RK_ICD:+VK_ICD_FILENAMES=$RK_ICD VK_DRIVER_FILES=$RK_ICD}"
   if [ -n "${RK_HOST:-}" ]; then
     sudo mkdir -p /work && sudo mount --bind "$work" /work
     # shellcheck disable=SC2086

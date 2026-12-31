@@ -79,6 +79,14 @@ class Run:
         import review_window  # noqa: F401
         from review_kit_core.engine import ENGINE as E
         from review_kit_core.files import folder
+        if os.environ.get("RK_LOOK"):
+            sys.path.insert(0, os.path.dirname(OUT))
+            import bench
+            import look
+            b = bench.Bench(os.path.join(OUT, "contract"), say)
+            yield from look.look(b, os.path.join(OUT, "contract"), say, os.environ["RK_LOOK"].split(","))
+            say("the check is done")
+            return
         report = os.path.join(OUT, "check.txt")
         check = E.check(folder("check"), report, "", say)
         while not check.done:

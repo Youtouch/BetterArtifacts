@@ -48,6 +48,8 @@ def look(bench, folder, say, only):
 
     if "contract" in only:
         return (yield from part(bench, folder, say, only))
+    if "earlier" in only:
+        return (yield from earlier(bench, folder, say))
     if "game" in only:
         yield from fired(bench, say)
     for source in only:
@@ -138,6 +140,46 @@ def part(bench, folder, say, only):
                 seen.add(raw)
                 say("PIC %s-%d %s" % (source, n, base64.b64encode(raw).decode()))
             n += 1
+
+
+def earlier(bench, folder, say):
+    """Whether a file of an asset as it was before opens beside the asset of today, from the project's Saved folder."""
+    import shutil
+    full = unreal.Paths.convert_relative_path_to_full
+    saved, content = str(full(unreal.Paths.project_saved_dir())), str(full(unreal.Paths.project_content_dir()))
+    for source, x in bench.samples.items():
+        path = x["asset"]
+        if source == "level" or not path.startswith("/Game/"):
+            continue
+        name = path.rsplit("/", 1)[-1]
+        os.makedirs(os.path.join(saved, "ReviewKit/earlier/r1"), exist_ok=True)
+        shutil.copy(os.path.join(content, path[len("/Game/"):] + ".uasset"), os.path.join(saved, "ReviewKit/earlier/r1", name + ".uasset"))
+        there = "/Temp/ReviewKit/earlier/r1/" + name
+        ways = {"load_asset": lambda: unreal.load_asset(there), "with its name": lambda: unreal.load_asset(there + "." + name), "load_object": lambda: unreal.load_object(None, there + "." + name),
+                "load_package": lambda: unreal.load_package(there), "ours": lambda: E.load(there)}
+        got = {}
+        for k, f in ways.items():
+            try:
+                got[k] = f()
+            except Exception as error:
+                got[k] = "%s: %s" % (type(error).__name__, str(error)[:90])
+        say("%s: %s" % (source, {k: v if isinstance(v, str) else v and "%s %s" % (type(v).__name__, v.get_path_name()) for k, v in got.items()}))
+        now = E.load(path)
+        say("  another one than today's: %s; exists: %s; not saved: %s" % (E.load(there) != now, E.quiet(E.exists, there), E.quiet(E.uses, there)))
+        try:
+            s = S.new_setup(source, there, "earlier")
+            s.update(at=x.get("at") or [0.0, 0.0, 100.0], turn=[0.0, 0.0, 0.0])
+            stage = Stage(s)
+            stage.open()
+            for _ in range(3):
+                yield
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            say("  its values: %s" % [(v["name"], v["value"]) for v in stage.values(None, folder)][:4])
+            stage.close()
+        except Exception as error:
+            say("  a review of it: %s: %s" % (type(error).__name__, str(error)[:300]))
+        yield
 
 
 def fired(bench, say):

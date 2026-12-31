@@ -71,7 +71,8 @@ here too, and compares it with your `limits`. When a review is handed over, this
 *2 problems* over the review before they approve. It never stops anybody.
 
 **Line for the changelist** has one line to paste: `PROP-41 SM_Crate: approved by Sam on 2026-12-30, round 2`. A submit trigger of
-your own can ask for it.
+your own can ask for it. Under it stands who submitted each answer, as Perforce or Git has it: *Kim's answer was submitted to Perforce by kim.lee*. It also says when that is the account that
+submitted the review itself, and when somebody changed the file later. The overview has the same, and so does the one a build machine makes.
 
 ## What a security review asks
 
@@ -89,6 +90,6 @@ your own can ask for it.
 | What does it submit? | The review's own new files, when the box in **Hand it over** is ticked. Never an asset |
 | What does it read outside the project? | Feedback files in the person's Downloads folder, when they press **Bring in feedback** |
 | Who can read the reviews? | Whoever can read the project, or the shared folder |
-| Can someone approve under another name? | They can type another name, and it shows: each answer has the account of the computer it came from, and an approval from the author's own account says so. Both are texts in a file that a person can edit, so where it has to hold, who submitted the answer's file is what counts |
+| Can someone approve under another name? | They can type another name, and it shows: each answer has the account of the computer it came from, and an approval from the author's own account says so. Both are texts in a file that a person can edit, so where it has to hold, look at who submitted the file: **Line for the changelist** and the overview ask your source control and say it. With Perforce that is proof, as good as your accounts are: the server keeps who submitted each file. Git keeps the name the computer was given, so it counts only when the commit is signed, and the window says which of the two it is. It needs `p4` or `git` on the computer. A shared folder can't tell |
 
 More on each part: [Trust](TRUST.md).

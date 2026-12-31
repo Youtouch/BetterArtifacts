@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""A stand-in for `p4 -G … filelog`: what was submitted is in the file that P4_KEPT names, {"review/file": [[change, user, action], …]}, newest first."""
+import json
+import marshal
+import os
+import sys
+
+args, kept = sys.argv[1:], json.load(open(os.environ["P4_KEPT"], encoding="utf-8")) if os.path.exists(os.environ.get("P4_KEPT", "")) else None
+assert args[0] == "-G" and "filelog" in args, args
+say = lambda d: marshal.dump({k.encode(): v.encode() if isinstance(v, str) else v for k, v in d.items()}, sys.stdout.buffer, 0)
+if kept is None:
+    say({"code": "error", "data": "Perforce password (P4PASSWD) invalid or unset.\n", "severity": 3, "generic": 34})
+    sys.exit(1)
+for f in args[args.index("filelog") + 1:]:
+    if f == "-i":
+        continue
+    at = "/".join(f.replace("%40", "@").split("/")[-2:])
+    if at not in kept:
+        say({"code": "error", "data": "%s - no such file(s).\n" % f, "severity": 2, "generic": 17})
+        continue
+    out = {"code": "stat", "depotFile": "//depot/main/ReviewKit/team/" + at}
+    for n, (change, user, action) in enumerate(kept[at]):
+        out.update({"rev%d" % n: str(len(kept[at]) - n), "change%d" % n: str(change), "action%d" % n: action, "user%d" % n: user, "client%d" % n: user + "-pc", "desc%d" % n: "user0 nobody\n... user0 nobody"})
+    say(out)

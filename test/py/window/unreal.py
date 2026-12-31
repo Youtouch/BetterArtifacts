@@ -1802,6 +1802,15 @@ class SourceControl:
             os.makedirs(os.path.dirname(to), exist_ok=True)
             assert not os.path.exists(to), to  # nobody ever writes over what is there
             shutil.copyfile(f, to)
+        if STATE["depot"] and os.environ.get("P4_KEPT"):  # what bin/p4 answers from
+            kept = {}
+            if os.path.exists(os.environ["P4_KEPT"]):
+                with open(os.environ["P4_KEPT"], encoding="utf-8") as at:
+                    kept = json.load(at)
+            for f in files:
+                kept.setdefault("/".join(f.split("/")[-2:]), []).insert(0, [len(STATE["submitted"]), STATE.get("user", "ada.b"), "add"])
+            with open(os.environ["P4_KEPT"], "w", encoding="utf-8") as at:
+                json.dump(kept, at)
         return True
 
     @staticmethod

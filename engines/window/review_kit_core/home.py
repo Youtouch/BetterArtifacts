@@ -44,7 +44,7 @@ class Home:
         """note: something to say once the page is up."""
         self.say_to_page, self.note = say, note
         self.home = self.reload = False
-        self.next = self.catcher = self.watch = self.check = self.finding = None
+        self.next = self.paper = self.catcher = self.watch = self.check = self.finding = None
         self.agent, self.syncs, self.kept = "", None, {}
         self.paged, self.found = 0.0, None
         self.heard, self.last, self.looked, self.game, self.wants = {}, None, 0.0, {"running": [], "words": "", "warn": ""}, None
@@ -146,8 +146,8 @@ class Home:
         self.last = None
 
     def on_overview(self, m):
-        save_overview()
-        self.tell("Saved as reviews.html in the project's ReviewKit folder. It opens in any browser.")
+        self.paper = save_overview()
+        self.tell("Saved as reviews.html in the project's ReviewKit folder. It opens in any browser." if not self.paper else "Asking %s who submitted the answers" % self.paper.name)
 
     def on_latest(self, m):
         get_latest()
@@ -226,6 +226,10 @@ class Home:
         if self.watch:
             for x in self.watch.new():
                 self.heard[x["asset"]] = dict(x, at=time.monotonic())
+        if self.paper and self.paper.done:
+            known, self.paper = self.paper.known, None
+            save_overview(known or {})
+            self.tell("Saved as reviews.html in the project's ReviewKit folder. It opens in any browser." + ("" if known is not None else " Who submitted the answers is not on it: source control could not be asked."))
         if self.finding:
             try:
                 next(self.finding)

@@ -1,6 +1,8 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """One page about all reviews that were handed over, for a producer or a wall screen: what waits, for whom, since when.
 
+Under each answer stands who submitted it, where source control knows that (proof.py).
+
 The window writes it with "Save an overview". A build machine makes the same page without the editor:
 
     python Plugins/BetterArtifacts/Content/Python/review_window/overview.py ReviewKit/team reviews.html "https://tracker.example.com/browse/{task}"
@@ -11,9 +13,10 @@ import os
 import sys
 
 try:
-    from . import rounds as R
+    from . import proof, rounds as R
 except ImportError:  # run by itself
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import proof
     import rounds as R
 
 ORDER = ("waiting", "changes", "notes", "approved", "closed")
@@ -59,8 +62,8 @@ def ago(n):
     return "today" if n == 0 else "1 day" if n == 1 else "%d days" % n
 
 
-def page(items, tracker="", now=None, old=(), late=3):
-    """items: from rounds.state_of. old: the ids of approved ones that changed since. late: from how many days on a wait stands out."""
+def page(items, tracker="", now=None, old=(), late=3, known=None):
+    """items: from rounds.state_of. known: what proof.look() says about the files of the answers. old: the ids of approved ones that changed since. late: from how many days on a wait stands out."""
     from urllib.parse import quote
     now, e = now or datetime.datetime.now(datetime.timezone.utc), html.escape
     items = sorted(items, key=lambda i: (ORDER.index(i["state"]), i["since"]))
@@ -73,7 +76,7 @@ def page(items, tracker="", now=None, old=(), late=3):
         link = '<a href="%s">%s</a>' % (e(tracker.replace("{task}", quote(task, safe="-._:"))), e(task)) if task and tracker.startswith(("http://", "https://")) else e(task)
         bad = len((i["handed"]["checks"] or {}).get("bad") or [])
         rows.append('<tr><td><b>%s</b><small>%s%s%s</small></td><td><span class="s %s">%s</span></td><td%s>%s</td><td>%s</td><td>%s</td></tr>' % (
-            e(i["name"]), R.SOURCES[i["source"]], ", round %d" % i["round"] if i["round"] > 1 else "", ", %d problem%s in its checks" % (bad, "" if bad == 1 else "s") if bad else "", state, e(words) + ('</span><br><small>%s</small><span hidden>' % e(R.signed(i)) if i["answers"] else ""), ' class="late"' if open_ and n >= late else "", ago(n), e(i["from"]), link))
+            e(i["name"]), R.SOURCES[i["source"]], ", round %d" % i["round"] if i["round"] > 1 else "", ", %d problem%s in its checks" % (bad, "" if bad == 1 else "s") if bad else "", state, e(words) + ('</span><br><small>%s</small><span hidden>' % "<br>".join(e(x) for x in [R.signed(i)] + proof.told(i, known)) if i["answers"] else ""), ' class="late"' if open_ and n >= late else "", ago(n), e(i["from"]), link))
     turn = {}
     for i in items:
         for who in R.waits_for(i):
@@ -88,7 +91,7 @@ def main(args):
         return 2
     found = R.read_all(args[0])
     with open(args[1], "w", encoding="utf-8", newline="\n") as f:
-        f.write(page(found, args[2] if len(args) > 2 else ""))
+        f.write(page(found, args[2] if len(args) > 2 else "", known=proof.of_all(found, args[0])))
     print("%d reviews in %s" % (len(found), args[1]))
     return 0
 

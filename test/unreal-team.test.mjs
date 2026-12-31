@@ -37,7 +37,9 @@ const pages = (e) => e.files('team').map((id) => [id, e.files('team', id)]);
 const name = (e, n) => e.py(`from review_kit_core.together import LIVE; LIVE.called("${n}"); S["user"] = "${n.toLowerCase()}.lee"`);
 
 test('an artist hands an effect over, the lead asks for changes later, and approves the next round', { skip, timeout: 90000 }, async () => {
-  const a = await editor('team-artist'), b = await editor('team-lead'), depot = join(a.project, '..', 'depot-1'), perforce = `\nS["depot"] = ${JSON.stringify(depot)}\n`;
+  const a = await editor('team-artist'), b = await editor('team-lead'), depot = join(a.project, '..', 'depot-1');
+  // p4 knows who submitted what (test/py/window/bin/p4), as the server does
+  const perforce = `\nimport os\nS["depot"] = ${JSON.stringify(depot)}\nos.environ["P4_KEPT"] = ${JSON.stringify(depot + '.json')}\nos.environ["PATH"] = ${JSON.stringify(join(root, 'test/py/window/bin'))} + os.pathsep + os.environ["PATH"]\n`;
   await a.py(perforce); await b.py(perforce); await name(b, 'Kim');
   await openEffect(a);
   assert.equal(pill(a), '', 'nobody has it yet');
@@ -96,6 +98,11 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   await answer(b, 'approved');
   await a.py('from review_kit_core import team; team.get_latest()');
   await a.until(() => pill(a) === 'Approved by Kim', 'the approval', 15000);
+  // who really submitted it, from the server and not from what is in the file
+  const sent = async (e) => { e.click('[data-ue="menu"]'); e.click('[data-ue="line"]'); return e.until(() => /submitted|could not/.test(e.d.querySelector('.ue-sent')?.textContent.replace(/^Asking.*/, '') || '') && e.d.querySelector('.ue-sent').textContent, 'who submitted it', 15000); };
+  assert.equal(await sent(a), "Kim's answer was submitted to Perforce by kim.lee."); assert.match(a.d.querySelector('.ue-sheet textarea').value, /^NS_Trail: approved by Kim on /); a.click('.ue-cancel');
+  await a.py('os.environ["P4_KEPT"] = ""'); assert.match(await sent(a), /^Perforce could not be asked who submitted it\. It needs the p4 command/); a.click('.ue-cancel');
+  await a.py(perforce);
   // changed after it was approved
   await a.py('unreal.TRAIL.users["User.Width"] = 5.0; unreal.save(unreal.TRAIL)');
   await a.until(() => pill(a) === 'Changed since Kim approved it', 'that it is another one now', 15000);
@@ -109,6 +116,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   a.click('#overview'); await a.until(() => a.files().includes('reviews.html'), 'the page');
   const page = readFileSync(join(a.project, 'ReviewKit/reviews.html'), 'utf8');
   assert.match(page, /<b>NS_Trail<\/b><small>Effect, round 2<\/small>/); assert.match(page, /Approved by Kim, and changed since/); assert.match(page, /Nothing waits for anybody\./);
+  assert.match(page, /kim\.lee.*was submitted to Perforce by kim\.lee/);
   execFileSync(py, [join(root, 'engines/window/review_kit_core/overview.py'), join(a.project, 'ReviewKit/team'), join(a.project, 'made.html')], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   assert.match(readFileSync(join(a.project, 'made.html'), 'utf8'), /Approved by Kim<\/span>/);
   assert.equal(a.d.querySelectorAll('#list button').length, 0, 'it is not in the list twice');
@@ -240,4 +248,17 @@ test('files that are half there, made by hand or by a later version do no harm',
   a.click('#todo button, #handed button');
   await a.py('W.session.got({"is": "team", "id": "../../Saved"})'); await a.until(() => said(a, /not in the project any more/), 'that there is none');
   await a.end();
+});
+
+test('who submitted an answer: from Perforce, from Git, and signed in Git', { skip, timeout: 60000 }, async () => {
+  assert.match(execFileSync(py, [join(root, 'test/py/proof.py'), join(root, 'engines/window')], { encoding: 'utf8', timeout: 50000 }), /all good/);
+  // p4 is told what the person typed into Unreal's own source control window
+  const e = await editor('team-reach');
+  const reach = () => e.py('from review_kit_core.engine import ENGINE\nout = ENGINE.control().reach()');
+  assert.deepEqual([...await reach()], []);
+  const at = join(e.project, 'Saved/Config/WindowsEditor'); mkdirSync(at, { recursive: true });
+  const ini = (more) => writeFileSync(join(at, 'SourceControlSettings.ini'), `[SourceControl.SourceControlSettings]\nProvider=Perforce\n\n[PerforceSourceControl.PerforceSourceControlSettings]\n${more}Port=ssl:p4.example:1666\nUserName=ada.b\nWorkspace=\n`);
+  ini(''); assert.deepEqual([...await reach()], ['-p', 'ssl:p4.example:1666', '-u', 'ada.b']);
+  ini('UseP4Config=True\n'); assert.deepEqual([...await reach()], []);
+  await e.end();
 });

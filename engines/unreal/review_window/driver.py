@@ -10,6 +10,7 @@ import review_kit_bridge as rk
 from review_kit_core import engine
 from review_kit_core import setup as S
 from review_kit_core.files import quiet
+from review_kit_core.proof import section
 
 from . import editor, game
 from .editor import M, forward, open_level, rotator, subsystem, viewport_view
@@ -26,6 +27,14 @@ class SourceControl(engine.Control):
         self.it, self.name = it, str(quiet(it.current_provider) or "source control")
         self.pushes = self.name.startswith("Git")
         self.in_parts = self.name in ("Perforce", "Subversion")  # Git can only get everything at once: that is not ours to start
+
+    def reach(self):
+        # Unreal keeps what was typed into its source control window here, for this person and this project
+        saved = str(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()))
+        kept = section([os.path.join(saved, "Config", d, "SourceControlSettings.ini") for d in ("WindowsEditor", "LinuxEditor", "MacEditor")], "PerforceSourceControl.PerforceSourceControlSettings")
+        if kept.get("usep4config", "").lower() == "true":
+            return []
+        return [x for flag, k in (("-p", "port"), ("-u", "username"), ("-c", "workspace")) if kept.get(k) for x in (flag, kept[k])]
 
     def not_submitted(self, assets):
         packages = []

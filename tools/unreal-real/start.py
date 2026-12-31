@@ -37,7 +37,7 @@ BEGAN = time.monotonic()
 
 class Run:
     def __init__(self):
-        self.go, self.handle, self.busy = self.steps(), None, False
+        self.go, self.handle, self.busy, self.hears = self.steps(), None, False, None
 
     def tick(self, _seconds=0.0):
         if self.busy:  # Unreal runs its own loop inside some calls: saving, another level, a question
@@ -57,6 +57,8 @@ class Run:
 
     def end(self):
         unreal.unregister_slate_post_tick_callback(self.handle)
+        if self.hears:
+            say("what it went through: %s" % (quiet(lambda: self.hears.tell(os.path.join(OUT, "heard.txt"))) or "written"))
         say("the end")
         unreal.SystemLibrary.quit_editor()
 
@@ -80,8 +82,12 @@ class Run:
         import review_window  # noqa: F401
         from review_kit_core.engine import ENGINE as E
         from review_kit_core.files import folder
+        sys.path.insert(0, os.path.dirname(OUT))
+        if "speed" not in os.environ.get("RK_LOOK", ""):  # listening takes time of its own
+            import heard
+            heard.begin()
+            self.hears = heard
         if os.environ.get("RK_LOOK"):
-            sys.path.insert(0, os.path.dirname(OUT))
             import bench
             import look
             if "late" in os.environ["RK_LOOK"].split(","):  # the check first, as the whole of it goes: what is made after that is new to Unreal
@@ -109,7 +115,6 @@ class Run:
     def contract(self, engine):
         """Everything the review process asks of an engine, on a small project of our own (bench.py)."""
         from review_kit_core import conform
-        sys.path.insert(0, os.path.dirname(OUT))
         try:
             import bench
         except ImportError as error:

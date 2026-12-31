@@ -14,7 +14,7 @@ else draw=(-nullrhi); fi
 chmod -R a+rwX "$work"
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
-sudo find "$image" -name 'WebBrowser*' -not -path '*/Content/*' 2>/dev/null | sed "s#^$image##" | head -20
+sudo find "$image" \( -name '*WebBrowser*' -o -iname '*cef3*' -o -iname 'libcef*' \) -not -path '*/Content/*' 2>/dev/null | sed "s#^$image##" | head -20
 # as nobody special (Unreal refuses to run as root), with no way out to the network and nothing of ours but the project
 set +e
 sudo timeout -k 30 "${RK_LONGEST:-2400}" podman run --rm --user 1000:1000 --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 --shm-size 2g \
@@ -29,8 +29,10 @@ echo "--- how far it came"; cat "$out/steps.txt" 2>/dev/null || echo "It never c
 echo "--- the check"; cat "$out/check.txt" 2>/dev/null || echo "There is no report"
 echo "--- the contract"; cat "$out/contract.txt" 2>/dev/null || echo "It never came to it"
 if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
-  echo "--- what Unreal's log says of us, or as its reason (at most 40 lines)"
-  grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Fatal error|Unhandled Exception|Refusing|error while loading|LogVulkanRHI: (Error|Warning|Display)|Assertion failed|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -40 || true
+  echo "--- what Unreal's log says of us, or as its reason (at most 45 lines)"
+  # a crash: the lines before it, and where it was
+  grep -vhE "LogVulkanRHI: Display|^\s*$" "$work/unreal.log" 2>/dev/null | grep -hE -m1 -B5 -A24 "Fatal error|Unhandled Exception|Assertion failed" | cut -c1-220 || true
+  grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Refusing|error while loading|LogVulkanRHI: (Error|Warning)|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -15 || true
 fi
 sudo rm -rf "$work"
 grep -q "the check is done" "$out/steps.txt" 2>/dev/null

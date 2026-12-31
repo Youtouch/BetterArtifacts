@@ -5,11 +5,14 @@ One editor listens, the others connect to it with a code. The code holds the add
 key made for this one time. There is no server in between and nothing to install or sign in to. Nothing listens before
 someone asks for a code, and it stops when they leave.
 
-Without the key nobody gets in or reads along: each message is scrambled and signed with SHAKE-256 from Python's own library,
-with keys that both ends make from the code's key and two fresh random numbers.
+Two editors talk over TLS (tls.py). The code holds the fingerprint of the first computer's certificate, and the key that says who
+was invited.
 
 Someone without the engine opens the first computer's address in a web browser. The same door then hands out join.html, which
-knows nothing of any review, and talks to it in the same way over a WebSocket (web/join.js is the other end).
+knows nothing of any review, and talks to it over a WebSocket (web/join.js is the other end). A browser takes no certificate
+that it doesn't know, so that is https only where the studio has given one. For the others every message is also scrambled and
+signed here, with SHAKE-256 from Python's own library and keys that both ends make from the code's key and two fresh random
+numbers. Editors do the same inside TLS: there it only shows that the other one has the key.
 
 Everything here is asked, never waited for: poll() is called once every turn of the editor and returns at once.
 """
@@ -23,6 +26,8 @@ import os
 import socket
 import struct
 import time
+
+from . import tls
 
 PORTS = range(41780, 41800)  # the first one that is free: a firewall can be told
 HELLO = b"RKLIVE2\n"
@@ -56,13 +61,14 @@ def addresses():
     return out[:6] or ["127.0.0.1"]
 
 
-def write_code(hosts, port, key):
-    raw = struct.pack(">BH", 1, port) + key + b"".join(socket.inet_aton(h) for h in hosts)
+def write_code(hosts, port, key, seal):
+    """seal: the fingerprint of the certificate."""
+    raw = struct.pack(">BH", 2, port) + key + seal + b"".join(socket.inet_aton(h) for h in hosts)
     return "RKU-" + base64.urlsafe_b64encode(raw + hashlib.blake2b(raw, digest_size=2).digest()).decode("ascii").rstrip("=")
 
 
 def read_code(text):
-    """(addresses, port, key). Raises Refused with what is wrong."""
+    """(addresses, port, key, fingerprint). Raises Refused with what is wrong."""
     text = "".join(str(text or "").split()).rpartition("#")[2]  # a browser's link has the code in it
     if text.startswith("BALIVE1"):
         raise Refused("That code is from a review in a web browser. Here you need the code from a colleague's editor, which starts with RKU-.")
@@ -77,9 +83,11 @@ def read_code(text):
     if len(raw) < 23 or (len(raw) - 19) % 4 or hashlib.blake2b(raw, digest_size=2).digest() != check:
         raise Refused("That code is not complete. Copy it again, from the first letter to the last.")
     version, port = struct.unpack(">BH", raw[:3])
-    if version != 1:
-        raise Refused("That code is from a newer version of BetterArtifacts. Get the same version as your colleague.")
-    return [socket.inet_ntoa(raw[i:i + 4]) for i in range(19, len(raw), 4)], port, raw[3:19]
+    if version != 2:
+        raise Refused("That code is from %s version of BetterArtifacts. Get the same version as your colleague." % ("a newer" if version > 2 else "an older"))
+    if len(raw) < 39:
+        raise Refused("That code is not complete. Copy it again, from the first letter to the last.")
+    return [socket.inet_ntoa(raw[i:i + 4]) for i in range(35, len(raw), 4)], port, raw[3:19], raw[19:35]
 
 
 # ---------- one connection ----------
@@ -306,7 +314,9 @@ class WebLine(Line):
 class Caller:
     """Someone at the door who hasn't said yet what they are: an editor, a browser that wants the page, or a stranger."""
 
-    def __init__(self, sock, page):
+    def __init__(self, sock, page, context, https):
+        """context: for TLS. https: the certificate is one that browsers know, so nothing is said without it."""
+        self.context, self.https, self.sealed = context, https, False
         self.sock, self.page, self.got, self.out, self.since, self.open, self.last = sock, page, bytearray(), bytearray(), time.monotonic(), True, False
         sock.setblocking(False)
 
@@ -327,6 +337,11 @@ class Caller:
                 if self.last and not self.out:
                     self.sock.shutdown(socket.SHUT_WR)
                 return None
+            if self.context:  # the first byte says whether it is TLS
+                first = self.sock.recv(1, socket.MSG_PEEK)
+                if first == b"\x16":
+                    self.sock, self.sealed = tls.Secure(self.sock, self.context, True), True
+                self.context = None
             part = self.sock.recv(65536)
             if not part:
                 return self.close()
@@ -337,6 +352,8 @@ class Caller:
             return None
         except OSError:
             return self.close()
+        if not self.sealed and (self.https or not b"GET ".startswith(bytes(self.got[:4]))):
+            return self.close()  # an editor comes over TLS, or not at all
         if HELLO.startswith(bytes(self.got[:len(HELLO)])):
             return (Line, bytes(self.got)) if len(self.got) >= len(HELLO) else None
         if not b"GET ".startswith(bytes(self.got[:4])) or len(self.got) > 16384:
@@ -346,7 +363,7 @@ class Caller:
 
     def web(self, head, rest):
         lines = head.decode("latin-1").split("\r\n")
-        path = lines[0].split(" ")[1:2]
+        path = lines[0].split(" ")[1:2] if self.page else []
         said = {k.strip().lower(): v.strip() for k, _, v in (x.partition(":") for x in lines[1:])}
         if path == ["/live"] and said.get("upgrade", "").lower() == "websocket" and said.get("sec-websocket-key"):
             sign = base64.b64encode(hashlib.sha1((said["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("latin-1")).digest()).decode("ascii")
@@ -362,10 +379,10 @@ class Caller:
         return None
 
 
-def web_links(code):
-    """The addresses a browser can open, the likeliest first. What stands after # never leaves the browser."""
-    places, port, _ = read_code(code)
-    return ["http://%s:%d/#%s" % (place, port, code) for place in places]
+def web_links(code, name=""):
+    """The addresses a browser can open, the likeliest first. What stands after # never leaves the browser. name: what the studio's certificate is for."""
+    places, port = read_code(code)[:2]
+    return ["https://%s:%d/#%s" % (name, port, code)] if name else ["http://%s:%d/#%s" % (place, port, code) for place in places]
 
 
 # ---------- the two ends ----------
@@ -373,8 +390,16 @@ def web_links(code):
 class Host:
     """The editor that invites. poll() gives [("in", guest, name) | ("got", guest, message) | ("file", guest, name, bytes, last) | ("out", guest, name)]."""
 
-    def __init__(self, name, ports=PORTS, reach="0.0.0.0", page=b""):
-        """reach: 127.0.0.1 lets only this computer in, for a check. page: what a browser gets that opens the address."""
+    def __init__(self, name, ports=PORTS, reach="0.0.0.0", page=b"", own=None):
+        """reach: 127.0.0.1 lets only this computer in, for a check. page: what a browser gets that opens the address. own: tls.named()'s
+        answer, where the studio has a certificate for this computer."""
+        if not tls.ssl:
+            raise Refused("This editor's Python has no TLS, which a live review needs.")
+        try:
+            self.context, self.seal = tls.serving(own)
+        except (OSError, ValueError) as error:
+            raise Refused("The certificate that your studio's settings name can't be used: %s" % error)
+        self.https = own[2] if own else ""
         self.name, self.key, self.lines, self.names, self.last = name, os.urandom(16), {}, {}, 0
         self.page, self.callers, self.web = page, [], set()  # web: the guests with only a browser
         self.door = None
@@ -395,7 +420,7 @@ class Host:
             break
         if not self.door:
             raise Refused("None of the ports %d to %d is free on this computer." % (ports[0], ports[-1]))
-        self.code = write_code(addresses(), self.port, self.key)
+        self.code = write_code(addresses(), self.port, self.key, self.seal)
 
     def poll(self):
         out = []
@@ -405,7 +430,7 @@ class Host:
                 if len(self.lines) + len(self.callers) >= MOST_GUESTS * 4:
                     sock.close()
                     continue
-                self.callers.append(Caller(sock, self.page))
+                self.callers.append(Caller(sock, self.page, self.context, bool(self.https)))
         except (BlockingIOError, InterruptedError):
             pass
         except OSError:
@@ -470,13 +495,16 @@ class Guest:
 
     def __init__(self, name, code, wait=10.0):
         self.name, self.host, self.line, self.why, self.over = clean_name(name), "", None, "", False
-        self.places, self.port, key = read_code(code)
+        self.places, self.port, key, seal = read_code(code)
+        if not tls.ssl:
+            raise Refused("This editor's Python has no TLS, which a live review needs.")
+        context = tls.visiting()
         self.until, self.tries = time.monotonic() + wait, []
         for place in self.places + (["127.0.0.1"] if "127.0.0.1" not in self.places else []):  # the last one: two editors on one computer
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             s.setblocking(False)
             s.connect_ex((place, self.port))
-            self.tries.append(Line(s, key, False))
+            self.tries.append(Line(tls.Secure(s, context, False, seal), key, False))
 
     def poll(self):
         if self.over:

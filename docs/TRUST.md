@@ -73,16 +73,18 @@ browser. jsDelivr sees that someone fetched the reader, as any site would.
   shown as text, like an opened file, and only the presenter you choose to follow moves your view.
 - **Live review inside Unreal** (Review together, in the review window) connects the editors themselves, over TCP. The first one listens on one port from
   41780 to 41799 from the moment someone makes a code until they leave, and at no other time. The code holds that computer's network
-  addresses and a random key for this one review: send it only to the people you mean to review with. Everything is encrypted
-  and signed with keys made from it, using SHAKE-256 from Python's own library, because Unreal's Python has no ready way to do this
-  with a shared code. Nobody has audited it. Someone who has the code and recorded the traffic could read it later. What goes across is the feedback, pointers and view as above, the
+  addresses and a random key for this one review: send it only to the people you mean to review with. Two editors talk over TLS
+  (1.3, never below 1.2), with the OpenSSL that comes in Unreal's Python. The first one makes a certificate for this one review, its fingerprint is in the code,
+  and the other takes no other one. Someone who recorded the traffic can't read it later, even with the code. The key in the code says who was invited. What goes across is the feedback, pointers and view as above, the
   review's setup (names of the effect, its values and cameras, and where they stand), pictures of the effect and of caught shots, and a checksum of the effect's files. The files
   themselves never do. What arrives is taken apart and checked, and can't write into the other project; only the feedback a guest
   sends is saved there, in `ReviewKit`.
   A colleague without Unreal gets a link, which is the first computer's address with the code after the `#`; a browser never sends that part. The port then also
-  answers `http://`, with one page that holds nothing about the review; anyone on the network can load it, and without the code it leads nowhere. The review itself comes
-  encrypted, as above, and pictures and notes stay in that browser. That first page travels without encryption, because an address on
-  a local network has no certificate: someone who can change traffic inside the network, not only read it, could swap it for another. Where that matters, share a saved page.
+  answers `http://`, with one page that holds nothing about the review; anyone on the network can load it, and without the code it leads nowhere. Pictures and notes stay in that browser.
+  How that is protected depends on you. A browser takes only certificates it knows, and an address on a local network has none. Name your studio's own ones as
+  `certificate` in `ReviewKit/settings.json`, and all of it is ordinary `https://`. Without them the first page travels open, so someone who can change
+  traffic inside the network, not only read it, could swap it for another; the review itself is then encrypted with SHAKE-256 from Python's library and a key from the
+  code. That part is our own scheme and nobody has audited it. `"off": ["web"]` ends joining from a browser and leaves the editors' TLS as it is.
 - **Handing a review over inside Unreal** writes files into the project's `ReviewKit/team` folder, or into the shared folder that
   `ReviewKit/settings.json` names. There is no server of ours in it: who can read the project, or that folder, can read the reviews. They hold the names of the assets and
   the level, values, cameras, notes, the names of the people, a checksum of the assets, and pictures: of shots from the game, of looks that were kept, and of the asset where **Send pictures along** is ticked. With source control on, the window submits those new

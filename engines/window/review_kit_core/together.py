@@ -15,6 +15,7 @@ from . import setup as S
 from . import studio
 from .engine import ENGINE as E
 from .files import folder, quiet, read_json, write
+from .tls import named
 from .live import Guest, Host, Refused, clean_name, web_links
 
 MOST_FILE = 64 * 1024 * 1024
@@ -70,7 +71,7 @@ class Together:
             raise S.Problem("You are in %s's review. %s can invite more people." % ((self.visiting.host or "a colleague",) * 2))
         if not self.inviting:
             try:
-                self.inviting = Host(self.called(name), page=b"" if studio.off("web") else join_page())
+                self.inviting = Host(self.called(name), page=b"" if studio.off("web") else join_page(), own=named(studio.settings().get("certificate")))
             except Refused as why:
                 raise S.Problem(str(why))
             self.reset()
@@ -78,7 +79,7 @@ class Together:
 
     def links(self):
         """For someone without the engine: the same code as an address that a web browser opens."""
-        return web_links(self.inviting.code) if self.inviting and not studio.off("web") else []
+        return web_links(self.inviting.code, self.inviting.https) if self.inviting and not studio.off("web") else []
 
     def join(self, name, code):
         name = self.called(name)

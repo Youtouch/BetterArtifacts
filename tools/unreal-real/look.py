@@ -53,6 +53,9 @@ def look(bench, folder, say, only):
         return (yield from late(bench, folder, say))
     if "shapes" in only:
         return (yield from shapes(folder, say))
+    if "tune" in only:
+        import tune
+        return (yield from tune.steps(dict(bench.samples, folder=folder), say))
     if "person" in only:
         import person
         return (yield from person.steps(bench, say, the_engine()))

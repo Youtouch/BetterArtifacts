@@ -29,6 +29,7 @@ cp "$work"/out/*.txt "$out/" 2>/dev/null || true
 echo "The editor ended with $code"
 echo "--- how far it came"; cat "$out/steps.txt" 2>/dev/null || echo "It never came to our own code"
 echo "--- the check"; cat "$out/check.txt" 2>/dev/null || echo "There is no report"
+grep -hE "LogEditorTransaction|LogPluginManager: (Error|Warning)" "$work/unreal.log" 2>/dev/null | cut -c1-160 | sed 's/^\[[^]]*\]\[[^]]*\]//' | sort | uniq -c | head -12 || true
 echo "--- the contract"; cat "$out/contract.txt" 2>/dev/null || echo "It never came to it"
 if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   echo "--- what Unreal's log says of us, or as its reason (at most 45 lines)"

@@ -74,10 +74,8 @@ class Run:
         for name in ("review_kit_bridge", "review_kit_panel", "review_window"):
             say("%s: %s" % (name, "loaded with the editor" if name in sys.modules else "NOT loaded by the plugin"))
         plugins = quiet(lambda: [str(n) for n in unreal.PluginBlueprintLibrary.get_enabled_plugin_names()]) or []
-        say("%d plugins are on, Web Browser is %s" % (len(plugins), "one of them" if "WebBrowserWidget" in plugins else "not"))
-        if not hasattr(unreal, "WebBrowser"):
-            say("its class: %s" % quiet(lambda: unreal.load_object(None, "/Script/WebBrowserWidget.WebBrowser")))
-            say("after loading it by hand: %s" % quiet(lambda: (unreal.load_module("WebBrowserWidget"), hasattr(unreal, "WebBrowser"))[1]))
+        ours = ("WebBrowserWidget", "EditorScriptingUtilities", "Niagara", "SequencerScripting", "NiagaraToolsets", "DataValidation")
+        say("%d plugins are on. Of the ones we ask for, on: %s; not: %s" % (len(plugins), ", ".join(p for p in ours if p in plugins), ", ".join(p for p in ours if p not in plugins)))
         import review_window  # noqa: F401
         from review_kit_core.engine import ENGINE as E
         from review_kit_core.files import folder

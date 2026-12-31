@@ -64,7 +64,7 @@ jobs:
         run: |
           if [ ! -s "$RUNNER_TEMP/unreal.py" ]; then echo "Unreal wrote no listing of its Python"; exit 0; fi
           python3 tools/unreal-names.py "$RUNNER_TEMP/unreal.py" | tail -60
-          cp test/py/window/names.json "$RUNNER_TEMP/out/" || true
+          echo "names.json, made new from it:"; gzip -9c test/py/window/names.json | base64 -w 240
       - name: Keep our own report
         if: always() && steps.image.outputs.there
         uses: actions/upload-artifact@v4

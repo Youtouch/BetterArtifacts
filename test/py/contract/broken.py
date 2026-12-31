@@ -56,6 +56,12 @@ class Saves(paper.Drawing):
         return got
 
 
+class Litters(paper.Drawing):
+    def open(self):
+        super().open()
+        self.paper.write({}, "Something of the review's own")
+
+
 class Shy(paper.Drawing):
     def picture(self, camera, file, size):
         self.done = False
@@ -74,7 +80,7 @@ class Short(paper.Shot):
 
 conform.PATIENCE = 0.2
 out = {}
-for wrong in (Forgets, Stays, Sticks, Deaf, Boasts, Saves, Shy, Odd, Short):
+for wrong in (Forgets, Stays, Sticks, Deaf, Boasts, Saves, Litters, Shy, Odd, Short):
     with tempfile.TemporaryDirectory() as folder:
         class Engine(paper.Paper):
             def stage(self, setup, make=wrong):

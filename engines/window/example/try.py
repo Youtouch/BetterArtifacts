@@ -16,6 +16,7 @@ from paper import Paper  # noqa: E402
 PROJECT = {
     "main.json": {"kind": "level", "cameras": [{"id": "gate", "name": "Gate", "at": [30.0, 0.0, 0.0], "wide": 120.0}]},
     "fx/feel.json": {"kind": "data", "values": {"speed": 4.0}},
+    "ui/score.json": {"kind": "data", "values": {"size": 12.0}},
     "fx/trail.json": {"kind": "effect", "frames": 30, "speed": "res://fx/feel.json#speed", "values": {"Width": 3.0, "Length": 24.0, "Color": "#ffc46b"}},
     "fx/trail_b.json": {"kind": "effect", "frames": 30, "speed": "res://fx/feel.json#speed", "values": {"Width": 6.0, "Length": 12.0, "Color": "#7fd4ff"}},
 }
@@ -41,6 +42,12 @@ class Bench(conform.Bench):
 
     def undo(self):
         self.paper.undo()
+
+    def own_step(self):
+        self.paper.write({"res://ui/score.json#size": 77}, "Mine")
+
+    def own_step_there(self):
+        return self.paper.value("res://ui/score.json#size") == 77
 
     def fire(self, asset):
         self.paper.fired.append(asset)

@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as folder:
     say = lambda m: sock.sendall(json.dumps(m, default=pack).encode() + b"\n")
     asks = set(dir(engine.Engine))
     say({"hello": 1, "key": os.environ["RK_ENGINE_KEY"], "name": "Paper far away", "example": paper.example, "sources": paper.sources,
-         "has": [n for n in own(paper) if n in asks] + ["stage." + n for n in own(paper.stage({"asset": "", "source": "effect"}))] + ["stage.know", "bench.undo", "bench.fire", "bench.scene", "bench.end_game", "bench.felt"],
+         "has": [n for n in own(paper) if n in asks] + ["stage." + n for n in own(paper.stage({"asset": "", "source": "effect"}))] + ["stage.know", "bench.undo", "bench.own_step", "bench.own_step_there", "bench.fire", "bench.scene", "bench.end_game", "bench.felt"],
          "bench": {"answers": True, "samples": bench.samples}})
     sock.settimeout(0.002)
     rest = b""

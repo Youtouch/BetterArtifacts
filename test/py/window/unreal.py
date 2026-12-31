@@ -1864,10 +1864,16 @@ class ScopedEditorTransaction:
         self.name = name
 
     def __enter__(self):
+        self.at = len(STATE["transactions"])
         STATE["transactions"].append(self.name)
+        return self
 
     def __exit__(self, *_):
         return False
+
+    def cancel(self):
+        """None of it is a step for undo."""
+        del STATE["transactions"][self.at:]
 
 
 class ObjectExporterT3D:

@@ -52,7 +52,8 @@ NUMBER = ("real", "float", "double")
 def level():
     """A floor, a light and a cube, so that there is something to see."""
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).new_level(AT + "/L_Check")
-    put = lambda what, at, turn=(0, 0): E.put_in_level(what, list(at), [turn[0], turn[1], 0])
+    actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    put = lambda what, at, turn=(0, 0): (actors.spawn_actor_from_class if isinstance(what, type) else actors.spawn_actor_from_object)(what, E.vector(at), E.rotator(turn[0], turn[1]))
     floor = put(E.load("/Engine/BasicShapes/Plane"), (0, 0, 0))
     floor.set_actor_scale3d(unreal.Vector(40, 40, 1))
     put(E.load("/Engine/BasicShapes/Cube"), (200, 0, 50)).set_actor_label("Mover")
@@ -98,7 +99,7 @@ def screen():
 
 def sequence():
     s = new("LS_Move", unreal.LevelSequence, unreal.LevelSequenceFactoryNew())
-    cube = next(a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if a.get_actor_label() == "Mover")
+    cube = Bench.mover()
     s.set_playback_start(0)
     s.set_playback_end(60)
     part = s.add_possessable(cube).add_track(unreal.MovieScene3DTransformTrack).add_section()
@@ -138,6 +139,22 @@ class Bench(conform.Bench):
     def undo(self):
         unreal.SystemLibrary.execute_console_command(None, "TRANSACTION UNDO")
         return True
+
+    def own_step(self):
+        """A person puts a tag on the cube."""
+        actor = self.mover()
+        if not actor:
+            return False
+        with unreal.ScopedEditorTransaction("Mine"):
+            actor.modify()
+            actor.set_editor_property("tags", ["mine"])
+
+    def own_step_there(self):
+        return [str(t) for t in self.mover().get_editor_property("tags")] == ["mine"]
+
+    @staticmethod
+    def mover():
+        return next((a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if a.get_actor_label() == "Mover"), None)
 
     def fire(self, asset):
         w = next((w["world"] for w in worlds() if w["screen"]), None)

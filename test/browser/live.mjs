@@ -239,6 +239,20 @@ try {
     await check('the first tab keeps its own name', c1, () => window.ReviewKit.live().with.includes('Ada 2') && !window.ReviewKit.live().with.includes('Ada'));
   }
   await C.close();
+  // a colleague's note brings a picture, as a file does, and the picture is still there after a reload
+  const D = await browser.createBrowserContext(), d1 = await D.newPage();
+  await d1.setViewport({ width: 1280, height: 800 }); await d1.goto(url, { waitUntil: 'load' }); await d1.waitForSelector('.rk .rk-top');
+  await d1.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d');
+    for (let i = 0; i < 4000; i++) { g.fillStyle = `hsl(${i * 7 % 360} 80% 50%)`; g.fillRect(i * 13 % 400, i * 29 % 400, 9, 9); }
+    const f = window.ReviewKit.feedback(), id = window.ReviewKit.state.cur;
+    window.ReviewKit.open({ ...f, reviewer: 'Mo', state: { ...f.state, marks: [{ id: 'm1', opt: id, kind: 'pin', x: 20, y: 20, color: '#e0352b', label: 'as I saw it', images: [{ name: 'seen.png', type: 'image/png', width: 400, height: 400, data: c.toDataURL() }] }] } });
+  });
+  const seen = () => { document.querySelector('[data-panel="feedback"]')?.click(); return [...document.querySelectorAll('.rk-omarks .rk-thumb img')].some((x) => x.alt === 'seen.png' && x.naturalWidth === 400); };
+  await check('a colleague’s note shows its picture', d1, seen);
+  await wait(500); await d1.reload({ waitUntil: 'load' }); await d1.waitForSelector('.rk .rk-top');
+  await check('and still does after a reload', d1, seen);
+  await D.close();
 } catch (e) {
   errors.push('run: ' + (e?.stack || e));
 } finally {

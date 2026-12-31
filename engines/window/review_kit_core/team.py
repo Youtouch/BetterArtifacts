@@ -818,7 +818,7 @@ class Handed:
         id_ = item["id"] if item else "%s-%s-%s" % (S.slug(s["review"], 32), time.strftime("%Y%m%d"), secrets.token_hex(3))
         if s["source"] not in ("page", "text"):
             s["round"] = round_
-        given_asset = getattr(self, "short", s["asset"])
+        given_asset = getattr(self, "short", about_what(s))
         given, task = self.to_give(), studio.task(m.get("task"))
         if str(m.get("task") or "").strip() and not task:
             raise S.Problem("Write the task as its key, like ABC-123, or paste its address.")

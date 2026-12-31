@@ -34,6 +34,7 @@ STRIKES = 3
 SLOW = 2.0         # seconds that one call may take before it is said
 LOOK_EVERY = 3.0   # seconds between looks at whether a file changed
 PLACE = "/ReviewExtension/"  # what the address of a value from here starts with: no asset has it
+Problem = S.Problem  # raise it with a sentence for the person
 EVENTS = ("handed", "answered", "closed")
 
 _all = []      # what was added, in order

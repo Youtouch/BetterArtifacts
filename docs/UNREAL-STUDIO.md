@@ -53,7 +53,9 @@ submit, and one more file if you want to set things for the whole team.
 | `events` | Where your own tracker hears of it, so that its automation can move the task: see [below](#move-the-task-in-your-tracker). Also better as `env:NAME` |
 | `team` | A folder everybody can reach, for the reviews, instead of `ReviewKit/team` in the project |
 | `certificate` | For colleagues who join a live review from a browser: `{ "file": "C:/certs/{computer}.pem", "key": "C:/certs/{computer}.key", "name": "{computer}.studio.example" }`. Their link is then `https://` and that name, and nothing answers without TLS. `{computer}` is the computer's own name, and `$VARIABLES` work. The key can't have a password |
-| `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join. `"agents"`: no other program can use the editor through the plugin |
+| `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join. `"agents"`: no other program can use the editor through the plugin. `"extensions"`: your studio's [own additions](UNREAL-EXTEND.md) are not loaded |
+
+What a setting can't say, a small Python file in your project can: your own kinds of asset, values from a database, checks, who is asked, what an approval needs. See [Make it your studio's](UNREAL-EXTEND.md).
 
 ## Move the task in your tracker
 
@@ -136,6 +138,7 @@ must not happen, let the build machine ask, or a trigger of your Perforce server
 | What does it write? | `ReviewKit/` and `Saved/ReviewKit/` in the project. Into assets only after **Apply**, a question that lists the changes, and a check-out |
 | What if somebody saves an asset while values are being tried in it? | The review warns when such an asset has unsaved changes, notices the save, lists the values that went into the file, and puts back what was there when the person says yes |
 | Can another program drive the editor through it? | Only after the person said yes to that on their own computer, once for each project. Such a program can read values and take pictures of the viewport; it writes only what the person then says yes to. `"off": ["agents"]` ends it for everybody |
+| Whose code does it run? | Its own, and the Python files that your studio puts into `Content/Python/review_extensions` of the project or a plugin ([more](UNREAL-EXTEND.md)). Never one from a review or a shared folder. `"off": ["extensions"]` ends it |
 | What does it submit? | The review's own new files, when the box in **Hand it over** is ticked. Never an asset |
 | What does it read outside the project? | Feedback files in the person's Downloads folder, when they press **Bring in feedback** |
 | Who can read the reviews? | Whoever can read the project, or the shared folder |

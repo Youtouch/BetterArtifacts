@@ -130,7 +130,7 @@ has no way of its own to show it, you get what every asset has:
 - **Open it**, for its own editor in Unreal
 - everything of the process: versions, a hand over, answers, what changed since, **Differences**, the checks and an approval
 
-An actor in the level that was written in C++ is reviewed as the model it shows.
+An actor in the level that was written in C++ is reviewed as the model it shows. A studio can also [teach the window its own kinds of asset, values and rules](UNREAL-EXTEND.md).
 
 ## Review the level
 
@@ -245,7 +245,7 @@ you used, it stands in front of the reader, with its cameras around it.
 Every file is written once and never changed, so nothing has to be checked out and two people can answer at the same moment.
 
 **Set it up once for the whole studio:** who reviews which folder, a checklist, limits, your tracker, a line to your chat. See
-[For a studio](UNREAL-STUDIO.md).
+[For a studio](UNREAL-STUDIO.md). For kinds of asset, values and rules that only your project has, see [Make it your studio's](UNREAL-EXTEND.md).
 
 **Someone without Unreal** gets the web page (**Share**, **Save a web page**). When they press Send there, they get a small file to send
 back. **Share**, **Bring in feedback** finds it in your Downloads or in `ReviewKit` and puts it beside the other answers.

@@ -120,7 +120,7 @@ class Home(Several):
             return pages.open_kept(kept, self.say_to_page)
         host = kept.get("with")
         return Session(kept["source"], kept["asset"], kept["name"], kept.get("at") or [0.0, 0.0, 0.0], kept.get("turn") or [0.0, 0.0, 0.0], say=self.say_to_page, host=host, compare=kept.get("compare"), sheet=kept.get("sheet"), group=kept.get("group"),
-                           remote=bool(host) and kept["source"] != "game" and not E.exists(kept["asset"]))
+                           type_=kept.get("type"), remote=bool(host) and kept["source"] != "game" and not E.exists(kept["asset"]))
 
     def on_remove(self, m):
         """Takes a review of this computer out of the list. It is there for Undo until the editor is started the next time."""

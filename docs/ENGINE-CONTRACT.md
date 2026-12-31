@@ -88,6 +88,12 @@ earlier one, also to whoever only looks, and for gameplay values. Optional.
 assets in these files, which source control says a person changed. Leave out what can't be reviewed. Without it the window has no button for either. `several` in `selected()` says how many `things()` would
 give, so that nothing has to be loaded to show the button.
 
+### What a studio adds itself
+
+[Extensions](UNREAL-EXTEND.md) are loaded and asked by the core: kinds of asset, values, checks, reviewers and rules work in every engine whose add-on runs it. `extensions` names the folders they lie in, `selected()` and the like say in `kinds`
+what an asset's class is called and what it comes from, and `thing(asset)` gives what `selected()` would for one asset by its address. A stage may ask `extend.builder(setup)` for something that only an extension can show, and then
+calls its `build` and `step`. All optional.
+
 ### Addresses
 
 An asset is called what the engine calls it, as in the `~path` of [any review page](ENGINES.md#what-path-means). A value is one

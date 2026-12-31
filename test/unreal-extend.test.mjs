@@ -52,6 +52,8 @@ from review_kit_core import extend; X = extend.items("values")[0].do; out = X.pu
   assert.deepEqual(await e.py('out = sorted(team.files_of(W.session.setup))'), ['Content/Weapons/Art/SM_Rifle.uasset', 'Content/Weapons/WD_Rifle.uasset']);
   e.click('.ue-cancel'); e.click('[data-ue="home"]'); await e.until(() => e.d.getElementById('sel-name'), 'the first page');
   assert.equal(await e.py(price), 1200, 'put back when it closes'); assert.equal(await e.py('out = RIFLE.props["Damage"]'), 24);
+  await e.py('W.session.on_open({"id": next(r["id"] for r in W.session.reviews())})'); await e.until(() => e.w.ReviewKit?.config && e.bar, 'the same review, opened again');
+  assert.deepEqual([(await setup(e, 'type')).name, await e.py('import os; at = os.path.dirname(W.session.dir); out = len([n for n in os.listdir(at) if os.path.isdir(os.path.join(at, n))])')], ['Weapon', 1]);
   assert.deepEqual(e.pageErrors, []); await e.end();
 });
 

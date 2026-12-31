@@ -59,7 +59,7 @@ class Several:
     def offer(self, things, group, left=0):
         if not things:
             raise S.Problem("Nothing among it can be reviewed here." if left else "Select what belongs together in the Content Browser first.")
-        self.offered = [extend.dress(x) for x in things[:MOST]]
+        self.offered = [quiet(extend.dress, x) or x for x in things[:MOST]]
         me, steps = LIVE.me(), []
         for x in self.offered:  # everybody who looks first at one of them, then who looks second
             for n, step in enumerate(in_steps(studio.reviewers(x["asset"]), me)):

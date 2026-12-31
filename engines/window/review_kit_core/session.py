@@ -40,14 +40,14 @@ class Session(Handed, Kept):
     """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "level" (the one that is open, as it is), "sequence", or "game" (shots caught
     while someone played)."""
 
-    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None, sheet=None, group=None):
+    def __init__(self, source, asset, name, at, turn, more=None, say=None, host=None, setup=None, remote=False, compare=None, sheet=None, group=None, type_=None):
         """more: what else is known of what was selected. say(message) hands a message to the page. host: whose review this is, if it isn't yours, with the setup that came
         from there. remote: the effect plays in their editor only, because yours has another one."""
         self.say_to_page, self.host, self.remote = say, host, remote
         compare = (more or {}).get("compare") or compare or S.compared(setup or {})
         sheet = (more or {}).get("sheet") or sheet or (setup or {}).get("sheet") or []
         group = (more or {}).get("group") or (setup or {}).get("group") or group or []
-        type_ = (more or {}).get("type") or (setup or {}).get("type") or {}
+        type_ = (more or {}).get("type") or (setup or {}).get("type") or type_ or {}  # the studio's own kind
         self.dir = review_folder(source, (type_["asset"] + "=" if type_ else "") + "+".join([x["asset"] for x in compare] or sheet or [asset] * bool(group) + group) or asset, name) + ("-with-" + S.slug(host, 24) if host else "")
         kept = setup or read_json(os.path.join(self.dir, "setup.json"))
         self.fresh = not (kept and kept.get("v") == 1 and kept.get("asset") == asset)

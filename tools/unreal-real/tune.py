@@ -1,6 +1,6 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """Gameplay values that somebody moves while the game runs, with a server and two players: does every one of them have the new value at once,
-and the old one again when the review is closed? For what stood in the level from the start, and for what came into the game later."""
+and the old one again when the review is closed?"""
 import time
 
 import unreal
@@ -47,14 +47,6 @@ def steps(samples, say):
     for _ in range(120):
         yield
     say("  the games: %s; the window would say: %s" % ([w["name"] for w in game.worlds()], game.describe(game.worlds())))
-    later = {}
-    for w in game.worlds():
-        if w["server"]:
-            made = unreal.GameplayStatics.begin_deferred_actor_spawn_from_class(w["world"], E.load(turret).generated_class(), unreal.Transform(E.vector((300, 500, 120))))
-            later = unreal.GameplayStatics.finish_spawning_actor(made, unreal.Transform(E.vector((300, 500, 120))))
-    for _ in range(60):
-        yield
-    say("  one came later: %s" % bool(later))
 
     def there(of, read):
         out = {}

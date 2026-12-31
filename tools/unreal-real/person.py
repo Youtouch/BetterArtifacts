@@ -98,6 +98,19 @@ def steps(bench, say, engine):
     LIVE.called("Ada")
     unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
     p.review.open_window()
+    for turn in ("opened", "loaded again", "closed and opened again"):
+        got = yield from p.until("the page answers, %s" % turn, "document.title", lambda got: got != "no answer", 40)
+        w = p.window
+        say("    its address %s, title %s, tab there %s, hello %s, by the console %s" % (str(E.quiet(w.browser.get_url))[-60:], E.quiet(w.browser.get_title_text), E.quiet(E.subsystem("EditorUtilitySubsystem").does_tab_exist, w.tab), getattr(w.session, "agent", None), w.console))
+        if got:
+            break
+        if turn == "opened":
+            w.load()
+        else:
+            p.review.close_review()
+            for _ in range(30):
+                yield
+            p.review.open_window()
     yield from p.until("the first page shows the effect that is selected", "rkt.t('#sel-name')", has(name), 90)
     yield from p.until("Ada opens it", "rkt.press('#sel')", ok)
     if not (yield from p.until("it is live in the viewport", bar, has("Live in the viewport"), 180)):

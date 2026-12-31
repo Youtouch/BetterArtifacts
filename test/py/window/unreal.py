@@ -765,7 +765,25 @@ class EditorAssetLibrary:
 
 
 def load_asset(name):
-    return ASSETS.get(name.split(".")[0])
+    path = name.split(".")[0]
+    return ASSETS.get(path) or _from_saved(path)
+
+
+def _from_saved(path):
+    """/Temp/ is the project's Saved folder: a file there is another asset, with the numbers that the file says (see save())."""
+    file = os.path.join(PROJECT, "Saved", *path.split("/")[2:]) + ".uasset"
+    today = next((a for p, a in ASSETS.items() if p.startswith("/Game/") and p.endswith("/" + path.rsplit("/", 1)[-1])), None)
+    if not path.startswith("/Temp/") or not today or not os.path.exists(file):
+        return None
+    import copy
+    it = copy.copy(today)
+    it.path, it.dead = path, False
+    if hasattr(it, "users"):
+        with open(file, encoding="utf-8") as f:
+            said = dict(re.findall(r"\('([^']+)', '([^']*)'\)", f.read()))
+        it.users = {k: type(v)(float(said[k])) if isinstance(v, (int, float)) and not isinstance(v, bool) else v for k, v in today.users.items() if k in said}
+    ASSETS[path] = it
+    return it
 
 
 def find_asset(path):

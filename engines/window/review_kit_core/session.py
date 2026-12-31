@@ -17,7 +17,7 @@ from . import setup as S
 from . import studio, waves
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
-from .kept import MOST_PICTURES, Kept, looks
+from .kept import EARLIER, MOST_PICTURES, Kept, looks
 from .moment import Moment
 from .speak import into
 from .team import Handed
@@ -273,7 +273,7 @@ class Session(Handed, Kept):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin)
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)))
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:
@@ -845,6 +845,7 @@ class Session(Handed, Kept):
             self.look_again()
             self.looking = time.monotonic() - now  # what uses hundreds of other assets takes a while, so it's asked less often
         try:
+            self.asked_earlier()
             if self.game:
                 self.catch_tick()
             elif self.flat:

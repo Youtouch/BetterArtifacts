@@ -228,7 +228,7 @@ def review(engine, bench, source, x, one, add, true):
         elif source in S.FLAT:
             yield from flat(stage, bench, source, one, says, true)
         else:
-            yield from moving(stage, bench, source, s, own, outside, one, add, says, true)
+            yield from moving(stage, bench, source, s, own, outside, one, add, says, true, view)
     finally:
         one(says("closes"), stage.close)
     if before:
@@ -247,7 +247,7 @@ def opened(engine, s):
     return stage
 
 
-def moving(stage, bench, source, s, own, outside, one, add, says, true):
+def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
     found = one(says("its values, found without typing"), lambda: [S.clean_value(plain(v)) for v in stage.values(None, bench.folder)], len) or []
     if own:
         one(says("the one to try is among them"), lambda: true(own in [v["name"] for v in found], "values() has no %s" % S.short(own)))
@@ -256,7 +256,7 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
         if got:
             found = found + [S.clean_value(dict({"name": outside, "kind": got[0], "value": got[1]}, **({"options": got[2]} if len(got) > 2 else {})))]
     s["values"] = found
-    cams = one(says("cameras to start with"), lambda: true(cameras_are(stage.cameras() or [{"id": "view", "name": "View", "from": "the person", "on": True, "view": {"at": [0, 0, 0], "turn": [0, 0, 0], "fov": 90}}], source == "screen"), "none"), len)
+    cams = one(says("cameras to start with"), lambda: true(cameras_are(stage.cameras() or [{"id": "view", "name": "View", "from": "the person", "on": True, "view": view}], source == "screen"), "none"), len)
     if not cams:
         return
     s["cameras"] = cams

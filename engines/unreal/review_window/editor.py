@@ -590,6 +590,14 @@ def file_of_package(name):
     return unreal.SystemLibrary.get_system_path(load(name))
 
 
+def earlier(asset, id_):
+    """Unreal opens a file from the project's Saved folder as /Temp/…, beside the one in Content: that is how it shows its own
+    differences. The name has to stay, because the asset in the file is called that."""
+    name = asset.split(".")[0].rsplit("/", 1)[-1]
+    place = "ReviewKit/earlier/%s" % re.sub(r"\W", "", id_)
+    return os.path.join(str(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())), place, name + ".uasset"), "/Temp/%s/%s" % (place, name)
+
+
 def unsaved():
     return {str(p.get_path_name()) for p in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
 

@@ -182,9 +182,9 @@ class Bench(conform.Bench):
             for name, system in (("the one that was reviewed", own), ("one that nobody touched", next(iter(self.others()), None))):
                 for where, world in (("the game", w), ("the level", there)):
                     c = system and unreal.NiagaraFunctionLibrary.spawn_system_at_location(world, system, unreal.Vector(0, 0, 120), unreal.Rotator(), unreal.Vector(1, 1, 1), False)
-                    self.say("  %s, in %s: %s" % (name, where, "none" if not c else "on %s, has its asset %s, registered %s, in that world %s" % (E.quiet(c.is_active), bool(E.quiet(c.get_asset)), E.quiet(c.is_registered), E.quiet(c.get_world) == world)))
+                    self.say("  %s, in %s: %s" % (name, where, "none" if not c else "on %s, has its asset %s, registered %s, in that world %s" % (E.quiet(c.is_active), bool(E.quiet(c.get_asset)), E.quiet(c.is_registered), bool(E.quiet(c.get_world)))))
                     if c and where == "the level":
-                        E.quiet(c.destroy_component, c)
+                        E.quiet(c.deactivate_immediate)
         return bool(effect)
 
     @staticmethod

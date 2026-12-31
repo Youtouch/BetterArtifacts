@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """A stand-in for `p4 -G … filelog`: what was submitted is in the file that P4_KEPT names, {"review/file": [[change, user, action], …]}, newest first.
-And for `p4 -G … fstat -Ro`: what this person has open is in P4_OPEN, as [[path, change, action], …]."""
+For `p4 -G … print -o file path#n`: a file with that name in it, for the numbers that are there. And for `p4 -G … fstat -Ro`: what this person has open is in P4_OPEN, as [[path, change, action], …]."""
 import json
 import marshal
 import os
 import sys
 
 args, kept = sys.argv[1:], json.load(open(os.environ["P4_KEPT"], encoding="utf-8")) if os.path.exists(os.environ.get("P4_KEPT", "")) else None
-assert args[0] == "-G" and ("filelog" in args or "fstat" in args), args
+assert args[0] == "-G" and ("filelog" in args or "fstat" in args or "print" in args), args
 say = lambda d: marshal.dump({k.encode(): v.encode() if isinstance(v, str) else v for k, v in d.items()}, sys.stdout.buffer, 0)
 if kept is None:
     say({"code": "error", "data": "Perforce password (P4PASSWD) invalid or unset.\n", "severity": 3, "generic": 34})
@@ -17,7 +17,22 @@ if "fstat" in args:
     for path, change, action in json.loads(os.environ["P4_OPEN"]):
         say({"code": "stat", "clientFile": path, "action": action, "change": change})
     sys.exit(0)
-for f in args[args.index("filelog") + 1:]:
+if "print" in args:
+    _, to, what = args[args.index("print") + 1:]
+    path, n = what.rsplit("#", 1)
+    if int(n) > max(len(x) for x in kept.values()):
+        say({"code": "error", "data": "no such revision\n", "severity": 2, "generic": 17})
+        sys.exit(1)
+    with open(to, "w") as f:
+        f.write("%s#%s" % (os.path.basename(path), n))
+    os.chmod(to, 0o444)
+    say({"code": "stat", "depotFile": path, "rev": n})
+    sys.exit(0)
+rest = args[args.index("filelog") + 1:]
+if "-m" in rest:
+    assert rest[0] == "-L", rest
+    rest = rest[3:]
+for f in rest:
     if f == "-i":
         continue
     at = "/".join(f.replace("%40", "@").split("/")[-2:])
@@ -26,5 +41,5 @@ for f in args[args.index("filelog") + 1:]:
         continue
     out = {"code": "stat", "depotFile": "//depot/main/ReviewKit/team/" + at}
     for n, (change, user, action) in enumerate(kept[at]):
-        out.update({"rev%d" % n: str(len(kept[at]) - n), "change%d" % n: str(change), "action%d" % n: action, "user%d" % n: user, "client%d" % n: user + "-pc", "desc%d" % n: "user0 nobody\n... user0 nobody"})
+        out.update({"rev%d" % n: str(len(kept[at]) - n), "change%d" % n: str(change), "action%d" % n: action, "user%d" % n: user, "client%d" % n: user + "-pc", "time%d" % n: "1798624800", "desc%d" % n: "user0 nobody\n... user0 nobody"})
     say(out)

@@ -48,6 +48,7 @@ test("Unreal's side keeps to the contract, on the stand-in: every kind of review
   const e = new Editor('contract');
   const lines = await e.py(`${EFFECT}
 import time
+import os
 from review_kit_core import conform, engine
 S["uses"] = {"/Game/FX/NS_Trail": ["/Game/Weapons/DA_Trail"]}
 BODY = unreal.SkeletalMesh("/Game/Chars/SK_Soldier", middle=(0, 0, 90), reach=(40, 40, 90))

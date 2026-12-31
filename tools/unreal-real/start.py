@@ -61,6 +61,8 @@ class Run:
         say("the project is open")
         for name in ("review_kit_bridge", "review_kit_panel", "review_window"):
             say("%s: %s" % (name, "loaded with the editor" if name in sys.modules else "NOT loaded by the plugin"))
+        for name in sorted(n for n in dir(unreal) if "browser" in n.lower()):
+            say("there is %s" % name)
         import review_window  # noqa: F401
         from review_kit_core.engine import ENGINE as E
         from review_kit_core.files import folder

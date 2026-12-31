@@ -1211,21 +1211,21 @@ class NiagaraComponent(Component):
     def set_variable_vec3(self, variable_name, value):
         self._set("vec3", variable_name, value)
 
-    def get_variable_float(self, name):
-        return self._get(float, name)
+    def get_variable_float(self, variable_name):
+        return self._get(float, variable_name)
 
-    def get_variable_int(self, name):
-        return self._get(int, name)
+    def get_variable_int(self, variable_name):
+        return self._get(int, variable_name)
 
-    def get_variable_bool(self, name):
-        v, ok = self._get(bool, name)
+    def get_variable_bool(self, variable_name):
+        v, ok = self._get(bool, variable_name)
         return v if ok else None
 
-    def get_variable_color(self, name):
-        return self._get(LinearColor, name)
+    def get_variable_color(self, variable_name):
+        return self._get(LinearColor, variable_name)
 
-    def get_variable_vec3(self, name):
-        return self._get(Vector, name)
+    def get_variable_vec3(self, variable_name):
+        return self._get(Vector, variable_name)
 
 
 class Actor(Object):
@@ -2188,7 +2188,6 @@ SoundCue("/Engine/EditorSounds/Notifications/CompileSuccess_Cue", seconds=0.3)
 EDITOR = World("Level")
 
 # the classes Unreal has these methods from
-_ObjectBase = Object
 SkinnedMeshComponent, SceneCaptureComponent = SkeletalMeshComponent, SceneCaptureComponent2D
 CharacterMovementComponent = Movement
 MulticastDelegateBase, Controller = Delegate, PlayerController

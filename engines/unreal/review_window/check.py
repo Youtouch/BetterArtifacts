@@ -31,6 +31,13 @@ SKY = "/Engine/EngineSky/BP_Sky_Sphere"
 SIZE = (640, 360)
 
 
+PARTS = {"names": "the names", "handing": "handing over", "asking": "source control", "effect": "an effect", "colors": "the colors", "others": "an animation, a model and a material", "files": "sounds and textures",
+         "screen": "an interface screen", "values": "gameplay values", "text": "a text", "together": "reviewing together", "contract": "the contract", "game": "the running game"}
+
+
+HIDDEN = {"_ObjectBase": "Object"}  # stands in Unreal's listing of its Python, but not in the module
+
+
 def hidden(text):
     """An error without the names in it."""
     text = re.sub(r"(/[\w.\-:]+){2,}", "(a path)", str(text))
@@ -110,27 +117,26 @@ class Check:
         self.add(True, "Unreal", str(E.quiet(lib.get_engine_version) or "?").split("-")[0])
         chrome = re.search(r"Chrome/(\d+)", self.agent or "")
         self.add(True, "the page talks to Unreal, in Chromium", chrome.group(1) if chrome else "version unknown")
-        self.names()
-        self.handing()
-        yield
-        yield from self.asking()
-        yield from self.effect()
-        yield from self.others()
-        yield from self.files()
-        yield from self.screen()
-        self.values()
-        self.text()
-        yield
-        yield from self.together()
-        yield from self.contract()
-        yield from self.game()
+        for part in (self.names, self.handing, self.asking, self.effect, self.others, self.files, self.screen, self.values, self.text, self.together, self.contract, self.game):
+            if not (yield from self.guard(part)):
+                self.close()
+            yield
+
+    def guard(self, part):
+        """One part that fails doesn't keep the rest from being looked at."""
+        try:
+            yield from part() or ()
+            return True
+        except Exception as error:
+            unreal.log_error(f"Review: check: {error}")
+            self.add(False, "the check of %s stopped" % PARTS[part.__name__], hidden(error))
 
     def names(self):
         """Every name of Unreal's Python that the window uses. They are Epic's names, so the ones that are missing can stand in the report."""
         def has(path):
             what = unreal
             for n in path.split("."):
-                what = getattr(what, n, None)
+                what = getattr(what, HIDDEN.get(n, n), None)
             return what is not None
         missing = [n for n in names.TOP + names.EXACT if not has(n)]
         missing += [n for n, kinds in names.ANY.items() if not any(has("%s.%s" % (k, n)) for k in kinds.split())]
@@ -208,7 +214,7 @@ class Check:
             self.add(True, "a picture through a camera", "%.1f seconds each" % (sum(took) / 3))
             self.add(prints[0] != prints[1], "one frame on looks different")
             self.add(True if prints[0] == prints[2] else None, "the same frame looks the same twice", "" if prints[0] == prints[2] else "not to the last pixel, which can be Unreal smoothing over time")
-        yield from self.colors()
+        yield from self.guard(self.colors)
         self.stage.look("side")
         yield
         self.add(bool(E.quiet(E.subsystem("LevelEditorSubsystem").get_pilot_level_actor)), "the viewport looks through a camera")

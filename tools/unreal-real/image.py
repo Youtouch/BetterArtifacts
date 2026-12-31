@@ -3,8 +3,8 @@
 
     EPIC_PACKAGES_TOKEN=… python3 image.py <folder> <tag> [another tag to try …]
 
-A pulled image needs room for itself twice, packed and unpacked, which a free machine doesn't have. Here each layer is
-unpacked while it arrives, and what an editor that only runs Python never opens is left out (leave-out.txt). The token
+A pulled image needs room for itself twice, packed and unpacked, which a free machine doesn't have. Here the layers are
+unpacked while they arrive, four at a time, and laid over each other in their order. And what an editor that only runs Python never opens is left out (leave-out.txt). The token
 is read here and nowhere else: it is not written down, not passed on and not said. Nothing but names of tags and sizes is said either.
 
 The image is Epic's and only for people whose GitHub account is linked to an Epic account (the Unreal Engine EULA). It
@@ -20,12 +20,14 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 REGISTRY = os.environ.get("RK_REGISTRY", "https://ghcr.io")
 IMAGE = "epicgames/unreal-engine"
 HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = ("application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json", "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json")
 TRIES = 4
+AT_ONCE = 4  # layers
 
 
 def ask(path, key, accept=None):
@@ -89,14 +91,22 @@ def unpack(layer, token, to):
         raise OSError("a layer arrived damaged")
 
 
-def take_away(to):
-    """A layer says what it deletes from the ones below with an empty file: .wh.<name>, or .wh..wh..opq for all that was there."""
+def put_on(layer, to):
+    """Lays an unpacked layer over what is there: the same files, not copies. A layer says what it deletes from the ones
+    below with an empty file: .wh.<name>, or .wh..wh..opq for all that was in that folder."""
     sudo = ["sudo"] if os.getuid() else []
-    found = subprocess.run(sudo + ["find", to, "-xdev", "-name", ".wh.*", "-print0"], stdout=subprocess.PIPE, check=True).stdout.split(b"\0")
+    found = subprocess.run(sudo + ["find", layer, "-xdev", "-name", ".wh.*", "-print0"], stdout=subprocess.PIPE, check=True).stdout.split(b"\0")
     for mark in sorted(x for x in found if x):
         at, name = os.path.split(mark)
-        gone = [mark] if name.startswith(b".wh..wh.") else [mark, os.path.join(at, name[4:])]
-        subprocess.run(sudo + [b"rm", b"-rf", b"--"] + gone, check=True)
+        below = os.path.join(os.fsencode(to), os.path.relpath(at, os.fsencode(layer)))
+        if name == b".wh..wh..opq":
+            if os.path.isdir(below):
+                subprocess.run(sudo + [b"find", below, b"-mindepth", b"1", b"-delete"], check=True)
+        elif not name.startswith(b".wh..wh."):
+            subprocess.run(sudo + [b"rm", b"-rf", b"--", os.path.join(below, name[4:])], check=True)
+        subprocess.run(sudo + [b"rm", b"-f", b"--", mark], check=True)
+    subprocess.run(sudo + ["cp", "-a", "--link", "--remove-destination", layer + "/.", to], check=True)
+    subprocess.run(sudo + ["rm", "-rf", "--", layer], check=True)
 
 
 def free(at):
@@ -116,19 +126,28 @@ def main():
     except urllib.error.HTTPError as error:
         raise SystemExit("The registry said no (%d). The token needs read:packages, and its GitHub account has to be a member of Epic's organization." % error.code)
     print("%d layers, %.1f GB packed. %.0f GB of room here." % (len(layers), sum(x["size"] for x in layers) / 1e9, free(to)), flush=True)
-    for n, layer in enumerate(layers):
+    parts = to.rstrip("/") + ".layers"  # beside it, on the same disk
+
+    def fetch(n):
+        layer, at = layers[n], os.path.join(parts, "%03d" % n)
         for t in range(1, TRIES + 1):
             began = time.time()
+            os.makedirs(at, exist_ok=True)
             try:
-                unpack(layer, token, to)
-                break
+                unpack(layer, token, at)
+                return print("Layer %d of %d: %.2f GB packed, %.0f s, %.1f GB of room left" % (n + 1, len(layers), layer["size"] / 1e9, time.time() - began, free(to)), flush=True)
             except (OSError, urllib.error.URLError) as error:
                 if t == TRIES or free(to) < 1:
                     raise SystemExit("Layer %d: %s. %.1f GB of room left." % (n + 1, error, free(to)))
                 print("Layer %d, again: %s" % (n + 1, error), flush=True)
                 time.sleep(5 * t)
-        take_away(to)
-        print("Layer %d of %d: %.2f GB packed, %.0f s, %.1f GB of room left" % (n + 1, len(layers), layer["size"] / 1e9, time.time() - began, free(to)), flush=True)
+    began = time.time()
+    with ThreadPoolExecutor(AT_ONCE) as pool:  # the large ones first, so that none of them is waited for alone at the end
+        list(pool.map(fetch, sorted(range(len(layers)), key=lambda n: -layers[n]["size"])))
+    for n in range(len(layers)):
+        put_on(os.path.join(parts, "%03d" % n), to)
+    os.rmdir(parts)
+    print("All there after %.0f s" % (time.time() - began), flush=True)
 
 
 if __name__ == "__main__":

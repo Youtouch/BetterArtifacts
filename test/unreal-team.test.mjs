@@ -295,9 +295,9 @@ print(json.dumps([of(), of(ev(2, "Kim", "approved")), of(ev(2, "Kim", "approved"
     ['Waiting for Kim and Lee', ['Kim', 'Lee'], '20261201'], ['Approved by Kim, Lee and Sam', [], '20261205'], ['Waiting for Kim and Lee, then Sam', ['Kim', 'Lee'], '20261203'], [['Kim'], ['Sam']], [['Kim', 'Lee'], ['Sam']], []]);
 
   // in the window: suggested by the studio's file, and Sam's list is empty until Kim approved
-  const lines = [], chat = createServer((q, a) => { let t = ''; q.on('data', (x) => { t += x; }); q.on('end', () => { lines.push(JSON.parse(t).text); a.end('ok'); }); });
+  const lines = [], events = [], chat = createServer((q, a) => { let t = ''; q.on('data', (x) => { t += x; }); q.on('end', () => { const m = JSON.parse(t); if (q.url === '/events') events.push(m); else lines.push(m.text); a.end('ok'); }); });
   await new Promise((ok) => chat.listen(0, '127.0.0.1', ok));
-  const settings = (e) => { mkdirSync(join(e.project, 'ReviewKit'), { recursive: true }); writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ notify: `http://127.0.0.1:${chat.address().port}/hook`, folders: { '/Game': { reviewers: ['Kim', '> Sam'] } } })); };
+  const settings = (e) => { mkdirSync(join(e.project, 'ReviewKit'), { recursive: true }); writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ notify: `http://127.0.0.1:${chat.address().port}/hook`, events: `http://127.0.0.1:${chat.address().port}/events`, tracker: 'https://tracker.example.com/browse/{task}', folders: { '/Game': { reviewers: ['Kim', '> Sam'] } } })); };
   const [a, b, c] = [await editor('steps-artist'), await editor('steps-lead'), await editor('steps-director')], depot = join(a.project, '..', 'depot-steps');
   for (const e of [a, b, c]) { settings(e); await e.py(`S["depot"] = ${JSON.stringify(depot)}`); }
   await name(a, 'Ada'); await name(b, 'Kim'); await name(c, 'Sam');
@@ -305,6 +305,7 @@ print(json.dumps([of(), of(ev(2, "Kim", "approved")), of(ev(2, "Kim", "approved"
   a.click('[data-ue="menu"]'); a.click('[data-ue="hand"]');
   const form = await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');
   assert.equal(form.elements.to.value, 'Kim > Sam'); assert.match(form.textContent, /Kim, Sam: both at once\. Kim > Sam: Sam once Kim has approved it\./);
+  type(a, form.elements.task, 'FX-12'); type(a, form.elements.note, 'Not a word of this goes there');
   const loads = a.loads; submit(a, form); await a.until(() => a.loads > loads && pill(a), 'the review after it was handed over');
   assert.equal(pill(a), 'Waiting for Kim, then Sam'); assert.ok(said(a, /Handed over to Kim, then Sam\./));
   const look = async (e) => { await e.py(EFFECT + 'S["selected_assets"] = []\nfrom review_kit_core import team; team.get_latest(); review_window.open_window()'); await e.until(() => /NS_Trail/.test(e.d.getElementById('team')?.textContent), 'the review in the list', 15000); };
@@ -313,8 +314,13 @@ print(json.dumps([of(), of(ev(2, "Kim", "approved")), of(ev(2, "Kim", "approved"
   await b.until(() => /Live in the viewport/.test(b.bar) && pill(b), 'the review');
   await answer(b, 'approved');
   await b.until(() => lines.length > 1, 'the line in the chat');
-  assert.deepEqual(lines, ['Ada would like Kim to review NS_Trail', "Kim approved it: NS_Trail. It is Sam's turn now."]);
+  assert.deepEqual(lines, ['Ada would like Kim to review NS_Trail (FX-12)', "Kim approved it: NS_Trail (FX-12). It is Sam's turn now."]);
   await c.py('team.get_latest()'); await c.until(() => row(c, 'todo', /NS_Trail/), 'Sam\'s turn', 15000);
+  row(c, 'todo', /NS_Trail/).click(); await c.until(() => /Live in the viewport/.test(c.bar) && pill(c), 'the review'); await answer(c, 'approved');
+  // the studio's own tracker hears what became of it, so its automation can move the task
+  await c.until(() => events.length > 2, 'what the tracker is told');
+  assert.deepEqual(events.map((x) => [x.event, x.task, x.task_state, x.state, x.who, x.answer, x.waits_for.join(), x.round]), [['handed', 'FX-12', 'waiting', 'waiting', 'Ada', '', 'Kim', 1], ['answered', 'FX-12', 'waiting', 'waiting', 'Kim', 'approved', 'Sam', 1], ['answered', 'FX-12', 'approved', 'approved', 'Sam', 'approved', '', 1]]);
+  assert.deepEqual([events[0].name, events[0].asset, events[0].kind, events[0].from], ['NS_Trail', '/Game/FX/NS_Trail', 'effect', 'Ada']); assert.doesNotMatch(JSON.stringify(events), /Not a word/);
   for (const e of [a, b, c]) { assert.deepEqual(e.pageErrors, []); await e.end(); }
   chat.close();
 });

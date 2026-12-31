@@ -68,9 +68,9 @@ def clean(raw):
     out, bad = {}, []
     text = lambda v: isinstance(v, str) and v.strip() != ""
     for k in raw:
-        if k not in ("team", "tracker", "notify", "off", "certificate", "folders", "$schema"):
+        if k not in ("team", "tracker", "notify", "events", "off", "certificate", "folders", "$schema"):
             bad.append("%s is not a setting" % json.dumps(k))
-    for k in ("team", "tracker", "notify"):
+    for k in ("team", "tracker", "notify", "events"):
         if k in raw and not text(raw[k]):
             bad.append("%s should be a text" % k)
         elif k in raw:
@@ -78,9 +78,10 @@ def clean(raw):
     if "tracker" in out and (not re.match(r"https?://", out["tracker"]) or "{task}" not in out["tracker"]):
         bad.append("tracker should be an address with {task} in it")
         del out["tracker"]
-    if "notify" in out and not re.match(r"https?://|env:\w+$", out["notify"]):
-        bad.append("notify should be an address, or env: and the name of a variable")
-        del out["notify"]
+    for k in ("notify", "events"):
+        if k in out and not re.match(r"https?://|env:\w+$", out[k]):
+            bad.append("%s should be an address, or env: and the name of a variable" % k)
+            del out[k]
     own = raw.get("certificate")
     if own is not None:
         if isinstance(own, dict) and text(own.get("file")) and text(own.get("name")) and all(k in ("file", "key", "name") and text(own[k]) for k in own) and re.match(r"[\w.{}$%-]+$", own["name"]):
@@ -196,8 +197,8 @@ def look_over(assets):
 said = []  # what went wrong with one, for the next turn of the editor
 
 
-def hook():
-    at = settings().get("notify") or ""
+def hook(which="notify"):
+    at = settings().get(which) or ""
     at = os.environ.get(at[4:], "") if at.startswith("env:") else at
     return at if re.match(r"https?://", at) else ""
 
@@ -216,16 +217,25 @@ def message(at, text):
 def notify(text):
     """Sends it without holding up the editor. Only to the address the studio put into its own settings."""
     at = hook()
-    if not at:
-        return
+    if at:
+        send(at, [message(at, text)], ("The line to your studio's chat did not go out: %s", "Your studio's chat did not take the line about it (%s)."))
 
+
+def events(list_):
+    """What happened to reviews, for the studio's own tracker: its automation can move the task. In their order."""
+    at = hook("events")
+    if at and list_:
+        send(at, list_, ("Your studio's tracker was not told: %s", "Your studio's tracker did not take it (%s)."))
+
+
+def send(at, list_, wrong):
     def go():
         try:
-            data = json.dumps(message(at, text)).encode("utf-8")
-            with urllib.request.urlopen(urllib.request.Request(at, data, {"Content-Type": "application/json"}), timeout=10) as answer:
-                answer.read(200)
+            for data in list_:
+                with urllib.request.urlopen(urllib.request.Request(at, json.dumps(data).encode("utf-8"), {"Content-Type": "application/json"}), timeout=10) as answer:
+                    answer.read(200)
         except Exception as error:
-            said.append("The line to your studio's chat did not go out: %s" % type(error).__name__ if not hasattr(error, "code") else "Your studio's chat did not take the line about it (%s)." % error.code)
+            said.append(wrong[0] % type(error).__name__ if not hasattr(error, "code") else wrong[1] % error.code)
     threading.Thread(target=go, daemon=True).start()
 
 

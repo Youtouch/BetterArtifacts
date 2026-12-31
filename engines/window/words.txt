@@ -3354,3 +3354,19 @@ de {0#} an {1} übergeben, danach an {2}.
 pt {0#} entregues a {1}, depois a {2}.
 ja {0#}件を {1} に渡しました。その後は {2} です。
 zh 已将 {0#} 项交给 {1}，然后是 {2}。
+
+Your studio's tracker was not told: {0}
+fr Le tracker de votre studio n'a pas été prévenu : {0}
+es No se avisó al gestor de tareas de tu estudio: {0}
+de Der Tracker deines Studios wurde nicht benachrichtigt: {0}
+pt O gerenciador de tarefas do seu estúdio não foi avisado: {0}
+ja スタジオのトラッカーに通知できませんでした：{0}
+zh 未能通知你工作室的任务系统：{0}
+
+Your studio's tracker did not take it ({0}).
+fr Le tracker de votre studio ne l'a pas accepté ({0}).
+es El gestor de tareas de tu estudio no lo aceptó ({0}).
+de Der Tracker deines Studios hat es nicht angenommen ({0}).
+pt O gerenciador de tarefas do seu estúdio não aceitou ({0}).
+ja スタジオのトラッカーが受け付けませんでした（{0}）。
+zh 你工作室的任务系统没有接受（{0}）。

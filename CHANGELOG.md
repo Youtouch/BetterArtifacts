@@ -8,6 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- A studio's own tracker hears when a review is handed over, answered or closed in Unreal (`events` in `ReviewKit/settings.json`), so its automation can move the task once everything for it is approved.
 - Approval in steps, in Unreal: `Kim, Lee > Sam` asks Sam once Kim and Lee have approved it, like a lead first and then the art director. A studio can set it for each folder.
 - The overview for producers says how long each approval took, in how many rounds, and how that is on the whole.
 - A note marked High holds the approval back in Unreal: **Approve** can't be chosen while one of yours is High, the lists say how many there are, and the author hears of the ones without an answer before the next round.

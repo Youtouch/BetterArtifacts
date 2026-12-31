@@ -28,7 +28,7 @@ from . import studio
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, write
 from .live import clean_name
-from .rounds import EVENT, VERDICTS, and_, clean_event, in_steps, line_of_steps, newer, same, signed, state_of, todo, when
+from .rounds import EVENT, VERDICTS, and_, clean_event, in_steps, line_of_steps, newer, same, signed, state_of, todo, waits_for, when
 from .studio import settings
 from .kept import SENT_SIZE, looks
 from .together import LIVE
@@ -754,6 +754,7 @@ class Handed:
             remember_submit(m.get("submit"))
             told = deliver(paths, words, bool(m.get("submit")))
             studio.notify("%s would like %s to review %s%s%s" % (name, and_(steps[0]), s["name"], ", round %d" % round_ if round_ > 1 else "", " (%s)" % task if task else ""))
+            happened("handed", [id_], name)
         item = SHELF.items[id_]
         s.update(team=id_, extra=extra(item, name, True))
         self.seen = item["last"]
@@ -784,6 +785,7 @@ class Handed:
             return
         paths = SHELF.add(item["id"], "closed", LIVE.me(), round=item["round"])
         told = deliver(paths, "Review closed: %s" % item["name"], submits())
+        happened("closed", [item["id"]], LIVE.me())
         self.seen = self.item["last"]
         self.say_to_page(self.team_words())
         self.tell("Closed. %s" % told, 9000)
@@ -816,6 +818,7 @@ class Handed:
             return
         verdict = doc.get("approval") if doc.get("approval") in VERDICTS else None
         paths = SHELF.add(item["id"], "answer", who, {".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, round=item["round"], verdict=verdict, notes=notes_in(doc), brought=LIVE.me())
+        happened("answered", [item["id"]], who, verdict)
         self.seen = self.item["last"]
         self.say_to_page(self.team_words())
         self.tell("%s is in the review now. %s" % (who, deliver(paths, "Review of %s: feedback from %s" % (item["name"], who), submits())), 9000)
@@ -838,9 +841,22 @@ class Handed:
         what = item["name"] if not others else "%s and %d more of %s" % (item["name"], len(others), item["batch"]["name"])
         told = deliver(paths, "Review of %s: %s" % (what, (verdict or "notes").replace("-", " ")), submits())
         studio.notify("%s %s: %s%s%s" % (me, VERDICTS.get(verdict, "sent notes on it"), what, " (%s)" % item["handed"]["task"] if item["handed"]["task"] else "", "." + after if after else ""))
+        happened("answered", [item["id"]] + [i["id"] for i in others], me, verdict)
         self.seen = self.item["last"]
         self.say_to_page(self.team_words())
         self.tell("%s to %s. %s" % ({"approved": "Approved, and sent", "approved-with-changes": "Approved with changes, and sent", "changes-required": "Sent your changes"}.get(verdict, "Sent your notes"), item["from"], told), 12000)
+
+
+def happened(event, ids, who, verdict=None):
+    """Tells the studio's tracker, if it wants to know: names, states and the task. Nothing of the notes, like the line to the chat."""
+    out = []
+    for i in (SHELF.items[x] for x in ids if x in SHELF.items):
+        task = i["handed"]["task"]
+        of_task = {o["state"] for o in SHELF.items.values() if task and same(o["handed"]["task"], task) and o["state"] != "closed"} or {i["state"]}
+        # a task is approved once all that was handed over for it is
+        out.append({"event": event, "task": task, "task_state": next(s for s in ("changes", "notes", "waiting", "approved", "closed") if s in of_task), "review": i["id"], "state": i["state"], "name": i["name"],
+                    "asset": i["handed"]["asset"], "kind": i["source"], "round": i["round"], "who": who, "answer": verdict or ("notes" if event == "answered" else ""), "from": i["from"], "waits_for": waits_for(i), "together": i["batch"]["name"] if i["batch"] else ""})
+    studio.events(out)
 
 
 def submits():

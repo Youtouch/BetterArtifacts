@@ -17,7 +17,7 @@ from . import setup as S
 from . import studio, waves
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
-from .kept import EARLIER, MOST_PICTURES, Kept, looks
+from .kept import DIFFERS, EARLIER, MOST_PICTURES, Kept, looks
 from .moment import Moment
 from .speak import into
 from .team import Handed
@@ -274,7 +274,8 @@ class Session(Handed, Kept):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)))
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
+                     differs=E.compares and self.setup["source"] in DIFFERS and not self.absent and not self.setup.get("sheet") and bool(quiet(E.control)))
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:

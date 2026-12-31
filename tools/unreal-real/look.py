@@ -51,6 +51,8 @@ def look(bench, folder, say, only):
         return (yield from some(bench, folder, say, only))
     if "late" in only:
         return (yield from late(bench, say))
+    if "differs" in only:
+        return (yield from differs(bench, say))
     if "guard" in only:
         return (yield from guarded(bench, say))
     if "dice" in only:
@@ -165,6 +167,32 @@ def late(bench, say):
         E.quiet(do)
         yield from rest(8)
         yield from starts("after: " + what)
+
+
+def differs(bench, say):
+    """Unreal's own window with what is different between a file as it was and today's, for each kind of asset."""
+    import shutil
+    lib, blueprint = unreal.BlueprintEditorLibrary, bench.samples["data"]["asset"]
+    todo = [(k, x["asset"]) for k, x in bench.samples.items() if k not in ("level",) and x["asset"].startswith("/Game/")]
+    olds = {}
+    for kind, asset in todo:
+        olds[asset] = E.earlier(asset, "check")
+        os.makedirs(os.path.dirname(olds[asset][0]), exist_ok=True)
+        shutil.copyfile(E.file_of_package(asset), olds[asset][0])
+    b = E.load(blueprint)  # the Blueprint is another one today
+    lib.add_member_variable(b, "Recoil", lib.get_basic_type_by_name("bool"))
+    lib.compile_blueprint(b)
+    unreal.EditorAssetLibrary.save_loaded_asset(b)
+    for kind, asset in todo:
+        began = time.monotonic()
+        try:
+            E.differences(olds[asset][1], asset, {"name": "#3", "by": "kim"})
+            said = "opened"
+        except Exception as error:
+            said = "%s: %s" % (type(error).__name__, str(error)[:200])
+        for _ in range(20):
+            yield
+        say("  %s: %s, %.1f s, an old one that is %s, unsaved now: %s" % (kind, said, time.monotonic() - began, type(E.load(olds[asset][1])).__name__, sorted(E.unsaved())))
 
 
 def guarded(bench, say):

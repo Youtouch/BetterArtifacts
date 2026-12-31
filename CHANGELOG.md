@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- **Differences**, in Unreal: from a review, Unreal's own window with what changed between an earlier version in Perforce or Git and today's, for Blueprints, materials, tables and everything else that Unreal can
+  compare. For the author and for whoever reviews.
 - **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and
   `gate.py` answers a computer, a build machine or Epic's Submit Tool. An approval is for the file as it was looked at, so one that was saved again needs another.
 - **Earlier ones**, in Unreal: what Perforce or Git has of an asset, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.

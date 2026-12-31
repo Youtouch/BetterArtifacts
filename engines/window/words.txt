@@ -3602,3 +3602,51 @@ de {0} kann vor der Freigabe nicht eingereicht werden, also lege es für sie in 
 pt {0} não pode ser enviado antes de ser aprovado, então coloque em um shelve para eles.
 ja {0}は承認されるまでサブミットできないため、相手のためにシェルブしてください。
 zh {0} 在批准之前不能提交，所以请为他们搁置（shelve）。
+
+Differences
+fr Différences
+es Diferencias
+de Unterschiede
+pt Diferenças
+ja 差分
+zh 差异
+
+What your source control has of it, and what is different today
+fr Ce que votre gestion de versions en a, et ce qui est différent aujourd'hui
+es Lo que tiene tu control de versiones, y qué es diferente hoy
+de Was deine Versionsverwaltung davon hat, und was heute anders ist
+pt O que o seu controle de versão tem dele, e o que está diferente hoje
+ja ソース管理にあるものと、今日との違い
+zh 你的版本控制中的内容，以及今天有何不同
+
+What {0} has of it. Press one to see in RK-ENGINE what is different today. The file in your project stays as it is.
+fr Ce que {0} en a. Appuyez sur une version pour voir dans RK-ENGINE ce qui est différent aujourd'hui. Le fichier de votre projet reste tel quel.
+es Lo que {0} tiene de él. Pulsa una versión para ver en RK-ENGINE qué es diferente hoy. El archivo de tu proyecto se queda como está.
+de Was {0} davon hat. Drücke auf eine Version, um in RK-ENGINE zu sehen, was heute anders ist. Die Datei in deinem Projekt bleibt, wie sie ist.
+pt O que {0} tem dele. Pressione uma versão para ver no RK-ENGINE o que está diferente hoje. O arquivo no seu projeto fica como está.
+ja {0} にあるバージョンです。押すと、今日のものとの違いを RK-ENGINE で表示します。プロジェクト内のファイルはそのままです。
+zh {0} 中的版本。点按其中一个，在 RK-ENGINE 中查看今天有何不同。你项目中的文件保持不变。
+
+Opens RK-ENGINE's own window with what is different today
+fr Ouvre la fenêtre de RK-ENGINE avec ce qui est différent aujourd'hui
+es Abre la ventana propia de RK-ENGINE con lo que es diferente hoy
+de Öffnet das eigene Fenster von RK-ENGINE mit dem, was heute anders ist
+pt Abre a janela do próprio RK-ENGINE com o que está diferente hoje
+ja RK-ENGINEの専用ウィンドウで、今日との違いを開きます
+zh 在 RK-ENGINE 自己的窗口中打开今天的不同之处
+
+{0} shows what is different, in a window of its own.
+fr {0} montre ce qui est différent, dans sa propre fenêtre.
+es {0} muestra lo que es diferente en una ventana propia.
+de {0} zeigt in einem eigenen Fenster, was anders ist.
+pt {0} mostra o que está diferente, em uma janela própria.
+ja {0}が専用のウィンドウで違いを表示しています。
+zh {0} 会在自己的窗口中显示不同之处。
+
+There is no earlier one of this.
+fr Il n'y a pas de version précédente.
+es No hay ninguna versión anterior de esto.
+de Davon gibt es keine frühere Version.
+pt Não há versão anterior disto.
+ja これには以前のバージョンがありません。
+zh 这没有更早的版本。

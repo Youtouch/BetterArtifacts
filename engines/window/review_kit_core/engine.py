@@ -255,6 +255,13 @@ class Engine:
         It has to be another asset than today's, that nobody else sees. None: this engine can't open two of them."""
         return None
 
+    compares = False  # whether differences() shows something
+
+    def differences(self, old, new, was):
+        """Opens the engine's own window with what is different between two assets of one kind, like the nodes of two graphs. old is the
+        one that earlier() named. was: { name, by, when } of it, for the window's title. Raises Problem where there is none for this kind."""
+        raise setup.Problem("This can't be shown here")
+
     def go_to(self, id, view=None):
         """Selects one of standing() and puts it in front of the person, or the person where view is. id: None for the view alone.
         Raises Problem when it isn't there."""

@@ -190,7 +190,7 @@
       for (const v of kept_(source)) { cfg.options.push({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, ...(source === 'sound' ? {} : { template: 'view' }) }); if (v.sound) cfg.data.sounds[v.id] = v.sound; }
       return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z;
     });
-    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source] });
+    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source] });
   }
   // so that the drawing itself is timed too, where it doesn't wait for the page
   const drawn = async (cam, tokens, f) => { if (at === 'effect' || at === 'screen') { const cv = await moment(cam, tokens, f); return () => cv; } return () => RKThings.see(setups[at].source, cam, f, setups[at].frames, tokens); };
@@ -359,6 +359,7 @@
     earlier: async (m) => {
       const all = BEFORE[at] || [], x = all.find((e) => e[0] === m.id), day = (n) => new Date(Date.now() - n * 864e5).toISOString();
       if (!x) return say({ is: 'earlier', with: 'Perforce', version: m.version, list: all.map(([id, by, days, words]) => ({ id, name: '#' + id, by, when: day(days), words })) });
+      if (m.differ) return say2(`In Unreal, its own window opens with what is different between ${m.name} and today.`);
       doc[at] = m.doc; const now = setups[at].values.reduce((o, v) => { o[v.name.split('.').pop().toLowerCase()] = v.value; return o; }, {}), cfg = JSON.parse(/<script type="application\/json" id="rk-config">([\s\S]*?)<\/script>/.exec(pageOf(at))[1]);
       const tokens = Object.fromEntries(Object.keys(cfg.tokens).filter((k) => k in now).map((k) => [k, x[4][k] ?? now[k]]));
       if (await keep([{ id: m.version, label: m.label, tokens }], m.label, undefined, m.words)) setTimeout(() => say2(`${m.label} is beside today's now, on the same frame and camera.`), 900);

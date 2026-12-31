@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { skip, Editor, openEffect, stopAt } from './py/window/editor.mjs';
+import { skip, EFFECT, Editor, openEffect, stopAt } from './py/window/editor.mjs';
 
 const said = (e, re) => e.said.some((m) => re.test(m.text || ''));
 const again = async (e, f, what) => { const n = e.loads; await f(); await e.until(() => e.loads > n && e.bar && !/Connecting/.test(e.bar), what, 20000); };
@@ -30,6 +30,13 @@ test('an earlier one comes beside today\'s, on the same frame, and today\'s stay
   await submit(2, 'First try\n\nmore words'); await submit(6, 'Wider, as Sam asked');
   await e.py('unreal.TRAIL.users["User.Width"] = 9.0; unreal.save(unreal.TRAIL)');
   const file = join(e.project, 'Content/FX/NS_Trail.uasset'), today = readFileSync(file, 'utf8');
+  // Unreal's own window with what is different, which needs no pictures
+  await e.until(() => e.w.ReviewKit.versions()[0].tokens.width === 9, 'the values of now', 20000);
+  e.click('[data-ue="earlier"]'); await e.until(() => e.d.querySelectorAll('.ue-sheet .ue-two').length === 2, 'the list, with two buttons on each');
+  e.d.querySelectorAll('.ue-sheet .ue-differ')[1].click();
+  const [old, now, was] = await e.until(async () => (await e.py('out = S.get("compared", [])'))[0], 'Unreal\'s own window');
+  assert.match(old, /^\/Temp\/ReviewKit\/earlier\/[0-9a-f]{12}\/NS_Trail$/); assert.equal(now, '/Game/FX/NS_Trail'); assert.match(was, /^[0-9a-f]{7,} by Kim$/);
+  assert.equal(e.w.ReviewKit.versions().length, 1, 'and nothing was kept');
   await e.until(() => e.w.ReviewKit.versions()[0].tokens.width === 9, 'the one of now', 20000);
   e.click('[data-ue="earlier"]');
   await e.until(() => e.d.querySelectorAll('.ue-sheet .ue-file').length === 2, 'what Git has');
@@ -54,6 +61,19 @@ test('an earlier one comes beside today\'s, on the same frame, and today\'s stay
   await e.py('W.session.on_stop({})');
   await e.until(async () => await e.py('out = W.session.guest is None and W.session.stage.source.path == "/Game/FX/NS_Trail" and len(W.session.setup["shots"]) == 1'), 'today\'s again');
   await e.end();
+});
+
+test('values: an earlier one can\'t come beside today\'s, so each opens what is different; and who only looks can do that too', { skip, timeout: 60000 }, async () => {
+  const { e, git } = await withGit('earlier-values');
+  await e.py(EFFECT + 'unreal.save(unreal.DATA); S["selected_assets"] = [unreal.DATA]\nreview_window.open_review()'); git('add', 'Content'); git('commit', '-q', '-m', 'Slower trail');
+  await e.until(() => e.d.querySelector('[data-ue="earlier"]'), 'the button', 20000);
+  assert.match(e.d.querySelector('[data-ue="earlier"]').title, /what is different today/);
+  e.click('[data-ue="earlier"]'); await e.until(() => e.d.querySelector('.ue-sheet .ue-file'), 'what Git has');
+  assert.match(e.d.querySelector('.ue-sheet p').textContent, /Press one to see in Unreal what is different today/); assert.equal(e.d.querySelector('.ue-differ'), null);
+  e.click('.ue-sheet .ue-file');
+  assert.equal((await e.until(async () => (await e.py('out = S.get("compared", [])'))[0], 'Unreal\'s own window'))[1], '/Game/Weapons/DA_Trail');
+  await e.until(() => said(e, /shows what is different, in a window of its own/), 'that it is there');
+  assert.deepEqual(e.pageErrors, []); await e.end();
 });
 
 test('Perforce is asked in its own words, and says why where it can\'t', { skip, timeout: 60000 }, async () => {

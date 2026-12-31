@@ -16,9 +16,11 @@ def assets(setup):
     return [x["asset"] for x in S.compared(setup)] or list(setup.get("sheet") or []) or [setup["asset"]] + list(setup.get("group") or [])
 
 
-def facts(setup):
-    """{ values: { name: as a person reads it }, files: { asset: letters }, level: { id: { name, what, at, turn, size } } }"""
-    out = {"v": 1, "values": {v["name"]: S.shown(v["value"]) for v in setup.get("values") or []}, "files": {}, "level": {}}
+def facts(setup, stage=None):
+    """stage: where the review stands, which knows what other assets have at this moment. { values: { name: as a person reads it }, files: { asset: letters }, level: { id: { name, what, at, turn, size } } }"""
+    def now(v):
+        return v["value"] if not stage or S.effect_name(v["name"]) else quiet(stage.now, v["name"], v["value"])
+    out = {"v": 1, "values": {v["name"]: S.shown(now(v)) for v in setup.get("values") or []}, "files": {}, "level": {}}
     if setup["source"] in ("page", "text", "game"):
         return out
     if setup["source"] == "level":

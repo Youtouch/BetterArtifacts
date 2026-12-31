@@ -168,7 +168,7 @@ class Kept:
         """Somebody changed the asset while it is under review. It comes in anew, because what stands in the level still has the
         values that were tried in it. Returns whether its values are others now: then the page is made again."""
         from .together import LIVE
-        s, changed = self.setup, []
+        s = self.setup
         if not self.in_level or s["source"] in ("data", "level", "sequence"):
             return False
         self.stage.close()
@@ -176,6 +176,17 @@ class Kept:
         self.settle()
         self.know()
         self.want = self.now
+        changed = self.as_the_project_has_them()
+        if changed:
+            self.know()
+            self.save()
+            LIVE.changed(self)
+            self.reload = True
+        return bool(changed)
+
+    def as_the_project_has_them(self):
+        """Puts the project's values of now into the set up, and says which ones are others."""
+        s, changed = self.setup, []
         for it in S.compared(s) or [None]:
             if it:
                 self.stage.turn_to(it["id"])
@@ -195,13 +206,9 @@ class Kept:
                     each = got[1] if v["kind"] == "vec3" else [got[1]]
                     v["min"], v["max"] = min([v["min"]] + each), max([v["max"]] + each)
         if changed:
-            self.know()
-            self.save()
-            LIVE.changed(self)
-            self.reload = True
             self.note = "%s was changed in the project: %s." % (s["name"], ", ".join(changed[:3]) + (" and %d more" % (len(changed) - 3) if len(changed) > 3 else ""))
             E.log(self.note)
-        return bool(changed)
+        return changed
 
 
 def same_value(a, b):

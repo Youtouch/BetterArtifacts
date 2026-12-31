@@ -608,17 +608,17 @@ class Handed:
         seen = max([r for r in mine if r < item["round"]] or [0]) if self.reviewing else item["round"] - 1
         was, now = SHELF.facts(item, seen) if seen else None, SHELF.facts(item, item["round"])
         if now and item["state"] == "approved" and not self.absent:
-            here = quiet(since.facts, self.setup)
+            here = quiet(since.facts, self.setup, self.stage if self.in_level and not self.setup.get("compare") else None)
             late = since.between(now, since.clean(here)) if here else []
             if late:
                 return since.words(late, "it was approved")
         return since.words(since.between(was, now), "round %d" % seen) if was and now else None
 
     def on_since(self, m):
-        """What changed, as a list. It is asked for when the page has it on, because a big level takes a moment to go through."""
+        """What changed, for the bar and as a list."""
         got = quiet(self.changed)
         if got:
-            self.say_to_page(dict(got, **{"is": "since", "open": bool(m.get("open"))}))
+            self.say_to_page(dict(got, **{"is": "since"}))
 
     def on_thing(self, m):
         """One of the things that changed in the level: the person's own view goes there."""
@@ -635,6 +635,7 @@ class Handed:
         self.say_to_page(self.team_words())
         if not item:
             return
+        self.on_since({})
         if ahead(item["handed"]["plugin"]):
             self.tell("%s has a later version of BetterArtifacts (%s, yours is %s). If something is missing here, get the project's latest and restart %s." % (item["from"], item["handed"]["plugin"], plugin(), E.name), 15000)
         if self.reviewing:
@@ -725,7 +726,8 @@ class Handed:
             raise S.Problem("Write the task as its key, like ABC-123, or paste its address.")
         files = {".setup.json": json.dumps(given.pop("setup"), indent=1, ensure_ascii=False)}
         files.update(given)
-        now = quiet(since.facts, s)
+        stage = self.stage if self.in_level and not s.get("compare") else None
+        now = quiet(since.facts, s, stage)
         if now:
             files[".facts.json"] = json.dumps(now, ensure_ascii=False, separators=(",", ":"))
         if doc:

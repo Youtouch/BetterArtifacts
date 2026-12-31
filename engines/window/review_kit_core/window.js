@@ -213,6 +213,7 @@
     sent(m) { whoSent(m.told); },
     checks(m) { status(fine, 'on'); checked(m.checks); checkList(m.checks); },
     capture(m) { progress(m); },
+    since(m) { changes = m; const b = bar && bar.querySelector('.ue-since'); if (!b) return; b.hidden = !m.count; b.textContent = m.count + ' changed'; b.title = 'What changed since ' + m.since; },
   };
   if (LIVE) window.RKLink.on(answers);
 
@@ -227,7 +228,7 @@
       + (!REMOTE && !GAME && !FLAT && !PAGE ? button('fresh', 'New picture', DATA ? 'Takes the picture again, of the game as it is now' : 'Takes the picture again, with the changes that nobody saved yet', DATA ? '' : 'ue-fresh') : '')
       + (KEEPS && !REVIEWING ? button('look', 'Keep<span> this ' + (U.source === 'sound' ? 'sound' : 'look') + '</span>', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
-      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
+      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
         + '<span class="ue-drop">' + button('menu', 'Share', 'Show it to others') + '<span class="ue-menu" hidden>'
         + (REVIEWING ? '' : button('hand', '<b>Hand it over</b><small>A colleague looks when they have time, and approves it or asks for changes</small>', ''))
@@ -262,6 +263,7 @@
       if (id === 'task') return tell('task');
       if (id === 'check') { status('Checking', ''); return tell('check'); }
       if (id === 'checks') return checkList(checks);
+      if (id === 'since') return changes && sinceList(changes);
       if (id === 'line') return tell('line');
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
@@ -376,7 +378,19 @@
     const b = bar.querySelector('[data-ue="answer"]'); if (b && m.from) b.textContent = 'Answer ' + m.from;
   }
   /* what the project itself says: the engine's checks, and the limits in ReviewKit/settings.json */
-  let checks = null;
+  let checks = null, changes = null;
+  function sinceList(m) {
+    const body = el('div', '', '<p></p><ul class="ue-changed"></ul><p class="ue-hint"></p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>'), form = open('What changed since ' + m.since, body), list = form.querySelector('ul');
+    const kinds = { value: 'Values', file: 'Files', level: 'In the level' }; let last = '';
+    form.querySelector('p').textContent = m.count === 1 ? 'One thing is not as it was.' : m.count + ' things are not as they were.';
+    for (const r of m.rows) {
+      if (r.kind !== last && m.rows.some((x) => x.kind !== r.kind)) { const h = el('li', 'ue-kind'); h.textContent = kinds[r.kind]; list.append(h); } last = r.kind;
+      const li = el('li'), b = el('b'), t = el('span'); b.textContent = r.what; b.dataset.verbatim = ''; t.textContent = r.text; li.append(b, t);
+      if (r.id) { const go = el('button'); go.type = 'button'; go.textContent = 'Show it'; go.onclick = () => tell('thing', { id: r.id }); li.append(go); }
+      list.append(li);
+    }
+    form.querySelector('.ue-hint').textContent = m.more ? 'And ' + m.more + ' more.' : ''; form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
+  }
   function checked(c) {
     checks = c;
     const b = bar && bar.querySelector('.ue-checks'); if (!b) return;

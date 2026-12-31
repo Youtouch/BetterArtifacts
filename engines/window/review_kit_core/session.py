@@ -109,7 +109,9 @@ class Session(Handed, Kept):
                 self.new = S.asset_of(s, "")["id"]  # the page opens on the first one
             self.stage.turn_to(S.asset_of(s, "")["id"])
             s["values"] += studio.more_values(s["asset"], self.stage.read, [v["name"] for v in s["values"]]) if not s.get("sheet") else []
-        elif self.moved and self.in_level:  # where it stands now is another place than the last time
+        elif (self.in_level or self.flat) and here and not self.reviewing and s["source"] not in ("level", "sequence"):  # somebody may have worked on it since
+            self.as_the_project_has_them()
+        if self.moved and self.in_level and not self.fresh:  # where it stands now is another place than the last time
             usual = {c["id"]: c for c in self.stage.usual()}
             s["cameras"] = [dict(c, view=usual[c["id"]]["view"]) if c.get("from") == S.PLACED and c["id"] in usual else c for c in s["cameras"]]
         if not s["cameras"] and not self.flat:

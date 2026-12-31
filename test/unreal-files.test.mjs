@@ -45,6 +45,10 @@ test('a sound: its own recording, with the volume and pitch it has in the projec
   const name = await e.until(() => e.files().find((f) => /^s-shot-r1\.html$/.test(f)), 'the page for others');
   const html = readFileSync(join(e.project, 'ReviewKit', name), 'utf8');
   assert.match(html, /"today": ?"data:audio\/wav;base64,/); assert.match(html, /window\.RK_WINDOW=\{[^<]*"live": ?false/);
+  // changed in the project while the review was closed: opened again, it starts with what the project has
+  e.click('[data-ue="home"]'); await e.until(() => e.d.getElementById('sel'), 'the first page');
+  await e.py('unreal.ASSETS["/Game/Audio/S_Shot"].props["volume"] = 1.0'); e.click('#list button');
+  await e.until(() => /From the project/.test(e.bar), 'the review again'); assert.equal(e.w.ReviewKit.versions()[0].tokens['snd-gain'], 0);
   assert.deepEqual(e.pageErrors, []);
   await e.end();
 });

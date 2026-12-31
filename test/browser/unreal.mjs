@@ -132,6 +132,13 @@ try {
     await click('[data-ue="settings"]'); await until((d) => d.querySelector('.ue-looks:not([hidden])'), 'the kept ones under Set up'); await inside((d) => { d.querySelector('.ue-looks').scrollIntoView(); return true; }); await wait(200); await shot('keep-setup'); await click('.ue-cancel');
     await click('[data-ue="hand"]'); await until((d) => d.querySelector('.ue-sheet [name="along"]')?.checked, 'that pictures go along'); await wait(200); await shot('keep-hand'); await click('.ue-cancel');
   });
+  await step('an earlier one: what Perforce has of it, and one of them beside today\'s', async () => {
+    await click('[data-ue="earlier"]'); await until((d) => d.querySelector('.ue-sheet .ue-file'), 'the list'); await wait(200); await shot('earlier-list');
+    const n = await inside((d, w) => { w.OLD = 1; return w.ReviewKit.versions().length; }); await click('.ue-sheet .ue-file');
+    await until((d, w, n) => !w.OLD && !!d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit.versions().length > n, 'the one of then', n, 90000);
+    const v = await inside((d, w) => { const v = w.ReviewKit.versions(), x = v[v.length - 1]; w.ReviewKit.show(x.id); return { label: x.label, wear: x.tokens.wear }; }); if (v.label !== '#4 by Sam' || Number(v.wear) !== 0.05) throw new Error('it is ' + JSON.stringify(v));
+    await until(seen, 'a picture of it', 'ball'); await wait(400); await shot('earlier');
+  });
   await step('a text: strike some words, and Apply asks before it writes', async () => {
     await click('[data-ue="home"]'); await until((d) => d.getElementById('path'), 'the first page'); await inside((d) => { d.getElementById('path').focus(); return true; }); await until((d) => d.querySelector('#texts button'), 'the texts'); await shot('texts');
     await click('#texts button'); await until(live, 'the text'); await until((d) => d.querySelector('.rk-doc'), 'its words');

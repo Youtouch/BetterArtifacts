@@ -1059,6 +1059,9 @@ class SceneComponent(ActorComponent):
         super().__init__(outer, name)
         self.at, self.turn = Vector(), Rotator()
 
+    def set_visibility(self, new_visibility, propagate_to_children=False):
+        self.hidden = not new_visibility
+
     def get_world_location(self):
         return self.outer.at if isinstance(self.outer, Actor) else self.at
 
@@ -1244,9 +1247,6 @@ class NiagaraComponent(Component):
 
     def set_paused(self, paused):
         self.paused = paused
-
-    def set_visibility(self, new_visibility, propagate_to_children=False):
-        self.hidden = not new_visibility
 
     def set_force_solo(self, force_solo):
         pass

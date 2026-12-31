@@ -1,0 +1,200 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""A review as two people do it, through the window itself: the page in Unreal's own browser is pressed and typed in, and what comes of it
+is looked up in the page, in Unreal and in the files. Everything else here talks to our Python and leaves the page out."""
+import json
+import os
+import sys
+import time
+
+import unreal
+
+TOOLS = """window.rkt=window.rkt||{
+ q:s=>document.querySelector(s), t:s=>{const e=document.querySelector(s);return e&&!e.hidden?e.textContent.replace(/\\s+/g,' ').trim():''},
+ press:s=>{const e=document.querySelector(s);if(!e)return 'no '+s;e.click();return 'ok'},
+ row:(l,w)=>{const e=[...document.querySelectorAll('#'+l+' button')].find(b=>b.textContent.includes(w));if(!e)return 'no row';e.click();return 'ok'},
+ type:(e,v)=>{e.value=v;for(const t of ['input','change'])e.dispatchEvent(new Event(t,{bubbles:true}))},
+ form:(f,o)=>{for(const k in o){const e=f.elements[k];if(e)rkt.type(e,o[k])}},
+ send:f=>f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})),
+ key:k=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}))};
+window.onerror=(m)=>{console.log('RKT e '+JSON.stringify(String(m)))};"""
+
+
+class Person:
+    def __init__(self, say):
+        import review_window
+        self.window, self.say, self.heard, self.n, self.errors = sys.modules["review_window.window"].WINDOW, say, {}, 0, []
+        self.review, self.good, self.bad = review_window, 0, 0
+        take = self.window.take
+
+        def hear(line, console=True):
+            if line.startswith("RKT "):
+                _, n, got = line.split(" ", 2)
+                if n == "e":
+                    self.errors.append(json.loads(got))
+                else:
+                    self.heard[n] = json.loads(got)
+                return None
+            return take(line, console)
+        self.window.take = hear
+
+    def ask(self, script, wait=30):
+        """What this comes to in the page."""
+        self.n += 1
+        n, end = str(self.n), time.monotonic() + wait
+        while not self.window.browser and time.monotonic() < end:
+            yield
+        self.window.run_script("%s;console.log('RKT %s '+JSON.stringify((()=>{try{return %s}catch(e){return 'failed: '+e.message}})()??null))" % (TOOLS, n, script))
+        while n not in self.heard and time.monotonic() < end:
+            yield
+        return self.heard.pop(n, "no answer")
+
+    def until(self, what, script, ok, wait=60):
+        """Asks the page until it is so."""
+        end, got = time.monotonic() + wait, None
+        began = time.monotonic()
+        while time.monotonic() < end:
+            got = yield from self.ask(script, 5)
+            if ok(got):
+                return self.told(True, what, "%.1f s" % (time.monotonic() - began), got)
+            for _ in range(5):
+                yield
+        return self.told(False, what, "after %d s it is %s" % (wait, str(got)[:300]), None)
+
+    def told(self, ok, what, more="", got=True):
+        self.good, self.bad = self.good + bool(ok), self.bad + (not ok)
+        self.say("  %s %s%s" % ("ok     " if ok else "NO     ", what, ": " + more if more else ""))
+        return got if ok else None
+
+    def wait(self, what, f, wait=60):
+        end, got = time.monotonic() + wait, None
+        while time.monotonic() < end:
+            try:
+                got = f()
+            except Exception as error:
+                got = None
+                last = str(error)[:200]
+            else:
+                last = ""
+            if got:
+                return self.told(True, what, str(got)[:160] if got is not True else "", got)
+            yield
+        return self.told(False, what, last, None)
+
+
+def steps(bench, say, engine):
+    from review_kit_core import team
+    from review_kit_core.together import LIVE
+    from review_window import editor as E
+    p = Person(say)
+    engine = getattr(engine, "it", engine)
+    engine.ask = lambda *a, **k: True  # nobody is there to press Yes
+    bar, pill = "rkt.t('.ue-status')", "rkt.t('.ue-team')"
+    asset = bench.samples["effect"]["asset"]
+    name = asset.rsplit("/", 1)[-1]
+    has = lambda *w: lambda got: isinstance(got, str) and any(x in got for x in w)
+    ok = lambda got: got == "ok"
+    events = lambda kind: [f for d, _, files in os.walk(team.place()) for f in files if f.endswith("-%s.json" % kind)]
+
+    LIVE.called("Ada")
+    unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
+    p.review.open_window()
+    yield from p.until("the first page shows the effect that is selected", "rkt.t('#sel-name')", has(name), 90)
+    yield from p.until("Ada opens it", "rkt.press('#sel')", ok)
+    if not (yield from p.until("it is live in the viewport", bar, has("Live in the viewport"), 180)):
+        return p
+    say("    the page: %s" % (yield from p.ask("[document.title,innerWidth,innerHeight,navigator.userAgent.replace(/.*(Chrome\\/\\d+).*/,'$1'),document.querySelectorAll('[data-ue]').length]")))
+    s = p.window.session
+
+    # by the frame, on each camera
+    yield from p.ask("ReviewKit.playing()&&rkt.press('[data-act=\"play\"]')")
+    frame = "+(/frame (\\d+)/.exec(rkt.t('.rk-time'))||[])[1]"
+    was = yield from p.ask(frame)
+    yield from p.ask("rkt.press('[data-act=\"step+\"]')")
+    yield from p.until("a step moves it by one frame", frame, lambda got: isinstance(got, int) and got == (was or 0) + 1)
+    yield from p.until("the page has its picture", "(()=>{const c=[...document.querySelectorAll('.rk-stage canvas')].find(x=>x.offsetParent);if(!c)return 0;const g=c.getContext('2d');try{const d=g.getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4096)n+=d[i]+d[i+1]+d[i+2];return n}catch(e){return -1}})()", lambda n: isinstance(n, (int, float)) and n != 0, 120)
+    cams = yield from p.ask("[...document.querySelectorAll('[data-screenpick]')].map(b=>b.dataset.screenpick)")
+    for cam in (cams or [])[:3] if isinstance(cams, list) else []:
+        yield from p.until("the camera %s" % cam, "rkt.press('[data-screenpick=\"%s\"]')" % cam, ok)
+
+    # a value
+    yield from p.ask("rkt.press('[data-panel=\"tweak\"]')")
+    range_ = yield from p.ask("(()=>{const r=rkt.q('.rk-range[data-k]');return r&&[r.dataset.k,+r.min,+r.max,+r.value]})()")
+    if p.told(isinstance(range_, list), "there is a value to move", str(range_)):
+        k, low, high, now = range_
+        to = high if abs(high - now) > abs(low - now) else low
+        yield from p.ask("rkt.type(rkt.q('.rk-range[data-k=\"%s\"]'),%r)" % (k, to))
+        yield from p.wait("the effect in the viewport has it", lambda: any(isinstance(v["value"], (int, float)) and (s.stage.read(v["name"]) or (0, None))[1] not in (None, v["value"]) for v in s.setup["values"]))
+        yield from p.ask("rkt.press('[data-ue=\"apply\"]')")
+        yield from p.wait("Apply puts it into the project", lambda: asset in E.unsaved() or None)
+        unreal.EditorAssetLibrary.save_asset(asset, False)
+
+    # over to Kim
+    yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)
+    yield from p.until("the form opens", "!!rkt.q('.ue-sheet form')", lambda got: got is True)
+    say("    it says: %s" % str((yield from p.ask("rkt.t('.ue-sheet form')")))[:500])
+    yield from p.ask("(()=>{const f=rkt.q('.ue-sheet form');rkt.form(f,{to:'Kim',note:'Is the tail too long up close?',me:'Ada'});rkt.send(f)})()")
+    yield from p.wait("the review is in the project's files", lambda: events("handed"), 120)
+    yield from p.until("Ada's page says who has it", pill, has("Kim"))
+    yield from p.ask("rkt.press('[data-ue=\"home\"]')")
+    yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
+
+    # Kim, later
+    LIVE.called("Kim")
+    p.review.close_review()
+    for _ in range(20):
+        yield
+    p.review.open_window()
+    yield from p.until("Kim finds it under what waits", "rkt.t('#todo')", has(name), 90)
+    yield from p.ask("rkt.row('todo',%s)" % json.dumps(name))
+    yield from p.until("it opens live for Kim", bar, has("Live in the viewport"), 180)
+    yield from p.until("it says who it is from", pill, has("From Ada"))
+    yield from p.ask("ReviewKit.open({format:'betterartifacts.feedback/1.3',review:ReviewKit.config.id,round:1,reviewer:'Kim',state:{v:1,marks:[{id:'m1',kind:'pin',opt:'today',x:300,y:200,label:'Too long here',t:0.15,color:'#ffb020'}]}})")
+    yield from p.until("Kim presses Answer", "rkt.press('[data-ue=\"answer\"]')", ok)
+    yield from p.until("Kim approves", "(()=>{const f=rkt.q('.ue-sheet form');if(!f)return 'no form';f.querySelector('input[value=\"approved\"]').click();if(f.querySelector('.ue-main').disabled)return 'disabled: '+f.textContent.slice(0,300);rkt.send(f);return 'ok'})()", ok)
+    yield from p.wait("the answer is in the project's files", lambda: events("answer"), 120)
+    yield from p.ask("rkt.press('[data-ue=\"home\"]')")
+    yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
+
+    # Ada again, and somebody opens another level meanwhile
+    LIVE.called("Ada")
+    p.review.close_review()
+    for _ in range(20):
+        yield
+    p.review.open_window()
+    yield from p.until("Ada finds it among her own", "rkt.t('#handed')", has(name), 90)
+    yield from p.ask("rkt.row('handed',%s)" % json.dumps(name))
+    yield from p.until("it says that Kim approved it", pill, has("Approved by Kim"), 180)
+    from review_kit_core import gate
+    say("    a submit now: %s" % E.quiet(gate.look, unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), [E.file_of_package(asset)]))
+    E.subsystem("LevelEditorSubsystem").new_level("/Game/Person/L_Other")
+    for _ in range(60):
+        yield
+    yield from p.until("the page is there again in another level", "document.title", lambda got: isinstance(got, str) and got and got != "no answer" and not got.startswith("failed"), 120)
+    say("    it says: %s" % (yield from p.ask("[document.title,rkt.t('.ue-status'),rkt.t('#sel-name')]")))
+
+    # a colleague without Unreal, by a link: the door answers
+    yield from p.until("Ada presses Live review", "rkt.press('[data-ue=\"live\"]')", ok)
+    yield from p.ask("(()=>{const f=rkt.q('.ue-sheet form');rkt.form(f,{me:'Ada'});rkt.send(f)})()")
+    links = yield from p.until("there is a code and a link", "[...document.querySelectorAll('.ue-sheet textarea')].map(x=>x.value)", lambda got: isinstance(got, list) and len(got) > 0 and all(got))
+    if links:
+        import threading
+        import urllib.request
+        got = []
+
+        def knock():
+            try:
+                with urllib.request.urlopen(links[-1].split("#")[0], timeout=20) as r:
+                    got.append("%d, %d bytes" % (r.status, len(r.read())))
+            except Exception as error:
+                got.append("NO " + type(error).__name__ + " " + str(error)[:120])
+        threading.Thread(target=knock, daemon=True).start()
+        yield from p.wait("the link's page comes", lambda: got and got[0].startswith("200") and got[0], 40)
+        if got and not got[0].startswith("200"):
+            say("    " + got[0])
+    p.review.close_review()
+    yield
+    p.told(not p.errors, "no error in the page", "; ".join(p.errors)[:600])
+    left = [a.get_actor_label() for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if str(a.get_actor_label()).startswith("Review")]
+    p.told(not left, "nothing of ours is left in the level", str(left) if left else "")
+    say("a review by two people: %d ok, %d wrong" % (p.good, p.bad))
+    return p

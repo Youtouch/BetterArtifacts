@@ -53,6 +53,9 @@ def look(bench, folder, say, only):
         return (yield from late(bench, folder, say))
     if "shapes" in only:
         return (yield from shapes(folder, say))
+    if "person" in only:
+        import person
+        return (yield from person.steps(bench, say, the_engine()))
     if "speed" in only:
         return (yield from speed(bench, say))
     if "settle" in only:

@@ -117,6 +117,10 @@ class Check:
         self.add(True, "Unreal", str(E.quiet(lib.get_engine_version) or "?").split("-")[0])
         chrome = re.search(r"Chrome/(\d+)", self.agent or "")
         self.add(True, "the page talks to Unreal, in Chromium", chrome.group(1) if chrome else "version unknown")
+        from review_kit_core import extend
+        extend.load()
+        if extend.there():
+            self.add(not extend.wrong(), "the studio's own extensions", "%d files, %d additions" % (len(extend.there()), sum(n for _, n, _ in extend.there())) + (", and the window's first page says what is wrong" if extend.wrong() else ""))
         for part in (self.names, self.handing, self.asking, self.effect, self.others, self.files, self.screen, self.values, self.text, self.together, self.contract, self.game):
             if not (yield from self.guard(part)):
                 self.close()

@@ -53,6 +53,8 @@ def look(bench, folder, say, only):
         return (yield from late(bench, folder, say))
     if "differs" in only:
         return (yield from differs(bench, say))
+    if "extend" in only:
+        return (yield from extended(folder, say))
     if "sweep" in only:
         return (yield from sweep(bench, folder, say))
     if "along" in only:
@@ -172,6 +174,83 @@ def differs(bench, say):
         for _ in range(20):
             yield
         say("  %s: %s, %.1f s, an old one that is %s, unsaved now: %s" % (kind, said, time.monotonic() - began, type(E.load(olds[asset][1])).__name__, sorted(E.unsaved())))
+
+
+def extended(folder, say):
+    """The examples of a studio's extension that we ship, in the project's own Content/Python, with a kind of asset made in the editor."""
+    import shutil
+    import bench as B
+    from review_kit_core import extend, gate, studio, team
+    from review_kit_core.engine import ENGINE
+    from review_kit_core.session import Session
+    lib, place = unreal.BlueprintEditorLibrary, os.path.join(ENGINE.project()["folder"], "Content", "Python", "review_extensions")
+    shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "review_extensions"), place)
+    B.AT = "/Game/Weapons"
+    kind = B.new("BP_WeaponDefinition", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=unreal.PrimaryDataAsset)
+    lib.add_member_variable(kind, "Mesh", lib.get_object_reference_type(unreal.StaticMesh.static_class()))
+    lib.set_blueprint_variable_instance_editable(kind, "Mesh", True)
+    B.variable(kind, "Damage", 24.0, B.NUMBER)
+    B.variable(kind, "Spread", 1.5, B.NUMBER)
+    B.save(kind)
+    mesh = unreal.EditorAssetLibrary.duplicate_asset("/Engine/BasicShapes/Cone", "/Game/Weapons/SM_Rifle")
+    unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+    weapons = {}
+    for name in ("WD_Rifle", "MF_Rifle"):
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", lib.generated_class(kind))
+        a = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game/Weapons", None, factory)
+        a.set_editor_property("Mesh", mesh)
+        weapons[name] = B.save(a)
+    extend.load(True)
+    say("extensions: %s, wrong: %r" % (extend.there(), extend.wrong()))
+    actors = lambda: sorted(a.get_actor_label() for a in E.subsystem("EditorActorSubsystem").get_all_level_actors())
+    before, dirty = actors(), E.unsaved()
+    for name, asset in weapons.items():
+        got = dict(ENGINE.thing(asset), kinds=E.class_names(asset))
+        say("%s: kinds %s" % (name, got["kinds"]))
+        x = extend.dress(got)
+        said = []
+        s = Session(x["source"], x["asset"], x["title"], x["at"], x["turn"], x["more"], say=said.append)
+        s.open()
+        say("  %s of %s, %r, %d frames, values %s" % (s.setup["source"], s.setup["asset"], s.setup.get("about"), s.setup["frames"], {v["name"].rsplit("/", 1)[-1]: v["value"] for v in s.setup["values"]}))
+        prints = []
+        for frame in (0, 20, 0):
+            s.stage.go(frame, {v["name"]: v["value"] for v in s.setup["values"]}, {})
+            for _ in range(4):
+                yield
+            file = os.path.join(folder, "extend-%s-%d.png" % (name, len(prints)))
+            began = time.monotonic()
+            s.stage.picture("front", file, SMALL)
+            while not (s.stage.drawn() and os.path.exists(file) and os.path.getsize(file)) and time.monotonic() - began < 90:
+                yield
+            if os.path.exists(file):
+                with open(file, "rb") as f:
+                    raw = f.read()
+                prints.append(raw)
+                say("PIC extend-%s-%d %s" % (name, len(prints), base64.b64encode(raw).decode()))
+        apart = lambda a, b: "%.2f" % pictures.apart(a, b) if hasattr(pictures, "apart") else a == b
+        say("  frame 0 against 20: %s, against itself again: %s" % (apart(prints[0], prints[1]), apart(prints[0], prints[2])) if len(prints) == 3 else "  only %d pictures" % len(prints))
+        price = next((v["name"] for v in s.setup["values"] if v["name"].endswith(".Price")), None)
+        damage = next((v["name"] for v in s.setup["values"] if v["name"].endswith(".Damage")), None)
+        if price and damage:
+            s.stage.go(0, {price: 900, damage: 140.0}, {})
+            say("  tried: %s and %s; the check: %s; unsaved: %s" % (s.stage.was, E.property_value(damage), studio.look_over(team.shown(s.setup)), sorted(E.unsaved() - dirty)))
+            say("  written: %s" % s.stage.write(None, {price: 900, damage: 30.0}, "Try"))
+            say("  after it: %s, %s, unsaved %s" % (s.stage.read(price), E.property_value(damage), sorted(E.unsaved() - dirty)))
+            unreal.EditorAssetLibrary.save_asset(asset, False)
+        say("  asked: %s; an approval stands for %s" % (studio.reviewers(asset), sorted(team.files_of(s.setup))))
+        s.close()
+        for _ in range(3):
+            yield
+        say("  the level is as before: %s, unsaved: %s" % (actors() == before, sorted(E.unsaved() - dirty)))
+    file = gate.short(ENGINE.project()["folder"], ENGINE.file_of(weapons["WD_Rifle"]))
+    say("the rule of the studio: %s" % extend.lacks(gate.asset_of(file), {"id": "x", "state": "approved", "from": "Ada", "to": ["Kim"], "round": 1, "handed": {"task": ""}, "answers": {}}))
+    with open(os.path.join(place, "broken.py"), "w") as f:
+        f.write("from review_kit_core import extend\n\n@extend.check('Oops')\ndef oops(asset):\n    return unreal.nothing\n")
+    extend.load(True)
+    for _ in range(4):
+        got = studio.look_over([weapons["WD_Rifle"]])
+    say("one with a mistake: %s, then %s" % (extend.wrong(), got))
 
 
 def sweep(bench, folder, say):

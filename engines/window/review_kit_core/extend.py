@@ -159,7 +159,10 @@ def places():
 
 
 def _marks():
+    from . import studio
     out = {}
+    if quiet(studio.off, "extensions"):
+        return out
     for place in places():
         for name in sorted(os.listdir(place)):
             if name.endswith(".py") and not name.startswith("_"):

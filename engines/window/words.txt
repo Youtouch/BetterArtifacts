@@ -243,22 +243,6 @@ pt Teste outros textos e valores e percorra as animações.
 ja 別のテキストや数値を試し、アニメーションをコマ送りできます。
 zh 可尝试其他文本和数值，并逐帧查看动画。
 
-Click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.
-fr Cliquez sur un effet, une animation, un modèle, un matériau, un son, une texture ou un écran d'interface dans le Content Browser, ou sur quelque chose dans le niveau.
-es Haz clic en un efecto, animación, modelo, material, sonido, textura o pantalla de interfaz en el Content Browser, o en algo del nivel.
-de Klicken Sie im Content Browser auf einen Effekt, eine Animation, ein Modell, Material, einen Sound, eine Textur oder einen Interface-Bildschirm, oder auf etwas im Level.
-pt Clique em um efeito, animação, modelo, material, som, textura ou tela de interface no Content Browser, ou em algo no nível.
-ja コンテンツブラウザでエフェクト、アニメーション、モデル、マテリアル、サウンド、テクスチャ、UI画面をクリックするか、レベル内のものをクリックしてください。
-zh 在内容浏览器中点击特效、动画、模型、材质、声音、贴图或界面，或点击关卡中的物体。
-
-Or click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.
-fr Ou cliquez sur un effet, une animation, un modèle, un matériau, un son, une texture ou un écran d'interface dans le Content Browser, ou sur quelque chose dans le niveau.
-es O haz clic en un efecto, animación, modelo, material, sonido, textura o pantalla de interfaz en el Content Browser, o en algo del nivel.
-de Oder klicken Sie im Content Browser auf einen Effekt, eine Animation, ein Modell, Material, einen Sound, eine Textur oder einen Interface-Bildschirm, oder auf etwas im Level.
-pt Ou clique em um efeito, animação, modelo, material, som, textura ou tela de interface no Content Browser, ou em algo no nível.
-ja または、コンテンツブラウザのアセットかレベル内のものをクリックしてください。
-zh 或者点击内容浏览器中的资产，或关卡中的物体。
-
 It appears here.
 fr Il apparaît ici.
 es Aparece aquí.
@@ -3722,3 +3706,43 @@ de Unreal hat keinen Editor dafür.
 pt O Unreal não tem um editor para ele.
 ja Unreal にはこのアセット用のエディタがありません。
 zh Unreal 没有适用于它的编辑器。
+
+Click anything in the Content Browser or in the level.
+fr Clique sur n'importe quoi dans le Content Browser ou dans le niveau.
+es Haz clic en cualquier cosa del Content Browser o del nivel.
+de Klick auf irgendetwas im Content Browser oder im Level.
+pt Clique em qualquer coisa no Content Browser ou no nível.
+ja Content Browser またはレベルにあるものをどれでもクリックしてください。
+zh 点击 Content Browser 或关卡中的任何东西。
+
+Or click anything in the Content Browser or in the level.
+fr Ou clique sur n'importe quoi dans le Content Browser ou dans le niveau.
+es O haz clic en cualquier cosa del Content Browser o del nivel.
+de Oder klick auf irgendetwas im Content Browser oder im Level.
+pt Ou clique em qualquer coisa no Content Browser ou no nível.
+ja または、Content Browser かレベルにあるものをどれでもクリックしてください。
+zh 或者点击 Content Browser 或关卡中的任何东西。
+
+It opens the way your studio set it up: {0}.
+fr Cela s'ouvre comme ton studio l'a prévu : {0}.
+es Se abre como lo configuró tu estudio: {0}.
+de Es öffnet sich so, wie dein Studio es eingerichtet hat: {0}.
+pt Abre do jeito que o seu estúdio configurou: {0}.
+ja スタジオが設定した方法で開きます：{0}。
+zh 它会按你们工作室设定的方式打开：{0}。
+
+Your studio's extensions were loaded again.
+fr Les extensions de ton studio ont été rechargées.
+es Las extensiones de tu estudio se cargaron de nuevo.
+de Die Erweiterungen deines Studios wurden neu geladen.
+pt As extensões do seu estúdio foram carregadas de novo.
+ja スタジオの拡張機能を読み込み直しました。
+zh 已重新加载你们工作室的扩展。
+
+Your studio's extension {0} has a mistake in {1}, {2}.
+fr L'extension {0} de ton studio a une erreur dans {1}, {2}.
+es La extensión {0} de tu estudio tiene un error en {1}, {2}.
+de Die Erweiterung {0} deines Studios hat einen Fehler in {1}, {2}.
+pt A extensão {0} do seu estúdio tem um erro em {1}, {2}.
+ja スタジオの拡張機能 {0} の {1} に誤りがあります：{2}。
+zh 你们工作室的扩展 {0} 在 {1} 中有错误：{2}。

@@ -5,7 +5,7 @@
   tracker   the address of a task, with {task} in it
   notify    where a line goes when a review is handed over or answered: a chat's webhook, or env:NAME for a variable that has it
   certificate  the certificates that the studio's computers have, for colleagues who join a live review from a browser (tls.py)
-  off       what nobody should use here: "live", "web", "agents" (programs that drive the editor)
+  off       what nobody should use here: "live", "web", "agents" (programs that drive the editor), "extensions" (extend.py)
   folders   for a folder of the project: reviewers, checklist, limits, values, screens, approval (gate.py). The closest folder that says something counts
 
 A mistake in it is said in the window and never stops anybody.
@@ -22,7 +22,7 @@ from .engine import ENGINE as E
 from .files import quiet, results_folder
 from .rounds import TASK
 
-SWITCHES = ("live", "web", "agents")
+SWITCHES = ("live", "web", "agents", "extensions")
 LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds"}
 OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens", "approval")
 

@@ -243,7 +243,7 @@ def extended(folder, say):
     mesh = unreal.EditorAssetLibrary.duplicate_asset("/Engine/BasicShapes/Cone", "/Game/Weapons/SM_Rifle")
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
     weapons = {}
-    for name in ("WD_Rifle", "MF_Rifle"):
+    for name in ("WD_Rifle", "MF_Rifle", "WD_Pistol", "LN_Hello"):
         factory = unreal.DataAssetFactory()
         factory.set_editor_property("data_asset_class", lib.generated_class(kind))
         a = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game/Weapons", None, factory)
@@ -253,8 +253,8 @@ def extended(folder, say):
     say("extensions: %s, wrong: %r" % (extend.there(), extend.wrong()))
     actors = lambda: sorted(a.get_actor_label() for a in E.subsystem("EditorActorSubsystem").get_all_level_actors())
     before, dirty = actors(), E.unsaved()
-    for name, asset in weapons.items():
-        got = dict(ENGINE.thing(asset), kinds=E.class_names(asset))
+    for name, asset in list(weapons.items())[:2]:
+        got = ENGINE.thing(asset)
         say("%s: kinds %s" % (name, got["kinds"]))
         x = extend.dress(got)
         said = []
@@ -291,6 +291,24 @@ def extended(folder, say):
         for _ in range(3):
             yield
         say("  the level is as before: %s, unsaved: %s" % (actors() == before, sorted(E.unsaved() - dirty)))
+    with open(os.path.join(place, "line.py"), "w") as f:
+        f.write("from review_kit_core import extend\n\n@extend.asset('Line', match=lambda a: '/LN_' in a)\ndef line(asset):\n"
+                "    return {'show': '/Engine/EditorSounds/Notifications/CompileSuccess', 'values': [asset + '.Spread'], 'group': ['/Game/Weapons/WD_Pistol']}\n")
+    extend.load(True)
+    both = dict(ENGINE.thing(weapons["WD_Rifle"]), title="both", more={"group": [weapons["WD_Pistol"]]})
+    for title, got in (("two picked together", both), ("a line as its sound", ENGINE.thing(weapons["LN_Hello"]))):
+        x = extend.dress(got)
+        s = Session(x["source"], x["asset"], x["title"], x["at"], x["turn"], x["more"], say=lambda m: None)
+        s.open()
+        own = {v["name"].rsplit("/", 1)[-1]: v["value"] for v in s.setup["values"]}
+        say("%s: a %s, beside it %s, values %s" % (title, s.setup["source"], [c["asset"] for c in S.compared(s.setup)][1:], own))
+        spread = next(v["name"] for v in s.setup["values"] if v["name"].endswith(".Spread"))
+        s.stage.try_values({spread: 2.5})
+        say("  tried %s: %s; unsaved: %s; an approval stands for %s" % (S.short(spread), E.property_value(spread), sorted(E.unsaved() - dirty), sorted(team.files_of(s.setup))))
+        s.close()
+        for _ in range(3):
+            yield
+        say("  after it: %s, the level is as before: %s, unsaved: %s" % (E.property_value(spread), actors() == before, sorted(E.unsaved() - dirty)))
     file = gate.short(ENGINE.project()["folder"], ENGINE.file_of(weapons["WD_Rifle"]))
     say("the rule of the studio: %s" % extend.lacks(gate.asset_of(file), {"id": "x", "state": "approved", "from": "Ada", "to": ["Kim"], "round": 1, "handed": {"task": ""}, "answers": {}}))
     with open(os.path.join(place, "broken.py"), "w") as f:

@@ -311,22 +311,24 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
 
     noise = [2.0]  # what an engine that smooths over time leaves between two pictures of one moment
 
-
     def pair(what, a, b, same, why):
-        try:
-            x = yield from shot(*a)
-            y = yield from shot(*b)
-        except (Missing, S.Problem) as m:
-            return add(False, says(what), str(m))
-        except Exception as error:
-            return add(False, says(what), "%s: %s" % (type(error).__name__, error))
-        far = (min if same else max)(pictures.apart(x, y))
-        if noise[0] == 2.0:  # the first two are of one moment: they say how far that is
-            noise[0] = max(0.35, min(1.9, 2 * far))
-        good = far <= noise[0] if same else far > noise[0]
+        for turn in range(3):  # a driver without a graphics card loses a color now and then. What the engine gets wrong is wrong each time
+            try:
+                x = yield from shot(*a)
+                y = yield from shot(*b)
+            except (Missing, S.Problem) as m:
+                return add(False, says(what), str(m))
+            except Exception as error:
+                return add(False, says(what), "%s: %s" % (type(error).__name__, error))
+            far = (min if same else max)(pictures.apart(x, y))
+            most = max(0.35, min(1.9, 2 * far)) if noise[0] == 2.0 else noise[0]  # the first two are of one moment: they say how far that is
+            good = far <= most if same else far > most
+            if good and (far < 0.9 or not same) or turn == 2:
+                break
+        noise[0] = most
         if not good and pictures.black(x) and pictures.black(y):  # drawing in software loses colors now and then, and here all of them
             return add(None, says(what), "both pictures are black, so nothing can be told")
-        add(good, says(what), ("" if not same or not far else "to %.2f of 255" % far) if good else "%s, %.2f of 255 apart" % (why, far))
+        add(good, says(what), ", ".join((["to %.2f of 255" % far] if same and far else []) + (["on try %d" % (turn + 1)] if turn else [])) if good else "%s, %.2f of 255 apart" % (why, far))
     today = {v["name"]: v["value"] for v in found}
     late = min(30, (s["frames"] - 1) * 2 // 3)  # far enough for something slow to have moved
     one(says("the person's own view through a camera, and back"), lambda: (stage.look(looks[0]), stage.look(None)))

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BetterArtifacts 0.43.0 (https://github.com/Youtouch/BetterArtifacts)">
+<meta name="generator" content="BetterArtifacts 0.44.0 (https://github.com/Youtouch/BetterArtifacts)">
 <title>RK-TITLE</title>
 <meta name="claude:search" content="A review page made from inside another app.">
 </head>
@@ -35,7 +35,7 @@
  */
 (function reviewKit() {
 'use strict';
-const VERSION = '0.43.0';
+const VERSION = '0.44.0';
 let archived = null; // Only a sandboxed viewer has this record. It has no draft, server or live session.
 const scriptNonce = document.currentScript?.nonce;
 const FORMAT = '1.3'; // Review Format version this kit writes and reads (spec/)
@@ -3485,6 +3485,7 @@ function boot() {
   if (ar) { showAgent(ar); showBanner(ar); }
   const ot = tryLS(() => JSON.parse(localStorage.getItem(draftKey() + ':others')));
   others.push(...listOf(ot).map(cleanReviewer).filter(Boolean));
+  if (ot) bringTheirPictures(ot);
   for (const d of listOf(cfg.others)) if (isObj(d) && !others.some((r) => sameName(r.name, cleanText(d.reviewer).trim().slice(0, 40)))) addReviewer(d, 'page', true);
   if (others.length) renderAll();
   printScan();
@@ -4128,7 +4129,7 @@ async function bringDraft() {
   if (t?.v === 1 && (!DR.text || (t.at || 0) > (parse(DR.text)?.at || 0))) { if (takeIn(t, start)) { showTaken(); changed(); } }
   else if (t && !DR.light) idb('readwrite', (st) => st.delete(at)).catch(() => {});
   // nothing here uses the pictures kept apart any more
-  const used = tryLS(() => Object.keys(localStorage).some((k) => (k === KEY || k.startsWith(KEY + '@')) && localStorage.getItem(k).includes('rk-media:')));
+  const used = tryLS(() => Object.keys(localStorage).some((k) => (k === KEY || k.startsWith(KEY + '@') || k.startsWith(KEY + ':')) && localStorage.getItem(k).includes('rk-media:')));
   if (used === false && !t && !DR.light) idb('readwrite', (st) => st.delete(IDBKeyRange.bound(`${KEY}|`, `${KEY}|\uffff`))).catch(() => {});
 }
 // The words still in the note box, and what the db doesn't have yet.
@@ -10942,14 +10943,14 @@ function cleanReviewer(r) {
     if (!isObj(x) || typeof x.opt !== 'string') continue;
     const n = (cnt[x.opt] = (cnt[x.opt] || 0) + 1), m = cleanMark(x); // one that can't be drawn still counts: the others keep their numbers
     if (!m) continue;
-    for (const k of ['voice', 'images', 'play', 'clipFile', 'check', 'part', 'private']) delete m[k];
+    for (const k of ['voice', 'play', 'clipFile', 'check', 'part', 'private']) delete m[k];
     // each mark's number on its option, as their file numbers it (b#2), and what stays the same if they renumber
     const id = (own(theirs, m.opt) && cleanText(x.ref, 200).split('#')[0]) || m.opt;
     m.docId = cleanText(x.docId, 80) || undefined; m.ref = `${id}#${n}`; m.uid = m.docId ? `${id}/${m.docId}` : m.ref; // ids in hand-written files can repeat across options
     marks.push(m);
   }
   return {
-    name: cutAt(cleanText(r.name).trim(), 40), pick: cleanText(r.pick, 200) || null, overall: cleanText(r.overall), approval: oneOf(APPROVAL, r.approval) ? r.approval : null,
+    name: cutAt(cleanText(r.name).trim(), 40), pick: cleanText(r.pick, 200) || null, overall: cleanText(r.overall), images: cleanImages(r.images), approval: oneOf(APPROVAL, r.approval) ? r.approval : null,
     status: ['sent', 'sent-then-edited', 'draft'].includes(r.status) ? r.status : null, at: cleanText(r.at, 40), ratings: cleanMap(r.ratings, cleanStars), notes: cleanMap(r.notes, cleanNote),
     team: teamFrom(r.team), checks: cleanChecks(r.checks), ...(cfg.set && isObj(r.setv) ? { setv: cleanSetv(r.setv) } : {}), retime: cleanMap(r.retime, (e) => { const x = cleanEdits(e); return x.length ? x : undefined; }), marks, ...(Object.keys(theirs).length ? { own: theirs } : {}),
   };
@@ -10972,7 +10973,7 @@ function addReviewer(doc, name, baked = false) {
   const per = (k) => Object.fromEntries(Object.entries(fo).filter(([, f]) => f && f[k]).map(([id, f]) => [id, f[k]]));
   const marks = submissionMarks(doc, st, fo);
   const r = cleanReviewer({
-    name: doc.reviewer, pick: doc.pick, overall: doc.overall, approval: doc.approval, status: doc.status, at: doc.sentAt || doc.updatedAt,
+    name: doc.reviewer, pick: doc.pick, overall: doc.overall, images: doc.images, approval: doc.approval, status: doc.status, at: doc.sentAt || doc.updatedAt,
     ratings: isObj(st.ratings) ? st.ratings : per('rating'), notes: isObj(st.notes) ? st.notes : per('note'), team: doc.team, marks,
     ...(cfg.set && Array.isArray(doc.set?.items) ? { setv: Object.fromEntries(doc.set.items.filter((x) => typeof x?.id === 'string').map((x) => [x.id, x.verdict])) } : {}),
     checks: cleanChecks(Object.fromEntries((Array.isArray(doc.checklist?.items) ? doc.checklist.items : []).map((x) => [x?.id, { v: x?.verdict, note: x?.note }]))),
@@ -10992,7 +10993,22 @@ function addReviewer(doc, name, baked = false) {
   if (!baked && S.pendingNote && sameName(S.pendingNote.who, r.name)) { const p = S.pendingNote; queueMicrotask(() => toast(goLinked(p.who, p.ref), 5000)); }
   return `${r.name}'s feedback is beside yours (${others.length + 1} reviewers)${marks.length > MAX_THEIRS ? `, the first ${MAX_THEIRS} of their ${marks.length} notes` : ''}${baked || reviewerName() ? '' : `. If it's your own, put ${r.name} as your name and open it again`}`;
 }
-const saveOthers = () => tryLS(() => localStorage.setItem(draftKey() + ':others', JSON.stringify(others)));
+function saveOthers() { // their pictures are kept apart: a few of them would be more than the browser gives, and their words would go too
+  const text = lighter(others), need = [...new Set(text.match(REF) || [])].filter((r) => datas.has(r) && !DR.kept.has(r));
+  tryLS(() => localStorage.setItem(draftKey() + ':others', text));
+  if (need.length) idb('readwrite', (st) => { for (const r of need) st.put(datas.get(r), `${KEY}|${r}`); }).then(() => need.forEach((r) => DR.kept.add(r)), () => {});
+}
+async function bringTheirPictures(was) { // after the page was loaded again
+  const need = new Set(); fillRefs(was, need);
+  if (!need.size) return;
+  for (const r of need) { const d = await idb('readonly', (st) => st.get(`${KEY}|${r}`)).catch(() => null); if (typeof d === 'string') { datas.set(r, d); refs.set(d, r); DR.kept.add(r); } }
+  for (const x of listOf(fillRefs(was)).map(cleanReviewer).filter(Boolean)) {
+    const r = others.find((y) => y.name === x.name);
+    if (r && !r.images?.length) r.images = x.images;
+    for (const m of x.marks) if (m.images?.length) { const t = r?.marks.find((y) => y.uid === m.uid); if (t && !t.images?.length) t.images = m.images; }
+  }
+  livePanel();
+}
 // Who picked what, you included: [{ id, label, by: [names], stars: average or null }], most picks first.
 const pickedLabel = (r) => opt(r.pick)?.label || (r.own?.[r.pick] ? `${r.own[r.pick]}, their own version` : r.pick);
 function votes() {
@@ -11043,8 +11059,8 @@ function othersSection(o) {
     if (!listed && APPROVAL[r.approval]) h += `<p><span class="rk-apill rk-apr-${esc(r.approval)}">${esc(APPROVAL[r.approval][0])}</span></p>`;
     if (note) h += `<p class="rk-onote">On ${esc(o.label)}: “${esc(note)}”</p>`;
     if (r.retime?.[o.id]?.length) h += `<p class="rk-onote">Timing: ${esc(r.retime[o.id].map((e) => editWords(e)).join('; '))} <button class="rk-link" data-rttry="${esc(r.name)}" data-v="${esc(o.id)}" title="Play ${esc(o.label)} with ${esc(r.name)}'s timing">Try it</button></p>`;
-    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.passage ? ` <button class="rk-link" data-tgo="${esc(noteKey(r.name, m))}" title="Go to it in ${esc(m.passage.file)}">${esc(cfg.text?.files.length > 1 ? `${fileOfMark(m)?.label || m.passage.file}, ` : '')}${esc(lineWords(m.passage.line))}</button> <span class="rk-pwords">${passageHtml(m)}</span>${isEdit(m) ? ` <button class="rk-link" data-ttake="${esc(noteKey(r.name, m))}" title="Make ${esc(r.name)}'s change yours too">Same for me</button>` : ''}` : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : m.web ? ` ${webLink(r.name, m)}` : ''}${m.width && cfg.widths ? ` <button class="rk-link" data-width="${m.width}" title="Lay it out as wide as when it was made">${m.width} px</button>` : ''}${m.measure ? ` <small title="${esc(m.measure.text)}">${esc(measShort(m.measure))}</small>` : ''}${m.words ? ` ${wordsHtml(m)} <button class="rk-link" data-wtry="${esc(noteKey(r.name, m))}" title="Put ${esc(r.name)}'s words on ${esc(o.label)}">Try it</button>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
-    if (r.overall) h += `<p class="rk-onote">Overall: “${esc(r.overall)}”</p>`;
+    if (ms.length) h += `<ol class="rk-omarks">${ms.map((m, i) => !markShown(m, r.name) ? '' : `<li><i style="background:${esc(m.color)}"></i>${esc(initial(r.name))}${i + 1}${!seen().has(`m|${r.name}|${m.uid}`) ? ' <span class="rk-new" title="A note new since you last looked">New</span>' : ''}${m.passage ? ` <button class="rk-link" data-tgo="${esc(noteKey(r.name, m))}" title="Go to it in ${esc(m.passage.file)}">${esc(cfg.text?.files.length > 1 ? `${fileOfMark(m)?.label || m.passage.file}, ` : '')}${esc(lineWords(m.passage.line))}</button> <span class="rk-pwords">${passageHtml(m)}</span>${isEdit(m) ? ` <button class="rk-link" data-ttake="${esc(noteKey(r.name, m))}" title="Make ${esc(r.name)}'s change yours too">Same for me</button>` : ''}` : ''}${m.span ? ` <button class="rk-link" data-loop="${esc(m.span.join('-'))}" title="Loop this stretch, ${esc(spanText(m.span))}">${esc(spanShort(m.span))}</button>` : m.model ? ` ${modelLink(r.name, m)}` : m.web ? ` ${webLink(r.name, m)}` : ''}${m.width && cfg.widths ? ` <button class="rk-link" data-width="${m.width}" title="Lay it out as wide as when it was made">${m.width} px</button>` : ''}${m.measure ? ` <small title="${esc(m.measure.text)}">${esc(measShort(m.measure))}</small>` : ''}${m.words ? ` ${wordsHtml(m)} <button class="rk-link" data-wtry="${esc(noteKey(r.name, m))}" title="Put ${esc(r.name)}'s words on ${esc(o.label)}">Try it</button>` : ''}${m.label ? ` ${withMentions(m.label)}` : ''}${PRIORITY[m.priority] ? ` <span class="rk-pill rk-pri" style="--c:${PRIORITY[m.priority][1]}">${esc(PRIORITY[m.priority][0])}</span>` : ''}${(m.tags || []).map((t) => ` <span class="rk-pill">${esc(t)}</span>`).join('')}${theirImages(m)}${threadHtml(r.name, m)}</li>`).join('')}</ol>`;
+    if (r.overall || r.images?.length) h += `<p class="rk-onote">Overall: ${r.overall ? `“${esc(r.overall)}”` : ''}${theirImages(r)}</p>`;
     if (away.length) h += `<p class="rk-hint rk-oaway">${ms.length || note ? 'Also on' : `Nothing on ${esc(o.label)}. Notes on`} ${away.map(([x, c]) => `<button class="rk-link" data-seeopt="${esc(x.id)}" title="See ${esc(x.label)} with ${c === 1 ? 'that note' : `those ${c} notes`}">${esc(x.label)} (${c})</button>`).join('<span>, </span>')}</p>`;
     h += `</li>`;
   }
@@ -12658,6 +12674,7 @@ function imageThumbs(t) {
   const list = t === '*' ? S.images : S.marks.find((m) => m.id === t)?.images;
   return (list || []).map((x, i) => isRef(x.data) ? '' : `<span class="rk-thumb"><button class="rk-imgview" data-imgview title="${esc(x.name || 'Reference picture')}: click to see it bigger"><img src="${esc(x.data)}" alt="${esc(x.name || 'Reference picture')}"></button><button class="rk-x" data-imgdel="${esc(t)}" data-i="${i}" aria-label="Take this picture off" title="Take this picture off">×</button></span>`).join('');
 }
+const theirImages = (m) => (m.images || []).map((x) => ` <span class="rk-thumb"><button class="rk-imgview" data-imgview title="${esc(x.name || 'Reference picture')}: click to see it bigger"><img src="${esc(x.data)}" alt="${esc(x.name || 'Reference picture')}"></button></span>`).join('');
 function pickImages(t) {
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;

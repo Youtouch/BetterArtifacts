@@ -9,6 +9,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ### Added
 - **Earlier ones**, in Unreal: what Perforce or Git has of an asset, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
+- A note from a colleague brings the picture it was made on, in Unreal: sparks that fall in other places on the author's computer, or a value that was changed since, no longer make it hard to see what was
+  meant. On every review page, a colleague's note shows the pictures they attached to it; those were kept in the file and not shown.
 - Notes that know their spot in the level, in Unreal: **Note from here** makes a picture of where you stand to note on, and **Show it in the level** takes whoever reads the note there and selects what it is on.
 - `ReviewKit.host.place`: a program that shows a review page can offer something of its own under each note that has a place on the picture.
 - A studio's own tracker hears when a review is handed over, answered or closed in Unreal (`events` in `ReviewKit/settings.json`), so its automation can move the task once everything for it is approved.
@@ -91,6 +93,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- In a real Unreal 5.8.4, stepping back in an effect put its particles somewhere else, because most effects roll their dice anew each time they start. The window remembers every frame that went by and shows
+  that one, and goes on from where the effect was. Undo of a value in an interface screen shows in the picture now too.
 - A review in Unreal that is opened again starts with the values the project has now. It showed the ones from the first time as today's, when the asset had been changed in between.
 - What a real Unreal 5.8.4 showed that our stand-in didn't: the window needed the Web Browser plugin and never turned it on, it could not open where Unreal counts the arguments of what it calls, undo after a review took back steps of the review
   instead of the person's own, and a shot was missed when a player joined the server late. All four are fixed, and the stand-in is as strict as Unreal now.

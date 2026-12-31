@@ -27,10 +27,15 @@ sync. Made for Unreal 5.8. From 5.3 on it should open too, but before 5.8 Unreal
 Click a Niagara system, a Blueprint that has one, or an effect in the level, and press **Review** in the toolbar. The effect
 plays by itself in the level, as a copy that is never saved.
 
-- **← →** step one game frame. The viewport shows the real effect at that frame.
+- **← →** step one game frame. The viewport shows the real effect at that frame. Going back shows the very sparks that were
+  there: the window remembers each frame as it goes by, since most effects roll their dice anew each time they start.
 - **View from** changes the camera on the same frame. Cameras in the level are used; without any, four are placed for you.
 - **Tweak** has the effect's own values. A slider changes the effect at once.
 - When you stop, a picture of that moment arrives in the window, to pin a note on or draw on.
+
+A new value starts the effect again, so its sparks fall in other places then. On a colleague's computer they do too, and
+a note there brings along the picture it was made on. For the same sparks everywhere, tick **Determinism** in the emitter's
+properties in Niagara.
 
 A level sequence works the same way, with its own frames.
 

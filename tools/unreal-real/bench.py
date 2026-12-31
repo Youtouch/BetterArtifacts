@@ -188,8 +188,7 @@ class Bench(conform.Bench):
                 c = system and world and E.quiet(unreal.NiagaraFunctionLibrary.spawn_system_at_location, world, system, unreal.Vector(0, 0, 120), unreal.Rotator(), unreal.Vector(1, 1, 1), False)
                 if c:
                     out.append("%s in the %s: on %s, its asset %s, waits for a compile %s" % (name, where, E.quiet(c.is_active), bool(E.quiet(c.get_asset)), E.quiet(getattr(system, "has_outstanding_compilation_requests", None)) if hasattr(system, "has_outstanding_compilation_requests") else "?"))
-                    E.quiet(c.deactivate_immediate)
-                    E.quiet(c.destroy_component, c)
+                    E.quiet(c.deactivate)
                 elif system and world:
                     out.append("%s in the %s: none came" % (name, where))
         return "; ".join(out)

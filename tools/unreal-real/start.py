@@ -2,6 +2,7 @@
 """Runs inside the real editor (UnrealEditor … -ExecCmds="py <this file>"): "Check this Unreal", without anybody at the screen.
 
     RK_OUT   the folder for what comes out: steps.txt while it goes on, so that a crash says where, and check.txt at the end
+    RK_LOOK  kinds of review to take pictures of and measure (look.py), in place of the check
     RK_DRAW  1 where this Unreal can draw. Without it, what needs a picture is left out of the count of what's wrong
 
 Nothing comes out but our own words: the check names no asset and no file, and Unreal's own log stays where it is.
@@ -79,6 +80,12 @@ class Run:
         import review_window  # noqa: F401
         from review_kit_core.engine import ENGINE as E
         from review_kit_core.files import folder
+        if os.environ.get("RK_LOOK"):
+            sys.path.insert(0, os.path.dirname(OUT))
+            import bench
+            import look
+            yield from look.look(bench.Bench(os.path.join(OUT, "contract"), say), os.path.join(OUT, "contract"), say, os.environ["RK_LOOK"].split(","))
+            return say("the check is done")
         report = os.path.join(OUT, "check.txt")
         check = E.check(folder("check"), report, "", say)
         while not check.done:

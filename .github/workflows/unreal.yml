@@ -20,9 +20,9 @@ on:
         description: First with nothing drawn, which tells most
         type: boolean
         default: true
-      ways:
-        description: "How to draw, the first way that works is taken: here, here-six, here-screen, swift, six, five, screen, gdb"
-        default: here
+      look:
+        description: "In place of the check when drawing: kinds of review to take pictures of and measure, like effect,model"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -62,23 +62,10 @@ jobs:
           RK_DRAW: "1"
           RK_LONGEST: "3000"
           RK_MOST: "2800"
-          WAYS: ${{ inputs.ways }}
+          RK_LOOK: ${{ inputs.look }}
         run: |
-          tools/unreal-real/software.sh /real/unreal
-          try() { echo "=== $1"; tools/unreal-real/run.sh /real/unreal "$RUNNER_TEMP/plugin/unreal-python/BetterArtifacts" "$RUNNER_TEMP/out/$1"; }
-          for way in $WAYS; do
-            case $way in
-              gdb) RK_GDB=1 try gdb && exit 0;;
-              screen) RK_SCREEN=1 RK_HOW="-vulkan -sm5" try screen && exit 0;;
-              six) RK_HOW="-vulkan -RenderOffscreen" try six && exit 0;;
-              five) try five && exit 0;;
-              here) RK_HOST=1 try here && exit 0;;
-              here-six) RK_HOST=1 RK_HOW="-vulkan -RenderOffscreen" try here-six && exit 0;;
-              here-screen) RK_HOST=1 RK_SCREEN=1 RK_HOW="-vulkan -sm5" try here-screen && exit 0;;
-              swift) RK_HOST=1 RK_ICD=/tmp/swift.json try swift && exit 0;;
-            esac
-          done
-          exit 1
+          tools/unreal-real/software.sh
+          tools/unreal-real/run.sh /real/unreal "$RUNNER_TEMP/plugin/unreal-python/BetterArtifacts" "$RUNNER_TEMP/out/drawn"
       - name: Is everything there that our code calls?
         if: always() && steps.image.outputs.there
         run: |

@@ -13,6 +13,7 @@ the window opens and its page answers, and compares every name our code uses wit
 | `start.py` | Runs in the editor: the check, the test of the contract, then the window, and ends it |
 | `run.sh` | Starts the editor shut off from the network, and shows only our own words |
 | `software.sh`, `software.ini` | Mesa's Vulkan, which draws without a graphics card, and the settings that make it bearable |
+| `look.py` | With **look** filled in: how far apart pictures of one moment and of others are, and how long each takes, for whoever changes how they are taken |
 
 ## What it needs
 
@@ -27,5 +28,6 @@ the names and arguments that our code uses. It never runs for a pull request, an
 
 ## What it can't tell
 
-A free machine has no graphics card, so nothing is drawn: pictures, colors and how anything looks stay untested. A run with **draw** tries it in
-software, which Unreal may refuse.
+A free machine has no graphics card. With **draw** ticked, which it is, Unreal draws in software with Mesa's Vulkan: pictures and the page in the window are real,
+and slow, a few seconds each. It needs Mesa 25 or later, so the editor runs in the machine's own Ubuntu 24.04 then and not in the image's 22.04, where it
+crashes at the first picture. Still untested here: a graphics card with Lumen, Nanite and ray tracing, playing a sound (there is no device), Windows and Mac.

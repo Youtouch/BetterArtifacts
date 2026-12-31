@@ -54,10 +54,10 @@ function boot(makeSay) {
   const lang = have.length === 1 ? have[0] : (navigator.languages || [navigator.language]).map((l) => (/^en/i.test(l) ? 'en' : have.find((h) => l.toLowerCase().startsWith(h.toLowerCase())))).find(Boolean);
   if (!lang || lang === 'en') return;
   document.documentElement.lang = lang;
-  const say = makeSay(all[lang]), NO = '.rk-stage,script,style,textarea,pre,code,input,[contenteditable],.rk-mtext,.rk-onote,.rk-dlg,#rk-asleep,[data-verbatim]', ATTR = ['title', 'aria-label', 'placeholder'], INLINE = /^(B|I|EM|STRONG|KBD|CODE|SPAN|A)$/;
+  const say = window.rkSay = makeSay(all[lang]), NO = '.rk-stage,script,style,textarea,pre,code,input,[contenteditable],.rk-mtext,.rk-onote,.rk-dlg,#rk-asleep,[data-verbatim]', ATTR = ['title', 'aria-label', 'placeholder'], INLINE = /^(B|I|EM|STRONG|KBD|CODE|SPAN|A)$/;
   let names = null; // what the options are called is the author's own
   const own = (s) => {
-    if (!names) { names = new Set(); try { const c = JSON.parse(document.getElementById('rk-config').textContent); for (const x of [...(c.options || []), ...(c.set?.items || []), ...(c.set?.versions || [])]) for (const v of [x.label, x.name, x.summary]) if (v) names.add(String(v)); names.delete('Before'); names.delete('After'); } catch {} }
+    if (!names) { names = new Set(); try { const c = JSON.parse(document.getElementById('rk-config').textContent); for (const x of [...(c.options || []), ...(c.set?.items || []), ...(c.set?.versions || [])]) for (const v of [x.label, x.name, x.summary]) if (v) names.add(String(v)); names.delete('Before'); names.delete('After'); names.delete('Today'); } catch {} }
     return names.has(s);
   };
   const line = (raw) => { const s = raw.replace(/\s+/g, ' ').trim(); if (s.length < 2 || !/[A-Za-z]/.test(s) || own(s)) return raw; const t = say(s); return t === s ? raw : raw.replace(/^(\s*)[\s\S]*?(\s*)$/, (_, a, b) => a + t + b); };

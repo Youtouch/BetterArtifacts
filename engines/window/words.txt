@@ -1,5 +1,6 @@
 # The words of the review window in other languages, in the same form as kit/words.txt, which has the ones of the review itself.
 # RK-ENGINE is the engine's name. What is missing here shows in English. The window takes the language that the editor is in.
+# In a narrow window the button "Keep this look" shows its first word alone, so that comes first in every language.
 # A machine made these, and nobody who speaks the languages has checked them yet: a better line is very welcome.
 
 Reviews
@@ -933,17 +934,17 @@ zh 保留‹1›
 this look
 fr cet aspect
 es este aspecto
-de dieses Aussehen
+de wie es ist
 pt este visual
-ja この見た目
+ja （この見た目）
 zh 此外观
 
 this sound
 fr ce son
 es este sonido
-de diesen Sound
+de wie er ist
 pt este som
-ja このサウンド
+ja （このサウンド）
 zh 此声音
 
 It stays as it is now, as a version of its own, while you go on working: for before and after
@@ -2441,3 +2442,235 @@ de von
 pt de
 ja 長さ
 zh 时长
+
+Today
+fr Aujourd'hui
+es Hoy
+de Heute
+pt Hoje
+ja 現在
+zh 当前
+
+View from
+fr Vue de
+es Vista desde
+de Ansicht von
+pt Vista de
+ja 視点
+zh 视角
+
+frame {0#}
+fr image {0}
+es fotograma {0}
+de Bild {0}
+pt quadro {0}
+ja フレーム {0}
+zh 第 {0} 帧
+
+{0} plays in the viewport. Stop it to mark the picture
+fr {0} : lecture dans la fenêtre de vue. Arrêtez pour annoter l'image
+es {0} se reproduce en el viewport. Detenlo para marcar la imagen
+de {0} läuft im Viewport. Zum Markieren anhalten
+pt {0} toca na viewport. Pare para marcar a imagem
+ja {0}：ビューポートで再生中。止めると画像に書き込めます
+zh {0} 正在视口中播放。停下后即可在画面上标注
+
+{0} · picture on its way
+fr {0} · image en route
+es {0} · imagen en camino
+de {0} · Bild kommt
+pt {0} · imagem a caminho
+ja {0} · 画像を準備中
+zh {0} · 图片即将就绪
+
+{0} · loading
+fr {0} · chargement
+es {0} · cargando
+de {0} · lädt
+pt {0} · carregando
+ja {0} · 読み込み中
+zh {0} · 正在加载
+
+{0} · being drawn
+fr {0} · en cours de dessin
+es {0} · dibujándose
+de {0} · wird gezeichnet
+pt {0} · sendo desenhada
+ja {0} · 描画中
+zh {0} · 正在绘制
+
+{0} · RK-ENGINE is not answering
+fr {0} · RK-ENGINE ne répond pas
+es {0} · RK-ENGINE no responde
+de {0} · RK-ENGINE antwortet nicht
+pt {0} · RK-ENGINE não responde
+ja {0} · RK-ENGINE が応答していません
+zh {0} · RK-ENGINE 没有响应
+
+Not shot with these values yet
+fr Pas encore tiré avec ces valeurs
+es Aún no se ha disparado con estos valores
+de Mit diesen Werten noch nicht geschossen
+pt Ainda não atirado com estes valores
+ja この数値ではまだ撃っていません
+zh 尚未用这些数值射击
+
+Does this effect read well?
+fr Cet effet se lit-il bien ?
+es ¿Se lee bien este efecto?
+de Ist dieser Effekt gut lesbar?
+pt Este efeito é fácil de ler?
+ja このエフェクトは見やすいですか？
+zh 这个特效看得清楚吗？
+
+Does this sequence read well?
+fr Cette séquence se lit-elle bien ?
+es ¿Se lee bien esta secuencia?
+de Ist diese Sequenz gut lesbar?
+pt Esta sequência é fácil de ler?
+ja このシーケンスは見やすいですか？
+zh 这个序列看得清楚吗？
+
+Does this level read well?
+fr Ce niveau se lit-il bien ?
+es ¿Se lee bien este nivel?
+de Ist dieses Level gut lesbar?
+pt Este nível é fácil de ler?
+ja このレベルは見やすいですか？
+zh 这个关卡看得清楚吗？
+
+Does this animation read well?
+fr Cette animation se lit-elle bien ?
+es ¿Se lee bien esta animación?
+de Ist diese Animation gut lesbar?
+pt Esta animação é fácil de ler?
+ja このアニメーションは見やすいですか？
+zh 这个动画看得清楚吗？
+
+Does this screen read well?
+fr Cet écran se lit-il bien ?
+es ¿Se lee bien esta pantalla?
+de Ist dieser Bildschirm gut lesbar?
+pt Esta tela é fácil de ler?
+ja この画面は見やすいですか？
+zh 这个界面看得清楚吗？
+
+Does this model look right?
+fr Ce modèle a-t-il le bon aspect ?
+es ¿Se ve bien este modelo?
+de Sieht dieses Modell richtig aus?
+pt Este modelo está certo?
+ja このモデルの見た目は適切ですか？
+zh 这个模型看起来对吗？
+
+Does this material look right?
+fr Ce matériau a-t-il le bon aspect ?
+es ¿Se ve bien este material?
+de Sieht dieses Material richtig aus?
+pt Este material está certo?
+ja このマテリアルの見た目は適切ですか？
+zh 这个材质看起来对吗？
+
+Does this sound fit?
+fr Ce son convient-il ?
+es ¿Encaja este sonido?
+de Passt dieser Sound?
+pt Este som combina?
+ja このサウンドは合っていますか？
+zh 这个声音合适吗？
+
+Is this texture right?
+fr Cette texture est-elle bonne ?
+es ¿Está bien esta textura?
+de Ist diese Textur richtig?
+pt Esta textura está certa?
+ja このテクスチャは適切ですか？
+zh 这个贴图对吗？
+
+Is this how the game should play here?
+fr Est-ce ainsi que le jeu doit se jouer ici ?
+es ¿Es así como debe jugarse aquí?
+de Soll sich das Spiel hier so spielen?
+pt É assim que o jogo deve ser aqui?
+ja ここのプレイ感はこれでよいですか？
+zh 游戏在这里应该是这样吗？
+
+Step through it, change the camera, try other values, and mark what feels wrong.
+fr Avancez image par image, changez de caméra, essayez d'autres valeurs et marquez ce qui cloche.
+es Avanza paso a paso, cambia la cámara, prueba otros valores y marca lo que no encaje.
+de Bild für Bild durchgehen, Kamera wechseln, andere Werte ausprobieren und markieren, was nicht stimmt.
+pt Avance quadro a quadro, mude a câmera, teste outros valores e marque o que parece errado.
+ja コマ送り、カメラの切り替え、数値の変更をして、気になる点に印を付けてください。
+zh 逐帧查看、切换相机、尝试其他数值，并标出不对的地方。
+
+Step through it, change the camera, and mark what feels wrong.
+fr Avancez image par image, changez de caméra et marquez ce qui cloche.
+es Avanza paso a paso, cambia la cámara y marca lo que no encaje.
+de Bild für Bild durchgehen, Kamera wechseln und markieren, was nicht stimmt.
+pt Avance quadro a quadro, mude a câmera e marque o que parece errado.
+ja コマ送りとカメラの切り替えをして、気になる点に印を付けてください。
+zh 逐帧查看、切换相机，并标出不对的地方。
+
+Step through it frame by frame, change the camera, and mark what feels wrong.
+fr Avancez image par image, changez de caméra et marquez ce qui cloche.
+es Avanza fotograma a fotograma, cambia la cámara y marca lo que no encaje.
+de Bild für Bild durchgehen, Kamera wechseln und markieren, was nicht stimmt.
+pt Avance quadro a quadro, mude a câmera e marque o que parece errado.
+ja コマ送りとカメラの切り替えをして、気になる点に印を付けてください。
+zh 逐帧查看、切换相机，并标出不对的地方。
+
+Step through it, and say what to change.
+fr Parcourez-le et dites quoi changer.
+es Recórrelo y di qué cambiar.
+de Durchgehen und sagen, was sich ändern soll.
+pt Percorra e diga o que mudar.
+ja コマ送りして、変更点を伝えてください。
+zh 逐帧查看，并说明要改什么。
+
+Look through its cameras, and mark what should change.
+fr Regardez par ses caméras et marquez ce qui doit changer.
+es Mira por sus cámaras y marca lo que deba cambiar.
+de Durch die Kameras schauen und markieren, was sich ändern soll.
+pt Olhe pelas câmeras dele e marque o que deve mudar.
+ja カメラごとに確認し、変更すべき点に印を付けてください。
+zh 通过各个相机查看，并标出需要修改的地方。
+
+Turn it, change the camera, and mark what feels wrong.
+fr Faites-le tourner, changez de caméra et marquez ce qui cloche.
+es Gíralo, cambia la cámara y marca lo que no encaje.
+de Drehen, Kamera wechseln und markieren, was nicht stimmt.
+pt Gire, mude a câmera e marque o que parece errado.
+ja 回転やカメラの切り替えをして、気になる点に印を付けてください。
+zh 旋转、切换相机，并标出不对的地方。
+
+Turn it, try other values, and mark what feels wrong.
+fr Faites-le tourner, essayez d'autres valeurs et marquez ce qui cloche.
+es Gíralo, prueba otros valores y marca lo que no encaje.
+de Drehen, andere Werte ausprobieren und markieren, was nicht stimmt.
+pt Gire, teste outros valores e marque o que parece errado.
+ja 回転や数値の変更をして、気になる点に印を付けてください。
+zh 旋转、尝试其他数值，并标出不对的地方。
+
+Play it, try it louder or higher, and mark on the waveform what bothers you.
+fr Écoutez-le, essayez plus fort ou plus aigu, et marquez sur l'onde ce qui vous gêne.
+es Reprodúcelo, pruébalo más fuerte o agudo y marca en la onda lo que te moleste.
+de Abspielen, lauter oder höher ausprobieren und auf der Wellenform markieren, was stört.
+pt Toque, teste mais alto ou agudo e marque na onda o que incomoda.
+ja 再生し、音量やピッチを変えて、気になる箇所を波形に印してください。
+zh 播放、调大或升高音调，并在波形上标出不满意的地方。
+
+Look at it on every size of screen, step through its animations, and mark what should change.
+fr Regardez-le sur chaque taille d'écran, parcourez ses animations et marquez ce qui doit changer.
+es Mírala en cada tamaño de pantalla, recorre sus animaciones y marca lo que deba cambiar.
+de Auf jeder Bildschirmgröße ansehen, Animationen durchgehen und markieren, was sich ändern soll.
+pt Veja em cada tamanho de tela, percorra as animações e marque o que deve mudar.
+ja 各画面サイズで確認し、アニメーションをコマ送りして、変更点に印を付けてください。
+zh 在各种屏幕尺寸上查看、逐帧查看动画，并标出需要修改的地方。
+
+Zoom in, and mark what should change.
+fr Zoomez et marquez ce qui doit changer.
+es Amplía y marca lo que deba cambiar.
+de Hineinzoomen und markieren, was sich ändern soll.
+pt Amplie e marque o que deve mudar.
+ja 拡大して、変更点に印を付けてください。
+zh 放大查看，并标出需要修改的地方。

@@ -14,14 +14,24 @@ else draw=(-nullrhi); fi
 chmod -R a+rwX "$work"
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
-start=("/${editor#"$image"/}")
+start=("/${editor#"$image"/}"); [ -n "${RK_HOST:-}" ] && start=("$editor")
 [ -n "${RK_SCREEN:-}" ] && start=(xvfb-run -a -s "-screen 0 1920x1080x24" "${start[@]}")
 [ -n "${RK_GDB:-}" ] && start=(gdb -batch -ex "handle SIGUSR1 SIGUSR2 SIGPIPE nostop noprint" -ex run -ex "bt 30" --args "${start[@]}")
+# RK_HOST=1: in this machine's own system instead of the image's, for its newer Mesa (software.sh host)
+there() {
+  local e="HOME=/tmp RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_ICD:+VK_ICD_FILENAMES=$RK_ICD VK_DRIVER_FILES=$RK_ICD}"
+  if [ -n "${RK_HOST:-}" ]; then
+    sudo mkdir -p /work && sudo mount --bind "$work" /work
+    # shellcheck disable=SC2086
+    sudo timeout -k 30 "${RK_LONGEST:-2400}" unshare --net --mount-proc --fork --pid sh -c 'ip link set lo up; exec "$@"' sh setpriv --reuid 1000 --regid 1000 --clear-groups env -i PATH="$PATH" $e "$@"; local code=$?
+    sudo umount /work; return $code
+  fi
+  local v=(); for x in $e; do v+=(--env "$x"); done
+  sudo timeout -k 30 "${RK_LONGEST:-2400}" podman run --rm --user 1000:1000 --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 --shm-size 2g ${RK_GDB:+--cap-add SYS_PTRACE} "${v[@]}" --volume "$work:/work" --rootfs "$image" "$@"
+}
 # as nobody special (Unreal refuses to run as root), with no way out to the network and nothing of ours but the project
 set +e
-sudo timeout -k 30 "${RK_LONGEST:-2400}" podman run --rm --user 1000:1000 --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 --shm-size 2g ${RK_GDB:+--cap-add SYS_PTRACE} \
-  --env HOME=/tmp --env RK_OUT=/work/out --env RK_DRAW="${RK_DRAW:-0}" --env RK_MOST="${RK_MOST:-1500}" --volume "$work:/work" \
-  --rootfs "$image" "${start[@]}" /work/Check.uproject "${draw[@]}" -unattended -nosplash -nosound -nopause -noxrstereo -ExecCmds="py /work/start.py" -log -abslog=/work/unreal.log > "$work/words.txt" 2>&1
+there "${start[@]}" /work/Check.uproject "${draw[@]}" -unattended -nosplash -nosound -nopause -noxrstereo -ExecCmds="py /work/start.py" -log -abslog=/work/unreal.log > "$work/words.txt" 2>&1
 code=$?
 set -e
 cp "$work"/out/*.txt "$out/" 2>/dev/null || true

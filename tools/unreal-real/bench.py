@@ -55,7 +55,7 @@ def level():
     put = lambda what, at, turn=(0, 0): E.put_in_level(what, list(at), [turn[0], turn[1], 0])
     floor = put(E.load("/Engine/BasicShapes/Plane"), (0, 0, 0))
     floor.set_actor_scale3d(unreal.Vector(40, 40, 1))
-    put(E.load("/Engine/BasicShapes/Cube"), (200, 0, 50))
+    put(E.load("/Engine/BasicShapes/Cube"), (200, 0, 50)).set_actor_label("Mover")
     for kind, turn in ((unreal.DirectionalLight, (-45, 30)), (unreal.SkyLight, (0, 0)), (unreal.PlayerStart, (0, 180))):
         put(kind, (-200, 0, 150), turn).set_actor_label(kind.__name__)
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
@@ -98,7 +98,7 @@ def screen():
 
 def sequence():
     s = new("LS_Move", unreal.LevelSequence, unreal.LevelSequenceFactoryNew())
-    cube = next(a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if "Cube" in a.get_actor_label())
+    cube = next(a for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if a.get_actor_label() == "Mover")
     s.set_playback_start(0)
     s.set_playback_end(60)
     part = s.add_possessable(cube).add_track(unreal.MovieScene3DTransformTrack).add_section()
@@ -111,8 +111,8 @@ def sequence():
 
 def effect():
     """One of Unreal's own, with a number of its own where there is such a one."""
-    look = ["/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion", "/Niagara/DefaultAssets/Templates/Systems/FountainLightweight"]
-    found = next(p for p in look if E.exists(p))
+    all_ = [str(a.package_name) for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_class(unreal.TopLevelAssetPath("/Script/Niagara", "NiagaraSystem"))]
+    found = next((p for p in all_ if "Explosion" in p or "Fountain" in p), None) or all_[0]
     copy = tools().duplicate_asset("NS_Burst", AT, E.load(found))
     return {"asset": save(copy), "at": [0.0, 0.0, 120.0]}
 
@@ -129,7 +129,7 @@ class Bench(conform.Bench):
                     raise RuntimeError("it isn't there")
             except Exception as error:
                 self.samples.pop(name, None)
-                say("nothing to try a review of a %s on: %s" % (name, str(error).replace("\n", " ")[:300]))
+                say("nothing to try a review of a %s on: %s: %s" % (name, type(error).__name__, str(error).replace("\n", " ")[:300]))
         E.quiet(unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level)
 
     def scene(self):

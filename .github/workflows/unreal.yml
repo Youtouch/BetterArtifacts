@@ -57,7 +57,8 @@ jobs:
           RK_MOST: "4500"
         run: |
           tools/unreal-real/software.sh /real/unreal
-          tools/unreal-real/run.sh /real/unreal "$RUNNER_TEMP/plugin/unreal-python/BetterArtifacts" "$RUNNER_TEMP/out/drawn"
+          try() { echo "=== $1"; tools/unreal-real/run.sh /real/unreal "$RUNNER_TEMP/plugin/unreal-python/BetterArtifacts" "$RUNNER_TEMP/out/$1"; }
+          RK_GDB=1 try gdb || RK_SCREEN=1 RK_HOW="-vulkan -sm5" try screen || RK_HOW="-vulkan -RenderOffscreen" try six
       - name: Is everything there that our code calls?
         if: always() && steps.image.outputs.there
         run: |

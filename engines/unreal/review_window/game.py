@@ -39,6 +39,12 @@ def worlds():
     return out
 
 
+def same(list_, now):
+    """Whether these are still the games that run. A client that joins its server, and a game that travels, get a new world for
+    it, and the one from before is gone."""
+    return len(list_) == len(now) and all(quiet(unreal.SystemLibrary.is_valid, a["world"]) and a["world"] == b["world"] for a, b in zip(list_, now))
+
+
 APART = "Unreal is set to start each player on its own, and then only one screen can be caught. For all of them, turn on Run Under One Process in the Play settings."
 
 
@@ -303,6 +309,10 @@ class Catch:
         return self.state == "done"
 
     def tick(self):
+        if self.state == "waiting":
+            now = worlds()
+            if now and not same(self.list, now):
+                self.list, self.watch, self.clock = now, Watch(now), Clock(now, self.fps)
         if self.state == "waiting" and self.now:
             self.clock.hold()
             self.from_now()

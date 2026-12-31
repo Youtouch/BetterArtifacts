@@ -19,7 +19,7 @@ from review_kit_core import conform, engine, pages, pictures, proof, setup as S,
 
 from . import editor as E
 from . import data, flats, names, things, toolset
-from .game import Beside, Clock, Lens, OwnEyes, apart, player_view, seconds, worlds
+from .game import Beside, Clock, Lens, OwnEyes, apart, player_view, same, seconds, worlds
 from .stage import Stage
 from review_kit_core.live import Guest, Host, write_code
 
@@ -495,8 +495,12 @@ class Check:
         running = worlds()
         if not running:
             return self.add(False, "the running game", "it did not start in 90 seconds")
-        for _ in range(60):
-            yield
+        for _ in range(6):  # until every player is in: one that joins a server gets another world for it
+            running = worlds()
+            for _ in range(30):
+                yield
+            if same(running, worlds()) and all(player_view(w["world"]) for w in running if w["screen"]):
+                break
         self.add(True, "the running game", "%d with a screen, %s" % (sum(1 for w in running if w["screen"]), "and a server" if any(w["server"] for w in running) else "no server"))
         self.clock = Clock(running, 60)
         self.clock.hold()

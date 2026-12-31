@@ -24,14 +24,24 @@ def say(text):
         f.write("%6.1f %s\n" % (time.monotonic() - BEGAN, text))
 
 
+def quiet(f):
+    try:
+        return f()
+    except Exception as error:
+        return "%s: %s" % (type(error).__name__, str(error)[:160])
+
+
 BEGAN = time.monotonic()
 
 
 class Run:
     def __init__(self):
-        self.go, self.handle = self.steps(), None
+        self.go, self.handle, self.busy = self.steps(), None, False
 
     def tick(self, _seconds=0.0):
+        if self.busy:  # Unreal runs its own loop inside some calls: saving, another level, a question
+            return
+        self.busy = True
         try:
             next(self.go)
             if time.monotonic() - BEGAN > MOST:
@@ -41,6 +51,8 @@ class Run:
         except Exception:
             say("stopped: " + traceback.format_exc().strip().splitlines()[-1][:300])
             self.end()
+        finally:
+            self.busy = False
 
     def end(self):
         unreal.unregister_slate_post_tick_callback(self.handle)
@@ -61,8 +73,11 @@ class Run:
         say("the project is open")
         for name in ("review_kit_bridge", "review_kit_panel", "review_window"):
             say("%s: %s" % (name, "loaded with the editor" if name in sys.modules else "NOT loaded by the plugin"))
-        for name in sorted(n for n in dir(unreal) if "browser" in n.lower()):
-            say("there is %s" % name)
+        plugins = quiet(lambda: [str(n) for n in unreal.PluginBlueprintLibrary.get_enabled_plugin_names()]) or []
+        say("%d plugins are on, Web Browser is %s" % (len(plugins), "one of them" if "WebBrowserWidget" in plugins else "not"))
+        if not hasattr(unreal, "WebBrowser"):
+            say("its class: %s" % quiet(lambda: unreal.load_object(None, "/Script/WebBrowserWidget.WebBrowser")))
+            say("after loading it by hand: %s" % quiet(lambda: (unreal.load_module("WebBrowserWidget"), hasattr(unreal, "WebBrowser"))[1]))
         import review_window  # noqa: F401
         from review_kit_core.engine import ENGINE as E
         from review_kit_core.files import folder

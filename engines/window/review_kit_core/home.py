@@ -322,7 +322,7 @@ class Home(Several):
         return {"name": kept["name"], "source": kept["source"], "versions": len(kept.get("shots") or []), "with": kept.get("with") or "", "team": kept.get("team"), "review": kept["review"]}
 
     def catch_tick(self):
-        c = self.catcher
+        c, lost = self.catcher, getattr(self.catcher, "lost", 0)
         if not E.game()["running"]:
             self.close()
             self.wants = None
@@ -336,6 +336,10 @@ class Home(Several):
             self.wants = None
             self.tell("%s could not catch that shot: %s" % (E.name, error))
             return
+        if getattr(c, "lost", 0) > lost:
+            self.tell("A player was still joining, or the level changed, so that shot isn't whole. " + ("Catching it again." if c.now else "The next one is caught."), 8000)
+            if self.last:
+                self.say_to_page(self.last)  # it waits, as the page said before
         if c.state == "picture":
             self.say_to_page({"is": "progress", "text": "Caught it. Frame %d of up to %d" % (c.frame + 1, c.frames), "part": c.frame / float(c.frames)})
         if c.done:

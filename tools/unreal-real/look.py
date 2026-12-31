@@ -128,7 +128,16 @@ def some(bench, folder, say, only):
     from review_kit_core import conform
     from review_kit_core.engine import ENGINE
     conform.PATIENCE = 120
-    alive = lambda when: say("  %s: %s" % (when, bench.alive(None)))
+    alive = lambda when: say("  %s: %s" % (when, bench.alive(None))) if "alive" in only else None
+
+    def seen():
+        """What the effects of a review are doing, without touching them."""
+        out = []
+        for c in unreal.ObjectIterator(unreal.NiagaraComponent):
+            a, system = E.quiet(c.get_owner), E.quiet(c.get_asset)
+            if a and system and "/Script" not in str(system.get_path_name()):
+                out.append("%s %s%s%s" % (system.get_name(), "on" if E.quiet(c.is_active) else "off", " paused" if E.quiet(c.is_paused) else "", " hidden" if E.quiet(a.is_temporarily_hidden_in_editor) else ""))
+        return ", ".join(sorted(out)) or "none"
     alive("at first")
     if "check" in only:
         check = ENGINE.check(os.path.join(folder, "check"), os.path.join(folder, "check.txt"), "", say)
@@ -141,7 +150,7 @@ def some(bench, folder, say, only):
         alive("and a hundred turns later")
     bench.samples = {k: v for k, v in bench.samples.items() if k in only}
     bench.plays = "game" in only
-    yield from conform.steps(ENGINE.it, bench, lambda ok, what, more="": say("  " + conform.line(ok, what, str(more).replace("\n", " ")[:300])))
+    yield from conform.steps(ENGINE.it, bench, lambda ok, what, more="": say("  " + conform.line(ok, what, str(more).replace("\n", " ")[:300]) + ("   | " + seen() if "effect" in what else "")))
     for source in only:
         n, seen = 1, set()
         while source != "animation" and os.path.exists(os.path.join(folder, "%s-%d.png" % (source, n))):

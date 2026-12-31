@@ -44,5 +44,23 @@ CLOCK.tick()
 unreal.fire(unreal.WORLDS[1], unreal.NiagaraSystem("/Game/FX/NS_Late", {"User.Width": 2.0}))`);
   await e.py('for _ in range(200):\n    if CLOCK.done: break\n    CLOCK.tick(); unreal.world_tick(0.01) if hasattr(unreal, "world_tick") else unreal.engine_tick()\nout = 1');
   assert.deepEqual(await e.py('out = [CLOCK.state, CLOCK.found, CLOCK.frame, all(v["world"] is not gone for v in CLOCK.views)]'), ['done', '/Game/FX/NS_Late', 3, true]);
+  // and one who gets it while the pictures are taken: half a shot is none, the next one is whole
+  await e.py(`CLOCK.forget()
+CLOCK = game.Catch(game.worlds(), None, os.path.join(unreal.Paths.project_saved_dir(), "late2"), 3, 60, (64, 36))
+CLOCK.tick()
+unreal.fire(unreal.WORLDS[1], unreal.NiagaraSystem("/Game/FX/NS_Half", {"User.Width": 2.0}))
+for _ in range(60):
+    CLOCK.tick(); unreal.engine_tick()
+    if CLOCK.frame: break
+HALF = [CLOCK.frame, CLOCK.found]
+gone = unreal.WORLDS[2]; gone.dead = True
+unreal.WORLDS[2] = unreal.World("/Game/Maps/UEDPIE_2_L_Arena2", "client")
+CLOCK.tick(); HALF += [CLOCK.state, CLOCK.lost, len(CLOCK.files), unreal.WORLDS[0].settings.props["max_undilated_frame_time"]]
+unreal.fire(unreal.WORLDS[1], unreal.NiagaraSystem("/Game/FX/NS_Whole", {"User.Width": 2.0}))
+for _ in range(200):
+    if CLOCK.done: break
+    CLOCK.tick(); unreal.engine_tick()`);
+  assert.deepEqual(await e.py('out = HALF'), [1, '/Game/FX/NS_Half', 'waiting', 1, 0, 0.4], 'the games go on, and it waits');
+  assert.deepEqual(await e.py('out = [CLOCK.state, CLOCK.found, CLOCK.frame, len({k.rsplit("-", 1)[0] for k in CLOCK.files}) * 3 == len(CLOCK.files)]'), ['done', '/Game/FX/NS_Whole', 3, true]);
   await e.py('CLOCK.forget()'); await e.end();
 });

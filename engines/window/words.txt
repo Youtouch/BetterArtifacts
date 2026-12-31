@@ -3570,3 +3570,19 @@ de {0} liegt jetzt neben dem von heute, auf demselben Bild und derselben Kamera.
 pt {0} está agora ao lado do de hoje, no mesmo quadro e na mesma câmera.
 ja {0} を今日のものと並べました。同じフレーム、同じカメラです。
 zh {0} 现在与今天的版本并排，在同一帧和同一摄像机下。
+
+A player was still joining, or the level changed, so that shot isn't whole. The next one is caught.
+fr Un joueur se connectait encore, ou le niveau a changé : ce tir n'est pas complet. Le prochain sera capturé.
+es Un jugador todavía se estaba uniendo, o el nivel cambió, así que ese disparo no está completo. Se capturará el siguiente.
+de Ein Spieler kam gerade noch dazu, oder das Level hat gewechselt, daher ist dieser Schuss nicht vollständig. Der nächste wird aufgenommen.
+pt Um jogador ainda estava entrando, ou o nível mudou, por isso esse tiro não está completo. O próximo será capturado.
+ja プレイヤーがまだ参加中だったか、レベルが変わったため、このショットは完全ではありません。次のショットをキャプチャします。
+zh 有玩家仍在加入，或关卡已切换，所以这一发不完整。将捕捉下一发。
+
+A player was still joining, or the level changed, so that shot isn't whole. Catching it again.
+fr Un joueur se connectait encore, ou le niveau a changé : ce tir n'est pas complet. Nouvelle capture en cours.
+es Un jugador todavía se estaba uniendo, o el nivel cambió, así que ese disparo no está completo. Se captura de nuevo.
+de Ein Spieler kam gerade noch dazu, oder das Level hat gewechselt, daher ist dieser Schuss nicht vollständig. Er wird noch einmal aufgenommen.
+pt Um jogador ainda estava entrando, ou o nível mudou, por isso esse tiro não está completo. Capturando de novo.
+ja プレイヤーがまだ参加中だったか、レベルが変わったため、このショットは完全ではありません。もう一度キャプチャしています。
+zh 有玩家仍在加入，或关卡已切换，所以这一发不完整。正在重新捕捉。

@@ -31,6 +31,7 @@ test('an editor in Japanese has the window in Japanese, says who translated it, 
     if (id === 'share') { e.click('[data-ue="menu"]'); continue; }
     e.click(`[data-ue="${id}"]`); const f = await e.until(() => e.d.querySelector('.ue-sheet form'), id); await settle(); left[id] = english(e, f); e.click('.ue-sheet .ue-cancel'); await settle();
   }
+  if (process.env.SHOW) { console.log(english(e, e.d.body)); for (const x of e.d.querySelectorAll('[title],[aria-label],[placeholder]')) if (!x.closest('.rk-stage')) for (const a of ['title', 'aria-label', 'placeholder']) { const v = x.getAttribute(a); if (v && /[A-Za-z]{3}/.test(v) && !/[ぁ-んァ-ヶ一-龯]/.test(v)) console.log(a, v); } }
   if (process.env.SHOW) console.log(left, english(e, e.d.querySelector('.ue-bar')));
   assert.deepEqual(left, { menu: [], hand: [], settings: [], line: [] });
   // what goes out is as it always was

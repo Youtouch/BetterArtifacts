@@ -78,15 +78,17 @@
       }
       host.classList.toggle('ue-old', !ready); host.classList.toggle('ue-mid', !ready && (v.ctx.playing || !had)); had = had || ready;
       const name = camName(cam);
-      tag.textContent = ready ? name : KEPT.has(v.opt) && !(im && !im._bad) && !(WEB && im) ? name + (taken(v) ? ' · not kept from here' : ' · kept as it was: try values on another version') : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · ' + ENGINE + ' is not answering'
+      tag.textContent = said(ready ? name : KEPT.has(v.opt) && !(im && !im._bad) && !(WEB && im) ? name + (taken(v) ? ' · not kept from here' : ' · kept as it was: try values on another version') : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · ' + ENGINE + ' is not answering'
         : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s ' + ENGINE : SCREEN && !REMOTE ? name + ' · being drawn' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s ' + ENGINE : ' · picture on its way from ' + HOST)
           : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
-            : !GAME ? name + (v.ctx.playing ? ' plays in the viewport. Stop it to mark the picture' : ' · picture on its way') : taken(v) ? name + ' · loading' : 'Not shot with these values yet';
+            : !GAME ? name + (v.ctx.playing ? ' plays in the viewport. Stop it to mark the picture' : ' · picture on its way') : taken(v) ? name + ' · loading' : 'Not shot with these values yet');
     };
     raf = requestAnimationFrame(paint);
     views.add(v);
     return { update(n) { v.tokens = n; v.vals = valuesKey(n); }, destroy() { cancelAnimationFrame(raf); views.delete(v); } };
   });
+  // what is written on a picture isn't looked at by the script that translates the rest (speak.py)
+  function said(t) { return window.rkSay ? window.rkSay(t) : t; }
   const camName = (id) => ((U.cameras || []).find((c) => c.id === id) || { name: id }).name;
 
   /* ---------- sounds: a MetaSound sounds different with other values, so it is played and recorded again for them ---------- */

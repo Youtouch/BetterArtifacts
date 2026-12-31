@@ -12,5 +12,5 @@ sudo podman run --rm --user 0:0 --network host --env DEBIAN_FRONTEND=noninteract
 shaders=$(sudo find "$(realpath "$1")" -name 'libvk_swiftshader.so' -print -quit); echo "SwiftShader: ${shaders:-not in the image}"
 if [ -n "$shaders" ]; then
   echo "{\"file_format_version\":\"1.0.0\",\"ICD\":{\"library_path\":\"$shaders\",\"api_version\":\"1.3.0\"}}" | sudo tee /tmp/swift.json > /dev/null
-  VK_ICD_FILENAMES=/tmp/swift.json VK_DRIVER_FILES=/tmp/swift.json (vulkaninfo --summary 2>&1 || true) | known
+  (VK_ICD_FILENAMES=/tmp/swift.json VK_DRIVER_FILES=/tmp/swift.json vulkaninfo --summary 2>&1 || true) | known
 fi

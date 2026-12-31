@@ -308,12 +308,15 @@ class Catch:
         self.views, self.files, self.frame, self.state, self.lenses, self.quiet_for = [], {}, 0, "waiting", {}, 0
         self.effect = self.where = self.found = None
         self.names, self.holds, self.now, self.center = [], {}, now, None
+        self.lost = 0  # shots that were not whole, because a game got another world in between
 
     @property
     def done(self):
         return self.state == "done"
 
     def tick(self):
+        if self.state in ("picture", "step") and not all(quiet(unreal.SystemLibrary.is_valid, w["world"]) for w in self.list):
+            self.once_more()
         if self.state == "waiting":
             now = worlds()
             if now and not same(self.list, now):
@@ -337,6 +340,15 @@ class Catch:
                 self.clock.step()
         elif self.state == "step" and self.clock.landed():
             self.state = "picture"
+
+    def once_more(self):
+        """A player who was still joining the server got another world for it, or the game went to another level. Half a shot is
+        none: the games go on, and it waits for the next one."""
+        self.stop()
+        self.views, self.files, self.frame, self.quiet_for, self.holds, self.names = [], {}, 0, 0, {}, []
+        self.effect = self.where = self.found = self.center = None
+        self.list, self.watch, self.clock = [], Watch([]), Clock([], self.fps)
+        self.state, self.lost = "waiting", self.lost + 1
 
     def caught(self, where, component, asset):
         self.effect, self.where, self.found = component, where, path_of(asset)

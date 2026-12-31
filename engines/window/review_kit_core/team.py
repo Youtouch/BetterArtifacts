@@ -12,6 +12,7 @@ two people can answer at the same moment, nothing has to be checked out, and the
   <when>-<who>-answer.json     approved, approved with changes, changes required, or only notes. Beside it .feedback.json
   <when>-<who>-closed.json     done with it
 """
+import base64
 import collections
 import datetime
 import json
@@ -25,6 +26,7 @@ import time
 from . import proof, setup as S
 from . import since
 from . import studio
+from . import waves
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, write
 from .live import clean_name
@@ -32,6 +34,8 @@ from .rounds import EVENT, VERDICTS, and_, clean_event, in_steps, line_of_steps,
 from .studio import settings
 from .kept import SENT_SIZE, looks
 from .together import LIVE
+
+MOST_SEEN, MOST_SEEN_SIZE = 12, 600000  # notes of one answer that bring their picture, and bytes of one
 
 EVERY = 4.0        # seconds between two looks through the folder
 WHOLE = 15         # every so many looks, all of it is read again
@@ -854,13 +858,45 @@ class Handed:
         self.tell("%s is in the review now. %s" % (who, deliver(paths, "Review of %s: feedback from %s" % (item["name"], who), submits())), 9000)
 
     # ---------- the reviewer ----------
+    def with_pictures(self, doc):
+        """Each note brings the picture it was made on. The author can have changed the asset since, and an effect throws its
+        sparks somewhere else on every computer."""
+        if not self.setup.get("cameras"):
+            return doc
+        fps, left, options = float(self.setup["fps"] or 60), MOST_SEEN, {}
+        cams = [c["id"] for c in S.cameras_on(self.setup)]
+        for id_, o in (doc.get("options") or {}).items():
+            if not isinstance(o, dict) or not isinstance(o.get("marks"), list):
+                options[id_] = o
+                continue
+            marks = []
+            for m in o["marks"]:
+                file = left and isinstance(m, dict) and self.seen_picture(str(id_), str(m.get("screen") or (cams[0] if len(cams) == 1 else "")), int(S.number(m.get("t")) * fps + 1e-4))
+                got = file and quiet(picture, file, "As %s saw it" % doc["reviewer"])
+                if got and len(m.get("images") or []) < 4 and not any(x.get("name") == got["name"] for x in m.get("images") or []):
+                    m, left = dict(m, images=(m.get("images") or []) + [got]), left - 1
+                marks.append(m)
+            options[id_] = dict(o, marks=marks)
+        return dict(doc, options=options) if options else doc
+
+    def seen_picture(self, version, camera, frame):
+        """The file of the picture that a version showed, or None."""
+        frame = max(0, min(self.setup["frames"] - 1, frame))
+        x = next((x for x in self.setup["shots"] if x["id"] == version), None)
+        if x:
+            name = x["files"].get("%s-%03d" % (camera, min(frame, x["frames"] - 1)))
+            file = name and os.path.join(self.dir, x["id"], name)
+        else:
+            file = self.saw.get((version, camera, frame)) or self.saw.get((version, camera, 0)) if self.setup["source"] == "screen" else self.saw.get((version, camera, frame))
+        return file if file and os.path.exists(file) else None
+
     def answer(self, doc, all_=False):
         """all_: the same decision, without the notes, for the others of its batch that still wait for this person."""
         item, me = self.item, LIVE.me()
         verdict = doc.get("approval") if doc.get("approval") in VERDICTS else None
         if verdict == "approved" and high_in(doc):
             raise S.Problem("A note of yours is marked High, so it isn't right yet. Lower it, or choose another answer.")
-        doc = dict(doc, reviewer=me)
+        doc = self.with_pictures(dict(doc, reviewer=me))
         paths = SHELF.add(item["id"], "answer", me, dict({".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, **self.my_spots(doc)), round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
         turn = [i for i in self.mates() if i["id"] != item["id"] and todo(i, me)]
         others = turn if all_ and verdict else []
@@ -875,6 +911,18 @@ class Handed:
         self.seen = self.item["last"]
         self.say_to_page(self.team_words())
         self.tell("%s to %s. %s" % ({"approved": "Approved, and sent", "approved-with-changes": "Approved with changes, and sent", "changes-required": "Sent your changes"}.get(verdict, "Sent your notes"), item["from"], told), 12000)
+
+
+def picture(file, name):
+    """A picture as a note carries it."""
+    file = file if file.endswith(".jpg") else E.smaller(file, keep=True)
+    with open(file, "rb") as f:
+        raw = f.read()
+    size = waves.picture_size(raw)
+    if not size or len(raw) > MOST_SEEN_SIZE:
+        return None
+    kind = "image/jpeg" if file.endswith(".jpg") else "image/png"
+    return {"name": name, "type": kind, "width": size[0], "height": size[1], "data": "data:%s;base64,%s" % (kind, base64.b64encode(raw).decode("ascii"))}
 
 
 def happened(event, ids, who, verdict=None):

@@ -38,10 +38,14 @@ test('a level: the reader notes from where they stand, and the author jumps ther
   assert.equal(b.w.ReviewKit.state.tool, 'pin', 'Note is in hand');
   await again(b, () => b.click('[data-ue="spot"]'), 'the same page'); // pressed twice from one place: still one
   assert.deepEqual(await b.py('out = [[c["id"], c["name"], c["view"]["at"]] for c in W.session.setup["cameras"] if c.get("spot")]'), [['kim-1', 'Kim 1', [-600, 900, 50]]]);
+  await b.until(() => b.shows('kim-1'), 'the picture from there');
   // a note in the middle of it, as the page would write it, and the answer
   b.w.ReviewKit.open({ format: 'betterartifacts.feedback/1.3', review: b.w.ReviewKit.config.review, round: 1, reviewer: 'Kim', status: 'draft', options: { [b.w.ReviewKit.state.cur]: { marks: [{ n: 1, id: 'k1', kind: 'pin', at: [0.5, 0.55], meaning: 'change', label: 'Too dark here', screen: 'kim-1' }] } } });
   const doc = JSON.stringify({ format: 'betterartifacts.feedback/1.3', review: b.w.ReviewKit.config.review, round: 1, reviewer: 'Kim', status: 'sent', approval: 'changes-required', options: { [b.w.ReviewKit.state.cur]: { marks: [{ n: 1, id: 'k1', kind: 'pin', at: [0.5, 0.55], meaning: 'change', label: 'Too dark here', screen: 'kim-1' }] } } });
   await b.py(`import json; W.session.answer(json.loads(${JSON.stringify(doc)}))`);
+  const sent = JSON.parse(readFileSync(join(b.project, (await b.py('out = [p for p in S["submitted"][-1][1] if p.endswith(".feedback.json")]'))[0]), 'utf8'));
+  const seen = Object.values(sent.options)[0].marks[0].images || [];
+  assert.deepEqual(seen.map((x) => [x.name, x.type, x.width, x.height]), [['As Kim saw it', 'image/jpeg', 1280, 720]], 'the note brings the picture it was made on');
   const spots = (await b.py('out = [p for p in S["submitted"][-1][1] if p.endswith(".spots.json")]'))[0];
   assert.deepEqual(JSON.parse(readFileSync(join(b.project, spots), 'utf8')).cameras.map((c) => [c.id, c.name, c.from]), [['kim-1', 'Kim 1', 'where Kim stood']]);
 
@@ -49,6 +53,7 @@ test('a level: the reader notes from where they stand, and the author jumps ther
   await again(a, () => a.py('team.get_latest()'), 'the page with Kim\'s place');
   await a.until(() => [...a.d.querySelectorAll('[data-screenpick]')].some((x) => x.textContent === 'Kim 1') && a.w.ReviewKit.others().some((o) => o.marks === 1), 'the note and its place', 15000);
   a.w.ReviewKit.goNote('Kim', 'k1') ; const show = await a.until(() => a.d.querySelector('[data-hostplace]'), 'the way there');
+  assert.ok([...a.d.querySelectorAll('.rk-thumb img')].some((x) => x.alt === 'As Kim saw it'), 'the picture is under the note');
   assert.equal(show.textContent, 'Show it in the level'); show.click();
   await a.until(async () => (await a.py('out = [x.label for x in S["selected_actors"]]'))[0] === 'Lamp', 'the lamp is selected');
   assert.deepEqual(await a.py('v = unreal.UnrealEditorSubsystem.view; out = [v[0].x, v[0].y, v[0].z, v[1].yaw]'), [-600, 900, 50, 0]);

@@ -80,14 +80,17 @@ test('going back to a frame of an effect shows the sparks where they were, and i
   await openEffect(e);
   const seen = await e.py(`import json
 source, out = W.session.stage.source, []
-part = source.parts[0]
-now = lambda: [int(round(part.age * 60)), part.dice]
-for frame in (6, 20, 6, 0, 20, 21, 12, 30):
+def now():
+    seen = [a for a in (source.actor, source.twin) if a and not a.is_temporarily_hidden_in_editor()]
+    part = (source.echo if source.recalled else source.parts)[0]
+    assert len(seen) == 1 and part.active and part.outer is seen[0], [len(seen), part.active]
+    return [int(round(part.age * 60)), part.dice]
+for frame in (6, 20, 6, 1, 20, 21, 12, 30):
     source.go(frame, 60, {}, {}); out.append(now())
 source.go(30, 60, {"User.Width": 7.0}, {"User.Width": "float"}); out.append(now())
 S["no_cache"] = True
 source.go(30, 60, {"User.Width": 8.0}, {"User.Width": "float"}); source.go(4, 60, {"User.Width": 8.0}, {"User.Width": "float"}); out.append(now())`);
-  assert.deepEqual(seen.map((x) => x[0]), [6, 20, 6, 0, 20, 21, 12, 30, 30, 4], 'each frame asked for');
+  assert.deepEqual(seen.map((x) => x[0]), [6, 20, 6, 1, 20, 21, 12, 30, 30, 4], 'each frame asked for');
   assert.equal(new Set(seen.slice(0, 8).map((x) => x[1])).size, 1, 'one throw of the dice for all of them');
   assert.notEqual(seen[8][1], seen[0][1], 'other values are another run');
   assert.notEqual(seen[9][1], seen[8][1], 'where Unreal remembers nothing, it starts again');

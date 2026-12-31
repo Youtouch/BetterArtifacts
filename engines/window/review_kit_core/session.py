@@ -73,6 +73,7 @@ class Session(Handed, Kept):
         self.ended = 0.0  # when the last game ended
         self.why = ""  # why the running game doesn't have the values yet
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
+        self.saw = {}  # { (version, camera, frame): the last picture of it that the page got }
         self.watched = 0.0  # when it was looked whether a tried value was saved
         self.looking = 0.0  # seconds that the last look for changes took
 
@@ -940,6 +941,8 @@ class Session(Handed, Kept):
                 self.progress()
             return
         self.have[self.key(x)] = j["file"]
+        if x.get("option"):
+            self.saw[(str(x["option"]), str(x.get("camera")), self.frame(x))] = j["file"]
         if x.get("to"):
             self.give(x)
         else:

@@ -318,33 +318,42 @@ TRIES = 4  # frames: some effects take a moment to start
 
 
 class Effect:
-    """One Niagara effect, by itself in the level: a Niagara system, or a Blueprint that has some."""
+    """One Niagara effect, by itself in the level: a Niagara system, or a Blueprint that has some.
+
+    An effect rolls dice, and rolls them anew each time it starts. So going back can't be starting again and stepping up to there: the
+    sparks would be somewhere else than where somebody made a note. What the particles were on each frame is remembered as it goes by
+    (Niagara's own simulation cache), and a twin of the effect shows it. The effect itself waits where it was, to go on from there."""
 
     def __init__(self, asset_path, at, turn, seed=1):
         self.path, self.at, self.turn, self.seed = asset_path, at, turn, seed
         self.actor, self.parts, self.frame, self.applied, self.flight = None, [], None, None, None
-        self.keeps = None     # whether Unreal can remember its frames. None: it isn't known yet
-        self.recalled = False  # whether what is seen is a frame from before
-        self.past, self.far = {}, 0  # { frame: what the particles were, for each part }, and how far it has been stepped
+        self.twin, self.echo = None, []  # the actor that shows a frame from before, and its parts
+        self.past, self.far = {}, None   # { frame: what the particles were, for each part }, and the frame that the effect waits on
+        self.keeps = None                # whether Unreal can remember its frames. None: it isn't known yet
+        self.recalled, self.on = False, True
 
     def spawn(self):
         self.remove()
+        self.actor, self.parts = self.another()
+        self.frame = self.far = None
+
+    def another(self):
         asset = load(self.path)
         if not asset:
             raise Problem(f"{self.path} is not in this project any more")
-        self.actor = put_in_level(asset, self.at, self.turn)
-        if not self.actor:
+        actor = put_in_level(asset, self.at, self.turn)
+        if not actor:
             raise Problem(f"Unreal could not put {asset.get_name()} in the level")
-        quiet(self.actor.set_actor_label, "Review: %s" % asset.get_name(), False)
-        self.parts = list(self.actor.get_components_by_class(unreal.NiagaraComponent))
-        if not self.parts:
-            self.remove()
+        quiet(actor.set_actor_label, "Review: %s" % asset.get_name(), False)
+        parts = list(actor.get_components_by_class(unreal.NiagaraComponent))
+        if not parts:
+            destroy(actor)
             raise Problem(f"{asset.get_name()} has no Niagara effect to step through")
-        for c in self.parts:
+        for c in parts:
             quiet(c.set_auto_destroy, False) if hasattr(c, "set_auto_destroy") else None
             quiet(c.set_force_solo, True)
             quiet(c.set_random_seed_offset, self.seed)
-        self.frame = None
+        return actor, parts
 
     def names(self, folder):
         return effect_names(self.path, folder)
@@ -353,104 +362,100 @@ class Effect:
         return next((got for got in (effect_value(c, name) for c in self.parts) if got), None)
 
     def remove(self):
-        if self.actor:
-            destroy(self.actor)
-        self.actor, self.parts, self.frame, self.past = None, [], None, {}
-
-    # An effect rolls dice, and rolls them anew each time it starts. So going back can't be starting again and stepping up to there:
-    # the sparks would be somewhere else than where somebody made a note. What the particles were on each frame is remembered as it goes by.
-    def remember(self):
-        got = []
-        for c in self.parts:
-            c.set_paused(False)
-            cache = quiet(unreal.NiagaraSimCacheFunctionLibrary.create_niagara_sim_cache, c)
-            how = unreal.NiagaraSimCacheCreateParameters()
-            quiet(how.set_editor_property, "attribute_capture_mode", unreal.NiagaraSimCacheAttributeCaptureMode.ALL)  # all of it, or it can't go on from there
-            kept = cache and quiet(unreal.NiagaraSimCacheFunctionLibrary.capture_niagara_sim_cache_immediate, cache, how, c, False, 0.0)
-            c.set_paused(True)
-            got.append(cache if kept else None)  # none of it has started yet, or it is over
-        self.past[self.frame] = got
-        if any(got):
-            self.keeps = True
-        elif self.keeps is None and self.frame >= TRIES:
-            self.keeps, self.past = False, {}
-
-    def recall(self, frame, fps):
-        """As it was on a frame that has been seen."""
-        self.place(frame, fps)
-        for c, cache in zip(self.parts, self.past[frame]):
-            c.set_visibility(bool(cache))
-            if cache:
-                c.set_paused(False)
-                c.set_sim_cache(cache, False)
-                c.advance_simulation(1, 1.0 / fps)
-                c.set_paused(True)
-        self.frame, self.recalled = frame, True
-
-    def go_on(self, fps):
-        """From the last frame that was stepped to, after others were looked at."""
-        self.recall(self.far, fps)
-        for c in self.parts:
-            c.set_visibility(True)
-            c.set_sim_cache(None, False)
-        self.recalled = False
+        for actor in (self.actor, self.twin):
+            if actor:
+                destroy(actor)
+        self.actor, self.parts, self.twin, self.echo, self.frame, self.far, self.past, self.recalled = None, [], None, [], None, None, {}, False
 
     def show(self, on):
-        if self.actor:
-            quiet(self.actor.set_is_temporarily_hidden_in_editor, not on)
+        self.on = on
+        for actor, seen in ((self.actor, not self.recalled), (self.twin, self.recalled)):
+            if actor:
+                quiet(actor.set_is_temporarily_hidden_in_editor, not (on and seen))
 
-    def place(self, frame, fps):
+    def place(self, actor, frame, fps):
         """Along the line at this frame, the way a bullet flies."""
         far = 0.0
         if self.flight:
             far = min(self.flight["distance"], self.flight["speed"] * frame / float(fps)) * M
         d = forward(rotator(*self.turn))
-        self.actor.set_actor_location(vector([self.at[i] + d[i] * far for i in range(3)]), False, True)
+        actor.set_actor_location(vector([self.at[i] + d[i] * far for i in range(3)]), False, True)
 
-    def restart(self, values, kinds, fps):
-        self.place(0, fps)
-        for c in self.parts:
-            c.set_paused(False)
-            if self.recalled:
-                c.set_visibility(True)
-                c.set_sim_cache(None, True)
+    def set(self, parts, values, kinds):
+        for c in parts:
             for name, value in values.items():
                 if effect_name(name):
                     set_effect_value(c, name, kinds[name], value)
+
+    def restart(self, values, kinds, fps):
+        self.place(self.actor, 0, fps)
+        for c in self.parts:
+            c.set_paused(False)
+        self.set(self.parts, values, kinds)
+        for c in self.parts:
             c.reinitialize_system()
             c.set_paused(True)
-        self.frame = self.far = 0
-        self.past, self.recalled, self.keeps = {}, False, None
+        self.far, self.past, self.keeps = 0, {}, None
+        if self.twin:  # it has the values of before
+            self.set(self.echo, values, kinds)
         self.remember()
+
+    def remember(self):
+        got = []
+        for c in self.parts:
+            c.set_paused(False)
+            lib, how = unreal.NiagaraSimCacheFunctionLibrary, unreal.NiagaraSimCacheCreateParameters()
+            cache = quiet(lib.create_niagara_sim_cache, c)
+            kept = cache and quiet(lib.capture_niagara_sim_cache_immediate, cache, how, c, False, 0.0)
+            c.set_paused(True)
+            got.append(cache if kept else None)  # none of it has started yet, or it is over
+        self.past[self.far] = got
+        if any(got):
+            self.keeps = True
+        elif self.keeps is None and self.far >= TRIES:
+            self.keeps, self.past = False, {}
+
+    def recall(self, frame, fps, values, kinds):
+        """As it was on a frame that has been seen."""
+        if not self.twin or not quiet(unreal.SystemLibrary.is_valid, self.twin):
+            self.twin, self.echo = self.another()
+            self.set(self.echo, values, kinds)
+        self.place(self.twin, frame, fps)
+        for c, cache in zip(self.echo, self.past[frame]):
+            c.set_visibility(bool(cache))
+            if cache:  # it holds one moment, and ends the effect when it is asked for a later one
+                c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
+                c.set_desired_age(max(0.0, (frame - 0.25) / fps))
+                c.set_sim_cache(cache, True)
+                c.set_paused(False)
 
     def go(self, frame, fps, values, kinds, flight=None):
         """The effect exactly `frame` frames after it starts. Where Unreal can't remember a frame, going back starts it again."""
         if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
             self.spawn()
         same = (values, flight, fps)
-        if self.frame is not None and same == self.applied and frame in self.past and frame != self.frame:
-            return self.recall(frame, fps)
-        if self.recalled and same == self.applied:
-            if self.far in self.past:
-                self.go_on(fps)
-            else:
-                self.frame = None
-        if self.frame is None or frame < self.frame or same != self.applied:
+        if self.far is None or same != self.applied or (frame < self.far and frame not in self.past):
             self.flight = flight
             self.restart(values, kinds, fps)
             self.applied = (dict(values), dict(flight) if flight else None, fps)
-        while self.frame < frame:
-            steps = 1 if self.flight or self.keeps is not False else frame - self.frame
-            self.frame += steps
+        back = frame < self.far
+        if back and not (self.recalled and frame == self.frame):
+            self.recall(frame, fps, values, kinds)
+        while self.far < frame:
+            steps = 1 if self.flight or self.keeps is not False else frame - self.far
+            self.far += steps
             if self.flight:
-                self.place(self.frame, fps)
+                self.place(self.actor, self.far, fps)
             for c in self.parts:
                 c.set_paused(False)  # a paused effect ignores the step
                 c.advance_simulation(steps, 1.0 / fps)
                 c.set_paused(True)
-            self.far = self.frame
             if self.keeps is not False:
                 self.remember()
+        self.frame = frame
+        if back != self.recalled:
+            self.recalled = back
+            self.show(self.on)
 
 
 class Sequence:

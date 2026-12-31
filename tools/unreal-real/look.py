@@ -145,66 +145,27 @@ def some(bench, folder, say, only):
 
 
 def dice(bench, folder, say, shot):
-    """Whether an effect with chance in it is the same again when somebody goes back to a frame."""
-    path = bench.samples["effect"]["asset"]
-    lib = getattr(unreal, "NiagaraSimCacheFunctionLibrary", None)
-    say("its cache: %s, %s" % (lib and [x for x in dir(lib) if "cache" in x], [x for x in dir(unreal.NiagaraComponent) if "cache" in x or "seed" in x]))
-    say("how to fill it: %s" % str(getattr(lib, "capture_niagara_sim_cache_immediate", None).__doc__)[:900] if lib else "")
-    p = E.quiet(unreal.NiagaraSimCacheCreateParameters)
-    say("what goes in: %s" % str(p)[:900])
-    say("modes: %s" % [x for x in dir(getattr(unreal, "NiagaraSimCacheAttributeCaptureMode", object)) if x.isupper()])
-    from review_window.editor import Effect
-    today, ages = Effect.recall, unreal.NiagaraAgeUpdateMode
-    say("ages: %s; of a component: %s; of a cache: %s" % ([x for x in dir(ages) if x.isupper()], [x for x in dir(unreal.NiagaraComponent) if "age" in x and "mage" not in x], [x for x in dir(unreal.NiagaraSimCache) if x.startswith(("get", "is", "read"))]))
-
-    def by_age(reset):
-        def recall(self, frame, fps):
-            self.place(frame, fps)
-            for c, cache in zip(self.parts, self.past[frame]):
-                c.set_visibility(bool(cache))
-                if cache:
-                    c.set_age_update_mode(ages.DESIRED_AGE)
-                    c.set_desired_age(max(0.0, (frame - 0.25) / fps))
-                    c.set_sim_cache(cache, reset)
-                    c.set_paused(False)
-            self.frame, self.recalled = frame, True
-        return recall
-
-    def anew(self, frame, fps):
-        self.place(frame, fps)
-        for c, cache in zip(self.parts, self.past[frame]):
-            c.set_visibility(bool(cache))
-            if cache:
-                c.set_paused(False)
-                c.set_sim_cache(cache, True)
-                c.advance_simulation(1, 0.00001)
-                c.set_paused(True)
-        self.frame, self.recalled = frame, True
-
-    on = Effect.go_on
-
-    def go_on(self, fps):
-        on(self, fps)
-        for c in self.parts:
-            c.set_age_update_mode(ages.TICK_DELTA_TIME)
-            c.set_paused(True)
-    for how, recall in (("by its age", by_age(False)), ("by its age, started anew", by_age(True)), ("started anew", anew)):
-        Effect.recall, Effect.go_on = recall, go_on if recall is not anew else on
-        s = S.new_setup("effect", path, "dice")
-        s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
-        stage = Stage(s)
-        stage.open()
-        s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
-        s["cameras"] = stage.cameras()
-        stage.know(s)
-        got = {}
-        for n, frame in enumerate((20, 30, 20, 40, 5, 20, 40, 41)):
-            raw = yield from shot(stage, "side", frame, {}, "%s %d, %d" % (how, n, frame), show=n in (0, 2, 1, 3, 6, 7))
-            c = stage.source.parts[0]
-            say("  %s, frame %d: active %s, by cache %s, %s" % (how, frame, E.quiet(c.is_active), bool(E.quiet(c.get_sim_cache)), "first" if frame not in got else "%.2f/%.2f from the first" % pictures.apart(got[frame], raw)))
-            got.setdefault(frame, raw)
-        stage.close()
-    Effect.recall, Effect.go_on = today, on
+    """Whether an effect with chance in it is the same again when somebody goes back to a frame, and goes on from there."""
+    s = S.new_setup("effect", bench.samples["effect"]["asset"], "dice")
+    s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+    stage = Stage(s)
+    stage.open()
+    s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+    s["cameras"] = stage.cameras()
+    stage.know(s)
+    got, began = {}, time.monotonic()
+    for n, frame in enumerate((20, 30, 20, 40, 5, 20, 40, 41, 55, 41, 30)):
+        raw = yield from shot(stage, "side", frame, {}, "%d, %d" % (n, frame), show=True)
+        it = stage.source
+        say("  frame %d: from before %s, active %s, %s" % (frame, it.recalled, [E.quiet(c.is_active) for c in (it.echo if it.recalled else it.parts)], "first" if frame not in got else "%.2f/%.2f from the first" % pictures.apart(got[frame], raw)))
+        got.setdefault(frame, raw)
+    began = time.monotonic()
+    stage.go(0, {}, None, None)
+    stage.source.applied = None
+    stage.go(59, {}, None, None)
+    say("59 frames, each remembered: %.3f s" % (time.monotonic() - began))
+    stage.source.keeps = False
+    stage.close()
 
 
 def earlier(bench, folder, say):

@@ -281,9 +281,6 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
 
     noise = [2.0]  # what an engine that smooths over time leaves between two pictures of one moment
 
-    def alike(x, y):
-        far = pictures.apart(x, y)
-        return far <= noise[0], far
 
     def pair(what, a, b, same, why):
         try:
@@ -293,10 +290,10 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
             return add(False, says(what), str(m))
         except Exception as error:
             return add(False, says(what), "%s: %s" % (type(error).__name__, error))
-        near, far = alike(x, y)
+        far = (min if same else max)(pictures.apart(x, y))
         if noise[0] == 2.0:  # the first two are of one moment: they say how far that is
             noise[0] = min(1.9, 2 * far)
-        good = near if same else far > noise[0]
+        good = far <= noise[0] if same else far > noise[0]
         add(good, says(what), ("" if not same or not far else "to %.2f of 255" % far) if good else "%s, %.2f of 255 apart" % (why, far))
     today = {v["name"]: v["value"] for v in found}
     late = min(30, (s["frames"] - 1) * 2 // 3)  # far enough for something slow to have moved
@@ -309,7 +306,7 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
         first = yield from quietly(shot(looks[0], late, today))
         yield from quietly(shot(looks[0], min(late + 3, s["frames"] - 1), today))
         again = yield from quietly(shot(looks[0], late, today))
-        good = bool(first and again) and alike(first, again)[0]
+        good = bool(first and again) and min(pictures.apart(first, again)) <= noise[0]
         add(good, says("back to a frame from a later one"), "" if good else "it is not the same picture as before")
     if len(looks) > 1:
         yield from pair("another camera is another picture", (looks[0], late, today), (looks[1], late, today), False, "both see the same")

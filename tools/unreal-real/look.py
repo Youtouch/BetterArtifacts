@@ -4,6 +4,7 @@ take, and small ones of our own test scene as text (lines that start with PIC), 
 import base64
 import os
 import time
+import zlib
 
 import unreal
 
@@ -11,7 +12,7 @@ from review_kit_core import pictures, setup as S
 from review_window import editor as E
 from review_window.stage import Stage
 
-SMALL = (320, 180)
+SMALL = (640, 360)  # as the contract asks for them
 
 
 def look(bench, folder, say, only):
@@ -40,7 +41,7 @@ def look(bench, folder, say, only):
             return None
         with open(file, "rb") as f:
             raw = f.read()
-        say("  %s: %.1f s, brightness %.2f, %d bytes, time %.3f" % (note, time.monotonic() - began, pictures.brightness(raw) or -1, len(raw), t()))
+        say("  %s: %.1f s, %08x, brightness %.2f, %d bytes, time %.3f" % (note, time.monotonic() - began, zlib.crc32(raw), pictures.brightness(raw) or -1, len(raw), t()))
         if show and stage.setup["source"] != "animation":  # that one shows a character of Epic's
             say("PIC %s %s" % (note.replace(" ", "-"), base64.b64encode(raw).decode()))
         return raw
@@ -63,6 +64,8 @@ def look(bench, folder, say, only):
             s["cameras"] = cams
             stage.know(s)
             today, cam = {v["name"]: v["value"] for v in found}, [c["id"] for c in cams if c["on"]][0]
+            stage.look(cam)  # as somebody who looks through a camera, and lets it go again
+            stage.look(None)
             say("%s: %d frames, at %s, cameras %s" % (source, s["frames"], s["at"], [(c["id"], c.get("view")) for c in cams[:2]]))
             if source == "screen":
                 p = stage.source.panel
@@ -95,7 +98,7 @@ def look(bench, folder, say, only):
             f = yield from shot(stage, cam, 0, today, source + " frame 0", show=True)
             g = yield from shot(stage, cam, 6, today, source + " back at 6")
             h = yield from shot(stage, cam, min(30, s["frames"] - 1), today, source + " frame 30", show=True)
-            apart = lambda x, y: "%.3f" % pictures.apart(x, y) if x and y else "-"
+            apart = lambda x, y: "%.3f/%.3f" % pictures.apart(x, y) if x and y else "-"
             say("%s: first-again %s, again-loaded %s, loaded twice %s, 20 turns %s, 6-0 %s, back %s, 6-30 %s" % (source, apart(a, b), apart(b, c), apart(c, d), apart(d, e), apart(e, f), apart(e, g), apart(g, h)))
             if source == "animation":
                 part = stage.source.actors[0].skeletal_mesh_component

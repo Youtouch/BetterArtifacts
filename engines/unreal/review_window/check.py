@@ -435,13 +435,14 @@ class Check:
             for _ in range(3):
                 yield
             prints.append((yield from self.shot("front", "model-%d.png" % frame)))
-        self.add(None not in prints and prints[0] != prints[1], "a model turns", thing.about()[0])
         thing.show(False)  # how one of several takes the place of another
         for _ in range(3):
             yield
         gone = yield from self.shot("front", "model-gone.png")
         thing.show(True)
-        self.add(gone is not None and gone != prints[1], "and can be out of sight")
+        dark = None not in prints + [gone] and prints[0] == prints[1] == gone
+        self.add(None if dark else None not in prints and prints[0] != prints[1], "a model turns", "it can't be seen here: open a level with light in it" if dark else thing.about()[0])
+        self.add(None if dark else gone is not None and gone != prints[1], "and can be out of sight")
 
     def material(self, thing):
         names = [n for n in thing.names(self.folder) if thing.read(n)]

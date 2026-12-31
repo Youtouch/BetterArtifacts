@@ -51,6 +51,8 @@ def look(bench, folder, say, only):
         return (yield from some(bench, folder, say, only))
     if "late" in only:
         return (yield from late(bench, folder, say))
+    if "settle" in only:
+        return (yield from settle(bench, folder, say))
     if "differs" in only:
         return (yield from differs(bench, say))
     if "extend" in only:
@@ -148,6 +150,52 @@ def late(bench, folder, say):
     E.destroy(actor)
     yield from some(bench, folder, say, ["effect", "game"])
     say("  unsaved after it: %s, its editor was opened for: %s" % (sorted(E.unsaved()), sorted(E._woken)))
+
+
+def settle(bench, folder, say):
+    """After an effect was made ready: does one moment stay the same picture from then on, or does Unreal start it once more by itself?"""
+    x = bench.samples["effect"]
+    here = [n for n in dir(unreal) if n.startswith("Niagara") or "Shader" in n or "Compil" in n]
+    for n in here:
+        got = [m for m in dir(getattr(unreal, n)) if "compil" in m.lower() or "shader" in m.lower() or "ready" in m.lower()]
+        if got:
+            say("  %s: %s" % (n, " ".join(got)[:300]))
+    for turn in range(2):
+        s = dict(S.new_setup("effect", x["asset"], "settle"), at=x["at"], turn=[0.0, 0.0, 0.0])
+        stage = Stage(s, folder)
+        stage.open()
+        try:
+            s["cameras"] = stage.cameras()
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            stage.go(20, {}, None, None)
+            began = tried = time.monotonic()
+            while stage.again() and time.monotonic() - began < 30:
+                yield
+                if time.monotonic() - tried > 1.0:
+                    tried = time.monotonic()
+                    stage.go(20, {}, None, None)
+            c = stage.source.parts[0]
+            tell = lambda: "%s, age %.3f, complete %s" % ("on" if c.is_active() else "off", E.quiet(c.get_desired_age) or -1, E.quiet(c.is_complete))
+            say("  round %d: ready after %.1f s, %s" % (turn, time.monotonic() - began, tell()))
+            last = None
+            for n in range(12):
+                stage.go(20, {}, None, None)
+                for _ in range(3):
+                    yield
+                file = os.path.join(folder, "settle-%d-%d.png" % (turn, n))
+                stage.picture(s["cameras"][0]["id"], file, SMALL)
+                while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file) > 0) and time.monotonic() - began < 200:
+                    yield
+                with open(file, "rb") as f:
+                    raw = f.read()
+                far = pictures.apart(last, raw) if last else [0.0]
+                say("    %.1f s: %.2f to %.2f from the one before, brightness %.2f, %s" % (time.monotonic() - began, min(far), max(far), pictures.brightness(raw) or -1, tell()))
+                if n in (0, 1, 11):
+                    say("PIC settle-%d-%d %s" % (turn, n, base64.b64encode(raw).decode()))
+                last = raw
+        finally:
+            E.quiet(stage.close)
 
 
 def differs(bench, say):

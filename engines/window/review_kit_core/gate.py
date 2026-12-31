@@ -19,7 +19,7 @@ if not __package__:  # run by itself
     sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
     __package__ = "review_kit_core"
 
-from . import proof, rounds as R, studio  # noqa: E402
+from . import extend, proof, rounds as R, studio  # noqa: E402
 from .engine import ENGINE  # noqa: E402
 
 HOW = {"must": "needs an approval", "warn": "should have an approval"}
@@ -93,12 +93,17 @@ def look(project, paths, items):
         now = letters(file) if about else ""
         said = [approved(i, path, now) for i in about]
         ok, words = next((x for x in said if x[0]), said[0] if said else (False, "nobody was asked to review it"))
+        lacks = extend.lacks(asset_of(path), about[next(n for n, x in enumerate(said) if x[0])]) if ok else []
+        if lacks:
+            ok, words = False, "%s, but %s" % (words, "; ".join(lacks))
         out.append({"path": path, "how": how, "ok": ok, "words": words})
     return out
 
 
 class _Alone:
     """The project, when no editor is there."""
+    extensions = ("ReviewKit/extensions", "Content/Python/review_extensions", "Plugins/**/Content/Python/review_extensions")
+
     def __init__(self, folder):
         self.folder = folder
 
@@ -128,6 +133,10 @@ def main(args):
         files = [path for path, _ in got]
     if studio.wrong() and not studio.settings():
         print("NO   %s" % studio.wrong())  # rules that can't be read must not look like none
+        return 1
+    extend.load()
+    if extend.unread_rules():
+        print("NO   %s" % extend.unread_rules()[0])
         return 1
     from .team import place
     found = look(project, sorted({p for p in (short(project, f) for f in files if f.strip()) if p}), R.read_all(place()))

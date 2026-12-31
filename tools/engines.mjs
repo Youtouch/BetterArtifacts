@@ -111,6 +111,7 @@ export function stageUnrealPython(out) {
   rmSync(join(dir, 'Source'), { recursive: true });
   addUnrealPanel(join(dir, 'Content/Python'));
   addUnrealWindow(join(dir, 'Content/Python'));
+  copy(join(root, 'engines/unreal/examples'), join(dir, 'Examples')); // outside of Content/Python, or Unreal would run them
   const file = join(dir, 'BetterArtifacts.uplugin'), p = JSON.parse(readFileSync(file, 'utf8'));
   delete p.Modules;
   delete p.EngineVersion; // it fits them all: with one, other versions would ask about it
@@ -126,6 +127,7 @@ export function stageUnreal(out, engineVersion) {
   copy(UNREAL_PLUGIN, dir);
   addUnrealPanel(join(dir, 'Content/Python'));
   addUnrealWindow(join(dir, 'Content/Python'));
+  copy(join(root, 'engines/unreal/examples'), join(dir, 'Examples'));
   const file = join(dir, 'BetterArtifacts.uplugin');
   writeFileSync(file, readFileSync(file, 'utf8').replace(/("EngineVersion":\s*")[^"]*(")/, `$1${fullEngineVersion(engineVersion)}$2`));
   writeFileSync(join(dir, 'LICENSE.txt'), licenseText());

@@ -6,7 +6,7 @@ import unreal
 
 import review_kit_bridge as rk
 
-from review_kit_core import engine
+from review_kit_core import engine, extend
 from review_kit_core import setup as S
 from review_kit_core.files import quiet
 from review_kit_core.setup import Problem, effect_name, file_of
@@ -33,7 +33,11 @@ class Stage(engine.Stage):
         self.home = quiet(viewport_view) if self.setup["source"] not in ("screen", "data") else None  # a screen is drawn elsewhere, and while data is tuned the person moves about
         s = self.setup
 
+        own = extend.builder(s)
+
         def make(asset):
+            if own:
+                return things.Own(own, asset, s["at"], s["turn"], s)
             if s["source"] == "sequence":
                 return Sequence(asset)
             if s["source"] == "level":

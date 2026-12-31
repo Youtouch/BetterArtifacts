@@ -216,7 +216,7 @@
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_WINDOW=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_WINDOW,' + JSON.stringify(info) + ');' + z);
   const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
-  const openAlone = (source, stay) => { if (['sound', 'screen', 'text'].includes(source)) idle(); if (source === 'data') setTimeout(() => { look(); idle(); }, 0); show(source, withTeam(source, withLooks(source, dress(pageOf(source), { ...about(), earlier: !!BEFORE[source] && !room?.host }), stay))); look(); };
+  const openAlone = (source, stay) => { if (['sound', 'screen', 'text'].includes(source)) idle(); if (source === 'data') setTimeout(() => { look(); idle(); }, 0); show(source, withTeam(source, withLooks(source, dress(pageOf(source), { ...about(), earlier: !!BEFORE[source] && !room?.host, differs: !!BEFORE[source] && !room?.host, opens: source === 'data' && !room?.host }), stay))); look(); };
   const gamePage = (which) => P[which].replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.loop = setups[which].frames / 60; cfg.options = shots[which].map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame(which = 'game') {
     const info = { shots: picturesOf(which), versions: known(which), frames: setups[which].frames, show: room?.host ? null : shots[which][shots[which].length - 1].id, ...about() };

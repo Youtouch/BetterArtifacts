@@ -33,7 +33,7 @@ HELP = set("has in_game tick list put copy seen draw world_tick png remove".spli
 # What sockets, files and Python's own modules have.
 PLAIN = set("TOP EXACT ANY st_mtime st_mtime_ns st_size hexdigest digest byteswap tobytes frombytes popleft recv bind accept connect connect_ex getsockname select getsockopt setblocking setsockopt search groups getuser array seek shutdown span is_dir microsecond strftime fullmatch finditer".split())
 # Used only where they are there: the code asks first and has another way.
-MAYBE = {"AudioPreviewSubsystem", "preview_sound", "is_previewing", "stop_preview", "set_preview_float_parameter", "set_preview_int_parameter", "set_preview_bool_parameter",
+MAYBE = {"build", "AudioPreviewSubsystem", "preview_sound", "is_previewing", "stop_preview", "set_preview_float_parameter", "set_preview_int_parameter", "set_preview_bool_parameter",
          "ToolsetRegistry", "is_complete", "get_value_as_json_string", "ReviewKitLibrary", "set_effect_value", "get_variable_float", "get_variable_int", "get_variable_bool",
          "get_variable_color", "get_variable_vec3", "get_variable_position", "get_variable_vec2", "get_variable_vec4"}
 PYTHON = set("contextlib os re json time math struct zlib wave array hashlib shutil glob base64 socket threading queue secrets ssl random datetime urllib hmac html sys io subprocess errno collections".split())

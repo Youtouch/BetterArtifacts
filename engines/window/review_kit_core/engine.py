@@ -176,6 +176,7 @@ class Control:
 class Engine:
     name = "The engine"
     example = "/Game/Weapons/DA_Trail.Speed"  # how the address of a value in another asset looks
+    extensions = ("ReviewKit/extensions",)    # where a studio's own additions are, from the project's folder (extend.py). ** is any folder
     sources = ()                              # what it can review: the names in setup.SOURCES
 
     # ---------- the editor ----------
@@ -204,7 +205,7 @@ class Engine:
     # ---------- what there is ----------
     def selected(self):
         """{ source, asset, name, title, at, turn, more } of what is selected, or else of the open level. Asked twice a second, also
-        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. several: how many things() would give, where it can tell. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
+        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. kinds: the names of its class and of those it comes from, for a studio's own kinds (extend.py). several: how many things() would give, where it can tell. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
         engine itself wants to find in the setup. Raises Problem with what to select."""
         raise NotImplementedError
 
@@ -216,6 +217,10 @@ class Engine:
         """The same for several at once, each to be a review by itself: [{ source, asset, name, title, at, turn, more }]. files: the ones
         in these files of the project, or else what is selected. What can't be reviewed here is left out. [] where the engine can't tell."""
         return []
+
+    def thing(self, asset, source=None):
+        """The same for one asset by its address, or None when it can't be reviewed. source: how it is wanted, where it isn't the usual way."""
+        return None
 
     def exists(self, asset):
         raise NotImplementedError

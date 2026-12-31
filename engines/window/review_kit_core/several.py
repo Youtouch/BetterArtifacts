@@ -10,7 +10,7 @@ import secrets
 import threading
 import time
 
-from . import proof
+from . import extend, proof
 from . import setup as S
 from . import studio
 from . import team
@@ -59,10 +59,10 @@ class Several:
     def offer(self, things, group, left=0):
         if not things:
             raise S.Problem("Nothing among it can be reviewed here." if left else "Select what belongs together in the Content Browser first.")
-        self.offered = things[:MOST]
+        self.offered = [quiet(extend.dress, x) or x for x in things[:MOST]]
         me, steps = LIVE.me(), []
         for x in self.offered:  # everybody who looks first at one of them, then who looks second
-            for n, step in enumerate(in_steps(studio.of(x["asset"], "reviewers") or [], me)):
+            for n, step in enumerate(in_steps(studio.reviewers(x["asset"]), me)):
                 steps[n:n + 1] = [(steps[n] if n < len(steps) else []) + step]
         to = line_of_steps(in_steps(line_of_steps(steps)))
         it = team.control()

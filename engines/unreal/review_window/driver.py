@@ -60,6 +60,7 @@ class SourceControl(engine.Control):
 class Unreal(engine.Engine):
     name = "Unreal"
     sources = S.SOURCES
+    extensions = ("Content/Python/review_extensions", "Plugins/**/Content/Python/review_extensions")
 
     # ---------- the editor ----------
     def project(self):
@@ -90,6 +91,9 @@ class Unreal(engine.Engine):
 
     def things(self, files=None):
         return editor.several(files)
+
+    def thing(self, asset, source=None):
+        return editor.thing(asset, source)
 
     def exists(self, asset):
         return editor.exists(asset)

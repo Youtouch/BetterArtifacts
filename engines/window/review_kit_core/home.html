@@ -112,9 +112,9 @@ progress{width:100%}
   function show(m) {
     const s = m.selected;
     $('sel-name').textContent = s ? 'Review ' + s.name : 'Review what is selected';
-    $('sel').textContent = s && s.sheet ? 'Review them' : s && s.source === 'data' ? 'Review the values' : s && s.count > 1 ? 'Compare them' : 'Review it';
-    $('sel-text').textContent = s && s.sheet ? 'All of them on one sheet: keep, maybe or no on each, with notes.' : s ? (s.count > 1 ? (s.source === 'data' ? 'All ' + s.count + ' in one review. ' : s.count + ' side by side, as versions of one review. ') : '') + ABOUT[s.source] + (s.source === 'level' ? ' Or click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.' : '')
-      : m.game ? 'While the game runs you can review values: click a data asset, a data table or a Blueprint in the Content Browser. Stop the game for anything else.' : 'Click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level. It appears here.';
+    $('sel').textContent = s && s.sheet ? 'Review them' : s && s.source === 'data' && !s.what ? 'Review the values' : s && s.count > 1 ? 'Compare them' : 'Review it';
+    $('sel-text').textContent = s && s.what ? 'It opens the way your studio set it up: ' + s.what + '.' : s && s.sheet ? 'All of them on one sheet: keep, maybe or no on each, with notes.' : s ? (s.count > 1 ? (s.source === 'data' ? 'All ' + s.count + ' in one review. ' : s.count + ' side by side, as versions of one review. ') : '') + ABOUT[s.source] + (s.source === 'level' ? ' Or click anything in the Content Browser or in the level.' : '')
+      : m.game ? 'While the game runs you can review values: click a data asset, a data table or a Blueprint in the Content Browser. Stop the game for anything else.' : 'Click anything in the Content Browser or in the level. It appears here.';
     $('every').hidden = !(s && s.several > 1); $('every').textContent = 'Hand over all ' + (s ? s.several : ''); $('every').title = 'Each is a review by itself, and your colleague goes from one to the next'; $('changed').hidden = !m.changes || !!m.game; $('changed').title = 'What you have open in ' + m.changes + ' and did not submit yet. You choose which';
     $('sel').disabled = !s; $('also').hidden = !(s && s.also && s.also.length);
     waiting = m.waiting;

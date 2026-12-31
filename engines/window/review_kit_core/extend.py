@@ -26,7 +26,7 @@ import traceback
 
 from . import setup as S
 from .engine import ENGINE as E
-from .files import quiet
+from .files import hash_of, quiet
 
 API = 1            # goes up when something here is taken away or means something else, and never for an addition
 FOLDER = "review_extensions"
@@ -197,11 +197,14 @@ def load(again=False):
     del _all[:]
     _files.clear()
     for file, mark in marks.items():
-        name = "%s_%08x" % (os.path.basename(file)[:-3], abs(hash(file)) % (1 << 32))
+        name = "%s_%08x" % (os.path.basename(file)[:-3], hash_of(file))
+        beside = os.path.dirname(os.path.dirname(file))
+        if beside not in sys.path:  # so that "from review_extensions import _tables" works on a build machine too
+            sys.path.append(beside)
         _now[0], had, wrong = file, len(_all), ""
         try:
             spec = importlib.util.spec_from_file_location("review_extension_" + name, file)
-            module = importlib.util.module_from_spec(spec)
+            module = sys.modules[spec.name] = importlib.util.module_from_spec(spec)
             with open(file, "rb") as f:  # not from a .pyc: two saves in one second would look the same
                 exec(compile(f.read(), file, "exec"), module.__dict__)
             if getattr(module, "NEEDS", API) > API:

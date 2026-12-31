@@ -25,7 +25,8 @@ your **Data Validation** rules already, so a rule that you have there needs noth
 3. Open the review window. While you are on its first page it takes a file again a few seconds after you save it, so there is nothing to restart.
 4. Submit the folder. Everybody has it with their next sync.
 
-An update of the review window replaces its own folder and never touches yours.
+An update of the review window replaces its own folder and never touches yours. A file whose name starts with `_` isn't loaded by itself: put there what several of them share, and take it with
+`from review_extensions import _tables`. A change in such a file counts once the editor is started again.
 
 ```python
 from review_kit_core import extend

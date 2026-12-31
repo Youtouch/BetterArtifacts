@@ -109,6 +109,9 @@ team.SHELF.add("${id}", "answer", "Kim", {}, round=1, verdict="approved", mark="
   await put('rifle-1', ''); let got = gate();
   assert.equal(got[0], 1); assert.match(got[1], /^NO {3}Content\/Weapons\/WD_Rifle\.uasset: approved by Kim.*, but weapons need a task from the tracker/); assert.equal(got[2], '');
   await put('rifle-2', 'GUN-7'); got = gate(); assert.equal(got[0], 0, got[1]); assert.match(got[1], /^ok /);
+  writeFileSync(join(at(e), '_shared.py'), 'WORDS = "say why"\n');
+  writeFileSync(join(at(e), 'more.py'), 'from dataclasses import dataclass\nfrom review_kit_core import extend\nfrom review_extensions import _shared\n@dataclass\nclass Rule:\n    words: str\nRULE = Rule(_shared.WORDS)\n@extend.approval("Why", folder="/Game/Weapons")\ndef why(asset, review):\n    return RULE.words\n');
+  got = gate(); assert.match(got[1], /approved by Kim.*, but say why/); assert.equal(got[2], ''); writeFileSync(join(at(e), 'more.py'), '');
   writeFileSync(join(at(e), 'rules.py'), 'import unreal\n' + readFileSync(join(at(e), 'rules.py'), 'utf8')); got = gate();
   assert.equal(got[0], 1); assert.match(got[1], /^NO {3}review_extensions\/rules\.py has a rule for approvals and can't be read: it needs the engine, so keep the rule in a file of its own/);
   await e.end();

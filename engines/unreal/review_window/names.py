@@ -128,8 +128,6 @@ ANY = {
     "last_error_msg": "SourceControl",
     "load_url": "WebBrowser",
     "mark_files_for_add": "SourceControl",
-    "max": "MathLibrary",
-    "min": "MathLibrary",
     "modify": "_ObjectBase",
     "open_level_sequence": "LevelSequenceEditorBlueprintLibrary",
     "override_animation_data": "SkeletalMeshComponent",

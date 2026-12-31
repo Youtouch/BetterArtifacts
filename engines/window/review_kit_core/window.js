@@ -414,10 +414,17 @@
     checks = c;
     const b = bar && bar.querySelector('.ue-checks'); if (!b) return;
     const n = c.bad.length, w = c.warn.length;
-    b.hidden = !n && !w; b.dataset.bad = n ? '1' : ''; b.textContent = n ? n + (n === 1 ? ' problem' : ' problems') : w + (w === 1 ? ' warning' : ' warnings'); b.title = 'What Data Validation and your studio\'s limits say';
+    b.hidden = !n && !w && !(c.good || []).length; b.dataset.bad = n ? '1' : ''; b.textContent = n ? n + (n === 1 ? ' problem' : ' problems') : w ? w + (w === 1 ? ' warning' : ' warnings') : 'Checks passed'; b.title = 'What Data Validation and your studio\'s limits say';
   }
   function checkWords(c) { return c.bad.length ? c.bad.length + (c.bad.length === 1 ? ' problem' : ' problems') + ' found' : c.warn.length ? 'No problems, ' + c.warn.length + (c.warn.length === 1 ? ' warning' : ' warnings') : c.count ? 'Everything your project checks is fine' : 'This project has no checks for it yet'; }
-  function checkRows(c) { const u = el('ul', 'ue-checked'); for (const [list, kind] of [[c.bad, 'bad'], [c.warn, 'warn']]) for (const x of list) { const li = el('li'); li.dataset.kind = kind; li.textContent = x; u.append(li); } return u; }
+  function checkRows(c) {
+    const u = el('ul', 'ue-checked');
+    for (const [list, kind] of [[c.bad, 'bad'], [c.warn, 'warn'], [c.good || [], 'good']]) for (const x of list) {
+      const li = el('li'); li.dataset.kind = kind; li.textContent = x; u.append(li);
+      if (c.links && c.links[x]) { const b = el('button'); b.type = 'button'; b.textContent = 'Show the run'; b.onclick = () => tell('result', { line: x }); li.append(' ', b); }
+    }
+    return u;
+  }
   function checkList(c) {
     const body = el('div', '', '<p></p><p class="ue-hint">From the project\'s own checks and the limits in ReviewKit/settings.json. They are asked when somebody presses Check it, and when a review is handed over.</p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
     const form = open('What the project says about it', body); form.querySelector('p').textContent = checkWords(c) + '.'; form.querySelector('.ue-hint').before(checkRows(c));
@@ -492,6 +499,7 @@
     for (const [k, word, what] of SAYS) { const l = el('label', 'ue-say', '<input type="radio" name="say"><span><b></b><small></small></span>'), i = l.querySelector('input'); i.value = k; i.checked = k === now; l.querySelector('b').textContent = word; l.querySelector('small').textContent = what; says.append(l); }
     const high = highOf(doc).length, first = says.firstChild.querySelector('input');
     if (high) { first.disabled = true; first.checked = false; says.firstChild.title = 'Lower the note first, or choose another answer'; says.firstChild.querySelector('small').textContent = high === 1 ? 'Not while a note of yours is marked High' : 'Not while ' + high + ' notes of yours are marked High'; }
+    else if (checks && checks.hold) { first.disabled = true; first.checked = false; says.firstChild.title = 'This folder waits for that result'; says.firstChild.querySelector('small').textContent = checks.hold; }
     const more = team && team.batch ? team.batch.left : 0, every = form.elements.all;
     every.parentNode.hidden = !more; every.nextElementSibling.textContent = 'The same answer for the ' + (more === 1 ? 'other one' : more + ' others') + ' of ' + (more ? team.batch.name : '') + (more === 1 ? ' that still waits' : ' that still wait') + ' for you, without looking at ' + (more === 1 ? 'it' : 'them');
     ready(); says.onchange = ready; // nobody approves by pressing Enter

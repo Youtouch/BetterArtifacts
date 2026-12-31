@@ -45,6 +45,7 @@ submit, and one more file if you want to set things for the whole team.
 | `reviewers` | Who is suggested when a review from this folder is handed over. The person can still write another name. `["Kim", "Lee", "> Sam"]` asks one after the other: Sam once Kim and Lee have approved it, like a lead first and then the art director |
 | `checklist` | What to go through before the decision: Yes, No or Doesn't apply on each. A point is a text, or has `required`, `for` (whose it is), `help` and `group` |
 | `approval` | `"must"`: nothing in this folder is submitted without an approval. `"warn"`: it is said, and stops nobody. `false`: not in this one. See [below](#nothing-goes-in-without-an-approval) |
+| `results` | The builds or tests that have to pass before an asset in this folder counts as approved, like `["Automation tests"]`. See [below](#what-a-build-or-a-test-says) |
 | `limits` | `triangles`, `vertices` and `materials` of a static mesh, `texture` (its longest side), `seconds` of a sound. For a mesh with Nanite these are the numbers of its fallback |
 | `values` | Values in other assets that are always there to try with the ones in this folder, like `/Game/Weapons/DA_Trail.Speed` |
 | `screens` | The sizes an interface screen is looked at in |
@@ -123,6 +124,23 @@ It ends with 1 when something needs an approval and has none, with 0 otherwise. 
 
 It looks at the reviews in this workspace, so get the latest of `ReviewKit/team` first, or use a shared folder. Whoever has the rights can still submit around it: where that
 must not happen, let the build machine ask, or a trigger of your Perforce server that has a workspace. Actors that a level keeps in files of their own are not asked about, because an approval of the level can't name them.
+
+## What a build or a test says
+
+A build machine or a test can say how it went for the files that it tried, and everybody sees it in the review:
+
+```
+python Plugins/BetterArtifacts/Content/Python/review_kit_core/results.py C:/Work/MyGame --name="Automation tests" --state=failed --words="3 of 412 failed" --link=https://build.example.com/812 --files=list.txt
+```
+
+`--state` is `running`, `failed` or `passed`. The files are given as for `gate.py`: as a list, with `-` from another program, or none for what is open in Perforce or Git. Any system that can start a program can do it: Horde, Jenkins, TeamCity, GitHub Actions.
+
+- **In the review** stands *NS_Trail: Automation tests failed (3 of 412 failed)*, with **Show the run** for the address. A review that is open shows it within seconds of the file being there.
+- **With `"results": ["Automation tests"]` for a folder,** nobody can choose **Approve** while that one failed, and `gate.py` and Unreal's question before a submit want it to have passed: *approved by Kim, but Automation tests has no result for this version*. It works together with `approval`.
+- **It is for the file as it was tried.** Saved again after that, it needs a new one, as with an approval.
+
+The results are small files in `_results` beside the team's reviews. With a shared folder (`team`) the build machine writes there and is done. Without one, it has to submit `ReviewKit/team/_results`, because the
+others get it with the project. It takes the word of whoever can write there, so let only your build machines write to that folder if that matters to you. It has not been tried with a real build system yet.
 
 ## What a security review asks
 

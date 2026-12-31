@@ -8,6 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- **What a build or a test says stands in the review**, in Unreal: a build machine writes *passed*, *failed* or *running* for the files it tried, with a link to the run. A folder can wait for it (`"results"` in `ReviewKit/settings.json`): nobody can approve while it failed, and `gate.py` wants it to have passed for the file as it is. See [the studio's guide](docs/UNREAL-STUDIO.md#what-a-build-or-a-test-says).
 - **A studio can extend the review window from its own project**, with a small Python file: its own kinds of asset, something only it can show, values from elsewhere, checks, who is asked, what an approval still needs, and what else happens. An update leaves it alone, and a mistake in one never stops the window. See [Make the review window your studio's](docs/UNREAL-EXTEND.md).
 - **Any asset can be reviewed**, in Unreal: one of a class that only the project has, a physical material, a curve, an ability. It has its values, its small picture, notes, versions, checks and an approval, and **Open it** for its own editor. Values in maps, by gameplay tags too, and in objects that were made inside an asset are found, and what is in a plugin or written in C++ counts like the rest.
 - **Send the asset itself along**, in Unreal: work that is saved and not submitted yet goes with the review, so a colleague sees it live, steps through it and approves it before it is in the project. Theirs stays as it is.

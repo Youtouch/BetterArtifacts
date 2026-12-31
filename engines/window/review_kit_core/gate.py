@@ -19,7 +19,7 @@ if not __package__:  # run by itself
     sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
     __package__ = "review_kit_core"
 
-from . import extend, proof, rounds as R, studio  # noqa: E402
+from . import extend, proof, results, rounds as R, studio  # noqa: E402
 from .engine import ENGINE  # noqa: E402
 
 HOW = {"must": "needs an approval", "warn": "should have an approval"}
@@ -81,8 +81,9 @@ def approved(item, path, now):
     return True, item["words"][:1].lower() + item["words"][1:]
 
 
-def look(project, paths, items):
-    """[{ path, how, ok, words }] of the files that a folder's "approval" is about. paths: as short() gives them."""
+def look(project, paths, items, place=None):
+    """[{ path, how, ok, words }] of the files that a folder's "approval" is about. paths: as short() gives them. place: the team's folder, where
+    the results of builds and tests are too."""
     out = []
     for path in paths:
         how = None if APART.search("/" + path) or path.startswith("ReviewKit/") else studio.of(asset_of(path), "approval")
@@ -91,9 +92,13 @@ def look(project, paths, items):
             continue
         about = sorted((i for i in items if any(path in e["seen"] for e in i["events"])), key=lambda i: i["last"], reverse=True)
         now = letters(file) if about else ""
+        wanted = studio.of(asset_of(path), "results") or []
         said = [approved(i, path, now) for i in about]
         ok, words = next((x for x in said if x[0]), said[0] if said else (False, "nobody was asked to review it"))
-        lacks = extend.lacks(asset_of(path), about[next(n for n, x in enumerate(said) if x[0])]) if ok else []
+        lacks = []
+        if ok:  # what builds and tests say, and then the studio's own rules
+            lacks = results.lacks(results.of(place, path) if place else [], wanted, now) if wanted else []
+            lacks += extend.lacks(asset_of(path), about[next(n for n, x in enumerate(said) if x[0])])
         if lacks:
             ok, words = False, "%s, but %s" % (words, "; ".join(lacks))
         out.append({"path": path, "how": how, "ok": ok, "words": words})
@@ -112,12 +117,13 @@ class _Alone:
         return {"folder": self.folder, "name": name}
 
 
-def main(args):
+def asked(args):
+    """(the project's folder, the files that somebody asks about) of what stands after the program's name. No files: None, and why is said."""
     listed = [a[8:] for a in args if a.startswith("--files=")]
     args = [a for a in args if not a.startswith("--files=")]
     if not args or not os.path.isdir(args[0]):
-        print(__doc__.strip())
-        return 2
+        print(sys.modules["__main__"].__doc__.strip())
+        return None, None
     project, files = os.path.abspath(args[0]), [a for a in args[1:] if a != "-"]
     ENGINE.it = _Alone(project)
     for name in listed:
@@ -129,8 +135,19 @@ def main(args):
         got = proof.opened(project, "Git" if proof.ask(["git", "rev-parse", "--show-toplevel"], project) else "Perforce")
         if got is None:
             print("Neither Perforce nor Git answered, so say which files.")
-            return 2
+            return None, None
         files = [path for path, _ in got]
+    return project, files
+
+
+def paths_of(project, files):
+    return sorted({p for p in (short(project, f) for f in files if f.strip()) if p})
+
+
+def main(args):
+    project, files = asked(args)
+    if files is None:
+        return 2
     if studio.wrong() and not studio.settings():
         print("NO   %s" % studio.wrong())  # rules that can't be read must not look like none
         return 1
@@ -139,7 +156,7 @@ def main(args):
         print("NO   %s" % extend.unread_rules()[0])
         return 1
     from .team import place
-    found = look(project, sorted({p for p in (short(project, f) for f in files if f.strip()) if p}), R.read_all(place()))
+    found = look(project, paths_of(project, files), R.read_all(place()), place())
     for x in found:
         print("%s %s: %s" % ("ok  " if x["ok"] else "NO  " if x["how"] == "must" else "note", x["path"], x["words"]))
     bad = sum(1 for x in found if not x["ok"] and x["how"] == "must")

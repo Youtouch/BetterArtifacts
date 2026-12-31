@@ -138,7 +138,7 @@
   }
   /* ---------- handed over: in Unreal it travels with the project's files, here a made-up colleague hands one over and answers ---------- */
   let name = 'Ada', given = false; const ME = () => name, same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
-  const team = new Map([['animation', { from: 'Kim', to: ['Ada'], round: 1, note: 'Does the left foot slide when it lands?', task: 'ANIM-207', state: 'waiting', at: Date.now() - 5400000, answers: {}, history: [] }],
+  const team = new Map([['animation', { from: 'Kim', to: ['Ada'], round: 1, note: 'Does the left foot slide when it lands?', task: 'ANIM-207', checks: { bad: [], warn: [], good: ['A_SoldierRun: Automation tests passed (412 of 412)'], links: { 'A_SoldierRun: Automation tests passed (412 of 412)': '#' }, count: 1 }, state: 'waiting', at: Date.now() - 5400000, answers: {}, history: [] }],
     ...['sound', 'material-b'].map((id, i) => [id, { from: 'Kim', to: ['Ada'], round: 1, note: 'Do they feel like the same gun?', task: 'GUN-31', state: 'waiting', at: Date.now() - 9000000, answers: {}, history: [], batch: { id: 'kim-1', name: 'Pistol, second pass', n: i + 1, of: 2 } }])]);
   const mates = (x) => (x?.batch ? [...team].filter(([, o]) => o.batch?.id === x.batch.id).sort((a, b) => a[1].batch.n - b[1].batch.n) : []), waits = (x) => !same(x.from, ME()) && stateOf(x) === 'waiting' && !x.answers[ME()];
   function besides(x) {
@@ -304,6 +304,7 @@
       ids.forEach((source, i) => { const x = { from: name, to, steps, note: m.note, task: m.task || '', checks: { bad: [], warn: [], count: 1 }, state: 'open', at: Date.now(), round: 1, answers: {}, history: [], batch: { id, name: m.called || ids.length + ' together', n: i + 1, of: ids.length } }; team.set(source, x); setTimeout(() => later(source, x), i * 1500); });
       homeState(); say({ is: 'handing', done: true, wrong: [] }); say2(`${ids.length} handed over to ${steps.map(and).join(', then ')}. In Unreal they're submitted with the project's files. Here a made-up colleague answers in a moment.`);
     },
+    result: () => say2('In Unreal this opens the page of that run.'),
     openit: () => say2('In Unreal this opens it in its own editor.'),
     beside: (m) => { doc[at] = m.doc; if (shots[m.id]) openGame(m.id); else openAlone(m.id); },
     'home:latest': () => { homeState(); say2('Up to date.'); },

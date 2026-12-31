@@ -12,7 +12,7 @@ from review_kit_core.files import quiet
 from review_kit_core.setup import Problem, effect_name, file_of
 
 from . import data, flats, screens, things, toolset
-from .editor import Effect, Eye, load, Level, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
+from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
 from .game import Lens, OwnEyes
 
 
@@ -21,6 +21,7 @@ class Stage(engine.Stage):
 
     def __init__(self, setup):
         super().__init__(setup)
+        self.moved = None  # since the last go()
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
@@ -213,6 +214,7 @@ class Stage(engine.Stage):
         self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
         if self.setup["source"] == "data":
             return  # the game goes on by itself
+        self.moved = Moved()
         quiet(subsystem("LevelEditorSubsystem").editor_invalidate_viewports)
 
     def view_of(self, camera_id):
@@ -262,7 +264,7 @@ class Stage(engine.Stage):
             self.task = None
             mine = next(c for c in self.setup["cameras"] if c["id"] == camera_id).get("from") in data.SEEN
             return self.lens_picture(world, view, file, size, OwnEyes(world) if mine else None)
-        self.task = unreal.AutomationLibrary.take_high_res_screenshot(size[0], size[1], file, self.lens.at(view), force_game_view=True)
+        self.task = After(self.moved or Moved(), lambda: unreal.AutomationLibrary.take_high_res_screenshot(size[0], size[1], file, self.lens.at(view), force_game_view=True))
 
     def drawn(self):
         return not self.task or self.task.is_task_done()

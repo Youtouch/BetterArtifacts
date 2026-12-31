@@ -43,7 +43,8 @@
 .ue-sheet form>.ue-body .ue-row:last-child{position:sticky;bottom:-12px;margin:12px -16px -16px;padding:12px 16px;border-radius:0 0 8px 8px;background:#242424}
 .ue-row{display:flex;justify-content:flex-end;gap:8px;margin:12px 0 0}
 .ue-sheet progress{width:100%}
-@media (max-width:620px){.ue-bar{flex-wrap:wrap;padding:5px 8px 6px}.ue-bar>:first-child{margin-right:auto}.ue-bar>.ue-status{order:9;flex:1 0 100%}.ue-val{flex-wrap:wrap}.ue-val .ue-range{margin:0 0 4px 26px}.ue-bar [data-ue=look] span{display:none}}
+@media (max-width:760px){.ue-bar{flex-wrap:wrap;padding:5px 8px 6px}.ue-bar>:first-child{margin-right:auto}.ue-bar>.ue-status{order:9;flex:1 0 100%}}
+@media (max-width:620px){.ue-val{flex-wrap:wrap}.ue-val .ue-range{margin:0 0 4px 26px}.ue-bar [data-ue=look] span{display:none}}
 .ue-live .rk-about{padding:6px 0 0;border:0}.ue-live .rk-about>h3:not(.rk-nameline),.ue-live .rk-about>p:not([class]){display:none}
 .ue-live .rk-vers .rk-btn{min-height:32px;padding:4px 10px}.ue-live .rk-find{padding-top:6px;padding-bottom:4px}.ue-live .rk-find input{min-height:32px;padding-top:4px;padding-bottom:4px}
 .ue-values .rk-coach{display:none}

@@ -11,6 +11,7 @@ import glob
 import math
 import os
 import re
+import time
 
 import unreal
 
@@ -113,6 +114,41 @@ def any_world():
     if playing():
         return next(iter(unreal.EditorLevelLibrary.get_pie_worlds(True) or []), None)
     return subsystem("UnrealEditorSubsystem").get_editor_world()
+
+
+class Moved:
+    """Whether the level has gone on since something in it was changed: a pose, an effect or a screen shows it only then. A turn of
+    the window isn't one of the level: Unreal draws the window too while it compiles shaders, and the level stands still."""
+    ENOUGH = 2
+
+    def __init__(self):
+        self.world, self.count, self.turns, self.began = any_world(), 0, 0, time.monotonic()
+        self.last = self.now()
+
+    def now(self):
+        return quiet(unreal.GameplayStatics.get_time_seconds, self.world) if self.world else None
+
+    def done(self):
+        """Ask it once a turn. A level that never moves (nobody looks at it live) isn't waited for."""
+        self.turns += 1
+        now = self.now()
+        if now is None or now != self.last:
+            self.last = now
+            self.count += 1
+        return self.count >= self.ENOUGH or self.turns >= 40 and time.monotonic() - self.began > 1.5
+
+
+class After:
+    """A picture that starts once the level has moved on. Asked like Unreal's own screenshot task."""
+
+    def __init__(self, moved, start):
+        self.moved, self.start, self.task = moved, start, None
+
+    def is_task_done(self):
+        if self.start and self.moved.done():
+            start, self.start = self.start, None  # it knows the stage, which knows this
+            self.task = start()
+        return bool(self.task) and self.task.is_task_done()
 
 
 def subsystem(name):
@@ -442,6 +478,15 @@ def open_level():
 
 # ---------- cameras and pictures ----------
 
+def at_once(lens):
+    """The eye gets used to the light at once and not over a second, or two pictures of one moment are not as bright."""
+    look = lens.get_editor_property("post_process_settings")
+    for name in ("auto_exposure_speed_up", "auto_exposure_speed_down"):
+        look.set_editor_property("override_" + name, True)
+        look.set_editor_property(name, 100.0)
+    lens.set_editor_property("post_process_settings", look)
+
+
 class Eye:
     """A camera of the review's own. It takes the place and lens of a camera in the level, so that one is never touched."""
 
@@ -452,6 +497,7 @@ class Eye:
         if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
             self.actor = put_in_level(unreal.CameraActor, view["at"], view["turn"])
             quiet(self.actor.set_actor_label, self.label, False)
+            quiet(at_once, self.actor.camera_component)
         self.actor.set_actor_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
         lens = self.actor.camera_component
         quiet(lens.set_constraint_aspect_ratio, False)

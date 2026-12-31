@@ -43,7 +43,7 @@ test('before and after: a look is kept as pictures, the asset changes, and both 
   const was = await e.until(() => { const s = e.shows('side'); return s?.effects[0].values['User.Width'] === 3 && s; }, 'how it was');
   assert.equal(was.effects[0].frame, now.effects[0].frame, 'on the same frame');
   assert.match(e.bar, /Kept as it was: only pictures/);
-  const moved = await e.py('out = W.session.now["values"]["width"]'); assert.equal(moved, 9, 'the viewport stays with the one of now');
+  await e.until(async () => await e.py('out = W.session.now["values"]["width"] if not W.session.job else None') === 9, 'that the viewport stays with the one of now');
   // its values don't change
   slide(e, 'width', 5);
   await e.until(() => /kept as it was: try values on another version/.test(e.d.body.textContent), 'that it is a picture');

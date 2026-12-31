@@ -28,7 +28,7 @@ from . import studio
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, write
 from .live import clean_name
-from .rounds import EVENT, VERDICTS, and_, clean_event, newer, same, signed, state_of, todo, when
+from .rounds import EVENT, VERDICTS, and_, clean_event, in_steps, line_of_steps, newer, same, signed, state_of, todo, when
 from .studio import settings
 from .kept import SENT_SIZE, looks
 from .together import LIVE
@@ -708,7 +708,7 @@ class Handed:
         high = quiet(high_open, item, m.get("doc")) if item else []
         if high:
             warn.append("A note marked High has no answer from you yet. %s" % high[0] if len(high) == 1 else "%d notes marked High have no answer from you yet." % len(high))
-        self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": item["to"] if item else studio.of(self.setup["asset"], "reviewers") or [], "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
+        self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": line_of_steps(item["steps"] if item else in_steps(studio.of(self.setup["asset"], "reviewers") or [])), "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
                           "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty) and not self.can_picture(), "dirty": bool(dirty), "along": bool(dirty or mine), "pictures": len(self.jobs_for([{}])) if self.can_picture() and not self.flat else 1 if self.can_picture() else 0, "kept": len(looks(self.setup)) if self.can_picture() else 0, "state": item["words"] if item else "", "open": bool(item) and item["state"] != "closed"})
 
     def can_picture(self):
@@ -720,10 +720,8 @@ class Handed:
 
     def on_handed(self, m):
         name = LIVE.called(m.get("name"))
-        to = []
-        for n in re.split(r"[,;\n]", str(m.get("to") or "")):
-            if n.strip() and not same(n, name) and not any(same(n, x) for x in to):
-                to.append(clean_name(n))
+        steps = in_steps(str(m.get("to") or ""), name)
+        to = [n for step in steps for n in step]
         if not to:
             raise S.Problem("Write the name of someone else who should look at it.")
         dirty, _ = not_there_yet(self.setup)
@@ -750,12 +748,12 @@ class Handed:
             files[".facts.json"] = json.dumps(now, ensure_ascii=False, separators=(",", ":"))
         if doc:
             files[".feedback.json"] = json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False)
-        words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(to))
-        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")), **({"batch": self.batch} if self.batch else {}))
+        words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(steps[0]))
+        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")), **dict({"batch": self.batch} if self.batch else {}, **({"steps": steps} if len(steps) > 1 else {})))
         if not self.batch:  # with others the whole of it goes out at once, when the last one is written
             remember_submit(m.get("submit"))
             told = deliver(paths, words, bool(m.get("submit")))
-            studio.notify("%s would like %s to review %s%s%s" % (name, and_(to), s["name"], ", round %d" % round_ if round_ > 1 else "", " (%s)" % task if task else ""))
+            studio.notify("%s would like %s to review %s%s%s" % (name, and_(steps[0]), s["name"], ", round %d" % round_ if round_ > 1 else "", " (%s)" % task if task else ""))
         item = SHELF.items[id_]
         s.update(team=id_, extra=extra(item, name, True))
         self.seen = item["last"]
@@ -766,7 +764,7 @@ class Handed:
             return
         self.again()
         self.reload = True
-        self.note = "Handed over to %s. %s" % (and_(to), told)
+        self.note = "Handed over to %s%s. %s" % (and_(steps[0]), ", then %s" % and_(to[len(steps[0]):]) if len(steps) > 1 else "", told)
 
     def to_give(self):
         """{ setup, and the files that go with it }"""
@@ -835,9 +833,11 @@ class Handed:
         others = turn if all_ and verdict else []
         for i in others:
             paths += SHELF.add(i["id"], "answer", me, {".feedback.json": json.dumps({"review": i["name"], "reviewer": me, "round": i["round"], "approval": verdict, "options": {}}, indent=1, ensure_ascii=False)}, round=i["round"], verdict=verdict, notes=0, mark=i["handed"]["mark"])
+        now = self.item
+        after = " It is %s's turn now." % and_(now["waits"]) if now["state"] == "waiting" and now["step"] > item["step"] else ""
         what = item["name"] if not others else "%s and %d more of %s" % (item["name"], len(others), item["batch"]["name"])
         told = deliver(paths, "Review of %s: %s" % (what, (verdict or "notes").replace("-", " ")), submits())
-        studio.notify("%s %s: %s%s" % (me, VERDICTS.get(verdict, "sent notes on it"), what, " (%s)" % item["handed"]["task"] if item["handed"]["task"] else ""))
+        studio.notify("%s %s: %s%s%s" % (me, VERDICTS.get(verdict, "sent notes on it"), what, " (%s)" % item["handed"]["task"] if item["handed"]["task"] else "", "." + after if after else ""))
         self.seen = self.item["last"]
         self.say_to_page(self.team_words())
         self.tell("%s to %s. %s" % ({"approved": "Approved, and sent", "approved-with-changes": "Approved with changes, and sent", "changes-required": "Sent your changes"}.get(verdict, "Sent your notes"), item["from"], told), 12000)

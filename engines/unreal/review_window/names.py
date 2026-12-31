@@ -168,6 +168,7 @@ ANY = {
     "set_material": "PrimitiveComponent StaticMesh",
     "set_only_owner_see": "PrimitiveComponent",
     "set_paused": "AudioComponent NiagaraComponent",
+    "set_play_rate": "SkeletalMeshComponent",
     "set_position": "SkeletalMeshComponent",
     "set_random_seed_offset": "NiagaraComponent",
     "set_scalar_parameter_value": "MaterialInstanceDynamic",

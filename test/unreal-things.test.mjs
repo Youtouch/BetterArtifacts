@@ -26,6 +26,10 @@ test('an animation: every frame it was made with, on its own character', { skip,
   assert.equal(p.anim, '/Game/Chars/A_Reload'); near(p.seconds, 12 / 30, 0.001);
   e.click('[data-act="step+"]');
   await e.until(() => Math.abs((thing(e, 'front')?.seconds ?? 9) - 13 / 30) < 0.001, 'one frame on');
+  // Unreal compiles shaders: the level stands still for a while, and the picture waits for it
+  await e.py('S["compiling"] = 25'); await stopAt(e, 20);
+  const got = await e.until(() => { const t = thing(e, 'front'); return t && Math.abs(t.seconds - 13 / 30) > 0.001 && t; }, 'the next picture'); near(got.seconds, 20 / 30, 0.001);
+  assert.equal(await e.py('out = S["compiling"]'), 0);
   await stopAt(e, 45);
   await e.until(() => Math.abs((thing(e, 'front')?.seconds ?? 9) - 1.5) < 0.001, 'the very last frame');
   // it stands in front of the person, whole, and faces the front camera

@@ -120,6 +120,7 @@ def effect():
 
 class Bench(conform.Bench):
     def __init__(self, folder, say):
+        self.say = say
         self.folder, self.samples = folder, {}
         for name, make in (("level", level), ("data", data), ("material", material), ("model", model), ("screen", screen), ("sequence", sequence), ("effect", effect),
                            ("animation", lambda: {"asset": "/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd"}), ("sound", lambda: {"asset": "/Engine/EditorSounds/Notifications/CompileSuccess"}),
@@ -160,7 +161,11 @@ class Bench(conform.Bench):
 
     def fire(self, asset):
         w = next((w["world"] for w in worlds() if w["screen"]), None)
-        return bool(w and unreal.NiagaraFunctionLibrary.spawn_system_at_location(w, E.load(asset), unreal.Vector(0, 0, 120)))
+        effect = w and unreal.NiagaraFunctionLibrary.spawn_system_at_location(w, E.load(asset), unreal.Vector(0, 0, 120))
+        self.fired = getattr(self, "fired", 0) + 1
+        if self.fired < 9:
+            self.say("fired in one of %d games, %.2f s into it: %s" % (len(worlds()), unreal.GameplayStatics.get_time_seconds(w) if w else -1, "it is on" if effect and effect.is_active() else "it isn't on" if effect else "no effect came"))
+        return bool(effect)
 
     def end_game(self):
         unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_request_end_play()

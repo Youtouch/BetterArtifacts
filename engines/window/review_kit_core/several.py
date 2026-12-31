@@ -16,8 +16,7 @@ from . import studio
 from . import team
 from .engine import ENGINE as E
 from .files import quiet
-from .live import clean_name
-from .rounds import and_, same
+from .rounds import and_, in_steps, line_of_steps, same
 from .session import Session
 from .together import LIVE
 
@@ -61,9 +60,11 @@ class Several:
         if not things:
             raise S.Problem("Nothing among it can be reviewed here." if left else "Select what belongs together in the Content Browser first.")
         self.offered = things[:MOST]
-        me, to = LIVE.me(), []
-        for x in self.offered:
-            to += [n for n in studio.of(x["asset"], "reviewers") or [] if n not in to and not same(n, me)]
+        me, steps = LIVE.me(), []
+        for x in self.offered:  # everybody who looks first at one of them, then who looks second
+            for n, step in enumerate(in_steps(studio.of(x["asset"], "reviewers") or [], me)):
+                steps[n:n + 1] = [(steps[n] if n < len(steps) else []) + step]
+        to = line_of_steps(in_steps(line_of_steps(steps)))
         it = team.control()
         self.say_to_page({"is": "several", "things": [{"source": x["source"], "asset": x["asset"], "name": x["title"], "of": x.get("of") or ""} for x in self.offered], "more": max(0, len(things) - MOST), "left": left, "name": group,
                           "me": me, "to": to, "names": [n for n in team.SHELF.people() if not same(n, me)][:12], "tracker": bool(studio.settings().get("tracker")), "control": it.name if it else "", "submit": team.submits(), "shared": bool(studio.settings().get("team"))})
@@ -72,12 +73,10 @@ class Several:
         if self.handing:
             return
         picked = [self.offered[n] for n in sorted({int(S.number(n, -1)) for n in m.get("which") or []}) if 0 <= n < len(self.offered)]
-        me, to = LIVE.called(m.get("me")), []
-        for n in str(m.get("to") or "").replace(";", ",").split(","):
-            if n.strip() and not same(n, me) and not any(same(n, x) for x in to):
-                to.append(clean_name(n))
+        me = LIVE.called(m.get("me"))
+        steps = in_steps(str(m.get("to") or ""), me)
         task = studio.task(m.get("task"))
-        if not to:
+        if not steps:
             raise S.Problem("Write the name of someone else who should look at it.")
         if not picked:
             raise S.Problem("Tick at least one of them.")
@@ -85,9 +84,9 @@ class Several:
             raise S.Problem("Write the task as its key, like ABC-123, or paste its address.")
         if E.game()["running"]:
             raise S.Problem("Stop the game first: each of them is opened for a moment.")
-        self.handing = self.hand_all(picked, dict(m, name=me, to=", ".join(to), task=task, doc=None), to, task, str(m.get("called") or "").strip()[:80])
+        self.handing = self.hand_all(picked, dict(m, name=me, to=line_of_steps(steps), task=task, doc=None), steps, task, str(m.get("called") or "").strip()[:80])
 
-    def hand_all(self, picked, m, to, task, name):
+    def hand_all(self, picked, m, steps, task, name):
         """One turn of the editor at a time."""
         batch = {"id": "%s-%s" % (time.strftime("%Y%m%d"), secrets.token_hex(4)), "name": name or (task if task else "%d together" % len(picked)), "of": len(picked)}
         paths, done, wrong = [], [], []
@@ -126,11 +125,11 @@ class Several:
                     quiet(s.close)
             yield
         if done:
-            words = "%sReview: %s, %d assets, for %s" % (task + " " if task else "", batch["name"], len(done), and_(to))
+            words = "%sReview: %s, %d assets, for %s" % (task + " " if task else "", batch["name"], len(done), and_(steps[0]))
             team.remember_submit(m.get("submit"))
             told = team.deliver(paths, words, bool(m.get("submit")))
-            studio.notify("%s would like %s to review %s: %d assets%s" % (m["name"], and_(to), batch["name"], len(done), " (%s)" % task if task and task != batch["name"] else ""))
-            self.tell("%d handed over to %s. %s%s" % (len(done), and_(to), told, " Not these: %s." % "; ".join(wrong[:4]) if wrong else ""))
+            studio.notify("%s would like %s to review %s: %d assets%s" % (m["name"], and_(steps[0]), batch["name"], len(done), " (%s)" % task if task and task != batch["name"] else ""))
+            self.tell("%d handed over to %s%s. %s%s" % (len(done), and_(steps[0]), ", then %s" % and_(n for s in steps[1:] for n in s) if len(steps) > 1 else "", told, " Not these: %s." % "; ".join(wrong[:4]) if wrong else ""))
         else:
             self.tell("Nothing was handed over. %s" % "; ".join(wrong[:4]))
         self.say_to_page({"is": "handing", "done": True, "wrong": wrong})

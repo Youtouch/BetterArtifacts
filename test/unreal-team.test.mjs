@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { skip, py, root, EFFECT, Editor, openEffect, slide, stopAt } from './py/window/editor.mjs';
 
 const type = (e, el, v) => { el.value = v; for (const t of ['input', 'change']) el.dispatchEvent(new e.w.Event(t, { bubbles: true })); };
@@ -275,4 +276,45 @@ test('who submitted an answer: from Perforce, from Git, and signed in Git', { sk
   ini(''); assert.deepEqual([...await reach()], ['-p', 'ssl:p4.example:1666', '-u', 'ada.b']);
   ini('UseP4Config=True\n'); assert.deepEqual([...await reach()], []);
   await e.end();
+});
+
+test('one after the other: the art director is asked once the lead has approved it', { skip, timeout: 60000 }, async () => {
+  // whose turn it is, from the files alone
+  const out = JSON.parse(execFileSync(py, ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(join(root, 'engines/window/review_kit_core'))})
+import rounds as R
+T = "202612%02dT090000000Z"
+def ev(day, who, verdict="", kind="answer", round=1, **more):
+    return R.clean_event(dict({"v": 1, "who": who, "round": round, "to": ["Kim", "Lee", "Sam"], "steps": [["Kim", "Lee"], ["Sam"]], "verdict": verdict or None}, **more), "%s-%s-%s.json" % (T % day, who.lower(), kind))
+def of(*events):
+    i = R.state_of("x", [ev(1, "Ada", kind="handed")] + list(events)); return [i["words"], R.waits_for(i), i["since"][:8]]
+print(json.dumps([of(), of(ev(2, "Kim", "approved")), of(ev(2, "Kim", "approved"), ev(4, "Lee", "approved-with-changes")), of(ev(2, "Kim", "approved"), ev(4, "Lee")), of(ev(2, "Kim", "changes-required")),
+    of(ev(2, "Sam", "approved")), of(ev(2, "Kim", "approved"), ev(3, "Lee", "approved"), ev(5, "Sam", "approved")),
+    of(ev(2, "Kim", "changes-required"), ev(3, "Ada", kind="handed", round=2)), R.in_steps(["Kim", "> Sam", "kim; Lee"], "Lee"), R.in_steps("Kim、Lee＞Sam"), R.in_steps(" > ,")]))`], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }));
+  assert.deepEqual(out, [['Waiting for Kim and Lee, then Sam', ['Kim', 'Lee'], '20261201'], ['Waiting for Lee, then Sam', ['Lee'], '20261201'], ['Waiting for Sam', ['Sam'], '20261204'], ['Lee sent notes', ['Ada'], '20261204'], ['Kim asks for changes', ['Ada'], '20261202'],
+    ['Waiting for Kim and Lee', ['Kim', 'Lee'], '20261201'], ['Approved by Kim, Lee and Sam', [], '20261205'], ['Waiting for Kim and Lee, then Sam', ['Kim', 'Lee'], '20261203'], [['Kim'], ['Sam']], [['Kim', 'Lee'], ['Sam']], []]);
+
+  // in the window: suggested by the studio's file, and Sam's list is empty until Kim approved
+  const lines = [], chat = createServer((q, a) => { let t = ''; q.on('data', (x) => { t += x; }); q.on('end', () => { lines.push(JSON.parse(t).text); a.end('ok'); }); });
+  await new Promise((ok) => chat.listen(0, '127.0.0.1', ok));
+  const settings = (e) => { mkdirSync(join(e.project, 'ReviewKit'), { recursive: true }); writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ notify: `http://127.0.0.1:${chat.address().port}/hook`, folders: { '/Game': { reviewers: ['Kim', '> Sam'] } } })); };
+  const [a, b, c] = [await editor('steps-artist'), await editor('steps-lead'), await editor('steps-director')], depot = join(a.project, '..', 'depot-steps');
+  for (const e of [a, b, c]) { settings(e); await e.py(`S["depot"] = ${JSON.stringify(depot)}`); }
+  await name(a, 'Ada'); await name(b, 'Kim'); await name(c, 'Sam');
+  await openEffect(a);
+  a.click('[data-ue="menu"]'); a.click('[data-ue="hand"]');
+  const form = await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');
+  assert.equal(form.elements.to.value, 'Kim > Sam'); assert.match(form.textContent, /Kim, Sam: both at once\. Kim > Sam: Sam once Kim has approved it\./);
+  const loads = a.loads; submit(a, form); await a.until(() => a.loads > loads && pill(a), 'the review after it was handed over');
+  assert.equal(pill(a), 'Waiting for Kim, then Sam'); assert.ok(said(a, /Handed over to Kim, then Sam\./));
+  const look = async (e) => { await e.py(EFFECT + 'S["selected_assets"] = []\nfrom review_kit_core import team; team.get_latest(); review_window.open_window()'); await e.until(() => /NS_Trail/.test(e.d.getElementById('team')?.textContent), 'the review in the list', 15000); };
+  await look(c); assert.match(c.d.getElementById('todo').textContent, /Nothing now/, 'not Sam\'s turn yet');
+  await look(b); row(b, 'todo', /NS_Trail/).click();
+  await b.until(() => /Live in the viewport/.test(b.bar) && pill(b), 'the review');
+  await answer(b, 'approved');
+  await b.until(() => lines.length > 1, 'the line in the chat');
+  assert.deepEqual(lines, ['Ada would like Kim to review NS_Trail', "Kim approved it: NS_Trail. It is Sam's turn now."]);
+  await c.py('team.get_latest()'); await c.until(() => row(c, 'todo', /NS_Trail/), 'Sam\'s turn', 15000);
+  for (const e of [a, b, c]) { assert.deepEqual(e.pageErrors, []); await e.end(); }
+  chat.close();
 });

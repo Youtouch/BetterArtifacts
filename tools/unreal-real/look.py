@@ -98,7 +98,7 @@ def look(bench, folder, say, only):
             f = yield from shot(stage, cam, 0, today, source + " frame 0", show=True)
             g = yield from shot(stage, cam, 6, today, source + " back at 6")
             h = yield from shot(stage, cam, min(30, s["frames"] - 1), today, source + " frame 30", show=True)
-            apart = lambda x, y: "%.3f" % pictures.apart(x, y) if x and y else "-"
+            apart = lambda x, y: "%.3f/%.3f" % pictures.apart(x, y) if x and y else "-"
             say("%s: first-again %s, again-loaded %s, loaded twice %s, 20 turns %s, 6-0 %s, back %s, 6-30 %s" % (source, apart(a, b), apart(b, c), apart(c, d), apart(d, e), apart(e, f), apart(e, g), apart(g, h)))
             if source == "animation":
                 part = stage.source.actors[0].skeletal_mesh_component

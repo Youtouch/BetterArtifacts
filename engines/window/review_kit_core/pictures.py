@@ -4,8 +4,8 @@ import struct
 import zlib
 
 
-def green(raw):
-    """(wide, high, one byte a pixel: its green, or its gray) of a .png with 8 bits a color. None for any other."""
+def pixels(raw):
+    """(wide, high, its red, its green, its blue: one byte a pixel each, or the gray three times) of a .png with 8 bits a color. None for any other."""
     if raw[:8] != b"\x89PNG\r\n\x1a\n":
         return None
     at, data, wide, high, size = 8, b"", 0, 0, 0
@@ -24,7 +24,7 @@ def green(raw):
         data, line = zlib.decompress(data), wide * size
     except (struct.error, zlib.error, TypeError):
         return None
-    before, out = bytearray(line), bytearray()
+    before, out = bytearray(line), (bytearray(), bytearray(), bytearray())
     for y in range(high):
         how, now = data[y * (line + 1)], bytearray(data[y * (line + 1) + 1:(y + 1) * (line + 1)])
         if how:
@@ -40,22 +40,26 @@ def green(raw):
                     p = a + b - c
                     near = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))
                     now[x] = (now[x] + near[2]) & 255
-        out += now[1::size] if size > 2 else now[::size]
+        for n, one in enumerate(out):
+            one += now[n::size] if size > 2 else now[::size]
         before = now
-    return wide, high, bytes(out)
+    return (wide, high) + tuple(bytes(one) for one in out)
 
 
 def brightness(raw):
     """0 to 255 on average, or None."""
-    got = green(raw)
-    return sum(got[2]) / float(len(got[2]) or 1) if got else None
+    got = pixels(raw)
+    return sum(got[3]) / float(len(got[3]) or 1) if got else None
 
 
 def apart(a, b):
-    """How far two pictures are from each other: 0 for the same one, 255 for black and white."""
+    """How far two pictures are from each other, in (their colors, their shapes): 0 for the same one, 255 for black and white. A picture that
+    lost one of its colors, as drawing in software does now and then, has the same shapes still."""
     if a == b:
-        return 0.0
-    x, y = green(a), green(b)
+        return 0.0, 0.0
+    x, y = pixels(a), pixels(b)
     if not x or not y or x[:2] != y[:2]:
-        return 255.0
-    return sum(abs(p - q) for p, q in zip(x[2], y[2])) / float(len(x[2]) or 1)
+        return 255.0, 255.0
+    many = float(len(x[2]) or 1)
+    far = lambda p, q: sum(abs(m - n) for m, n in zip(p, q)) / many
+    return sum(far(p, q) for p, q in zip(x[2:], y[2:])) / 3, far(map(max, *x[2:]), map(max, *y[2:]))

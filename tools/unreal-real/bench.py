@@ -94,7 +94,7 @@ def screen():
     w = new("WBP_HUD", unreal.WidgetBlueprint, unreal.WidgetBlueprintFactory())
     unreal.EditorUtilityLibrary.add_source_widget(w, unreal.ProgressBar, "Health", "None")
     variable(w, "Ammo", 24.0, NUMBER)
-    return {"asset": save(w), "own": "Screen.Ammo"}
+    return {"asset": save(w), "own": "Screen.Health.Percent"}
 
 
 def sequence():

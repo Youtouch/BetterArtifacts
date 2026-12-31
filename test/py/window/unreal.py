@@ -2185,6 +2185,16 @@ class AssetTools:
     def create_asset(self, asset_name, package_path, asset_class, factory):
         return asset_class("%s/%s" % (package_path, asset_name))
 
+    def diff_assets(self, old_asset, new_asset, old_revision, new_revision):
+        assert isinstance(old_revision, RevisionInfo) and isinstance(new_revision, RevisionInfo)
+        if type(old_asset) is type(new_asset):  # Unreal does nothing, and says nothing, for two kinds
+            STATE.setdefault("compared", []).append([old_asset.path, new_asset.path, old_revision.revision])
+
+
+class RevisionInfo:
+    def __init__(self, revision="", changelist=0, date=None):
+        self.revision, self.changelist = revision, changelist
+
 
 class AssetToolsHelpers:
     @staticmethod

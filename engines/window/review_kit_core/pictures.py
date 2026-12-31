@@ -52,6 +52,12 @@ def brightness(raw):
     return sum(got[3]) / float(len(got[3]) or 1) if got else None
 
 
+def black(raw):
+    """Whether there is nothing at all in it."""
+    got = pixels(raw)
+    return bool(got) and not any(max(one, default=0) for one in got[2:])
+
+
 def apart(a, b):
     """How far two pictures are from each other, in (their colors, their shapes): 0 for the same one, 255 for black and white. A picture that
     lost one of its colors, as drawing in software does now and then, has the same shapes still."""

@@ -150,7 +150,11 @@ today's as a version of its own, with its values and pictures of every frame fro
 The file in your project stays as it is and nothing is checked out: the earlier one is put into the project's `Saved` folder and opened from there. What the asset uses, like a material or a texture, is the one of today.
 For everything with a file of its own: effects, animations, models, materials, interface screens, sounds and textures. Unreal has to be connected to your source control, and for Perforce the `p4` command has to be installed.
 
-Not for shots from the game, which are pictures already, and not for gameplay values, where a version holds everything there is.
+**Differences** beside each of them opens Unreal's own window with what is different between that one and today's: the nodes of a Blueprint or a material side by side, the rows of a table, the properties of the
+rest. Whoever reviews has the button too, and it is what **Earlier ones** does for gameplay values and level sequences, where nothing can come beside today's. So a programmer who is asked about a Blueprint
+sees which nodes changed, and writes what they think in the same review.
+
+Not for shots from the game, which are pictures already.
 
 ## Catch a shot from the game
 

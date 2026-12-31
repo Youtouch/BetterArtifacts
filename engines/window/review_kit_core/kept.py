@@ -16,6 +16,7 @@ from .files import put, quiet
 
 MOST_KEPT = 24
 EARLIER = ("effect", "animation", "model", "material", "screen", "sound", "picture")  # an asset with a file of its own
+DIFFERS = EARLIER + ("data", "sequence")  # what the engine may have a window for, with the differences between two of them
 MOST_PICTURES = 4000
 KEPT_SIZE, SENT_SIZE = (1280, 720), (960, 540)
 
@@ -57,8 +58,11 @@ class Kept:
 
     def on_earlier(self, m):
         """Earlier ones: what source control has of the asset on screen. With one of its ids: that one, as a kept look."""
-        if self.flat and self.toplay or self.setup["source"] not in EARLIER or not self.can_keep():
+        differ, id_ = bool(m.get("differ")), str(m.get("id") or "")
+        if (not differ and id_ or not E.compares) and (self.flat and self.toplay or self.setup["source"] not in EARLIER or not self.can_keep()):
             raise S.Problem("Nothing can be kept of this one now.")
+        if self.setup["source"] not in DIFFERS or self.absent:
+            raise S.Problem("There is no earlier one of this.")
         if self.asking:
             raise S.Problem("Your source control is still busy with the last question.")
         version = str(m.get("version") or "")
@@ -69,13 +73,18 @@ class Kept:
             raise S.Problem("This project has no source control connected in %s." % E.name)
         if not file or not os.path.exists(file):
             raise S.Problem("%s was never saved, so there is no earlier one." % self.setup["name"])
-        reach, id_ = quiet(it.reach) or [], str(m.get("id") or "")
+        reach = quiet(it.reach) or []
         if not id_:
             self.asking = earlier.Asked(lambda: earlier.history(file, folder, it.name, reach), {"then": lambda got: self.say_earlier(got, version, it.name)})
             return self.tell("Asking %s" % it.name, 3000)
         there = E.earlier(asset, id_[:12])
         if not there:
             raise S.Problem("%s can't open an earlier one of these beside today's." % E.name)
+        if differ:
+            was = {k: str(m.get(k) or "")[:80] for k in ("name", "by", "when")}
+            self.asking = earlier.Asked(lambda: "" if os.path.exists(there[0]) else earlier.fetch(file, id_, there[0], folder, it.name, reach),
+                                        {"then": lambda got: self.show_differences(got, there[1], asset, was, it.name)})
+            return self.tell("Getting it from %s" % it.name, 6000)
         self.on_keep(m)
         label, words = str(m.get("label") or id_[:12])[:60], str(m.get("words") or "")[:200]
         self.asking = earlier.Asked(lambda: "" if os.path.exists(there[0]) else earlier.fetch(file, id_, there[0], folder, it.name, reach),
@@ -99,6 +108,12 @@ class Kept:
         if not got:
             raise S.Problem("%s has no earlier one of this. It was never submitted." % name)
         self.say_to_page({"is": "earlier", "list": got, "version": version, "with": name})
+
+    def show_differences(self, wrong, old, asset, was, name):
+        if wrong or wrong is None:
+            raise S.Problem("%s has it, but it didn't come: %s." % (name, wrong or "no answer"))
+        E.differences(old, asset, was)
+        self.tell("%s shows what is different, in a window of its own." % E.name, 5000)
 
     def keep_earlier(self, wrong, asset, version, of, label, words, name):
         if wrong or wrong is None:

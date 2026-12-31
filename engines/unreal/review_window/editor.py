@@ -662,6 +662,17 @@ def earlier(asset, id_):
     return os.path.join(str(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())), place, name + ".uasset"), "/Temp/%s/%s" % (place, name)
 
 
+def differences(old, new, was):
+    """Unreal's own window for two of a kind: the nodes of two Blueprints or materials, the rows of two tables, the properties of the rest."""
+    a, b = load(old), load(new)
+    if not a or not b:
+        raise Problem("Unreal can't open the earlier one.")
+    if type(a) is not type(b):
+        raise Problem("It was another kind of asset then, so Unreal can't compare the two.")
+    then = unreal.RevisionInfo(revision=" by ".join(x for x in (was.get("name"), was.get("by")) if x))
+    unreal.AssetToolsHelpers.get_asset_tools().diff_assets(a, b, then, unreal.RevisionInfo())
+
+
 def unsaved():
     return {str(p.get_path_name()) for p in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
 

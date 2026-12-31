@@ -66,7 +66,7 @@
 /* while values change, what is under review keeps half of a small window: only what the page shows by itself needs this */
 .ue-look.ue-values .rk[data-sheet=half]{--rk-sheet:34vh!important}
 .ue-look.ue-values .rk-fhead,.ue-look.ue-values .rk-tabs button:only-child{display:none}.ue-look.ue-values .rk-frame{grid-template-rows:minmax(0,1fr)}
-.ue-sheet .ue-file{display:block;width:100%;margin:0 0 6px;padding:9px 12px;text-align:left;font-weight:400}.ue-file b,.ue-file small{display:block}.ue-file small{color:#bdbdbd;overflow-wrap:anywhere}.ue-file:disabled{opacity:.5}
+.ue-sheet .ue-file{display:block;width:100%;margin:0 0 6px;padding:9px 12px;text-align:left;font-weight:400}.ue-file b,.ue-file small{display:block}.ue-file small{color:#bdbdbd;overflow-wrap:anywhere}.ue-file:disabled{opacity:.5}.ue-two{display:flex;gap:6px;margin:0 0 6px}.ue-two .ue-file{flex:1;min-width:0;margin:0}
 .ue-bar .ue-task{border-color:transparent;background:none;color:#8cc4ff;text-decoration:underline}.ue-bar .ue-task:disabled{color:#bdbdbd;text-decoration:none;cursor:default}
 .ue-bar .ue-since{border-radius:10px;background:#1d3f55;border-color:#1d3f55}.ue-bar .ue-since[hidden]{display:none}.ue-bar .ue-checks{border-radius:10px;background:#5c4207;border-color:#5c4207}.ue-bar .ue-checks[data-bad="1"]{background:#7d1f1a;border-color:#7d1f1a}
 .ue-checked{margin:6px 0 0;padding:0;list-style:none}.ue-checked li{margin:0 0 4px;padding:6px 10px;border-left:3px solid #d9a21b;background:#1a1a1a;overflow-wrap:anywhere}.ue-checked li[data-kind=bad]{border-color:#ff5a4f}.ue-found{margin:0 0 10px}.ue-found:empty{display:none}

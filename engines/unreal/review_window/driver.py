@@ -129,6 +129,11 @@ class Unreal(engine.Engine):
     def earlier(self, asset, id):
         return editor.earlier(asset, id)
 
+    compares = True
+
+    def differences(self, old, new, was):
+        editor.differences(old, new, was)
+
     def go_to(self, id, view=None):
         editor.go_to(id, view)
 

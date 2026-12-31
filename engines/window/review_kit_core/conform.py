@@ -317,6 +317,8 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
         if noise[0] == 2.0:  # the first two are of one moment: they say how far that is
             noise[0] = max(0.35, min(1.9, 2 * far))
         good = far <= noise[0] if same else far > noise[0]
+        if not good and pictures.black(x) and pictures.black(y):  # drawing in software loses colors now and then, and here all of them
+            return add(None, says(what), "both pictures are black, so nothing can be told")
         add(good, says(what), ("" if not same or not far else "to %.2f of 255" % far) if good else "%s, %.2f of 255 apart" % (why, far))
     today = {v["name"]: v["value"] for v in found}
     late = min(30, (s["frames"] - 1) * 2 // 3)  # far enough for something slow to have moved

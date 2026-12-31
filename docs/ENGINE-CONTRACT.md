@@ -74,6 +74,9 @@ person. All three are optional.
 Where an engine can open a file of an asset as it was before beside today's, `earlier(asset, id)` says where that file has to lie and by which name `stage()` opens it from there, and `file_of(asset)` where today's is. The core
 gets the file from Perforce or Git, takes its pictures on the same frames and cameras, and keeps them as a version. It has to be another asset that nobody else sees, and today's may not notice. Optional.
 
+An engine with a window of its own for what is different between two assets, like the nodes of two graphs, sets `compares` and opens it in `differences(old, new, was)`. The page then offers it for each
+earlier one, also to whoever only looks, and for gameplay values. Optional.
+
 ### Several at once
 
 `things()` gives everything that is selected, each in the form `selected()` has, to be handed over together with a review for each, and `things(files)` the

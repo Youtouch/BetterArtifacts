@@ -84,9 +84,12 @@ class Run:
         from review_kit_core.files import folder
         sys.path.insert(0, os.path.dirname(OUT))
         if "speed" not in os.environ.get("RK_LOOK", ""):  # listening takes time of its own
-            import heard
-            heard.begin()
-            self.hears = heard
+            try:
+                import heard
+                heard.begin()
+                self.hears = heard
+            except ImportError as error:
+                say("nobody listens: %s" % error)
         if os.environ.get("RK_LOOK"):
             import bench
             import look

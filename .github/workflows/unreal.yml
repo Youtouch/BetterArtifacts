@@ -21,8 +21,8 @@ on:
         type: boolean
         default: true
       ways:
-        description: "How to draw, the first way that works is taken: six, five, screen, gdb"
-        default: six five
+        description: "How to draw, the first way that works is taken: here, here-six, here-screen, swift, six, five, screen, gdb"
+        default: here
 permissions:
   contents: read
 jobs:
@@ -72,6 +72,10 @@ jobs:
               screen) RK_SCREEN=1 RK_HOW="-vulkan -sm5" try screen && exit 0;;
               six) RK_HOW="-vulkan -RenderOffscreen" try six && exit 0;;
               five) try five && exit 0;;
+              here) RK_HOST=1 try here && exit 0;;
+              here-six) RK_HOST=1 RK_HOW="-vulkan -RenderOffscreen" try here-six && exit 0;;
+              here-screen) RK_HOST=1 RK_SCREEN=1 RK_HOW="-vulkan -sm5" try here-screen && exit 0;;
+              swift) RK_HOST=1 RK_ICD=/tmp/swift.json try swift && exit 0;;
             esac
           done
           exit 1

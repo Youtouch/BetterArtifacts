@@ -129,37 +129,75 @@ def visiting():
 
 
 class Secure:
-    """A socket with TLS around it, asked and never waited for. expect: the fingerprint that the other end has to have."""
+    """A socket with TLS around it, asked and never waited for. expect: the fingerprint that the other end has to have.
+
+    OpenSSL never touches the socket here: it gets the bytes and gives them. When it writes to a socket by itself and the other end is
+    gone, it keeps that error for later, and the next connection of the same program, another guest's, is told of it and falls."""
 
     def __init__(self, sock, context, server, expect=None):
-        self.sock, self.context, self.server, self.expect, self.up = sock, context, server, expect, False
+        self.sock, self.expect, self.up, self.out, self.ending = sock, expect, False, bytearray(), None
+        self.come, self.go = ssl.MemoryBIO(), ssl.MemoryBIO()
+        self.tls = context.wrap_bio(self.come, self.go, server_side=server)
         sock.setblocking(False)
+
+    def flush(self):
+        """Sends what waits. BlockingIOError while the network has enough."""
+        self.out += self.go.read()
+        while self.out:
+            del self.out[:self.sock.send(self.out[:262144])]
+        if self.ending is not None:
+            how, self.ending = self.ending, None
+            self.sock.shutdown(how)
 
     def _do(self, what, *args):
         try:
-            if self.context:  # only now, because a guest's socket has to be connected first
-                context, self.context = self.context, None
-                self.sock = context.wrap_socket(self.sock, server_side=self.server, do_handshake_on_connect=False)
             if not self.up:
-                self.sock.do_handshake()
-                if self.expect is not None and fingerprint(self.sock.getpeercert(True) or b"") != self.expect:
+                self.tls.do_handshake()
+                if self.expect is not None and fingerprint(self.tls.getpeercert(True) or b"") != self.expect:
                     raise ConnectionError("another certificate")
                 self.up = True
-            return getattr(self.sock, what)(*args)
+            return getattr(self.tls, what)(*args)
         except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
             raise BlockingIOError() from None
+        finally:
+            try:
+                self.flush()  # a word of the handshake, or why it ended
+            except BlockingIOError:
+                pass
 
     def recv(self, size):
-        return self._do("recv", size)
+        try:
+            self.flush()
+        except BlockingIOError:
+            pass
+        while True:
+            try:
+                return self._do("read", size)
+            except BlockingIOError:
+                part = self.sock.recv(262144)  # raises the same when there is nothing yet
+                if not part:
+                    return b""
+                self.come.write(part)
+            except (ssl.SSLZeroReturnError, ssl.SSLEOFError):
+                return b""
 
     def send(self, data):
-        return self._do("send", data)
+        self.flush()
+        return self._do("write", data[:262144])
 
     def fileno(self):
         return self.sock.fileno()
 
+    def version(self):
+        return self.tls.version()
+
     def shutdown(self, how):
-        self.sock.shutdown(how)
+        """Says that this was all, once it is on its way."""
+        self.ending = how
+        try:
+            self._do("unwrap")
+        except BlockingIOError:
+            pass
 
     def setsockopt(self, *a):
         self.sock.setsockopt(*a)
@@ -171,4 +209,8 @@ class Secure:
         pass  # it never waits
 
     def close(self):
+        try:
+            self.flush()
+        except OSError:
+            pass
         self.sock.close()

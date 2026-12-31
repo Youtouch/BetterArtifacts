@@ -166,6 +166,7 @@ they should look at, and press the button. They find it under **Waiting for you*
 
 - **They see the real thing**, in their own viewport, from your cameras and with your values. For a shot from the game, the pictures come along.
 - **Answer** gives them four choices: approve, approve with changes, ask for changes, or only send notes.
+- **One after the other.** Write `Kim, Lee > Sam`, and Sam is asked once Kim and Lee have approved it. Until then it isn't on Sam's list. When somebody asks for changes it is the author's turn, and the next round starts with the first ones again, or with whoever you write.
 - **A note marked High holds the approval back.** Give a note a priority under **Label**. As long as one of yours is High, **Approve** can't be chosen, and the author is told of each High note that has no answer from them before
   they hand over the next round. Approve with changes stays possible.
 - **You see where it stands** on the first page and over the review: *Waiting for Kim*, *Kim asks for changes*, *Approved by Kim*. The answer opens beside your own notes.

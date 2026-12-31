@@ -42,7 +42,7 @@ submit, and one more file if you want to set things for the whole team.
 | Setting | What it does |
 | --- | --- |
 | `folders` | Settings for the assets in a folder. For each one, the closest folder that says something about it counts |
-| `reviewers` | Who is suggested when a review from this folder is handed over. The person can still write another name |
+| `reviewers` | Who is suggested when a review from this folder is handed over. The person can still write another name. `["Kim", "Lee", "> Sam"]` asks one after the other: Sam once Kim and Lee have approved it, like a lead first and then the art director |
 | `checklist` | What to go through before the decision: Yes, No or Doesn't apply on each. A point is a text, or has `required`, `for` (whose it is), `help` and `group` |
 | `limits` | `triangles`, `vertices` and `materials` of a static mesh, `texture` (its longest side), `seconds` of a sound. For a mesh with Nanite these are the numbers of its fallback |
 | `values` | Values in other assets that are always there to try with the ones in this folder, like `/Game/Weapons/DA_Trail.Speed` |

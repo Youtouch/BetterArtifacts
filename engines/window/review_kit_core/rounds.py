@@ -24,6 +24,25 @@ def and_(names):
     return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1]) if names else ""
 
 
+def in_steps(names, me=""):
+    """Who looks, one group after the other: "Kim, Lee > Sam" is [["Kim", "Lee"], ["Sam"]]. Everybody once, and not me."""
+    out, seen = [], [me] if me else []
+    for part in re.split("[>\uff1e]", names if isinstance(names, str) else ", ".join(names)):
+        step = []
+        for n in re.split(r"[,;\n\u3001\uff0c]", part):
+            n = _text(n, 40)
+            if n and not any(same(n, x) for x in seen):
+                step.append(n)
+                seen.append(n)
+        if step:
+            out.append(step)
+    return out
+
+
+def line_of_steps(steps):
+    return " > ".join(", ".join(s) for s in steps)
+
+
 def when(stamp):
     return datetime.datetime.strptime(stamp[:-1] + "000", "%Y%m%dT%H%M%S%f").replace(tzinfo=datetime.timezone.utc)
 
@@ -51,7 +70,7 @@ def clean_event(raw, name):
             "source": raw["source"] if raw.get("source") in SOURCES else "effect", "asset": _text(raw.get("asset"), 300), "level": _text(raw.get("level"), 300), "mark": _text(raw.get("mark"), 2000) or None,
             "verdict": raw["verdict"] if raw.get("verdict") in VERDICTS else None, "notes": _whole(raw.get("notes"), 0, 100000), "high": _whole(raw.get("high"), 0, 100000), "task": task if isinstance(task, str) and re.fullmatch(TASK, task) else "",
             "checks": {"bad": lines(checks.get("bad")), "warn": lines(checks.get("warn")), "count": _whole(checks.get("count"), 0, 100000)} if isinstance(checks, dict) else None, "plugin": _text(raw.get("plugin"), 20), "pictures": raw.get("pictures") is True, "account": _text(raw.get("account"), 60),
-            "batch": _batch(raw.get("batch"))}
+            "batch": _batch(raw.get("batch")), "steps": in_steps(" > ".join(", ".join(str(n) for n in s) for s in raw["steps"][:20] if isinstance(s, list))) if isinstance(raw.get("steps"), list) else []}
 
 
 def _batch(raw):
@@ -91,16 +110,22 @@ def state_of(id_, events):
     says = lambda *v: [k for k, e in answers.items() if e["verdict"] in v]
     since = lambda names: max([answers[n]["stamp"] for n in names] or [now["stamp"]])
     out = {"id": id_, "name": now["name"] or "Review", "source": now["source"], "from": handed[0]["who"], "to": now["to"], "round": now["round"], "note": now["note"], "at": events[-1]["at"], "since": now["stamp"],
-           "level": now["level"], "handed": now, "all": handed, "events": events, "answers": answers, "waits": [n for n in now["to"] if not has(n)], "last": events[-1]["stamp"],
+           "level": now["level"], "handed": now, "all": handed, "events": events, "answers": answers, "last": events[-1]["stamp"],
            "batch": next((e["batch"] for e in reversed(handed) if e["batch"]), None)}
+    # one group after the other: the next one waits until everybody before it answered
+    steps = now["steps"] if len(now["steps"]) > 1 else [now["to"]]
+    at = next((n for n, s in enumerate(steps) if not all(has(x) for x in s)), len(steps))
+    before = [k for k in answers if any(same(k, x) for s in steps[:at] for x in s)]
+    after = [x for s in steps[at + 1:] for x in s if not has(x)]
+    out.update(step=at, steps=steps, after=after, waits=[x for x in steps[at] if not has(x)] if at < len(steps) else [])
     closed = [e for e in events if e["kind"] == "closed" and e["stamp"] > now["stamp"]]
     if closed:
         return dict(out, state="closed", since=closed[-1]["stamp"], words="Closed by %s" % closed[-1]["who"])
     who = says("changes-required")
     if who:
         return dict(out, state="changes", since=since(who), words="%s %s for changes" % (and_(who), "asks" if len(who) == 1 else "ask"))
-    if out["waits"]:
-        return dict(out, state="waiting", words="Waiting for %s" % and_(out["waits"]))
+    if out["waits"] and not [k for k in before if answers[k]["verdict"] is None]:
+        return dict(out, state="waiting", since=since(before), words="Waiting for %s%s" % (and_(out["waits"]), ", then %s" % and_(after) if after else ""))
     if says(None):
         return dict(out, state="notes", since=since(says(None)), words="%s sent notes" % and_(says(None)))
     # a name is only what somebody typed, so an approval from the author's own computer account is said to be that

@@ -49,7 +49,7 @@ class Paper(engine.Engine):
 
     def __init__(self, folder):
         self.folder, self.open_, self.dirty, self.undo_, self.later, self.lines = folder, {}, set(), [], [], []
-        self.picked, self.standing, self.eye, self.answer = [], [], {"at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "wide": 200.0}, True
+        self.picked, self.placed, self.eye, self.answer = [], [], {"at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "wide": 200.0}, True
         self.players, self.fired, self.live = [], [], {}  # live: { address: value } that a review tries, which the game reads too
 
     def turn(self):
@@ -191,10 +191,10 @@ class Drawing(engine.Stage):
             self.paper.load(x["asset"])
             self.each[x["id"]] = x["asset"]
         self.turn_to(next(iter(self.each)))
-        self.paper.standing.append(self)
+        self.paper.placed.append(self)
 
     def close(self):
-        self.paper.standing = [t for t in self.paper.standing if t is not self]
+        self.paper.placed = [t for t in self.paper.placed if t is not self]
         self.each = {}
         self.restore()
 

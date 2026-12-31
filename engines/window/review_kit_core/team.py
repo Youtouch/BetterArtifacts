@@ -23,6 +23,7 @@ import threading
 import time
 
 from . import proof, setup as S
+from . import since
 from . import studio
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, write
@@ -321,6 +322,14 @@ class Shelf:
         except ValueError:
             return None
 
+    def facts(self, item, round_):
+        """How it was when that round was handed over, or None for one from an older version."""
+        event = next((e for e in reversed(item["all"]) if e["round"] == round_), None)
+        try:
+            return since.clean(json.loads(self.beside(item["id"], event, ".facts.json") or "null")) if event else None
+        except ValueError:
+            return None
+
     def look_again(self):
         """One approved review at a time: is the asset still the one that was approved? The answer is good for a minute."""
         now = time.monotonic()
@@ -589,6 +598,33 @@ class Handed:
         """What the project itself says about what is under review, for things that are assets."""
         return studio.look_over(shown(self.setup)) if self.setup["source"] not in ("page", "text", "level", "game") else None
 
+    def changed(self):
+        """What changed since this person last saw it: the round they answered, or, for the author, the one before. For an approved
+        one, what the project has now against what was approved. None where there is nothing to compare with."""
+        item = self.item
+        if not item:
+            return None
+        mine = [e["round"] for e in item["events"] if e["kind"] == "answer" and same(e["who"], LIVE.me())]
+        seen = max([r for r in mine if r < item["round"]] or [0]) if self.reviewing else item["round"] - 1
+        was, now = SHELF.facts(item, seen) if seen else None, SHELF.facts(item, item["round"])
+        if now and item["state"] == "approved" and not self.absent:
+            here = quiet(since.facts, self.setup, self.stage if self.in_level and not self.setup.get("compare") else None)
+            late = since.between(now, since.clean(here)) if here else []
+            if late:
+                return since.words(late, "it was approved")
+        return since.words(since.between(was, now), "round %d" % seen) if was and now else None
+
+    def on_since(self, m):
+        """What changed, for the bar and as a list."""
+        got = quiet(self.changed)
+        if got:
+            self.say_to_page(dict(got, **{"is": "since"}))
+
+    def on_thing(self, m):
+        """One of the things that changed in the level: the person's own view goes there."""
+        self.stage.look(None)
+        E.go_to(str(m.get("id"))[:500])
+
     def on_check(self, m):
         got = self.checks()
         self.say_to_page({"is": "checks", "checks": got or {"bad": [], "warn": [], "count": 0}})
@@ -599,6 +635,7 @@ class Handed:
         self.say_to_page(self.team_words())
         if not item:
             return
+        self.on_since({})
         if ahead(item["handed"]["plugin"]):
             self.tell("%s has a later version of BetterArtifacts (%s, yours is %s). If something is missing here, get the project's latest and restart %s." % (item["from"], item["handed"]["plugin"], plugin(), E.name), 15000)
         if self.reviewing:
@@ -689,6 +726,10 @@ class Handed:
             raise S.Problem("Write the task as its key, like ABC-123, or paste its address.")
         files = {".setup.json": json.dumps(given.pop("setup"), indent=1, ensure_ascii=False)}
         files.update(given)
+        stage = self.stage if self.in_level and not s.get("compare") else None
+        now = quiet(since.facts, s, stage)
+        if now:
+            files[".facts.json"] = json.dumps(now, ensure_ascii=False, separators=(",", ":"))
         if doc:
             files[".feedback.json"] = json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False)
         words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(to))

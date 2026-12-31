@@ -166,6 +166,8 @@ def steps(engine, bench, add):
     one("one that nobody made is not", lambda: true(engine.exists((first or "/x/y") + "_that_nobody_made") is False, "exists() said yes"))
     one("the program's own check of an asset", lambda: true((lambda v: v is None or {"looked", "bad", "warn"} <= set(v))(plain(engine.validate(first))), "looked, bad and warn"))
     one("what can be counted of an asset", lambda: plain(engine.measured(first)))
+    one("the files behind an asset, each with its letters", lambda: true((lambda m: all(isinstance(k, str) and isinstance(v, str) for k, v in m.items()) and (not m or m == engine.marks(first)))(plain(engine.marks(first))), "{ asset: letters }, the same twice"), lambda got: "")
+    one("what stands in the level", lambda: true((lambda s: all({"name", "what", "at", "turn", "size"} <= set(x) for x in s.values()) and (not s or s == engine.standing()))(plain(engine.standing())), "name, what, at, turn and size of each, the same twice"))
     control = one("source control", engine.control, lambda got: got.name if got else "none here")
     if control:
         one("what the others don't have yet", lambda: true(isinstance(plain(control.not_submitted([first])), (list, tuple)), "a list of names"))

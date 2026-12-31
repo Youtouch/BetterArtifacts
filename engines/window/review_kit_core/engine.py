@@ -237,6 +237,19 @@ class Engine:
         saved. here: also only in the same level."""
         raise NotImplementedError
 
+    def marks(self, asset):
+        """{ asset: a few letters } of the asset and each it uses: which of them was saved again since? What isn't saved now has other letters too."""
+        return {}
+
+    def standing(self):
+        """{ id: { name, what, at, turn, size } } of all that stands in the open level, or {} where nobody can tell. The id is the same on every
+        computer and after a new start; what is the asset it shows, or its kind."""
+        return {}
+
+    def go_to(self, id):
+        """Selects one of standing() and puts it in front of the person. Raises Problem when it isn't there."""
+        raise setup.Problem("This can't be shown here")
+
     def not_saved(self, asset):
         """The names of what this asset uses, itself too, that has changes nobody saved."""
         return []

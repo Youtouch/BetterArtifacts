@@ -3058,3 +3058,179 @@ de {0} konnte nicht gefragt werden, was du geändert hast.
 pt Não foi possível perguntar ao {0} o que você mudou.
 ja 変更した内容を {0} に問い合わせできませんでした。
 zh 无法向 {0} 查询你改动的内容。
+
+{0#} changed
+fr {0#} changements
+es {0#} cambios
+de {0#} geändert
+pt {0#} mudanças
+ja 変更{0#}件
+zh {0#} 处改动
+
+What changed since round {0#}
+fr Ce qui a changé depuis le tour {0#}
+es Qué ha cambiado desde la ronda {0#}
+de Was sich seit Runde {0#} geändert hat
+pt O que mudou desde a rodada {0#}
+ja ラウンド{0#}からの変更点
+zh 自第 {0#} 轮以来的改动
+
+What changed since it was approved
+fr Ce qui a changé depuis l'approbation
+es Qué ha cambiado desde que se aprobó
+de Was sich seit der Freigabe geändert hat
+pt O que mudou desde a aprovação
+ja 承認後の変更点
+zh 自通过以来的改动
+
+One thing is not as it was.
+fr Une chose n'est plus comme avant.
+es Una cosa ya no es como antes.
+de Eines ist nicht mehr, wie es war.
+pt Uma coisa não está como antes.
+ja 1つが以前と違います。
+zh 有一处与之前不同。
+
+{0#} things are not as they were.
+fr {0#} choses ne sont plus comme avant.
+es {0#} cosas ya no son como antes.
+de {0#} Dinge sind nicht mehr, wie sie waren.
+pt {0#} coisas não estão como antes.
+ja {0#}か所が以前と違います。
+zh 有 {0#} 处与之前不同。
+
+Files
+fr Fichiers
+es Archivos
+de Dateien
+pt Arquivos
+ja ファイル
+zh 文件
+
+In the level
+fr Dans le niveau
+es En el nivel
+de Im Level
+pt No nível
+ja レベル内
+zh 关卡中
+
+{0}, was {1}
+fr {0}, avant {1}
+es {0}, antes {1}
+de {0}, vorher {1}
+pt {0}, antes {1}
+ja {0}（以前は{1}）
+zh {0}，之前是 {1}
+
+is {0}, was {1}
+fr est {0}, avant {1}
+es es {0}, antes {1}
+de ist {0}, vorher {1}
+pt é {0}, antes {1}
+ja {0}（以前は{1}）
+zh 是 {0}，之前是 {1}
+
+was changed
+fr a été modifié
+es ha cambiado
+de wurde geändert
+pt foi alterado
+ja 変更されました
+zh 已改动
+
+is used now
+fr est maintenant utilisé
+es ahora se usa
+de wird jetzt verwendet
+pt agora é usado
+ja 新しく使われています
+zh 现在使用了
+
+is used no more
+fr n'est plus utilisé
+es ya no se usa
+de wird nicht mehr verwendet
+pt não é mais usado
+ja 使われなくなりました
+zh 不再使用
+
+is new
+fr est nouveau
+es es nuevo
+de ist neu
+pt é novo
+ja 新規
+zh 新增
+
+is gone
+fr a disparu
+es ya no está
+de ist weg
+pt não existe mais
+ja なくなりました
+zh 已移除
+
+moved
+fr déplacé
+es movido
+de verschoben
+pt movido
+ja 移動
+zh 已移动
+
+turned
+fr tourné
+es girado
+de gedreht
+pt girado
+ja 回転
+zh 已旋转
+
+moved, turned
+fr déplacé, tourné
+es movido, girado
+de verschoben, gedreht
+pt movido, girado
+ja 移動、回転
+zh 已移动、旋转
+
+has another size
+fr a une autre taille
+es tiene otro tamaño
+de hat eine andere Größe
+pt tem outro tamanho
+ja 大きさの変更
+zh 大小已改
+
+moved, has another size
+fr déplacé, a une autre taille
+es movido, tiene otro tamaño
+de verschoben, hat eine andere Größe
+pt movido, tem outro tamanho
+ja 移動、大きさの変更
+zh 已移动、大小已改
+
+Show it
+fr Le montrer
+es Mostrarlo
+de Zeigen
+pt Mostrar
+ja 表示
+zh 显示
+
+And {0#} more.
+fr Et {0#} de plus.
+es Y {0#} más.
+de Und {0#} weitere.
+pt E mais {0#}.
+ja ほか{0#}件。
+zh 另外还有 {0#} 项。
+
+That part of the world isn't loaded here
+fr Cette partie du monde n'est pas chargée ici
+es Esa parte del mundo no está cargada aquí
+de Dieser Teil der Welt ist hier nicht geladen
+pt Essa parte do mundo não está carregada aqui
+ja ワールドのその部分はここでは読み込まれていません
+zh 世界的这一部分在这里没有加载

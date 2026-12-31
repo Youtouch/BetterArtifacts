@@ -117,6 +117,15 @@ class Unreal(engine.Engine):
     def mark(self, asset, here=False):
         return editor.fingerprint(asset, level=None if here else "")
 
+    def marks(self, asset):
+        return editor.marks(asset)
+
+    def standing(self):
+        return editor.standing()
+
+    def go_to(self, id):
+        editor.go_to(id)
+
     def uses(self, asset):
         return editor.uses(asset)
 

@@ -27,6 +27,9 @@ SHIPPED = os.path.join(ROOT, "engines/unreal/review_window/names.py")
 DOCS = {
     "MetasoundFrontendLiteralBlueprintAccess": {"m": {"get_meta_sound_literal_as_%s" % k: [["literal"], 0, r] for k, r in (("bool", "bool"), ("float", "float"), ("integer", "int"))}},
     "_ObjectBase": {"m": {"call_method": [["name", "args", "kwargs"], 2, "Any"]}},  # the listing leaves out the last two
+    "WorldPartitionBlueprintLibrary": {"b": ["BlueprintFunctionLibrary"], "m": {"get_actor_descs": [[], 0, "Array[ActorDesc] or None"]}, "p": []},
+    "Box": {"b": ["StructBase"], "m": {}, "p": ["min", "max"]},
+    "EditorActorSubsystem": {"m": {"set_selected_level_actors": [["actors_to_select"], 0, "None"]}},
 }
 # What the stand-in does behind the scenes, for the tests and itself.
 HELP = set("has in_game tick list put copy seen draw world_tick png remove".split())

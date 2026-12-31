@@ -175,6 +175,10 @@ try {
     await click('[data-ue="home"]'); await until((d) => d.getElementById('changed') && !d.getElementById('changed').hidden, 'the way to it'); await click('#changed'); await until((d) => d.querySelectorAll('#s-list input').length === 3, 'what was changed'); await wait(300); await shot('several');
     await inside((d) => { d.getElementById('several').requestSubmit(); return true; }); await until((d) => d.getElementById('several').hidden && [...d.querySelectorAll('.batch')].some((x) => /Changelist 4812/.test(x.textContent)), 'one line for it'); await until((d) => /1 to change/.test(d.querySelector('#todo .batch')?.textContent), 'the one that came back', null, 60000); await wait(300); await shot('several-back');
   });
+  await step('round 2 lists what changed since', async () => { // the painted metal is in the changelist, and somebody goes on working on it
+    await inside((d) => { [...d.querySelectorAll('#todo .batch ul button, #todo .batch button')].find((b) => /to change|asks for/.test(b.textContent)).click(); return true; }); await until(live, 'the review of it');
+    await page.evaluate(() => { const b = document.getElementById('rework'); if (!b.hidden) b.click(); }); await wait(1200); await until((d) => /changed/.test(d.querySelector('.ue-since:not([hidden])')?.textContent), 'how much changed'); await click('[data-ue="since"]'); await until((d) => d.querySelectorAll('.ue-changed li').length > 2, 'the list'); await shot('since'); await click('.ue-sheet .ue-cancel');
+  });
   await step('the window in the editor\'s language, with nothing cut off', async () => {
     for (const [lang, title] of [['de', 'Reviews'], ['ja', 'レビュー']]) {
       await page.select('#lang', lang); await until((d, w, t) => d.documentElement.lang === t[0] && d.querySelector('h1')?.textContent === t[1], 'the first page in ' + lang, [lang, title]); await wait(300); await shot('lang-home-' + lang);

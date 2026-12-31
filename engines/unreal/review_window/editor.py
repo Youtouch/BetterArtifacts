@@ -3,7 +3,8 @@
 
 Nothing in the project changes here. The effect is a copy that is never saved with the level, and so are the cameras;
 values of other assets that a review tries are set without marking them changed, and put back when it closes (Stage.close).
-Written from Epic's Python API reference and tested against a stand-in for the unreal module, not inside Unreal.
+Written from Epic's Python API reference and tested against a stand-in for the unreal module, and
+in Unreal 5.8.4 without a graphics card.
 """
 import contextlib
 import glob

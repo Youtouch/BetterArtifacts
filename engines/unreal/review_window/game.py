@@ -7,7 +7,8 @@ photographed. Then the game goes on. Nothing is asked of the game's code: this u
 
 The delay between server and clients runs on the real clock, which goes on while the pictures are taken. So what a client
 sees late in a real match can show earlier in a caught shot. The page says so where there is more than one player.
-Written from Epic's Python API reference (5.8) and tested against a stand-in for the unreal module, not inside Unreal.
+Written from Epic's Python API reference (5.8) and tested against a stand-in for the unreal module, and
+in Unreal 5.8.4 without a graphics card.
 """
 import math
 import os

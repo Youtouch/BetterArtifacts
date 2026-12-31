@@ -6,7 +6,8 @@ every player's game and on the server: whatever reads a data asset while it play
 there already. Two things only change with the next one: what a game copied for itself when it began, and a data table,
 which stays as it is while a game runs, because the game may hold on to one of its rows.
 
-Written from Epic's Python API reference (5.8) and tested against a stand-in for the unreal module, not inside Unreal.
+Written from Epic's Python API reference (5.8) and tested against a stand-in for the unreal module, and
+in Unreal 5.8.4 without a graphics card.
 """
 import glob
 import json

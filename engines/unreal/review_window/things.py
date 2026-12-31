@@ -3,7 +3,8 @@
 
 Each is a copy in the level that is never saved with it, and a material is tried on a copy of its own, so nothing in the
 project changes before Apply. They answer to the same calls as an effect does (editor.Effect): spawn, go, read, remove.
-Written from Epic's Python API reference and tested against a stand-in for the unreal module, not inside Unreal.
+Written from Epic's Python API reference and tested against a stand-in for the unreal module, and
+in Unreal 5.8.4 without a graphics card.
 """
 import math
 

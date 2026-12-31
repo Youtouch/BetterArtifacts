@@ -132,6 +132,8 @@ class Bench(conform.Bench):
                 self.samples.pop(name, None)
                 say("nothing to try a review of a %s on: %s: %s" % (name, type(error).__name__, str(error).replace("\n", " ")[:300]))
         E.quiet(unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level)
+        content = str(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))
+        self.files = [os.path.join(content, x["asset"][len("/Game/"):] + ".uasset") for k, x in self.samples.items() if k != "level" and x["asset"].startswith("/Game/")]
 
     def scene(self):
         return sorted(a.get_actor_label() for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors())

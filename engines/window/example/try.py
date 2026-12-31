@@ -36,9 +36,10 @@ class Bench(conform.Bench):
 
     def __init__(self, paper):
         self.paper, self.folder = paper, os.path.join(paper.folder, ".paper", "check")
+        self.files = [paper.file(self.samples[k]["asset"]) for k in ("effect", "data")]
 
     def scene(self):
-        return [t.setup["asset"] for t in self.paper.things]
+        return [t.setup["asset"] for t in self.paper.standing]
 
     def undo(self):
         self.paper.undo()

@@ -10,8 +10,8 @@ import time
 from . import pages
 from . import setup as S
 from . import studio
-from .engine import ENGINE, Engine
 from .engine import ENGINE as E
+from .engine import Engine
 from .files import folder, quiet, read_json, results_folder, write
 from .moment import Moment
 from .session import LIVE_SIZE, PASSING, Session
@@ -259,7 +259,7 @@ class Home(Several):
         was, self.game = self.game["running"], E.game()
         if self.syncs is None:
             own = quiet(E.control)
-            self.changes = own.name if own and own.name.startswith(("Perforce", "Git")) and type(ENGINE.it).things is not Engine.things else ""
+            self.changes = own.name if own and own.name.startswith(("Perforce", "Git")) and getattr(E.things, "__func__", None) is not Engine.things else ""
             it = control()
             self.syncs = it.name if it and it.in_parts else False
         if self.game["running"] != was:

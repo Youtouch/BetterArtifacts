@@ -67,6 +67,7 @@ class Bench(conform.Bench):
     samples = {"effect": {"asset": "/Game/FX/NS_Trail", "own": "User.Width", "outside": "/Game/Weapons/DA_Trail.speed", "at": [0.0, 0.0, 100.0]},
                "animation": {"asset": "/Game/Chars/A_Reload"}, "model": {"asset": "/Game/Props/SM_Crate"}, "material": {"asset": "/Game/M/MI_Metal", "own": "Material.Roughness"},
                "screen": {"asset": "/Game/UI/WBP_HUD", "own": "Screen.Ammo"}, "level": {"asset": engine.ENGINE.level()["asset"]}, "data": {"asset": "/Game/Weapons/DA_Rifle", "outside": "/Game/Weapons/DA_Rifle.Damage"}, "sound": {"asset": "/Game/Audio/S_Shot", "own": "Sound.Volume"}, "picture": {"asset": "/Game/T/T_Crate"}}
+    files = [os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), x["asset"][6:] + ".uasset") for k, x in samples.items() if k != "level"]
     answers, folder = True, unreal.Paths.project_saved_dir() + "check"
     def scene(self): return [a.label for a in unreal.EDITOR.actors]
     def fire(self, asset): unreal.fire(unreal.WORLDS[1], unreal.TRAIL, life=9)

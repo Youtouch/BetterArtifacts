@@ -63,6 +63,12 @@ complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of
 address, and `try_values()` puts them where the game reads them. Where a game can't have them yet, `waits()` says why and what to do. `selected()` is asked while a game
 runs too, and `also: ["data"]` offers the values of something that can be looked at as well.
 
+### Several at once
+
+`things()` gives everything that is selected, each in the form `selected()` has, to be handed over together with a review for each, and `things(files)` the
+assets in these files, which source control says a person changed. Leave out what can't be reviewed. Without it the window has no button for either. `several` in `selected()` says how many `things()` would
+give, so that nothing has to be loaded to show the button.
+
 ### Addresses
 
 An asset is called what the engine calls it, as in the `~path` of [any review page](ENGINES.md#what-path-means). A value is one

@@ -200,13 +200,18 @@ class Engine:
     # ---------- what there is ----------
     def selected(self):
         """{ source, asset, name, title, at, turn, more } of what is selected, or else of the open level. Asked twice a second, also
-        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
+        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. several: how many things() would give, where it can tell. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
         engine itself wants to find in the setup. Raises Problem with what to select."""
         raise NotImplementedError
 
     def chosen(self, source=None):
         """The same when the person presses Review: now it may load the asset to look closer. source: the one they want of also."""
         return self.selected()
+
+    def things(self, files=None):
+        """The same for several at once, each to be a review by itself: [{ source, asset, name, title, at, turn, more }]. files: the ones
+        in these files of the project, or else what is selected. What can't be reviewed here is left out. [] where the engine can't tell."""
+        return []
 
     def exists(self, asset):
         raise NotImplementedError

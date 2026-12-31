@@ -72,6 +72,20 @@ class Desk:
         self.session = to
         self.load()
 
+    def go_on(self, then=None):
+        """Back to the first page. then: what it does at once, like opening the next of several: no page is shown in between."""
+        home = self.home()
+        if not then:
+            return self.go(home)
+        quiet(self.session.close)
+        self.session = home
+        home.got(then)
+        if home.reload:
+            home.reload = False
+            return self.go(home.next)
+        home.note = next((m["text"] for m in reversed(self.out) if m["is"] == "say"), None)  # it did not work out: the first page says why
+        self.load()
+
     def load(self):
         self.pieces, self.address, self.console = Pieces(), 0, False
         self.inbox.clear()
@@ -137,7 +151,7 @@ class Desk:
         LIVE.tick(self.session)
         SHELF.tick()
         if self.session.home:
-            return self.go(self.home())
+            return self.go_on(getattr(self.session, "then", None))
         if self.session.reload:
             self.session.reload = False
             return self.go(self.session.next or self.session)

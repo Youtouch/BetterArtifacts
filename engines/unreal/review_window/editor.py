@@ -3,9 +3,11 @@
 
 Nothing in the project changes here. The effect is a copy that is never saved with the level, and so are the cameras;
 values of other assets that a review tries are set without marking them changed, and put back when it closes (Stage.close).
-Written from Epic's Python API reference and tested against a stand-in for the unreal module, not inside Unreal.
+Written from Epic's Python API reference and tested against a stand-in for the unreal module, and
+in Unreal 5.8.4 without a graphics card.
 """
 import contextlib
+import glob
 import math
 import os
 import re
@@ -610,10 +612,13 @@ def _asset_path(obj):
 
 
 def selection():
-    """{ source, asset, name, title, at, turn, more } of what the person has selected, or else of the level that is open."""
+    """{ source, asset, name, title, at, turn, more } of what the person has selected, or else of the level that is open.
+    several: how many assets that could each be a review by themselves."""
+    from . import things
     got = _selection()
     also = ["data"] if got[0] != "data" and data_selected() else []
-    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also)
+    alone = sum(1 for a in picked_assets() if things.of_kind(a.kind) or issubclass(a.kind, unreal.LevelSequence))
+    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also, several=alone)
 
 
 def data_selected():
@@ -653,25 +658,56 @@ def _selection():
             return source, _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], more
     assets = picked_assets()
     for asset in assets:
-        source = things.of_kind(asset.kind)
-        if source == "data":
-            return _data()
-        if issubclass(asset.kind, unreal.LevelSequence):
-            return "sequence", asset.path, asset.name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
-        if source == "effect":
-            v = viewport_view()  # in front of the person, level with the ground, flying across what they see
-            d = forward(rotator(v["turn"][0], v["turn"][1]))
-            return "effect", asset.path, asset.name, [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], beside(assets, asset, "effect")
-        if source in S.FLAT:  # not in the level: a sound, or textures. More of them than fit side by side go on one sheet
-            many = [a for a in assets if things.of_kind(a.kind) == source]
-            more = {"sheet": [a.path for a in many[:S.MOST_ON_SHEET]]} if source == "picture" and len(many) > S.MOST_COMPARED else beside(assets, asset, source)
-            return source, asset.path, asset.name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], more
-        if source == "screen":
-            return source, asset.path, asset.name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], beside(assets, asset, source)
-        if source:  # its place in front of the person comes once its size is known
-            return source, asset.path, asset.name, [0.0, 0.0, 0.0], [0.0, things.facing(source, asset.kind, viewport_view()["turn"][1]), 0.0], dict(beside(assets, asset, source), new=True)
+        got = of_asset(asset, assets)
+        if got:
+            return got
     path, name = open_level()  # nothing that can be reviewed by itself: then it is the level
     return "level", path, name, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}
+
+
+def of_asset(asset, assets):
+    """The same of one asset. assets: the others that were selected with it, which are compared with it where they are alike."""
+    from . import things
+    flat, source = [0.0, 0.0, 0.0], things.of_kind(asset.kind)
+    if source == "data":
+        return _data() if len(assets) > 1 else ("data", asset.path, asset.name, flat, flat, {})
+    if issubclass(asset.kind, unreal.LevelSequence):
+        return "sequence", asset.path, asset.name, flat, flat, {}
+    if source == "effect":
+        v = viewport_view()  # in front of the person, level with the ground, flying across what they see
+        d = forward(rotator(v["turn"][0], v["turn"][1]))
+        return "effect", asset.path, asset.name, [v["at"][i] + d[i] * 3 * M for i in range(3)], [0.0, v["turn"][1], 0.0], beside(assets, asset, "effect")
+    if source in S.FLAT:  # not in the level: a sound, or textures. More of them than fit side by side go on one sheet
+        many = [a for a in assets if things.of_kind(a.kind) == source]
+        more = {"sheet": [a.path for a in many[:S.MOST_ON_SHEET]]} if source == "picture" and len(many) > S.MOST_COMPARED else beside(assets, asset, source)
+        return source, asset.path, asset.name, flat, flat, more
+    if source == "screen":
+        return source, asset.path, asset.name, flat, flat, beside(assets, asset, source)
+    if source:  # its place in front of the person comes once its size is known
+        return source, asset.path, asset.name, flat, [0.0, things.facing(source, asset.kind, viewport_view()["turn"][1]), 0.0], dict(beside(assets, asset, source), new=True)
+
+
+def package_of(file):
+    """/Game/FX/NS_Trail for a file of the project or of one of its plugins, or None. An actor that a level keeps in a file of its own is none."""
+    file, end = os.path.splitext(os.path.normpath(file).replace("\\", "/"))
+    if end.lower() != ".uasset" or "/__External" in file:
+        return None
+    content = os.path.normpath(str(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))).replace("\\", "/") + "/"
+    if os.path.normcase(file).startswith(os.path.normcase(content)):
+        return "/Game/" + file[len(content):]
+    before, _, after = file.rpartition("/Content/")
+    return "/%s/%s" % (os.path.basename(before), after) if before and glob.glob(os.path.join(glob.escape(before), "*.uplugin")) else None
+
+
+def several(files=None):
+    """What is selected in the Content Browser, or the assets in these files, each to be a review by itself."""
+    if files is None:
+        picks = picked_assets()
+    else:
+        registry, names = unreal.AssetRegistryHelpers.get_asset_registry(), [p for p in map(package_of, files) if p]
+        picks = [Picked(a) for n in names[:MOST_PICKED] for a in list(quiet(registry.get_assets_by_package_name, n) or [])[:1]]
+    out = [closer(of_asset(p, [p])) for p in picks if p.kind is not type(None)]
+    return [x for x in out if x]
 
 
 def beside(assets, first, source):
@@ -705,10 +741,21 @@ def chosen(source=None):
     """The selection when someone wants to review it: a Blueprint without an effect in it is reviewed as a model, or for its values."""
     from . import things
     got = _data() if (source == "data" or playing()) and data_selected() else _selection()
+    return closer(got)
+
+
+def closer(got):
+    """{ source, asset, name, title, at, turn, more } of a selection, now that it may be loaded."""
+    from . import things
+    if not got:
+        return None
     out = lambda x, title: dict(zip(("source", "asset", "name", "at", "turn", "more"), x), title=title)
     asset = load(got[1]) if got[0] == "effect" else None
-    if not isinstance(asset, unreal.Blueprint) or things.blueprint_source(asset) == "effect":
+    kind = things.blueprint_source(asset) if isinstance(asset, unreal.Blueprint) else "effect"
+    if kind == "effect":
         return out(got, name_of(got))
+    if kind == "data":
+        return out(("data", got[1], got[2], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], {}), got[2])
     got[5].pop("compare", None)
     return out(("model", got[1], got[2], [0.0, 0.0, 0.0], [0.0, things.facing("model", type(asset), viewport_view()["turn"][1]), 0.0], {"new": True}), got[2])
 

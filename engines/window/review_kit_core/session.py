@@ -663,7 +663,7 @@ class Session(Handed, Kept):
         doc = m.get("doc") or {}
         if self.reviewing and self.item:
             self.on_keep(m)
-            return self.answer(doc)
+            return self.answer(doc, bool(m.get("all")))
         who = "-" + S.slug(doc["reviewer"], 24) if doc.get("reviewer") else ""
         name = "%s-r%s%s.feedback.json" % (self.setup["review"], self.setup["round"], who)
         write(os.path.join(results_folder(), name), json.dumps(doc, indent=1, ensure_ascii=False))

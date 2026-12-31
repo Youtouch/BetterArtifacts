@@ -42,6 +42,8 @@ progress{width:100%}
 .find{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.find input{flex:1 1 180px}.find span{display:flex;gap:4px}.find button{font-weight:400}.find button[aria-pressed=true]{background:#0067c5;border-color:#0067c5}
 .bad{color:#ffb3ad}
 .own{display:flex;gap:6px;align-items:flex-start}.own .x{width:auto;flex:none;border-color:transparent;background:none;color:#bdbdbd}.own .x:hover,.own .x:focus-visible{background:#444;color:#fff}
+#several{margin:14px 0 0;display:flex;flex-direction:column;align-items:stretch;gap:8px}#several label{white-space:normal;flex-wrap:wrap}#several label input:not([type=checkbox]){flex:1 1 200px}#s-list{max-height:260px;overflow:auto;border:1px solid #3a3a3a;border-radius:6px;padding:4px 10px}#s-list label{padding:3px 0;color:#f2f2f2}#s-list small{color:#bdbdbd}#several .tick input{flex:none}#several .row{display:flex;gap:8px;margin:0}
+.batch>button{border-left:3px solid #58a6ff}.batch ul{margin:0 0 6px 16px}.batch .open{width:auto;margin:0 0 8px;padding:0 4px}
 #say:empty{margin:0}#say .quiet{padding:0 4px}
 .who{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
 @media (max-width:560px){li button{flex-wrap:wrap}li button b{flex:1 1 auto}li button>span:not(.pill):not(:last-child){order:9;flex:1 0 100%}.quiet+.quiet{margin-left:0;margin-right:14px}}
@@ -51,13 +53,24 @@ progress{width:100%}
 <main>
 <h1>Reviews</h1>
 <div class="start" id="start">
-  <section class="card"><b id="sel-name">Review what is selected</b><p id="sel-text"></p><button id="sel" class="main">Review it</button> <button id="also" hidden>Review its values</button></section>
+  <section class="card"><b id="sel-name">Review what is selected</b><p id="sel-text"></p><button id="sel" class="main">Review it</button> <button id="also" hidden>Review its values</button><button id="every" hidden></button><button id="changed" class="quiet" type="button" hidden>Hand over everything you changed</button></section>
   <section class="card"><b>Catch a shot from the game</b><p id="game-text"></p><div class="heard" id="heard"></div><progress id="part" max="1" hidden></progress><button id="catch">Play and catch the next shot</button> <button id="moment" title="Not an effect: the game itself, from every player's screen, frame by frame">Catch a moment</button> <label class="long">of <select id="long"><option value="1">1 second</option><option value="2">2 seconds</option><option value="4">4 seconds</option></select></label></section>
   <form class="card" id="join"><b>Join a colleague's review</b><p>They press Review together in their review and send you a code. You see the same frame, notes and pointer.</p>
     <input id="code" aria-label="The code" placeholder="Starts with RKU-" autocomplete="off" spellcheck="false" required><label>Your name <input id="me" maxlength="40" required></label><button id="go">Join</button></form>
   <form class="card" id="text"><b>Review a text</b><p>A design doc, a spec or a plan. Comment on it, strike and rewrite, and Apply puts your edits into the file.</p>
     <input id="path" aria-label="The file" placeholder="Docs/dash.md" autocomplete="off" spellcheck="false" required><div class="heard" id="texts"></div><button>Review it</button></form>
 </div>
+<form id="several" class="card" hidden><b>Hand them over together</b><p id="s-text"></p>
+  <ul id="s-list"></ul>
+  <label>Who should look at them? <input id="s-to" maxlength="400" required placeholder="Kim, Sam" autocomplete="off"></label><div class="heard" id="s-names"></div>
+  <label>What should they look at? <input id="s-note" maxlength="2000" autocomplete="off" placeholder="Do they belong together?"></label>
+  <label>What to call it <input id="s-name" maxlength="80" autocomplete="off" placeholder="Harbour props"></label>
+  <label id="s-tracked">The task it is for, if there is one <input id="s-task" maxlength="300" placeholder="ABC-123" autocomplete="off"></label>
+  <label>Your name <input id="s-me" maxlength="40" required></label>
+  <label class="tick" id="s-in"><input id="s-submit" type="checkbox"> <span></span></label>
+  <p id="s-how"></p>
+  <progress id="s-part" max="1" value="0" hidden></progress>
+  <p class="row"><button id="s-go" class="main"></button> <button id="s-no" type="button">Cancel</button></p></form>
 <p id="say" role="status"></p>
 <p id="wrong" class="none" hidden></p>
 <section id="team" hidden><h2 id="team-head">Waiting for you</h2>
@@ -102,6 +115,7 @@ progress{width:100%}
     $('sel').textContent = s && s.sheet ? 'Review them' : s && s.source === 'data' ? 'Review the values' : s && s.count > 1 ? 'Compare them' : 'Review it';
     $('sel-text').textContent = s && s.sheet ? 'All of them on one sheet: keep, maybe or no on each, with notes.' : s ? (s.count > 1 ? (s.source === 'data' ? 'All ' + s.count + ' in one review. ' : s.count + ' side by side, as versions of one review. ') : '') + ABOUT[s.source] + (s.source === 'level' ? ' Or click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.' : '')
       : m.game ? 'While the game runs you can review values: click a data asset, a data table or a Blueprint in the Content Browser. Stop the game for anything else.' : 'Click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level. It appears here.';
+    $('every').hidden = !(s && s.several > 1); $('every').textContent = 'Hand over all ' + (s ? s.several : ''); $('every').title = 'Each is a review by itself, and your colleague goes from one to the next'; $('changed').hidden = !m.changes || !!m.game; $('changed').title = 'What you have open in ' + m.changes + ' and did not submit yet. You choose which';
     $('sel').disabled = !s; $('also').hidden = !(s && s.also && s.also.length);
     waiting = m.waiting;
     $('game-text').textContent = waiting && m.moment ? (m.game ? 'Go to the moment you want to show, then press Catch it now. Three seconds later the game is caught.' : 'Starting the game.') : waiting ? (m.game ? 'Fire. The next shot is caught on every player\'s screen.' : 'Starting the game.')
@@ -155,22 +169,43 @@ progress{width:100%}
     d.textContent = since(r.since); d.title = when(Date.parse(r.since) / 1000);
     b.append(n, t, p, d); b.onclick = () => L.tell('team', { id: r.id }); li.append(b); return li;
   }
+  // what was handed over together is one line, which opens the first one that waits; the others are under it
+  const unfolded = new Set(), kin = (r) => (r.batch ? r.batch.id + r.from : r.id);
+  let everyone = [];
+  function rows(all) {
+    const out = [], seen = new Map();
+    for (const r of all) { const k = kin(r); if (!seen.has(k)) { const them = r.batch ? everyone.filter((o) => o.batch && kin(o) === k).sort((a, b) => a.batch.n - b.batch.n) : [r]; seen.set(k, them); out.push(them.length > 1 ? group(k, them) : row(r)); } }
+    return out;
+  }
+  function group(k, them) {
+    const f = them[0], li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), p = document.createElement('i'), d = document.createElement('small'), more = document.createElement('button'), ul = document.createElement('ul');
+    const turn = them.filter((r) => r.todo), bad = them.filter((r) => r.state === 'changes' || r.state === 'notes').length, ok = them.filter((r) => r.state === 'approved').length;
+    li.className = 'batch'; n.textContent = f.batch.name; n.dataset.verbatim = '';
+    parts(t, [them.length + ' together', f.mine ? '' : 'from ' + f.from, f.task && f.task !== f.batch.name && { own: f.task }, turn.length && !f.mine && f.note ? { own: '“' + (f.note.length > 90 ? f.note.slice(0, 88) + '…' : f.note) + '”' } : '']);
+    p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = bad ? 'changes' : ok === them.length ? 'approved' : 'waiting';
+    p.textContent = turn.length && !f.mine ? turn.length + ' for you' : ok === them.length ? 'All approved' : bad ? bad + ' to change' : ok + ' of ' + them.length + ' approved';
+    d.textContent = since(them.map((r) => r.since).sort()[0]);
+    b.append(n, t, p, d); b.onclick = () => L.tell('team', { id: (turn[0] || f).id });
+    const show = () => { const on = unfolded.has(k); ul.hidden = !on; more.textContent = on ? 'Hide them' : 'Show them'; more.setAttribute('aria-expanded', String(on)); if (on && !ul.children.length) ul.append(...them.map(row)); };
+    more.type = 'button'; more.className = 'quiet open'; more.onclick = () => { if (!unfolded.delete(k)) unfolded.add(k); show(); }; show();
+    li.append(b, more, ul); return li;
+  }
   function since(at) { const d = Math.floor((Date.now() - Date.parse(at)) / 864e5); return d < 1 ? when(Date.parse(at) / 1000) : d === 1 ? 'since yesterday' : 'for ' + d + ' days'; }
   const WHICH = [['open', 'Open', (r) => r.open], ['mine', 'Yours', (r) => r.mine], ['done', 'Approved', (r) => r.state === 'approved'], ['all', 'All', () => true]];
   let which = 'open', others = [];
   function list() {
     const t = $('find').value.trim().toLowerCase(), f = WHICH.find((w) => w[0] === which)[2];
-    const fit = others.filter((r) => (t ? [r.name, r.from, r.words, r.task].concat(r.to).join(' ').toLowerCase().includes(t) : f(r)));
-    $('handed').replaceChildren(...fit.slice(0, 60).map(row));
+    const fit = others.filter((r) => (t ? [r.name, r.from, r.words, r.task, r.batch ? r.batch.name : ''].concat(r.to).join(' ').toLowerCase().includes(t) : f(r)));
+    $('handed').replaceChildren(...rows(fit.slice(0, 60)));
     $('more').hidden = !!fit.length && fit.length <= 60; $('more').textContent = fit.length ? 'And ' + (fit.length - 60) + ' more: type a name to find one.' : t ? 'None with that in it.' : 'None.';
     $('which').replaceChildren(...WHICH.map(([k, word, g]) => { const b = document.createElement('button'), n = others.filter(g).length; b.type = 'button'; b.textContent = word + ' ' + n; b.setAttribute('aria-pressed', String(k === which && !t)); b.onclick = () => { which = k; $('find').value = ''; list(); }; return b; }));
   }
   function team(all, sync, me) {
-    const mine = all.filter((r) => r.todo), rest = all.filter((r) => !r.todo);
+    everyone = all; const turn = new Set(all.filter((r) => r.todo).map(kin)), mine = all.filter((r) => turn.has(kin(r))), rest = all.filter((r) => !turn.has(kin(r))); // together they stay together
     // what waits for you comes before what you could start
     if (mine.length) { if ($('start').previousElementSibling !== $('team')) $('start').before($('team')); } else if ($('wrong').nextElementSibling !== $('team')) $('wrong').after($('team'));
     $('team').hidden = !all.length && !sync; $('rename').hidden = !$('name').hidden;
-    $('todo').replaceChildren(...mine.map(row));
+    $('todo').replaceChildren(...rows(mine));
     if (!mine.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'Nothing now. What a colleague hands over to you appears here.'; $('todo').replaceChildren(p); }
     $('theirs').hidden = !rest.length; others = rest; list(); $('overview').hidden = !all.length;
     $('who').textContent = me ? 'You are ' + me + ' here.' : '';
@@ -182,6 +217,27 @@ progress{width:100%}
     const typed = $('path').value.trim().toLowerCase(), fit = (texts || []).filter((t) => t.toLowerCase().includes(typed) && t !== $('path').value);
     $('texts').replaceChildren(...fit.slice(0, 6).map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => L.tell('file', { path: t }); return b; }));
   }
+  // several at once: which of them, who for, and then one after the other is opened and written down
+  let offered = [];
+  function several(m) {
+    offered = m.things; say('');
+    $('several').hidden = false; $('s-text').textContent = 'Each is a review by itself: one can come back while the others are approved.' + (m.left ? ' ' + m.left + (m.left === 1 ? ' other file' : ' other files') + ' you changed can\'t be reviewed here.' : '') + (m.more ? ' These are the first ' + m.things.length + ', and there are ' + m.more + ' more.' : '');
+    $('s-list').replaceChildren(...m.things.map((x, i) => { const li = document.createElement('li'), l = document.createElement('label'), c = document.createElement('input'), n = document.createElement('b'), k = document.createElement('small'); c.type = 'checkbox'; c.checked = true; c.value = i; c.onchange = count; n.textContent = x.name; n.dataset.verbatim = ''; k.textContent = KIND[x.source]; l.append(c, n, k); li.append(l); return li; }));
+    $('s-to').value = m.to.join(', '); $('s-me').value = m.me || ''; $('s-name').value = m.name || ''; $('s-tracked').hidden = !m.tracker; $('s-in').hidden = !m.control; $('s-submit').checked = m.submit;
+    $('s-in').lastElementChild.textContent = 'Submit the reviews to ' + m.control + ' now, so they get them. Only their own new files, nothing else of yours';
+    $('s-how').textContent = 'Where your colleague doesn\'t have yours yet, pictures of it go along. That takes a moment for each.';
+    $('s-names').replaceChildren(...m.names.map((n) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { const has = $('s-to').value.split(',').map((x) => x.trim()).filter(Boolean); if (!has.some((x) => x.toLowerCase() === n.toLowerCase())) has.push(n); $('s-to').value = has.join(', '); }; return b; }));
+    count(); $('several').scrollIntoView?.({ block: 'nearest' }); $('s-to').focus();
+  }
+  const ticked = () => [...$('s-list').querySelectorAll('input:checked')].map((c) => +c.value);
+  function count() { const n = ticked().length; $('s-go').textContent = n === 1 ? 'Hand it over' : 'Hand over ' + n; $('s-go').disabled = !n; }
+  function handing(m) {
+    $('s-part').hidden = !!m.done; $('s-part').value = m.part || 0; $('s-go').disabled = !m.done; if (m.text) say(m.text);
+    if (m.done && !m.wrong.length) { $('several').hidden = true; offered = []; }
+  }
+  $('every').onclick = () => L.tell('several'); $('changed').onclick = () => { say('Asking what you changed'); L.tell('several', { changed: true }); };
+  $('s-no').onclick = () => { $('several').hidden = true; };
+  $('several').onsubmit = (e) => { e.preventDefault(); $('s-go').disabled = true; L.tell('handall', { which: ticked(), to: $('s-to').value, note: $('s-note').value, called: $('s-name').value, task: $('s-task').value, me: $('s-me').value, submit: $('s-submit').checked }); };
   $('path').onfocus = () => { if (!texts) { texts = []; L.tell('texts'); } choices(); };
   $('path').oninput = choices;
   $('text').onsubmit = (e) => { e.preventDefault(); L.tell('file', { path: $('path').value }); };
@@ -195,7 +251,7 @@ progress{width:100%}
   $('check').onclick = () => { say('Checking'); L.tell('check'); };
   $('catch').onclick = () => L.tell(waiting ? 'stop' : 'catch');
   $('moment').onclick = () => L.tell('catch', { moment: +$('long').value });
-  L.on({ home: show, removed, count(m) { if (m.left) { $('game-text').textContent = 'Go back into the game: it is caught in ' + m.left; $('moment').hidden = true; } }, texts(m) { texts = m.texts; choices(); }, say: (m) => say(m.text), progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });
+  L.on({ home: show, removed, several, handing, count(m) { if (m.left) { $('game-text').textContent = 'Go back into the game: it is caught in ' + m.left; $('moment').hidden = true; } }, texts(m) { texts = m.texts; choices(); }, say(m) { say(m.text); if (!$('several').hidden && $('s-part').hidden) count(); }, progress(m) { $('game-text').textContent = m.text; $('part').hidden = false; $('part').value = m.part; $('heard').replaceChildren(); $('catch').textContent = 'Stop'; } });
   show({ reviews: [], heard: [], game: '', selected: null, waiting: false });
   L.start({ page: 'home' }, () => say('RK-ENGINE is not answering. Close this tab and press Review again.'));
 })();

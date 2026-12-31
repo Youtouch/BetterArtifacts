@@ -3,7 +3,8 @@
 
 A sound wave and a texture are written out as they were brought in. A Sound Cue or a MetaSound has no recording of its own,
 so Unreal plays it once and what comes out is recorded, again for each set of values you try. Nothing in the project changes
-before Apply. Written from Epic's Python API reference and tested against a stand-in for the unreal module, not inside Unreal.
+before Apply. Written from Epic's Python API reference and tested against a stand-in for the unreal module, and
+in Unreal 5.8.4 without a graphics card.
 """
 import os
 import time

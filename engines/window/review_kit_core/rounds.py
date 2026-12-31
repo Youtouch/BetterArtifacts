@@ -50,7 +50,25 @@ def clean_event(raw, name):
             "to": [_text(n, 40) for n in to if _text(n, 40)][:20] if isinstance(to, list) else [], "note": str(raw.get("note") or "")[:2000], "name": _text(raw.get("name"), 80),
             "source": raw["source"] if raw.get("source") in SOURCES else "effect", "asset": _text(raw.get("asset"), 300), "level": _text(raw.get("level"), 300), "mark": _text(raw.get("mark"), 2000) or None,
             "verdict": raw["verdict"] if raw.get("verdict") in VERDICTS else None, "notes": _whole(raw.get("notes"), 0, 100000), "task": task if isinstance(task, str) and re.fullmatch(TASK, task) else "",
-            "checks": {"bad": lines(checks.get("bad")), "warn": lines(checks.get("warn")), "count": _whole(checks.get("count"), 0, 100000)} if isinstance(checks, dict) else None, "plugin": _text(raw.get("plugin"), 20), "pictures": raw.get("pictures") is True, "account": _text(raw.get("account"), 60)}
+            "checks": {"bad": lines(checks.get("bad")), "warn": lines(checks.get("warn")), "count": _whole(checks.get("count"), 0, 100000)} if isinstance(checks, dict) else None, "plugin": _text(raw.get("plugin"), 20), "pictures": raw.get("pictures") is True, "account": _text(raw.get("account"), 60),
+            "batch": _batch(raw.get("batch"))}
+
+
+def _batch(raw):
+    """Which others it was handed over with: { id, name, n, of }, or None for one by itself."""
+    if not isinstance(raw, dict) or not re.fullmatch(ID, str(raw.get("id"))):
+        return None
+    of = _whole(raw.get("of"), 1, 999)
+    return {"id": raw["id"], "name": _text(raw.get("name"), 80) or "%d together" % of, "n": _whole(raw.get("n"), 1, of), "of": of}
+
+
+def together(items):
+    """[(batch, [its reviews, in their order])] of the ones that were handed over with others."""
+    out = {}
+    for i in items:
+        if i["batch"]:
+            out.setdefault((i["batch"]["id"], i["from"]), []).append(i)
+    return [(them[0]["batch"], sorted(them, key=lambda i: i["batch"]["n"])) for them in out.values()]
 
 
 def newer(raw):
@@ -73,7 +91,8 @@ def state_of(id_, events):
     says = lambda *v: [k for k, e in answers.items() if e["verdict"] in v]
     since = lambda names: max([answers[n]["stamp"] for n in names] or [now["stamp"]])
     out = {"id": id_, "name": now["name"] or "Review", "source": now["source"], "from": handed[0]["who"], "to": now["to"], "round": now["round"], "note": now["note"], "at": events[-1]["at"], "since": now["stamp"],
-           "level": now["level"], "handed": now, "all": handed, "events": events, "answers": answers, "waits": [n for n in now["to"] if not has(n)], "last": events[-1]["stamp"]}
+           "level": now["level"], "handed": now, "all": handed, "events": events, "answers": answers, "waits": [n for n in now["to"] if not has(n)], "last": events[-1]["stamp"],
+           "batch": next((e["batch"] for e in reversed(handed) if e["batch"]), None)}
     closed = [e for e in events if e["kind"] == "closed" and e["stamp"] > now["stamp"]]
     if closed:
         return dict(out, state="closed", since=closed[-1]["stamp"], words="Closed by %s" % closed[-1]["who"])

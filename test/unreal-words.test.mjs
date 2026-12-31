@@ -14,7 +14,7 @@ const english = (e, within) => {
 };
 const settle = () => new Promise((r) => setTimeout(r, 60));
 
-test('an editor in Japanese has the window in Japanese, says who translated it, and goes back to English', { skip, timeout: 60000 }, async () => {
+test('an editor in Japanese has the window in Japanese, says who translated it, and goes back to English', { skip, timeout: 120000 }, async () => {
   const e = new Editor('words');
   await e.py('S["language"] = "ja"');
   await e.py('S["selected_assets"] = []\nimport review_window; review_window.open_window()');

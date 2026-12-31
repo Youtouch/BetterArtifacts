@@ -748,7 +748,12 @@ def standing():
         return {}
     parts = quiet(unreal.WorldPartitionBlueprintLibrary.get_actor_descs)
     if parts:
-        return dict(filter(None, (quiet(described, d, len(parts) < 3000) for d in parts)))
+        out = dict(filter(None, (quiet(described, d, len(parts) < 3000) for d in parts)))
+        for a in subsystem("EditorActorSubsystem").get_all_level_actors():  # and what was placed since it was last saved, which the list lacks
+            if in_level(a) not in out and not str(a.get_actor_label()).startswith("Review: "):
+                middle, half = a.get_actor_bounds(False)
+                out[in_level(a)] = {"name": str(a.get_actor_label()), "what": type(a).__name__, "at": rounded(middle), "turn": None, "size": [round(2 * x, 2) for x in rounded(half)]}
+        return out
     out = {}
     for a in subsystem("EditorActorSubsystem").get_all_level_actors():
         label = str(a.get_actor_label())

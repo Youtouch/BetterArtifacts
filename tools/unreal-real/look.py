@@ -320,6 +320,19 @@ def shapes(folder, say):
         from review_kit_core import since
         parts = E.quiet(unreal.WorldPartitionBlueprintLibrary.get_actor_descs)
         say("  Unreal's list of it: %s; loaded %d; %s" % (type(parts).__name__ + " of %d" % len(parts or []), len(E.subsystem("EditorActorSubsystem").get_all_level_actors()), [E.quiet(E.described, d, True) for d in list(parts or [])[:2]]))
+        for d in list(parts or [])[:2]:
+            said = {}
+            for k in ("name", "label", "native_class", "bounds", "actor_package", "actor_path", "guid", "class_", "class"):
+                try:
+                    v = d.get_editor_property(k)
+                    said[k] = repr(v)[:160]
+                except Exception as error:
+                    said[k] = "NO: " + " ".join(str(error).split())[:120]
+            say("    %s" % said)
+        say("    before it is saved it knows %d" % len(E.standing()))
+        E.quiet(lambda: unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True))
+        parts = E.quiet(unreal.WorldPartitionBlueprintLibrary.get_actor_descs)
+        say("    once saved its list has %d; %s" % (len(parts or []), [E.quiet(E.described, d, True) for d in list(parts or [])[-2:]]))
         facts = since.facts(s, stage)
         say("  a world in parts: %s, %d cameras, it knows %d actors, an approval is for %s" % (there["asset"], len(s["cameras"]), len((facts or {}).get("level") or []), sorted(team.files_of(s))[:3]))
         stage.close()

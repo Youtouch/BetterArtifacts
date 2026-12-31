@@ -105,5 +105,10 @@ was = since.clean({"level": E.standing()})
 S["parts"] = [D("Tree_1", "Tree", unreal.StaticMeshActor, (5, 0, 0), (15, 10, 40), "/Game/None"), D("Hut_1", "Hut", unreal.Actor, (0, 0, 0), (100, 100, 40), "/Game/None")]
 out = [[c["what"], c["text"]] for c in since.between(was, since.clean({"level": E.standing()}))]`);
   assert.deepEqual(out, [['Tree', 'moved']]);
+  // what was placed and not saved yet isn't in that list
+  assert.deepEqual(await e.py(`now = E.standing()
+a = unreal.StaticMeshActor(unreal.EDITOR); a.set_actor_label("Bench"); a.parts.append(unreal.StaticMeshComponent(a, unreal.StaticMesh("/Game/SM_Bench")))
+unreal.EDITOR.actors.append(a) if a not in unreal.EDITOR.actors else None
+out = [[c["what"], c["text"]] for c in since.between(since.clean({"level": now}), since.clean({"level": E.standing()}))]`), [['Bench', 'is new']]);
   await e.end();
 });

@@ -70,6 +70,43 @@ test('values by a gameplay tag, and in an object that was made inside the asset'
   assert.deepEqual(await e.py(look), [[10, 6.5], 2]); await e.end();
 });
 
+test('the values in a struct that was made in the editor, which Python only knows as a struct', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('made structs');
+  await e.py(`${STUDIO}
+ID = "_01A2CE4E51F17166A078914FC2DF9F51"
+class Named(dict):  # Unreal finds such a value by its short name too
+    def full(self, name): return next((k for k in self if k == name or k.replace(ID, "").rsplit("_", 1)[0] == name), name)
+    def __getitem__(self, name): return dict.__getitem__(self, self.full(name))
+    def __contains__(self, name): return dict.__contains__(self, self.full(name))
+    def __setitem__(self, name, v): dict.__setitem__(self, self.full(name), v)
+row = unreal.StructBase(); row.props = Named({"Damage_2" + ID: 12.0, "MemberVar_0" + ID: True, "Says_7" + ID: 'a, "b"=(c'})
+unreal.StructBase.export_text = lambda s: '(Damage_2%s=12.000000,MemberVar_0%s=True,Says_7%s="a, \\"b\\"=(c",Kick_9%s=(X=1.0,Y=2.0))' % (ID, ID, ID, ID)
+class Squad(unreal.DataAsset): pass
+SQUAD = Squad("/Combat/DA_Squad")
+Squad.__doc__ = "\\n- \`\`row\`\` (S_Row):  [Read-Write] The first one"
+SQUAD.props["row"] = row
+from review_window import data
+import tempfile`);
+  const values = 'out = [[a, v] for a, v, _ in data.values_of("/Combat/DA_Squad", tempfile.mkdtemp())]';
+  assert.deepEqual(await e.py(values), [['/Combat/DA_Squad.Row.Damage', 12], ['/Combat/DA_Squad.Row.MemberVar', true], ['/Combat/DA_Squad.Row.Says', 'a, "b"=(c']]);
+  await e.py('import review_kit_bridge as rk; rk.apply_values({"/Combat/DA_Squad.Row.Damage": "30"})');
+  assert.equal((await e.py(values))[0][1], 30);
+  await e.end();
+});
+
+test('a Blueprint that comes from others has their values too, and one with nothing to look at opens with its values', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('heirs');
+  await e.py(`${STUDIO}
+BASE = unreal.Blueprint("/Combat/BP_Enemy").has({"Health": 60.0}); BASE.parent_class = "/Script/Engine.Character"
+MID = unreal.Blueprint("/Combat/BP_Brute").has({"Health": 90.0, "Rage": 5.0}); MID.parent_class, MID.own = "/Combat/BP_Enemy", ["Rage"]
+BOSS = unreal.Blueprint("/Combat/BP_Boss").has({"Health": 900.0, "Rage": 9.0, "Phases": 3}); BOSS.parent_class, BOSS.own = "/Combat/BP_Brute", ["Phases"]
+S["selected_assets"] = [BOSS]
+from review_window import editor, data`);
+  assert.equal(await e.py('out = editor.chosen()["source"]'), 'data');
+  assert.deepEqual(await e.py('import tempfile; out = [[a, v] for a, v, _ in data.values_of("/Combat/BP_Boss", tempfile.mkdtemp())]'), [['/Combat/BP_Boss.Phases', 3], ['/Combat/BP_Boss.Rage', 9], ['/Combat/BP_Boss.Health', 900]]);
+  await e.end();
+});
+
 test('a Blueprint that never stands in a level, one from a plugin that does, and an actor from C++', { skip, timeout: 60000 }, async () => {
   const e = new Editor('other actors');
   await e.py(`${STUDIO}

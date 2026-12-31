@@ -64,9 +64,23 @@ def of_engine(obj):
 
 
 def variables(blueprint, folder):
-    """The variables that a Blueprint adds, from Unreal's own text of it."""
-    text = quiet(editor.object_text, blueprint, folder) or ""
-    return [m.group(1).strip('"') for m in re.finditer(r'NewVariables\(\d+\)=\(VarName=("[^"]+"|\w+)', text)]
+    """The variables that a Blueprint adds, and then those of the Blueprints that it comes from, from Unreal's own text of them."""
+    out = []
+    for b in family(blueprint):
+        text = quiet(editor.object_text, b, folder) or ""
+        out += [m.group(1).strip('"') for m in re.finditer(r'NewVariables\(\d+\)=\(VarName=("[^"]+"|\w+)', text)]
+    return list(dict.fromkeys(out))
+
+
+def family(blueprint):
+    """A Blueprint, and the ones that it comes from, up to the first class that is none."""
+    out, registry = [], unreal.AssetRegistryHelpers.get_asset_registry()
+    while isinstance(blueprint, unreal.Blueprint) and blueprint not in out and len(out) < 12:
+        out.append(blueprint)
+        about = next(iter(quiet(registry.get_assets_by_package_name, package_name(blueprint)) or []), None)
+        said = re.search(r"'([^'.]+)", str(quiet(about.get_tag_value, "ParentClass") or "")) if about else None
+        blueprint = load(said.group(1)) if said and not said.group(1).startswith("/Script/") else None
+    return out
 
 
 def camel(name):
@@ -89,7 +103,7 @@ def walk(obj, names, at, deep=0, seen=None):
                 at = ("%.3f" % p["Time"]).rstrip("0").rstrip(".")
                 out.append(("%s.%d" % (address, i), p["Value"], says or "A point of this curve", "At " + at))
         elif deep < DEEP and isinstance(value, unreal.StructBase):
-            out.extend(walk(value, listed(value), address, deep + 1, seen))
+            out.extend(walk(value, fields(value), address, deep + 1, seen))
         elif deep < DEEP and rk._is_list(value):  # its items by their number, as the Details panel counts them
             for i, item in enumerate(list(value)[:LONGEST]):
                 one(item, "%s.%d" % (address, i), says, deep + 1)
@@ -102,6 +116,31 @@ def walk(obj, names, at, deep=0, seen=None):
     for name, says in names.items():
         one(quiet(obj.get_editor_property, rk._own_name(obj, name)), "%s.%s" % (at, camel(re.sub(r"\s", "_", name))), says, deep)
     return out
+
+
+def fields(struct):
+    """The names in a struct. One that was made in the editor is only a struct to Python, so its own text is asked. Unreal adds a number
+    and an id to each name there: Damage_2_01A2CE4E51F17166A078914FC2DF9F51 is Damage."""
+    if type(struct) is not unreal.StructBase:
+        return listed(struct)
+    out = {}
+    for whole in keys(quiet(struct.export_text) or ""):
+        short = re.sub(r"_[0-9A-F]{32}$", "", whole)
+        for name in (re.sub(r"_\d+$", "", short), short, whole):
+            if name not in out and quiet(lambda: (struct.get_editor_property(name), True)):
+                out[name] = ""
+                break
+    return out
+
+
+def keys(text):
+    """The names at the first level of a struct's text: (Damage=2.0,Kick=(X=1.0),Says="a, b=c") has Damage, Kick and Says."""
+    flat, deep = "", 0
+    for piece in re.findall(r'"(?:[^"\\]|\\.)*"|[()]|[^"()]+', text):
+        deep -= piece == ")"
+        flat += piece if deep == 1 and piece not in "()" and piece[0] != '"' else ""
+        deep += piece == "("
+    return re.findall(r"(?:^|,)\s*(\w+)=", flat)
 
 
 def package_name(obj):

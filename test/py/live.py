@@ -55,7 +55,7 @@ other = socket.create_connection(("127.0.0.1", port))
 other.sendall(b"GET /../../setup.json HTTP/1.1\r\nHost: x\r\n\r\n")
 seen = run(100, kim, eve, middle)
 assert plain.recv(100) == b""
-assert middle.over and "Nobody answered" in middle.why
+assert middle.over and "Nobody answered" in middle.why and kim.line.open, "one who leaves takes nobody along"
 assert eve.over and not [e for e in seen if e[0] == "host"], seen
 assert len(odd.recv(100)) < 20, "a stranger hears nothing, or that this is no TLS"
 got = b"".join(iter(lambda: web.recv(4096), b""))
@@ -96,7 +96,7 @@ for _ in range(300):
             pass
     run(1, sam)
 assert sam.host == "Ada" and seen_on_the_way[:2] == b"\x16\x03" and not any(w in seen_on_the_way for w in (b"RKLIVE", b"Samantha", key)), sam.why
-assert sam.line.sock.sock.version() == "TLSv1.3"
+assert sam.line.sock.version() == "TLSv1.3"
 
 # a studio's own certificate: a browser is on https then, and hears nothing without it
 folder = tempfile.mkdtemp()

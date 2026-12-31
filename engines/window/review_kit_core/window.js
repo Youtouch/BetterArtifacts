@@ -414,7 +414,7 @@
   function copyFrom(box, b) { box.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) { /* not allowed here */ } b.textContent = ok ? 'Copied' : 'Press Ctrl+C to copy'; }
   function handForm(m) {
     const body = el('div', '', '<p class="ue-state"></p><ul class="ue-warn"></ul>'
-      + '<label class="ue-wide">Who should look at it? <input name="to" maxlength="400" required placeholder="Kim, Sam" autocomplete="off"></label><div class="ue-names"></div>'
+      + '<label class="ue-wide">Who should look at it? <input name="to" maxlength="400" required placeholder="Kim, Sam" autocomplete="off"></label><div class="ue-names"></div><p class="ue-hint ue-steps">Kim, Sam: both at once. Kim &gt; Sam: Sam once Kim has approved it.</p>'
       + '<label class="ue-wide">What should they look at? <textarea name="note" rows="3" maxlength="2000" placeholder="Is the tail still too long up close?"></textarea></label>'
       + '<label class="ue-wide">The task it is for, if there is one <input name="task" maxlength="300" placeholder="ABC-123" autocomplete="off"></label>'
       + '<div class="ue-found"></div>'
@@ -428,8 +428,8 @@
     q('.ue-warn').hidden = !m.warn.length;
     f.task.value = m.task || ''; f.task.parentNode.hidden = !m.tracker && !m.task;
     if (m.checks) { checked(m.checks); if (m.checks.bad.length || m.checks.warn.length) { q('.ue-found').textContent = checkWords(m.checks) + '. They see it too.'; q('.ue-found').append(checkRows(m.checks)); } }
-    f.to.value = m.to.join(', '); f.me.value = m.me || ''; f.submit.checked = m.submit;
-    for (const n of m.names) { const b = el('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { const has = f.to.value.split(',').map((x) => x.trim()).filter(Boolean); if (!has.some((x) => x.toLowerCase() === n.toLowerCase())) has.push(n); f.to.value = has.join(', '); f.to.focus(); }; q('.ue-names').append(b); }
+    f.to.value = m.to; f.me.value = m.me || ''; f.submit.checked = m.submit;
+    for (const n of m.names) { const b = el('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { const has = f.to.value.trim(); if (!has.split(/[,;>]/).some((x) => x.trim().toLowerCase() === n.toLowerCase())) f.to.value = has + (!has ? '' : /[,;>]$/.test(has) ? ' ' : ', ') + n; f.to.focus(); }; q('.ue-names').append(b); }
     q('.ue-submit').hidden = !m.control; q('.ue-submit span').textContent = 'Submit the review to ' + m.control + ' now, so they get it. Only its own new files, nothing else of yours';
     q('.ue-how').textContent = 'It goes ' + (m.shared ? 'into the folder your studio shares' : 'with the project, in ReviewKit/team') + ': your notes, the cameras and the values' + (GAME ? ', and the pictures of the shots' : '') + '. They open Review in their ' + ENGINE + ' and find it under Waiting for you.' + (m.kept ? ' The looks you kept go with it.' : '') + (REMOTE || GAME || PAGE ? '' : ' Without pictures, what they see is their own copy, so it has to be the same version as yours.') + (m.chat ? ' Your studio\'s chat gets a line that names you, them and the asset.' : '');
     const mine = versions().filter((v) => !KEPT.has(v.id)), n = m.pictures * mine.length;

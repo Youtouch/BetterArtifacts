@@ -42,8 +42,8 @@ progress{width:100%}
 .find{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.find input{flex:1 1 180px}.find span{display:flex;gap:4px}.find button{font-weight:400}.find button[aria-pressed=true]{background:#0067c5;border-color:#0067c5}
 .bad{color:#ffb3ad}
 .own{display:flex;gap:6px;align-items:flex-start}.own .x{width:auto;flex:none;border-color:transparent;background:none;color:#bdbdbd}.own .x:hover,.own .x:focus-visible{background:#444;color:#fff}
-#several{margin:14px 0 0;display:flex;flex-direction:column;align-items:stretch;gap:8px}#several label{white-space:normal;flex-wrap:wrap}#several label input:not([type=checkbox]){flex:1 1 200px}#s-list{max-height:260px;overflow:auto;border:1px solid #3a3a3a;border-radius:6px;padding:4px 10px}#s-list label{padding:3px 0;color:#f2f2f2}#s-list small{color:#bdbdbd}#several label input[type=checkbox]{flex:none;min-height:0;width:16px;height:16px;margin:0}#several .tick{flex-wrap:nowrap;align-items:flex-start}#several .row{display:flex;gap:8px;margin:0}
-.batch>button{border-left:3px solid #58a6ff}.batch ul{margin:0 0 6px 16px}.batch .open{width:auto;margin:0 0 8px;padding:0 4px}
+#several{margin:14px 0 0;display:flex;flex-direction:column;align-items:stretch;gap:8px}#several label{white-space:normal;flex-wrap:wrap}#several label input:not([type=checkbox]){flex:1 1 200px}#s-list{max-height:260px;overflow:auto;border:1px solid #3a3a3a;border-radius:6px;padding:4px 10px}#s-list label{padding:3px 0;color:#f2f2f2}#s-list small,#several .hint{color:#bdbdbd}#several .hint{margin:0;font-size:12px}#several label input[type=checkbox]{flex:none;min-height:0;width:16px;height:16px;margin:0}#several .tick{flex-wrap:nowrap;align-items:flex-start}#several .row{display:flex;gap:8px;margin:0}
+.batch>button{border-left:3px solid #58a6ff}.batch ul{margin:0 0 6px 16px}#team .batch .open,.batch .open{width:auto;min-height:24px;margin:-2px 0 8px 12px;padding:0 2px;border:0;background:none}
 #say:empty{margin:0}#say .quiet{padding:0 4px}
 .who{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
 @media (max-width:560px){li button{flex-wrap:wrap}li button b{flex:1 1 auto}li button>span:not(.pill):not(:last-child){order:9;flex:1 0 100%}.quiet+.quiet{margin-left:0;margin-right:14px}}
@@ -62,7 +62,7 @@ progress{width:100%}
 </div>
 <form id="several" class="card" hidden><b>Hand them over together</b><p id="s-text"></p>
   <ul id="s-list"></ul>
-  <label>Who should look at them? <input id="s-to" maxlength="400" required placeholder="Kim, Sam" autocomplete="off"></label><div class="heard" id="s-names"></div>
+  <label>Who should look at them? <input id="s-to" maxlength="400" required placeholder="Kim, Sam" autocomplete="off"></label><div class="heard" id="s-names"></div><p class="hint">Kim, Sam: both at once. Kim &gt; Sam: Sam once Kim has approved it.</p>
   <label>What should they look at? <input id="s-note" maxlength="2000" autocomplete="off" placeholder="Do they belong together?"></label>
   <label>What to call it <input id="s-name" maxlength="80" autocomplete="off" placeholder="Harbour props"></label>
   <label id="s-tracked">The task it is for, if there is one <input id="s-task" maxlength="300" placeholder="ABC-123" autocomplete="off"></label>
@@ -223,10 +223,10 @@ progress{width:100%}
     offered = m.things; say('');
     $('several').hidden = false; $('s-text').textContent = 'Each is a review by itself: one can come back while the others are approved.' + (m.left ? ' ' + m.left + (m.left === 1 ? ' other file' : ' other files') + ' you changed can\'t be reviewed here.' : '') + (m.more ? ' These are the first ' + m.things.length + ', and there are ' + m.more + ' more.' : '');
     $('s-list').replaceChildren(...m.things.map((x, i) => { const li = document.createElement('li'), l = document.createElement('label'), c = document.createElement('input'), n = document.createElement('b'), k = document.createElement('small'); c.type = 'checkbox'; c.checked = true; c.value = i; c.onchange = count; n.textContent = x.name; n.dataset.verbatim = ''; k.textContent = KIND[x.source]; l.append(c, n, k); li.append(l); return li; }));
-    $('s-to').value = m.to.join(', '); $('s-me').value = m.me || ''; $('s-name').value = m.name || ''; $('s-tracked').hidden = !m.tracker; $('s-in').hidden = !m.control; $('s-submit').checked = m.submit;
+    $('s-to').value = m.to; $('s-me').value = m.me || ''; $('s-name').value = m.name || ''; $('s-tracked').hidden = !m.tracker; $('s-in').hidden = !m.control; $('s-submit').checked = m.submit;
     $('s-in').lastElementChild.textContent = 'Submit the reviews to ' + m.control + ' now, so they get them. Only their own new files, nothing else of yours';
     $('s-how').textContent = 'Where your colleague doesn\'t have yours yet, pictures of it go along. That takes a moment for each.';
-    $('s-names').replaceChildren(...m.names.map((n) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { const has = $('s-to').value.split(',').map((x) => x.trim()).filter(Boolean); if (!has.some((x) => x.toLowerCase() === n.toLowerCase())) has.push(n); $('s-to').value = has.join(', '); }; return b; }));
+    $('s-names').replaceChildren(...m.names.map((n) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { const has = $('s-to').value.trim(); if (!has.split(/[,;>]/).some((x) => x.trim().toLowerCase() === n.toLowerCase())) $('s-to').value = has + (!has ? '' : /[,;>]$/.test(has) ? ' ' : ', ') + n; }; return b; }));
     count(); $('several').scrollIntoView?.({ block: 'nearest' }); $('s-to').focus();
   }
   const ticked = () => [...$('s-list').querySelectorAll('input:checked')].map((c) => +c.value);

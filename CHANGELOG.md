@@ -8,6 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- Approval in steps, in Unreal: `Kim, Lee > Sam` asks Sam once Kim and Lee have approved it, like a lead first and then the art director. A studio can set it for each folder.
 - The overview for producers says how long each approval took, in how many rounds, and how that is on the whole.
 - A note marked High holds the approval back in Unreal: **Approve** can't be chosen while one of yours is High, the lists say how many there are, and the author hears of the ones without an answer before the next round.
 - What changed since you last looked, in Unreal: round 2 lists the values that are others now, with what they were, the files that were saved again, and in a level every actor that is new, gone, moved,

@@ -15,7 +15,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Gameplay values in Unreal: the points of a curve inside an asset (`Runtime Float Curve`), live in the running game, and the texts in a data table that people read, which keep the key they are translated by.
 - The review window in Unreal follows the editor's language: French, Spanish, German, Portuguese, Japanese and Simplified Chinese. A machine translated it, the window says so, and a button goes back to English.
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
-  the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Not tried in a real editor yet.
+  the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Tried in a real Unreal 5.8.4 without a graphics card, so pictures and the window itself are not tried there yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
 - Hand a review over inside Unreal to someone who looks later: they find it under **Waiting for you**, see it in their own viewport from your cameras, and approve it or ask for
   changes. Rounds, answers to each note, and *Changed since Kim approved it*. It travels with the project's files (Perforce, Git, others) or through a shared folder, with no server.
@@ -69,7 +69,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - `ReviewKit.host.live`, `ReviewKit.liveOver()` and `ReviewKit.me()`: a program that shows the page can carry a live review over its own connection.
 - With Unreal 5.8's Niagara Toolsets plugin on, the review window writes an effect's own values into the project. Without it, it lists them to type in.
 - Safer in a running game: clients never take a frame more than the server, the game can be stopped halfway through a shot, another level can be opened, and pictures come out as bright
-  as the viewport. All of it from Epic's documentation and what others report, not from a real editor yet.
+  as the viewport. The brightness is from Epic's documentation and what others report, not from a real editor yet.
 - Step through a capture one game frame at a time: `"fps": 60` in a review makes each step one of its frames, and the clock and the notes name the
   frame. A step was always 1/30 s, which skipped every second frame of a 60 fps capture.
 - Look at one moment from several places: `"screens": "views"` keeps the time when you switch cameras, and each note stays with its view.
@@ -80,6 +80,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- What a real Unreal 5.8.4 showed that our stand-in didn't: the window needed the Web Browser plugin and never turned it on, it could not open where Unreal counts the arguments of what it calls, undo after a review took back steps of the review
+  instead of the person's own, and a shot was missed when a player joined the server late. All four are fixed, and the stand-in is as strict as Unreal now.
 - In Unreal, an answer to a colleague is no longer set to **Approve** before anybody chose, there is one button to answer with, and a narrow window keeps its status line and readable words on the picture. A form that has something typed in it no longer closes when somebody clicks beside it, and its
   buttons stay in sight.
 - After some hundred pictures in one review, Unreal's window could wait forever for one that had been cleared away. It takes it again.

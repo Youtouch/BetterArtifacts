@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- Notes that know their spot in the level, in Unreal: **Note from here** makes a picture of where you stand to note on, and **Show it in the level** takes whoever reads the note there and selects what it is on.
+- `ReviewKit.host.place`: a program that shows a review page can offer something of its own under each note that has a place on the picture.
 - A studio's own tracker hears when a review is handed over, answered or closed in Unreal (`events` in `ReviewKit/settings.json`), so its automation can move the task once everything for it is approved.
 - Approval in steps, in Unreal: `Kim, Lee > Sam` asks Sam once Kim and Lee have approved it, like a lead first and then the art director. A studio can set it for each folder.
 - The overview for producers says how long each approval took, in how many rounds, and how that is on the whole.

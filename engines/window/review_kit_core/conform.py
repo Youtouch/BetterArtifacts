@@ -168,6 +168,14 @@ def steps(engine, bench, add):
     one("what can be counted of an asset", lambda: plain(engine.measured(first)))
     one("the files behind an asset, each with its letters", lambda: true((lambda m: all(isinstance(k, str) and isinstance(v, str) for k, v in m.items()) and (not m or m == engine.marks(first)))(plain(engine.marks(first))), "{ asset: letters }, the same twice"), lambda got: "")
     one("what stands in the level", lambda: true((lambda s: all({"name", "what", "at", "turn", "size"} <= set(x) for x in s.values()) and (not s or s == engine.standing()))(plain(engine.standing())), "name, what, at, turn and size of each, the same twice"))
+    for view, x, y, name in (bench.samples.get("level") or {}).get("spots") or []:
+        got = one("what a spot of a picture shows, %s" % (name or "nothing"), lambda: (engine.under(view, x, y, SIZE[0] / float(SIZE[1])) or {"name": ""}))
+        if got:
+            one("and that is right", lambda: true((not name and not got.get("id")) or (got["name"] == name and got["id"] in engine.standing()), "it says %s" % (got["name"] or "nothing")))
+        if got and got.get("id"):
+            was = engine.view()
+            one("the way there, and it is selected", lambda: (engine.go_to(got["id"], view), true(max(abs(a - b) for a, b in zip(engine.view()["at"], view["at"])) < 0.5, "the person stands somewhere else")) and None)
+            one("and back", lambda: engine.go_to(None, was))
     control = one("source control", engine.control, lambda got: got.name if got else "none here")
     if control:
         one("what the others don't have yet", lambda: true(isinstance(plain(control.not_submitted([first])), (list, tuple)), "a list of names"))
@@ -273,9 +281,6 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
 
     noise = [2.0]  # what an engine that smooths over time leaves between two pictures of one moment
 
-    def alike(x, y):
-        far = pictures.apart(x, y)
-        return far <= noise[0], far
 
     def pair(what, a, b, same, why):
         try:
@@ -285,10 +290,10 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
             return add(False, says(what), str(m))
         except Exception as error:
             return add(False, says(what), "%s: %s" % (type(error).__name__, error))
-        near, far = alike(x, y)
+        far = (min if same else max)(pictures.apart(x, y))
         if noise[0] == 2.0:  # the first two are of one moment: they say how far that is
             noise[0] = min(1.9, 2 * far)
-        good = near if same else far > noise[0]
+        good = far <= noise[0] if same else far > noise[0]
         add(good, says(what), ("" if not same or not far else "to %.2f of 255" % far) if good else "%s, %.2f of 255 apart" % (why, far))
     today = {v["name"]: v["value"] for v in found}
     late = min(30, (s["frames"] - 1) * 2 // 3)  # far enough for something slow to have moved
@@ -301,7 +306,7 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
         first = yield from quietly(shot(looks[0], late, today))
         yield from quietly(shot(looks[0], min(late + 3, s["frames"] - 1), today))
         again = yield from quietly(shot(looks[0], late, today))
-        good = bool(first and again) and alike(first, again)[0]
+        good = bool(first and again) and min(pictures.apart(first, again)) <= noise[0]
         add(good, says("back to a frame from a later one"), "" if good else "it is not the same picture as before")
     if len(looks) > 1:
         yield from pair("another camera is another picture", (looks[0], late, today), (looks[1], late, today), False, "both see the same")

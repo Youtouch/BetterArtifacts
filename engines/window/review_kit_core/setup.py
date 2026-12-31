@@ -236,6 +236,7 @@ def clean_setup(s, changes, read):
 NAME = r"[^\W_][\w\-]{0,60}"
 ASSET = r"(?:(?:res:/|Assets|Packages)(?:/[\w\-. ]+){1,20}|(?:/[\w\-. ]+){2,20})"  # Godot, Unity, Unreal
 MOST_COMPARED = 6
+MOST_CAMERAS = 60
 MOST_ON_SHEET = 400
 ACTOR = r"/?\w[\w\-./: ]{1,300}"
 
@@ -267,6 +268,22 @@ def for_others(s, view_of):
     cams = [dict(keep(c, ("id", "name", "from", "actor", "screen")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
     return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist", "moment")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames", "of", "size", "round")) for x in s["shots"]])
+
+
+def camera_from_other(c, sized=False):
+    """One camera as another computer wrote it, or None. sized: it is a size of screen."""
+    if not isinstance(c, dict) or not isinstance(c.get("id"), str) or not re.fullmatch(NAME, c["id"]) or c["id"] == "all":
+        return None
+    text = lambda v, most: " ".join(str(v or "").split())[:most]
+    v = c.get("view") if isinstance(c.get("view"), dict) else {}
+    cam = {"id": c["id"], "name": text(c.get("name"), 24) or c["id"], "from": text(c.get("from"), 60), "on": True,
+           "view": dict({"at": three(v.get("at")), "turn": three(v.get("turn"))}, **({"wide": max(1e-3, min(1e9, number(v["wide"], 1.0)))} if v.get("wide") else {"fov": max(1.0, min(170.0, number(v.get("fov"), 90)))}))}
+    if re.fullmatch(ACTOR, str(c.get("actor") or "")):
+        cam["actor"] = c["actor"]
+    if sized:
+        wide, high = c["screen"]
+        cam["screen"] = [max(240, min(7680, int(number(n, 1080)))) for n in (wide, high)]
+    return cam
 
 
 def from_other(raw):
@@ -320,17 +337,10 @@ def from_other(raw):
         if media:
             s["media"] = media
         s["values"] = [clean_value(dict(v)) for v in raw.get("values") or []][:200]
-        for c in (raw.get("cameras") or [])[:24]:
-            if not is_name(c.get("id")) or c["id"] == "all":
+        for c in (raw.get("cameras") or [])[:MOST_CAMERAS]:
+            cam = camera_from_other(c, raw["source"] == "screen")
+            if not cam:
                 raise bad
-            v = c.get("view") if isinstance(c.get("view"), dict) else {}
-            cam = {"id": c["id"], "name": text(c.get("name"), 24) or c["id"], "from": text(c.get("from"), 60), "on": True,
-                   "view": dict({"at": three(v.get("at")), "turn": three(v.get("turn"))}, **({"wide": max(1e-3, min(1e9, number(v["wide"], 1.0)))} if v.get("wide") else {"fov": max(1.0, min(170.0, number(v.get("fov"), 90)))}))}
-            if re.fullmatch(ACTOR, str(c.get("actor") or "")):
-                cam["actor"] = c["actor"]
-            if raw["source"] == "screen":
-                wide, high = c["screen"]
-                cam["screen"] = [max(240, min(7680, int(number(n, 1080)))) for n in (wide, high)]
             s["cameras"].append(cam)
         for x in (raw.get("shots") or [])[:100]:
             files = {k: n for k, n in dict(x.get("files") or {}).items() if re.fullmatch(NAME + r"-\d{3}", str(k)) and re.fullmatch(NAME + r"-\d{3}\.(jpg|png|wav)", str(n))}

@@ -660,6 +660,30 @@ class Handed:
         else:
             self.bring(item["answers"].values())
 
+    def take_spots(self):
+        """The places that the others noted from, as cameras of this review. Whether there are new ones."""
+        item, s, new = self.item, self.setup, 0
+        if not item or self.reviewing or not self.in_level or s["source"] not in self.PLACES:
+            return False
+        for e in item["events"]:
+            try:
+                raw = json.loads(SHELF.beside(item["id"], e, ".spots.json") or "null") if e["kind"] == "answer" else None
+                if not isinstance(raw, dict) or any(abs(a - b) > 0.5 for a, b in zip(S.three(raw.get("at")), s["at"])):
+                    continue  # what is reviewed stands somewhere else here
+                for cam in [S.camera_from_other(c) for c in (raw.get("cameras") or [])[:S.MOST_CAMERAS]]:
+                    if cam and cam["id"] not in {c["id"] for c in s["cameras"]} and len(s["cameras"]) < 2 * S.MOST_CAMERAS:
+                        s["cameras"].append(cam)
+                        new += 1
+            except (ValueError, TypeError, AttributeError):
+                continue
+        return bool(new)
+
+    def my_spots(self, doc):
+        """{ ending: text } of the places this person noted from, for the files of an answer."""
+        used = {m.get("screen") for o in (doc.get("options") or {}).values() if isinstance(o, dict) for m in o.get("marks") or [] if isinstance(m, dict)}
+        cams = [{k: c[k] for k in ("id", "name", "from", "view")} for c in self.setup["cameras"] if c.get("spot") and c["id"] in used]
+        return {".spots.json": json.dumps({"at": self.setup["at"], "cameras": cams}, indent=1, ensure_ascii=False)} if cams else {}
+
     def bring(self, events):
         for e in events:
             doc = SHELF.doc(self.item["id"], e)
@@ -685,7 +709,13 @@ class Handed:
                 self.tell("%s handed over round %d. Go back to Reviews and open it again to see it." % (item["from"], item["round"]), 20000)
         else:
             answers = [e for e in others if e["kind"] == "answer" and e["round"] == item["round"]]
-            self.bring(answers)
+            if answers and self.take_spots():  # they noted from places of their own: the page needs those cameras first
+                self.know()
+                LIVE.changed(self)
+                self.save()
+                self.reload = True
+            else:
+                self.bring(answers)
             for e in answers:
                 self.tell("%s %s%s" % (e["who"], VERDICTS.get(e["verdict"], "sent notes"), (", with %d note%s" % (e["notes"], "" if e["notes"] == 1 else "s") + (", %d of them High" % e["high"] if e["high"] else "")) if e["notes"] and e["verdict"] else ""), 15000)
 
@@ -831,7 +861,7 @@ class Handed:
         if verdict == "approved" and high_in(doc):
             raise S.Problem("A note of yours is marked High, so it isn't right yet. Lower it, or choose another answer.")
         doc = dict(doc, reviewer=me)
-        paths = SHELF.add(item["id"], "answer", me, {".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
+        paths = SHELF.add(item["id"], "answer", me, dict({".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, **self.my_spots(doc)), round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
         turn = [i for i in self.mates() if i["id"] != item["id"] and todo(i, me)]
         others = turn if all_ and verdict else []
         for i in others:

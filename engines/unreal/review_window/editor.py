@@ -657,17 +657,39 @@ def described(d, closely):
     return str(get("actor_path")).split(":", 1)[-1], out
 
 
-def go_to(id_):
-    """Selects it in the level and puts it in front of the person, as F does."""
+def go_to(id_, view=None):
+    """Selects it in the level and puts it in front of the person, as F does, or the person where view is."""
+    if view and not playing():
+        subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info(vector(view["at"]), rotator(*view["turn"]))
+        if not id_:
+            return
     level = subsystem("EditorActorSubsystem")
     actor = next((a for a in level.get_all_level_actors() if in_level(a) == id_), None) if not playing() else None
     if not actor:
         raise Problem("Stop the game first" if playing() else "That part of the world isn't loaded here")
     level.set_selected_level_actors([actor])
+    if view:
+        return
     middle, half = actor.get_actor_bounds(False)
     away = max(1 * M, 2.5 * max(half.x, half.y, half.z))
     at = (middle.x - away * 0.8, middle.y - away * 0.4, middle.z + away * 0.45)
     subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info(vector(at), rotator(*look_at(at, (middle.x, middle.y, middle.z))))
+
+
+def under(view, x, y, shape):
+    """The first solid thing that a line from the camera through this spot of its picture meets."""
+    turn, wide = view["turn"], math.tan(math.radians(view.get("fov") or 90.0) / 2.0)
+    p, w, r = (math.radians(a) for a in turn)
+    ahead = (math.cos(p) * math.cos(w), math.cos(p) * math.sin(w), math.sin(p))
+    right = (-math.sin(w), math.cos(w), 0.0)
+    up = (-math.sin(p) * math.cos(w), -math.sin(p) * math.sin(w), math.cos(p))
+    right, up = [a * math.cos(r) - b * math.sin(r) for a, b in zip(right, up)], [a * math.sin(r) + b * math.cos(r) for a, b in zip(right, up)]
+    to = [a + b * (2 * x - 1) * wide + c * (1 - 2 * y) * wide / shape for a, b, c in zip(ahead, right, up)]
+    hit = unreal.SystemLibrary.line_trace_single(subsystem("UnrealEditorSubsystem").get_editor_world(), vector(view["at"]), vector([a + b * 20000 * M for a, b in zip(view["at"], to)]),
+                                                 unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
+    parts = hit.to_tuple() if hit else None  # Python has no name for the actor of a hit: it is the tenth of what Break Hit Result gives
+    actor = parts[9] if parts else None
+    return {"id": in_level(actor), "name": str(actor.get_actor_label()), "at": rounded(parts[5])} if actor else None
 
 
 def fingerprint(asset_path, level=None):

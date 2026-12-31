@@ -123,8 +123,11 @@ class Unreal(engine.Engine):
     def standing(self):
         return editor.standing()
 
-    def go_to(self, id):
-        editor.go_to(id)
+    def go_to(self, id, view=None):
+        editor.go_to(id, view)
+
+    def under(self, view, x, y, shape):
+        return editor.under(view, x, y, shape)
 
     def uses(self, asset):
         return editor.uses(asset)

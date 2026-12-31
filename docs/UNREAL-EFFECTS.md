@@ -166,6 +166,8 @@ they should look at, and press the button. They find it under **Waiting for you*
 
 - **They see the real thing**, in their own viewport, from your cameras and with your values. For a shot from the game, the pictures come along.
 - **Answer** gives them four choices: approve, approve with changes, ask for changes, or only send notes.
+- **Note from here.** In a level, a level sequence or for an effect, walk to where you see it and press **Note from here**: that view becomes a picture to note on. The author gets your view with your answer, and **Show it in the level**
+  under a note takes their viewport there and selects what the note is on. It finds what can be hit by a line trace, so nothing without collision.
 - **One after the other.** Write `Kim, Lee > Sam`, and Sam is asked once Kim and Lee have approved it. Until then it isn't on Sam's list. When somebody asks for changes it is the author's turn, and the next round starts with the first ones again, or with whoever you write.
 - **A note marked High holds the approval back.** Give a note a priority under **Label**. As long as one of yours is High, **Approve** can't be chosen, and the author is told of each High note that has no answer from them before
   they hand over the next round. Approve with changes stays possible.

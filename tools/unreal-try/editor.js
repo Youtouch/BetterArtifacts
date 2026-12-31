@@ -352,6 +352,8 @@
     'data:at': (m) => { tuned = m.values; if (!playing) idle(); },
     'data:fresh': () => {},
     fresh: () => say({ is: 'forget' }),
+    spot: () => say2('In Unreal, where you stand in the viewport becomes one more picture to note on, and whoever reads the note can go there.'),
+    under: () => say2('In Unreal, the viewport goes to where this note was made, and what is under it is selected.'),
     look: async (m) => { if (!m.versions.length || kept_(at).some((x) => x.id === m.versions[0].id)) return say2('This one is kept already. Choose another version to keep.'); doc[at] = m.doc; const label = 'Kept ' + new Date().toTimeString().slice(0, 5); if (await keep(m.versions, label)) setTimeout(() => say2(`${label} stays as it is. ${REWORK[at] ? 'Now press Change the asset, above the viewport, and compare' : 'Go on working: the others show how it is now'}.`), 900); },
     stop: () => { stopped = true; },
     at: (m) => { spot = { screen: m.cameras.length === 1 ? m.cameras[0] : 'all', ...(m.playing ? {} : { t: (m.frame + 0.5) / setups[at].fps }) }; if (alone() && !playing) { want = m; queue = []; work(); } },

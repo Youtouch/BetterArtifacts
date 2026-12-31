@@ -60,7 +60,8 @@ def level():
     for kind, turn in ((unreal.DirectionalLight, (-45, 30)), (unreal.SkyLight, (0, 0)), (unreal.PlayerStart, (0, 180))):
         put(kind, (-200, 0, 150), turn).set_actor_label(kind.__name__)
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
-    return {"asset": E.open_level()[0]}
+    front, aside = {"at": [-400, 0, 50], "turn": [0, 0, 0], "fov": 90.0}, {"at": [-400, 0, 50], "turn": [0, -20, 0], "fov": 90.0}
+    return {"asset": E.open_level()[0], "spots": [(front, 0.5, 0.5, "Mover"), (aside, 0.68, 0.5, "Mover"), (front, 0.05, 0.05, "")]}
 
 
 def data():
@@ -94,7 +95,7 @@ def screen():
     w = new("WBP_HUD", unreal.WidgetBlueprint, unreal.WidgetBlueprintFactory())
     unreal.EditorUtilityLibrary.add_source_widget(w, unreal.ProgressBar, "Health", "None")
     variable(w, "Ammo", 24.0, NUMBER)
-    return {"asset": save(w), "own": "Screen.Ammo"}
+    return {"asset": save(w), "own": "Screen.Health.Percent"}
 
 
 def sequence():

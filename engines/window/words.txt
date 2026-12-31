@@ -3370,3 +3370,83 @@ de Der Tracker deines Studios hat es nicht angenommen ({0}).
 pt O gerenciador de tarefas do seu estúdio não aceitou ({0}).
 ja スタジオのトラッカーが受け付けませんでした（{0}）。
 zh 你工作室的任务系统没有接受（{0}）。
+
+Note from here
+fr Noter d'ici
+es Anotar desde aquí
+de Notiz von hier
+pt Anotar daqui
+ja ここからメモ
+zh 在此处备注
+
+Where you stand in the viewport becomes a picture to note on, and whoever reads the note can go there
+fr L'endroit où vous êtes dans la vue devient une image à annoter, et qui lit la note peut s'y rendre
+es El lugar donde estás en la vista se convierte en una imagen para anotar, y quien lea la nota puede ir allí
+de Dein Standort im Viewport wird ein Bild für Notizen, und wer die Notiz liest, kann dorthin gehen
+pt O lugar onde você está na viewport vira uma imagem para anotar, e quem ler a nota pode ir até lá
+ja ビューポートで今いる場所が、メモを付けられる画像になります。メモを読む人はその場所へ移動できます
+zh 你在视口中的位置会变成一张可以备注的图片，看到备注的人可以前往那里
+
+Show it in the level
+fr Le montrer dans le niveau
+es Mostrarlo en el nivel
+de Im Level zeigen
+pt Mostrar no nível
+ja レベルで表示
+zh 在关卡中显示
+
+The viewport goes to where the note was made, and what is under it is selected
+fr La vue va là où la note a été faite, et ce qui se trouve dessous est sélectionné
+es La vista va adonde se hizo la nota y se selecciona lo que hay debajo
+de Der Viewport geht dorthin, wo die Notiz gemacht wurde, und was darunter liegt, wird ausgewählt
+pt A viewport vai até onde a nota foi feita, e o que está sob ela é selecionado
+ja メモが付けられた場所へビューポートが移動し、その下にあるものが選択されます
+zh 视口会前往备注所在的位置，并选中备注下方的对象
+
+Press on the picture and say what you mean
+fr Appuyez sur l'image et dites ce que vous voulez dire
+es Pulsa en la imagen y di lo que quieres decir
+de Drücke auf das Bild und sag, was du meinst
+pt Pressione a imagem e diga o que você quer dizer
+ja 画像を押して、伝えたいことを書いてください
+zh 点按图片，写下你的意思
+
+{0} is selected, and you stand where the note was made
+fr {0} est sélectionné, et vous êtes là où la note a été faite
+es {0} está seleccionado y estás donde se hizo la nota
+de {0} ist ausgewählt, und du stehst dort, wo die Notiz gemacht wurde
+pt {0} está selecionado, e você está onde a nota foi feita
+ja {0} が選択され、メモが付けられた場所にいます
+zh 已选中 {0}，你现在位于备注所在的位置
+
+You stand where the note was made. Nothing solid is under it
+fr Vous êtes là où la note a été faite. Rien de solide ne se trouve dessous
+es Estás donde se hizo la nota. No hay nada sólido debajo
+de Du stehst dort, wo die Notiz gemacht wurde. Darunter liegt nichts Festes
+pt Você está onde a nota foi feita. Não há nada sólido sob ela
+ja メモが付けられた場所にいます。その下に実体のあるものはありません
+zh 你现在位于备注所在的位置。备注下方没有实体
+
+This note is on no single place of the level: it was made with all cameras in sight
+fr Cette note n'est liée à aucun endroit précis du niveau : elle a été faite avec toutes les caméras en vue
+es Esta nota no está en un solo lugar del nivel: se hizo con todas las cámaras a la vista
+de Diese Notiz gehört zu keinem einzelnen Ort im Level: Sie wurde gemacht, als alle Kameras zu sehen waren
+pt Esta nota não está em um único lugar do nível: foi feita com todas as câmeras à vista
+ja このメモはレベル内の特定の場所に付いていません。すべてのカメラを表示した状態で付けられました
+zh 这条备注不对应关卡中的单一位置：它是在显示所有摄像机时添加的
+
+The place of this note isn't in this review any more
+fr L'endroit de cette note n'est plus dans cette revue
+es El lugar de esta nota ya no está en esta revisión
+de Der Ort dieser Notiz ist nicht mehr in diesem Review
+pt O lugar desta nota não está mais nesta revisão
+ja このメモの場所は、もうこのレビューにありません
+zh 这条备注的位置已不在此评审中
+
+There are {0} places in this review already. Hand over what you have first.
+fr Il y a déjà {0} endroits dans cette revue. Transmettez d'abord ce que vous avez.
+es Ya hay {0} lugares en esta revisión. Entrega primero lo que tienes.
+de In diesem Review sind schon {0} Orte. Übergib zuerst, was du hast.
+pt Já há {0} lugares nesta revisão. Entregue primeiro o que você tem.
+ja このレビューにはすでに {0} か所あります。まず今ある分を渡してください。
+zh 此评审中已有 {0} 个位置。请先提交现有内容。

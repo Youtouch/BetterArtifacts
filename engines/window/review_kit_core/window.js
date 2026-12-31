@@ -8,6 +8,7 @@
   const U = window.RK_WINDOW || {}, ENGINE = U.engine || 'the editor', LIVE = !!U.live, ABSENT = !!U.absent, GAME = U.source === 'game' || ABSENT, // ABSENT: the asset isn't in this project, there are only pictures of it
      DATA = U.source === 'data', FLAT = !!U.flat, HOST = U.host || '', REMOTE = !!U.remote, WEB = !!U.web, REVIEWING = !!U.reviewing, OFF = U.off || [], FPS = U.fps || 60, FRAMES = U.frames || 1;
   const PAGE = U.source === 'page' || U.source === 'text'; // a page that was made elsewhere, or a text: the window only adds its bar
+  const PLACES = !ABSENT && ['level', 'sequence', 'effect'].indexOf(U.source) >= 0; // it stands somewhere in the level
   const SCREEN = U.source === 'screen' && !ABSENT, PICS = REMOTE || SCREEN; // PICS: nothing to see in the viewport, so the page asks for its pictures
   const KEEPS = !REMOTE && !GAME && !DATA && !PAGE && !U.sheet; // whether a look can be kept here
   const cfg = JSON.parse(document.getElementById('rk-config').textContent);
@@ -184,7 +185,7 @@
     },
     count(m) { status(m.left ? 'Go back into the game: it is caught in ' + m.left : 'Play. Press Catch it again when you are there', 'on'); },
     caught(m) { status(m.text, m.kind); },
-    ready(m) { lost = false; lastBeat = performance.now(); fine = WEB && FLAT ? 'From ' + HOST + '\'s project' : m.text || fine; status(fine, 'on'); },
+    ready(m) { if (U.pin) { U.pin = false; const b = document.querySelector('[data-tool="pin"]'); if (b) b.click(); window.ReviewKit.say('Press on the picture and say what you mean', 5000); } lost = false; lastBeat = performance.now(); fine = WEB && FLAT ? 'From ' + HOST + '\'s project' : m.text || fine; status(fine, 'on'); },
     dirty(m) { document.documentElement.classList.toggle('ue-dirty', m.on); },
     beat() { lastBeat = performance.now(); if (lost) { lost = false; status(fine, 'on'); } },
     shot(m) { pics.set(shotKey(m.option, m.vals, m.camera, m.frame), m.src); },
@@ -226,6 +227,7 @@
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
       + (GAME && !HOST && !ABSENT ? (U.moment ? button('catch', 'Catch it again', 'Play, press it, and the game is caught three seconds later, with these values', 'ue-shoot ue-again') : button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot')) : '')
       + (!REMOTE && !GAME && !FLAT && !PAGE ? button('fresh', 'New picture', DATA ? 'Takes the picture again, of the game as it is now' : 'Takes the picture again, with the changes that nobody saved yet', DATA ? '' : 'ue-fresh') : '')
+      + (PLACES && !REMOTE ? button('spot', 'Note from here', 'Where you stand in the viewport becomes a picture to note on, and whoever reads the note can go there') : '')
       + (KEEPS && !REVIEWING ? button('look', 'Keep<span> this ' + (U.source === 'sound' ? 'sound' : 'look') + '</span>', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
       + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
@@ -268,6 +270,7 @@
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
       if (id === 'fresh') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) for (const k of Array.from(pics.keys())) if (k.indexOf(v.opt + '|' + v.vals + '|') === 0) pics.delete(k); still = performance.now(); if (!DATA) tell('fresh', { doc: window.ReviewKit.feedback() }); return; }
+      if (id === 'spot') return tell('spot', { doc: window.ReviewKit.feedback() });
       if (id === 'look') return tell('look', { versions: versions().filter((v) => v.id === (shown() || {}).id), sounds: made(), doc: window.ReviewKit.feedback() });
       if (id === 'live') return window.ReviewKit.live().on ? document.querySelector('[data-act="live"]').click() : invite(U.me);
       if (id === 'apply' && PAGE) return tell('apply', { doc: window.ReviewKit.feedback(), texts: window.ReviewKit.texts ? window.ReviewKit.texts() : [] });
@@ -546,6 +549,7 @@
       to: PAGE ? '' : 'your team', // a page or a text can be an agent's, and says so itself
       hint: REVIEWING ? 'Send gives your answer to ' + (cfg.from || 'the author') + ', with your decision.' : PAGE ? '' : HOST ? 'Send gives your feedback to ' + HOST + '.' : 'Send asks who it is for: a colleague, or nobody yet.',
       store: U.store,
+      place: PLACES && !REMOTE ? { label: 'Show it in the level', title: 'The viewport goes to where the note was made, and what is under it is selected', go(w) { const v = Array.from(views)[0]; tell('under', { camera: w.screen || (v ? v.cam : ''), at: w.at }); } } : null,
       live: { open() { invite(U.me); }, leave() { links.clear(); current.clear(); tell('leave'); } },
       save(name, data, type) { b64(data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }), (text) => tell('save', { name, data: text })); },
       sent(doc) { if (REVIEWING) answerForm(); else if (HOST || PAGE) return tell('sent', { doc }); else whereTo(doc); return false; },

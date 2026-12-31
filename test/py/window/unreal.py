@@ -597,6 +597,9 @@ class StructBase:
             raise Exception("%s: no property %s" % (type(self).__name__, name))
         self.props[name] = value
 
+    def to_tuple(self):
+        return tuple(self.props.values())
+
     def export_text(self):
         raise NotImplementedError
 
@@ -1666,7 +1669,38 @@ class InternationalizationLibrary:
         return STATE.get("language", "en")
 
 
+DrawDebugTrace = enum("DrawDebugTrace", "NONE", "FOR_ONE_FRAME")
+TraceTypeQuery = enum("TraceTypeQuery", "TRACE_TYPE_QUERY1", "TRACE_TYPE_QUERY2")
+
+
+class HitResult(StructBase):
+    def __init__(self, at, actor):
+        self.parts = (True, False, 0.0, 0.0, at, at, Vector(), Vector(), None, actor, None, "None", "None", 0, 0, 0, Vector(), Vector())
+
+    def to_tuple(self):
+        return self.parts
+
+
 class SystemLibrary:
+    @staticmethod
+    def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self):
+        """Everything with a mesh is a ball here, as large as the longest side of it."""
+        import math
+        a, b = (start.x, start.y, start.z), (end.x, end.y, end.z)
+        long = math.dist(a, b)
+        way, best = [(q - p) / long for p, q in zip(a, b)], None
+        for actor in world_context_object.actors:
+            part = actor.get_component_by_class(MeshComponent)
+            if not part or not getattr(part, "mesh", None):
+                continue
+            middle, reach = actor.get_actor_bounds(False)
+            c = (middle.x, middle.y, middle.z)
+            far = sum((q - p) * w for p, q, w in zip(a, c, way))
+            off = math.dist(c, [p + w * far for p, w in zip(a, way)])
+            if far > 0 and off <= max(reach.x, reach.y, reach.z) and (best is None or far < best[0]):
+                best = (far, actor)
+        return HitResult(Vector(*[p + w * best[0] for p, w in zip(a, way)]), best[1]) if best else None
+
     @staticmethod
     def get_engine_version():
         return "5.8.1-12345678+++UE5+Release-5.8"

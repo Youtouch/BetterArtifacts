@@ -9,6 +9,7 @@ import base64
 import glob
 import json
 import os
+import re
 import shutil
 import time
 
@@ -65,6 +66,7 @@ class Session(Handed, Kept):
             self.setup["review"] += "-values"
         self.stage, self.pieces = E.stage(self.setup), []
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
+        self.pin = False  # whether the page opens with Note in hand
         self.beat, self.reload, self.home, self.n, self.new, self.plain = 0.0, False, False, 0, None, False
         self.tried = {}  # the recordings for other values, for someone who joins later
         self.recorder, self.playing, self.toplay, self.note = None, None, [], None  # a sound that is being recorded, and the ones to come
@@ -116,6 +118,7 @@ class Session(Handed, Kept):
             s["cameras"] = [dict(c, view=usual[c["id"]]["view"]) if c.get("from") == S.PLACED and c["id"] in usual else c for c in s["cameras"]]
         if not s["cameras"] and not self.flat:
             s["cameras"] = self.stage.cameras() or [{"id": "view", "name": "View", "on": True, "from": "where the viewport was", "view": E.view()}]
+        self.take_spots()
         if not self.host:
             studio.dress(s)
         self.know()
@@ -270,7 +273,7 @@ class Session(Handed, Kept):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"))
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin)
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:
@@ -434,7 +437,7 @@ class Session(Handed, Kept):
         self.say_to_page({"is": "say", "text": text, "ms": ms})
 
     def on_hello(self, m):
-        self.beat = 0.0
+        self.beat, self.pin = 0.0, False
         text = ("From the project" if not self.remote else "From %s's project" % self.host) if self.flat else "Shots from the game" if self.game else "Drawn by %s" % E.name if self.setup["source"] == "screen" and not self.remote else "Pictures from %s's %s" % (self.host, E.name) if self.remote else "The game has these values at once" if self.setup["source"] == "data" else "Live in the viewport"
         self.say_to_page({"is": "ready", "text": "%s. Nothing in your project has changed" % text})
         self.say_dirty(self.dirty, True)
@@ -644,6 +647,48 @@ class Session(Handed, Kept):
         self.have = {}
         LIVE.changed(self)
         self.reload = True
+
+    # ---------- notes that know their spot in the level ----------
+    PLACES = ("level", "sequence", "effect")
+
+    def on_spot(self, m):
+        """Note from here: where the person stands in the viewport becomes one more camera, with its picture to note on."""
+        if self.remote or not self.in_level or self.setup["source"] not in self.PLACES:
+            return
+        if E.game()["running"]:
+            raise S.Problem("Stop the game first")
+        view, s = E.view(), self.setup
+        close = lambda c: c.get("view") and not c.get("actor") and all(abs(a - b) < 0.5 for k in ("at", "turn") for a, b in zip(c["view"][k], view[k]))
+        cam = next((c for c in S.cameras_on(s) if close(c)), None)
+        if not cam:
+            if len(S.cameras_on(s)) >= S.MOST_CAMERAS:
+                raise S.Problem("There are %d places in this review already. Hand over what you have first." % S.MOST_CAMERAS)
+            name, n = LIVE.me()[:18], 1
+            letters = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "place-%02x" % (sum(map(ord, name)) % 256)  # the page calls it by its id, which has plain letters only
+            while any(c["id"] == "%s-%d" % (letters, n) for c in s["cameras"]):
+                n += 1
+            cam = {"id": "%s-%d" % (letters, n), "name": "%s %d" % (name, n), "from": "where %s stood" % LIVE.me()[:40], "on": True, "view": view, "spot": True}
+            s["cameras"].append(cam)
+        self.on_keep(m)
+        self.know()
+        self.want, self.shots = None, []
+        self.now = dict(self.now or {"values": {}, "frame": 0}, cameras=[cam["id"]], playing=False)
+        self.pin, self.reload = True, True
+        LIVE.changed(self)
+        self.save()
+
+    def on_under(self, m):
+        """Show it in the level: the viewport goes to where the note was made, and what is under it is selected."""
+        view = self.stage.view_of(str(m.get("camera"))) if self.in_level and not self.remote else None
+        spot = m.get("at") if isinstance(m.get("at"), list) and len(m["at"]) == 2 else None
+        if not view or not spot:
+            raise S.Problem("This note is on no single place of the level: it was made with all cameras in sight" if m.get("camera") == "all" else "The place of this note isn't in this review any more")
+        if E.game()["running"]:
+            raise S.Problem("Stop the game first")
+        got = quiet(E.under, view, S.number(spot[0], 0.5), S.number(spot[1], 0.5), LIVE_SIZE[0] / float(LIVE_SIZE[1]))
+        self.stage.look(None)  # the person can walk on from there
+        E.go_to(got["id"] if got else None, view)
+        self.tell("%s is selected, and you stand where the note was made" % got["name"] if got else "You stand where the note was made. Nothing solid is under it")
 
     def on_keep(self, m):
         if isinstance(m.get("doc"), dict):

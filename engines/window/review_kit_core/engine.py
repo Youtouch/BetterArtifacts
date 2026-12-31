@@ -246,9 +246,15 @@ class Engine:
         computer and after a new start; what is the asset it shows, or its kind."""
         return {}
 
-    def go_to(self, id):
-        """Selects one of standing() and puts it in front of the person. Raises Problem when it isn't there."""
+    def go_to(self, id, view=None):
+        """Selects one of standing() and puts it in front of the person, or the person where view is. id: None for the view alone.
+        Raises Problem when it isn't there."""
         raise setup.Problem("This can't be shown here")
+
+    def under(self, view, x, y, shape):
+        """What a spot of a picture shows: { id (of standing()), name, at }, or None where nothing solid is. x, y: 0 to 1 from the
+        left and the top. shape: how many times as wide as high the picture is."""
+        return None
 
     def not_saved(self, asset):
         """The names of what this asset uses, itself too, that has changes nobody saved."""

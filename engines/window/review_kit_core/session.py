@@ -899,8 +899,8 @@ class Session(Handed, Kept):
         else:
             self.say_to_page({"is": "shot", "option": x["option"], "vals": x["vals"], "camera": x["camera"], "frame": x["frame"], "src": "shots/" + os.path.basename(j["file"])})
         self.tidy()
-        if not self.shots and not any(LIVE.asked.values()) and self.now:
-            self.want = dict(self.now, again=True)  # taking a picture moves the viewport's camera: give the person theirs back
+        if not self.shots and not any(LIVE.asked.values()) and (self.want or self.now):  # they may have moved on while it was taken
+            self.want = dict(self.want or self.now, again=True)  # taking a picture moves the viewport's camera: give the person theirs back
 
     def tidy(self):
         for f in sorted(glob.glob(os.path.join(self.dir, "shots", "*")))[:-KEEP_SHOTS]:

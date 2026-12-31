@@ -25,7 +25,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Gameplay values in Unreal: the points of a curve inside an asset (`Runtime Float Curve`), live in the running game, and the texts in a data table that people read, which keep the key they are translated by.
 - The review window in Unreal follows the editor's language: French, Spanish, German, Portuguese, Japanese and Simplified Chinese. A machine translated it, the window says so, and a button goes back to English.
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
-  the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Tried in a real Unreal 5.8.4 without a graphics card, so pictures and the window itself are not tried there yet.
+  the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Tried in a real Unreal 5.8.4 for Linux that drew in software, not on a graphics card or on Windows yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
 - Hand a review over inside Unreal to someone who looks later: they find it under **Waiting for you**, see it in their own viewport from your cameras, and approve it or ask for
   changes. Rounds, answers to each note, and *Changed since Kim approved it*. It travels with the project's files (Perforce, Git, others) or through a shared folder, with no server.

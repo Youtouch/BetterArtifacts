@@ -4,7 +4,7 @@
 Unreal draws it the way its designer does, with a widget component that stands far away from everything and is never saved.
 The game's own code does not run for it, only what the screen does in Pre Construct. Each "camera" is a size of screen, with
 the project's own rule for how large the interface is on it. Written from Epic's Python API reference and tested against a
-stand-in for the unreal module; in a real Unreal only as far as it goes without a graphics card.
+stand-in for the unreal module; and in Unreal 5.8.4, drawn in software.
 """
 import os
 import re

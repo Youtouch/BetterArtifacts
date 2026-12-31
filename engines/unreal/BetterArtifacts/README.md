@@ -26,7 +26,7 @@ To check it: open **Review** and press **Check this Unreal** at the bottom.
 The **Review** button in the toolbar opens a window beside the viewport: step an effect one frame at a time, change the camera
 and its values, or catch the next shot from the running game, with a server and clients or alone. Animations, models, materials,
 sounds, textures, interface screens, the open level, texts and the pages an agent made are reviewed there too. Python only, for Unreal 5.3
-and later, best in 5.8. [The guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/UNREAL-EFFECTS.md). Tried in a real Unreal 5.8.4 without a graphics card, so not its pictures yet.
+and later, best in 5.8. [The guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/UNREAL-EFFECTS.md). Tried in a real Unreal 5.8.4 for Linux that drew in software, not on a graphics card or on Windows yet.
 
 ## Feedback and Pages
 

@@ -163,6 +163,7 @@ def steps(engine, bench, add):
     one("where the person looks from", lambda: view_is(engine.view()))
     one("the cameras of the level", lambda: cameras_are(engine.cameras()), lambda got: len(got))
     first = next((x["asset"] for x in bench.samples.values()), None)
+    one("an asset by its address", lambda: item(engine.thing(first)) if engine.thing(first) else None, lambda got: got["source"] if got else "not here")
     one("an asset is there", lambda: true(first and engine.exists(first) is True, "exists() said no"))
     one("one that nobody made is not", lambda: true(engine.exists((first or "/x/y") + "_that_nobody_made") is False, "exists() said yes"))
     one("the program's own check of an asset", lambda: true((lambda v: v is None or {"looked", "bad", "warn"} <= set(v))(plain(engine.validate(first))), "looked, bad and warn"))

@@ -184,7 +184,7 @@ def extended(folder, say):
     from review_kit_core.engine import ENGINE
     from review_kit_core.session import Session
     lib, place = unreal.BlueprintEditorLibrary, os.path.join(ENGINE.project()["folder"], "Content", "Python", "review_extensions")
-    shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "review_extensions"), place)
+    shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples", "review_extensions"), place)
     B.AT = "/Game/Weapons"
     kind = B.new("BP_WeaponDefinition", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=unreal.PrimaryDataAsset)
     lib.add_member_variable(kind, "Mesh", lib.get_object_reference_type(unreal.StaticMesh.static_class()))
@@ -228,7 +228,7 @@ def extended(folder, say):
                     raw = f.read()
                 prints.append(raw)
                 say("PIC extend-%s-%d %s" % (name, len(prints), base64.b64encode(raw).decode()))
-        apart = lambda a, b: "%.2f" % pictures.apart(a, b) if hasattr(pictures, "apart") else a == b
+        apart = lambda a, b: str(pictures.apart(a, b))
         say("  frame 0 against 20: %s, against itself again: %s" % (apart(prints[0], prints[1]), apart(prints[0], prints[2])) if len(prints) == 3 else "  only %d pictures" % len(prints))
         price = next((v["name"] for v in s.setup["values"] if v["name"].endswith(".Price")), None)
         damage = next((v["name"] for v in s.setup["values"] if v["name"].endswith(".Damage")), None)

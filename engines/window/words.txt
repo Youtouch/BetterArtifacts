@@ -3450,3 +3450,123 @@ de In diesem Review sind schon {0} Orte. Übergib zuerst, was du hast.
 pt Já há {0} lugares nesta revisão. Entregue primeiro o que você tem.
 ja このレビューにはすでに {0} か所あります。まず今ある分を渡してください。
 zh 此评审中已有 {0} 个位置。请先提交现有内容。
+
+Earlier ones
+fr Versions précédentes
+es Versiones anteriores
+de Frühere Versionen
+pt Versões anteriores
+ja 以前のバージョン
+zh 较早的版本
+
+What your source control has of it, beside today's, on the same frame and camera
+fr Ce que votre gestion de versions en a, à côté de celui d'aujourd'hui, sur la même image et la même caméra
+es Lo que tu control de versiones tiene de él, junto al de hoy, en el mismo fotograma y la misma cámara
+de Was deine Versionsverwaltung davon hat, neben dem von heute, auf demselben Bild und derselben Kamera
+pt O que o seu controle de versão tem dele, ao lado do de hoje, no mesmo quadro e na mesma câmera
+ja ソース管理にあるバージョンを、同じフレームと同じカメラで今日のものと並べます
+zh 源代码管理中的版本，与今天的版本并排，在同一帧和同一摄像机下显示
+
+What {0} has of it. Press one to see it beside today's. The file in your project stays as it is.
+fr Ce que {0} en a. Appuyez sur une version pour la voir à côté de celle d'aujourd'hui. Le fichier de votre projet reste tel quel.
+es Lo que {0} tiene de él. Pulsa una versión para verla junto a la de hoy. El archivo de tu proyecto se queda como está.
+de Was {0} davon hat. Drücke auf eine Version, um sie neben der von heute zu sehen. Die Datei in deinem Projekt bleibt, wie sie ist.
+pt O que {0} tem dele. Pressione uma versão para vê-la ao lado da de hoje. O arquivo no seu projeto fica como está.
+ja {0} にあるバージョンです。押すと今日のものと並べて表示します。プロジェクト内のファイルはそのままです。
+zh {0} 中的版本。点按其中一个，与今天的版本并排查看。你项目中的文件保持不变。
+
+the last one submitted, {0}
+fr la dernière envoyée, {0}
+es la última enviada, {0}
+de die zuletzt übermittelte, {0}
+pt a última enviada, {0}
+ja 最後にサブミットされたもの、{0}
+zh 最近一次提交，{0}
+
+Your source control is still busy with the last question.
+fr Votre gestion de versions traite encore la dernière demande.
+es Tu control de versiones sigue ocupado con la última pregunta.
+de Deine Versionsverwaltung ist noch mit der letzten Frage beschäftigt.
+pt Seu controle de versão ainda está ocupado com a última pergunta.
+ja ソース管理は前の問い合わせをまだ処理しています。
+zh 源代码管理仍在处理上一个请求。
+
+This project has no source control connected in {0}.
+fr Ce projet n'a pas de gestion de versions connectée dans {0}.
+es Este proyecto no tiene un control de versiones conectado en {0}.
+de Dieses Projekt hat in {0} keine Versionsverwaltung verbunden.
+pt Este projeto não tem um controle de versão conectado no {0}.
+ja このプロジェクトは {0} でソース管理に接続されていません。
+zh 此项目在 {0} 中没有连接源代码管理。
+
+{0} was never saved, so there is no earlier one.
+fr {0} n'a jamais été enregistré, il n'y a donc pas de version précédente.
+es {0} nunca se guardó, así que no hay ninguna versión anterior.
+de {0} wurde nie gespeichert, also gibt es keine frühere Version.
+pt {0} nunca foi salvo, então não há versão anterior.
+ja {0} は一度も保存されていないため、以前のバージョンはありません。
+zh {0} 从未保存过，因此没有较早的版本。
+
+{0} can't open an earlier one of these beside today's.
+fr {0} ne peut pas ouvrir une version précédente à côté de celle d'aujourd'hui.
+es {0} no puede abrir una versión anterior junto a la de hoy.
+de {0} kann davon keine frühere Version neben der von heute öffnen.
+pt {0} não consegue abrir uma versão anterior ao lado da de hoje.
+ja {0} では以前のバージョンを今日のものと並べて開けません。
+zh {0} 无法将较早的版本与今天的版本并排打开。
+
+Asking {0}
+fr Demande à {0}
+es Preguntando a {0}
+de {0} wird gefragt
+pt Perguntando ao {0}
+ja {0} に問い合わせています
+zh 正在询问 {0}
+
+Getting it from {0}
+fr Récupération depuis {0}
+es Obteniéndolo de {0}
+de Wird von {0} geholt
+pt Obtendo do {0}
+ja {0} から取得しています
+zh 正在从 {0} 获取
+
+{0} didn't answer. Is it signed in?
+fr {0} n'a pas répondu. La connexion est-elle active ?
+es {0} no respondió. ¿Tiene la sesión iniciada?
+de {0} hat nicht geantwortet. Ist es angemeldet?
+pt {0} não respondeu. A sessão está iniciada?
+ja {0} から応答がありません。サインインしていますか？
+zh {0} 没有响应。是否已登录？
+
+{0} has no earlier one of this. It was never submitted.
+fr {0} n'a pas de version précédente. Il n'a jamais été envoyé.
+es {0} no tiene ninguna versión anterior. Nunca se envió.
+de {0} hat keine frühere Version davon. Es wurde nie übermittelt.
+pt {0} não tem versão anterior disto. Nunca foi enviado.
+ja {0} に以前のバージョンはありません。一度もサブミットされていません。
+zh {0} 中没有它的较早版本。它从未提交过。
+
+{0} has it, but it didn't come: {1}.
+fr {0} l'a, mais elle n'est pas arrivée : {1}.
+es {0} la tiene, pero no llegó: {1}.
+de {0} hat sie, aber sie kam nicht an: {1}.
+pt {0} tem, mas não chegou: {1}.
+ja {0} にはありますが、取得できませんでした（{1}）。
+zh {0} 中有它，但没有取到：{1}。
+
+It has to be played to be recorded, and that works for today's only.
+fr Il faut le jouer pour l'enregistrer, et cela ne fonctionne que pour celui d'aujourd'hui.
+es Hay que reproducirlo para grabarlo, y eso solo funciona con el de hoy.
+de Er muss abgespielt werden, um aufgenommen zu werden, und das geht nur mit dem von heute.
+pt É preciso tocá-lo para gravar, e isso só funciona com o de hoje.
+ja 録音するには再生が必要で、それは今日のものでしかできません。
+zh 需要播放才能录制，而这只适用于今天的版本。
+
+{0} is beside today's now, on the same frame and camera.
+fr {0} est maintenant à côté de celui d'aujourd'hui, sur la même image et la même caméra.
+es {0} está ahora junto al de hoy, en el mismo fotograma y la misma cámara.
+de {0} liegt jetzt neben dem von heute, auf demselben Bild und derselben Kamera.
+pt {0} está agora ao lado do de hoje, no mesmo quadro e na mesma câmera.
+ja {0} を今日のものと並べました。同じフレーム、同じカメラです。
+zh {0} 现在与今天的版本并排，在同一帧和同一摄像机下。

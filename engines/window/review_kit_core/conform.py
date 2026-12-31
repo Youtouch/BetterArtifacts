@@ -15,6 +15,7 @@ import time
 
 from . import setup as S
 from . import pictures, waves
+from .kept import EARLIER
 
 KINDS = {"effect": "an effect", "sequence": "a sequence", "animation": "an animation", "model": "a model", "material": "a material", "screen": "an interface screen", "level": "the open level", "sound": "a sound", "picture": "a texture", "data": "gameplay data"}
 PATIENCE = 20.0  # seconds for one picture, a recording or a shot
@@ -228,11 +229,13 @@ def review(engine, bench, source, x, one, add, true):
         elif source in S.FLAT:
             yield from flat(stage, bench, source, one, says, true)
         else:
-            yield from moving(stage, bench, source, s, own, outside, one, add, says, true)
+            yield from moving(stage, bench, source, s, own, outside, one, add, says, true, view)
     finally:
         one(says("closes"), stage.close)
     if before:
         one(says("leaves nothing behind"), lambda: true(left() == before, "the asset, the level or what is not saved is another one than before"))
+    if source in EARLIER:
+        beside(engine, bench, s, asset, one, says, true)
     if stepped:
         bench.undo()
         yield
@@ -241,13 +244,33 @@ def review(engine, bench, source, x, one, add, true):
         yield from written(engine, bench, s, own, outside, one, add, says, true)
 
 
+def beside(engine, bench, s, asset, one, says, true):
+    """A file of it as it was before, opened beside today's. Here it is a copy of today's."""
+    file = engine.file_of(asset)
+    there = file and os.path.exists(file) and engine.earlier(asset, "check")
+    if not there:
+        return
+    today = engine.mark(asset)
+    os.makedirs(os.path.dirname(there[0]), exist_ok=True)
+    shutil.copyfile(file, there[0])
+    stage = one(says("an earlier file of it opens"), lambda: opened(engine, dict(s, asset=there[1])))
+    if stage:
+        plainly = lambda found: {v["name"]: S.shown(S.clean_value(plain(v))["value"]) for v in found if S.effect_name(v["name"])}
+        own = plainly(s["values"])
+        try:
+            one(says("with values of its own"), lambda: true((lambda got: all(got.get(n) == v for n, v in own.items()))(plainly(stage.values(None, bench.folder))), "they are not the ones in the file"))
+        finally:
+            one(says("the earlier one closes"), stage.close)
+    one(says("and today's is as it was"), lambda: true(engine.mark(asset) == today and not engine.not_saved(asset), "opening the earlier one changed it"))
+
+
 def opened(engine, s):
     stage = engine.stage(s)
     stage.open()
     return stage
 
 
-def moving(stage, bench, source, s, own, outside, one, add, says, true):
+def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
     found = one(says("its values, found without typing"), lambda: [S.clean_value(plain(v)) for v in stage.values(None, bench.folder)], len) or []
     if own:
         one(says("the one to try is among them"), lambda: true(own in [v["name"] for v in found], "values() has no %s" % S.short(own)))
@@ -256,7 +279,7 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
         if got:
             found = found + [S.clean_value(dict({"name": outside, "kind": got[0], "value": got[1]}, **({"options": got[2]} if len(got) > 2 else {})))]
     s["values"] = found
-    cams = one(says("cameras to start with"), lambda: true(cameras_are(stage.cameras() or [{"id": "view", "name": "View", "from": "the person", "on": True, "view": {"at": [0, 0, 0], "turn": [0, 0, 0], "fov": 90}}], source == "screen"), "none"), len)
+    cams = one(says("cameras to start with"), lambda: true(cameras_are(stage.cameras() or [{"id": "view", "name": "View", "from": "the person", "on": True, "view": view}], source == "screen"), "none"), len)
     if not cams:
         return
     s["cameras"] = cams
@@ -292,7 +315,7 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
             return add(False, says(what), "%s: %s" % (type(error).__name__, error))
         far = (min if same else max)(pictures.apart(x, y))
         if noise[0] == 2.0:  # the first two are of one moment: they say how far that is
-            noise[0] = min(1.9, 2 * far)
+            noise[0] = max(0.35, min(1.9, 2 * far))
         good = far <= noise[0] if same else far > noise[0]
         add(good, says(what), ("" if not same or not far else "to %.2f of 255" % far) if good else "%s, %.2f of 255 apart" % (why, far))
     today = {v["name"]: v["value"] for v in found}

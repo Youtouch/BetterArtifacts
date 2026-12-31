@@ -246,6 +246,15 @@ class Engine:
         computer and after a new start; what is the asset it shows, or its kind."""
         return {}
 
+    def file_of(self, asset):
+        """The file of an asset on the disk, or None."""
+        return None
+
+    def earlier(self, asset, id):
+        """Where a file of this asset as it was before has to be put, and by which name stage() opens it from there: (file, asset).
+        It has to be another asset than today's, that nobody else sees. None: this engine can't open two of them."""
+        return None
+
     def go_to(self, id, view=None):
         """Selects one of standing() and puts it in front of the person, or the person where view is. id: None for the view alone.
         Raises Problem when it isn't there."""

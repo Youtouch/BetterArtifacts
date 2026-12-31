@@ -4,7 +4,7 @@
 Unreal draws it the way its designer does, with a widget component that stands far away from everything and is never saved.
 The game's own code does not run for it, only what the screen does in Pre Construct. Each "camera" is a size of screen, with
 the project's own rule for how large the interface is on it. Written from Epic's Python API reference and tested against a
-stand-in for the unreal module; in a real Unreal only as far as it goes without a graphics card.
+stand-in for the unreal module; and in Unreal 5.8.4, drawn in software.
 """
 import os
 import re
@@ -74,6 +74,13 @@ def project_rule():
 
 # ---------- one screen ----------
 
+WROTE = {}  # path of a screen: { (part, property): what was written into it from here, in letters }
+
+
+def as_word(value):
+    return value.export_text() if hasattr(value, "export_text") else str(value)
+
+
 class Drawing:
     """A picture that Unreal draws in its next turns. Asked like Unreal's own screenshot task."""
 
@@ -101,6 +108,8 @@ class Screen(Thing):
     def spawn(self):
         self.remove()
         self.asset = load(self.path) or quiet(unreal.find_asset, self.path)
+        if self.asset and self.taken_back():
+            quiet(unreal.BlueprintEditorLibrary.compile_blueprint, self.asset)
         self.cls = quiet(unreal.BlueprintEditorLibrary.generated_class, self.asset) if self.asset else None
         if not self.asset or not self.cls:
             raise Problem(f"{self.path} is not in this project any more, or it has an error. Compile it in Unreal first")
@@ -123,6 +132,17 @@ class Screen(Thing):
             self.panel.set_widget(self.widget)
         self.size, self.middle, self.animation, self.last = 1.0, list(FAR), None, time.monotonic()
         self.parts_ = None
+
+    def taken_back(self):
+        """Whether somebody pressed undo on what was written here. Unreal gives the designer its old values back then, and goes on
+        making the screen from the last compile, which has the new ones."""
+        wrote = WROTE.get(self.path) or {}
+        for short, value in list(wrote.items()):
+            holder = quiet(unreal.EditorUtilityLibrary.find_source_widget_by_name, self.asset, short[0])
+            if not holder or as_word(quiet(holder.get_editor_property, short[1])) != value:
+                del WROTE[self.path]
+                return True
+        return False
 
     def component(self, actor):
         """A new widget component on the actor, as Add in the level editor's details makes one. Unreal's Python has no plain call for it.
@@ -334,12 +354,15 @@ class Screen(Thing):
         if p and p[1] == "Size":
             now.set_editor_property("size", type(now.get_editor_property("size"))(value))
             holder.set_editor_property(prop, now)
+            WROTE.setdefault(self.path, {})[(short.rpartition(".")[0], prop)] = as_word(holder.get_editor_property(prop))
             return abs(float(holder.get_editor_property(prop).get_editor_property("size")) - value) < 0.01
         if isinstance(now, unreal.Text) and not quiet(unreal.TextLibrary.text_is_culture_invariant, now):
             return False
         new = self.native(name, kind, value, _color(now))
         holder.set_editor_property(prop, unreal.SlateColor(specified_color=new) if _color(now) is not now else new)
         got, want = _color(holder.get_editor_property(prop)), new
+        if p:
+            WROTE.setdefault(self.path, {})[(short.rpartition(".")[0], prop)] = as_word(holder.get_editor_property(prop))
         return rk._hex(got) == rk._hex(want) if kind == "color" else abs(got - want) < 1e-4 * max(1.0, abs(want)) if kind == "float" else got == want
 
 

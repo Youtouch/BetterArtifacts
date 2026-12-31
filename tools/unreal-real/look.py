@@ -46,6 +46,12 @@ def look(bench, folder, say, only):
             say("PIC %s %s" % (note.replace(" ", "-"), base64.b64encode(raw).decode()))
         return raw
 
+    if "contract" in only:
+        return (yield from some(bench, folder, say, only))
+    if "dice" in only:
+        return (yield from dice(bench, folder, say, shot))
+    if "earlier" in only:
+        return (yield from earlier(bench, folder, say))
     if "game" in only:
         yield from fired(bench, say)
     for source in only:
@@ -115,6 +121,102 @@ def look(bench, folder, say, only):
             say("%s: %s: %s" % (source, type(error).__name__, str(error)[:300]))
         finally:
             E.quiet(stage.close)
+
+
+def some(bench, folder, say, only):
+    """The test of the contract with these kinds of review alone, and what its pictures show."""
+    from review_kit_core import conform
+    from review_kit_core.engine import ENGINE
+    conform.PATIENCE = 120
+    alive = lambda when: say("  %s: %s" % (when, bench.alive(None)))
+    alive("at first")
+    if "check" in only:
+        check = ENGINE.check(os.path.join(folder, "check"), os.path.join(folder, "check.txt"), "", say)
+        while not check.done:
+            check.tick()
+            yield
+        alive("after the check")
+        for _ in range(100):
+            yield
+        alive("and a hundred turns later")
+    bench.samples = {k: v for k, v in bench.samples.items() if k in only}
+    bench.plays = "game" in only
+    yield from conform.steps(ENGINE.it, bench, lambda ok, what, more="": say("  " + conform.line(ok, what, str(more).replace("\n", " ")[:300])))
+    for source in only:
+        n, seen = 1, set()
+        while source != "animation" and os.path.exists(os.path.join(folder, "%s-%d.png" % (source, n))):
+            with open(os.path.join(folder, "%s-%d.png" % (source, n)), "rb") as f:
+                raw = f.read()
+            wide, high, *colors = pictures.pixels(raw)
+            say("  %s-%d: %08x, %s" % (source, n, zlib.crc32(raw), ["%.1f" % (sum(c) / float(len(c))) for c in colors]))
+            if raw not in seen and len(seen) < 4:
+                seen.add(raw)
+                say("PIC %s-%d %s" % (source, n, base64.b64encode(raw).decode()))
+            n += 1
+
+
+def dice(bench, folder, say, shot):
+    """Whether an effect with chance in it is the same again when somebody goes back to a frame, and goes on from there."""
+    s = S.new_setup("effect", bench.samples["effect"]["asset"], "dice")
+    s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+    stage = Stage(s)
+    stage.open()
+    s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+    s["cameras"] = stage.cameras()
+    stage.know(s)
+    got, began = {}, time.monotonic()
+    for n, frame in enumerate((20, 30, 20, 40, 5, 20, 40, 41, 55, 41, 30)):
+        raw = yield from shot(stage, "side", frame, {}, "%d, %d" % (n, frame), show=True)
+        it = stage.source
+        say("  frame %d: from before %s, active %s, %s" % (frame, it.recalled, [E.quiet(c.is_active) for c in (it.echo if it.recalled else it.parts)], "first" if frame not in got else "%.2f/%.2f from the first" % pictures.apart(got[frame], raw)))
+        got.setdefault(frame, raw)
+    began = time.monotonic()
+    stage.go(0, {}, None, None)
+    stage.source.applied = None
+    stage.go(59, {}, None, None)
+    say("59 frames, each remembered: %.3f s" % (time.monotonic() - began))
+    stage.source.keeps = False
+    stage.close()
+
+
+def earlier(bench, folder, say):
+    """Whether a file of an asset as it was before opens beside the asset of today, from the project's Saved folder."""
+    import shutil
+    full = unreal.Paths.convert_relative_path_to_full
+    saved, content = str(full(unreal.Paths.project_saved_dir())), str(full(unreal.Paths.project_content_dir()))
+    for source, x in bench.samples.items():
+        path = x["asset"]
+        if source == "level" or not path.startswith("/Game/"):
+            continue
+        name = path.rsplit("/", 1)[-1]
+        os.makedirs(os.path.join(saved, "ReviewKit/earlier/r1"), exist_ok=True)
+        shutil.copy(os.path.join(content, path[len("/Game/"):] + ".uasset"), os.path.join(saved, "ReviewKit/earlier/r1", name + ".uasset"))
+        there = "/Temp/ReviewKit/earlier/r1/" + name
+        ways = {"load_asset": lambda: unreal.load_asset(there), "with its name": lambda: unreal.load_asset(there + "." + name), "load_object": lambda: unreal.load_object(None, there + "." + name),
+                "load_package": lambda: unreal.load_package(there), "ours": lambda: E.load(there)}
+        got = {}
+        for k, f in ways.items():
+            try:
+                got[k] = f()
+            except Exception as error:
+                got[k] = "%s: %s" % (type(error).__name__, str(error)[:90])
+        say("%s: %s" % (source, {k: v if isinstance(v, str) else v and "%s %s" % (type(v).__name__, v.get_path_name()) for k, v in got.items()}))
+        now = E.load(path)
+        say("  another one than today's: %s; exists: %s; not saved: %s" % (E.load(there) != now, E.quiet(E.exists, there), E.quiet(E.uses, there)))
+        try:
+            s = S.new_setup(source, there, "earlier")
+            s.update(at=x.get("at") or [0.0, 0.0, 100.0], turn=[0.0, 0.0, 0.0])
+            stage = Stage(s)
+            stage.open()
+            for _ in range(3):
+                yield
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            say("  its values: %s" % [(v["name"], v["value"]) for v in stage.values(None, folder)][:4])
+            stage.close()
+        except Exception as error:
+            say("  a review of it: %s: %s" % (type(error).__name__, str(error)[:300]))
+        yield
 
 
 def fired(bench, say):

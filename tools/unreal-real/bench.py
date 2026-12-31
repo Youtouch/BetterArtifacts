@@ -141,8 +141,18 @@ class Bench(conform.Bench):
         return sorted(a.get_actor_label() for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors())
 
     def undo(self):
+        said = lambda: self.about_screen() if "screen" in self.samples and len(self.samples) < 4 else None
+        before = said()
         unreal.SystemLibrary.execute_console_command(None, "TRANSACTION UNDO")
+        if before:
+            self.say("  undo, the designer's bar and the compiled one: %s, then %s" % (before, said()))
         return True
+
+    def about_screen(self):
+        asset = E.load(self.samples["screen"]["asset"])
+        made = unreal.new_object(unreal.BlueprintEditorLibrary.generated_class(asset))
+        drawn = [o for o in unreal.ObjectIterator(unreal.ProgressBar) if E.quiet(o.get_outer) and E.quiet(o.get_outer().get_outer) == made]
+        return E.quiet(unreal.EditorUtilityLibrary.find_source_widget_by_name(asset, "Health").get_editor_property, "percent"), [o.get_editor_property("percent") for o in drawn]
 
     def own_step(self):
         """A person puts a tag on the cube."""
@@ -162,11 +172,32 @@ class Bench(conform.Bench):
 
     def fire(self, asset):
         w = next((w["world"] for w in worlds() if w["screen"]), None)
-        effect = w and unreal.NiagaraFunctionLibrary.spawn_system_at_location(w, E.load(asset), unreal.Vector(0, 0, 120))
+        effect = w and E.quiet(unreal.NiagaraFunctionLibrary.spawn_system_at_location, w, E.load(asset), unreal.Vector(0, 0, 120))  # that game may just be going
         self.fired = getattr(self, "fired", 0) + 1
         if self.fired < 9:
             self.say("fired in one of %d games, %.2f s into it: %s" % (len(worlds()), unreal.GameplayStatics.get_time_seconds(w) if w else -1, "it is on" if effect and effect.is_active() else "it isn't on" if effect else "no effect came"))
-        return bool(effect)
+        if effect and not effect.is_active() and self.fired in (1, 4):
+            self.say("  %s" % self.alive(w))
+        return bool(effect) or None
+
+    def alive(self, game):
+        """Whether effects start: the one that is reviewed, and one that nobody touched, in the level and in a game."""
+        out = []
+        for name, system in (("ours", E.load(self.samples["effect"]["asset"]) if "effect" in self.samples else None), ("another", next(iter(self.others()), None))):
+            for where, world in (("game", game), ("level", E.any_world())):
+                c = system and world and E.quiet(unreal.NiagaraFunctionLibrary.spawn_system_at_location, world, system, unreal.Vector(0, 0, 120), unreal.Rotator(), unreal.Vector(1, 1, 1), False)
+                if c:
+                    out.append("%s in the %s: on %s, its asset %s, waits for a compile %s" % (name, where, E.quiet(c.is_active), bool(E.quiet(c.get_asset)), E.quiet(getattr(system, "has_outstanding_compilation_requests", None)) if hasattr(system, "has_outstanding_compilation_requests") else "?"))
+                    E.quiet(c.deactivate)
+                elif system and world:
+                    out.append("%s in the %s: none came" % (name, where))
+        return "; ".join(out)
+
+    @staticmethod
+    def others():
+        for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_class(unreal.TopLevelAssetPath("/Script/Niagara", "NiagaraSystem")):
+            if not str(a.package_name).startswith(AT):
+                yield a.get_asset()
 
     def end_game(self):
         unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_request_end_play()

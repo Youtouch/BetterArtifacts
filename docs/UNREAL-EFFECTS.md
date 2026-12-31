@@ -6,10 +6,11 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 
 **[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
 
-> **How far it has been tried.** In a real Unreal 5.8.4 for Linux, on a machine without a graphics card, everything that needs no picture
-> works: stepping effects, animations, models and levels by the frame, finding and trying values, writing them as one undo step, handing over, and a server
-> with two players that all stand still and move on by one frame together. **Not tried yet:** pictures and their colors, how the window looks and whether its page
-> opens in the editor, playing a sound, Windows and Mac, and a graphics card. Those are only tested against a stand-in. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
+> **How far it has been tried.** In a real Unreal 5.8.4 for Linux, on a machine without a graphics card, where Unreal draws in
+> software: stepping effects, animations, models, sequences and interface screens by the frame, with pictures of one moment that are the same to the last pixel;
+> finding and trying values, writing them as one undo step, handing over; the window opens in the editor and its page answers; and a server
+> with two players that all stand still and move on by one frame together. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
+> playing and recording a sound; Windows and Mac; a real Perforce server; a live review between two computers. Those are only tested against stand-ins. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
 > needs, takes about a minute, and writes `ReviewKit/unreal-check.txt`, which names nothing of your project.
 > [An issue](https://github.com/Youtouch/BetterArtifacts/issues) with that text helps a lot.
 
@@ -26,10 +27,15 @@ sync. Made for Unreal 5.8. From 5.3 on it should open too, but before 5.8 Unreal
 Click a Niagara system, a Blueprint that has one, or an effect in the level, and press **Review** in the toolbar. The effect
 plays by itself in the level, as a copy that is never saved.
 
-- **← →** step one game frame. The viewport shows the real effect at that frame.
+- **← →** step one game frame. The viewport shows the real effect at that frame. Going back shows the very sparks that were
+  there: the window remembers each frame as it goes by, since most effects roll their dice anew each time they start.
 - **View from** changes the camera on the same frame. Cameras in the level are used; without any, four are placed for you.
 - **Tweak** has the effect's own values. A slider changes the effect at once.
 - When you stop, a picture of that moment arrives in the window, to pin a note on or draw on.
+
+A new value starts the effect again, so its sparks fall in other places then. On a colleague's computer they do too, and
+a note there brings along the picture it was made on. For the same sparks everywhere, tick **Determinism** in the emitter's
+properties in Niagara.
 
 A level sequence works the same way, with its own frames.
 
@@ -135,6 +141,14 @@ from every camera, or the file itself for a sound or a texture.
 - **Keep** as many as you need, also with values you only tried. Rename them or throw them away under **Set up**.
 - **Apply** can write the values of a kept one back. Anything else that changed since stays: for that, take the earlier file from source control.
 - Kept looks go with the review when you hand it over, look at it together or save a web page.
+
+### An earlier one from Perforce or Git
+
+You don't have to have kept it. Press **Earlier ones**: the window lists what was submitted of this asset, by whom, when and with which words. Press one, and it comes beside
+today's as a version of its own, with its values and pictures of every frame from every camera. Now you see what a colleague changed since last week, or what to go back to.
+
+The file in your project stays as it is and nothing is checked out: the earlier one is put into the project's `Saved` folder and opened from there. What the asset uses, like a material or a texture, is the one of today.
+For everything with a file of its own: effects, animations, models, materials, interface screens, sounds and textures. Unreal has to be connected to your source control, and for Perforce the `p4` command has to be installed.
 
 Not for shots from the game, which are pictures already, and not for gameplay values, where a version holds everything there is.
 

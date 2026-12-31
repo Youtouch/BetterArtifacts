@@ -49,6 +49,9 @@ async function together(name, setup = '') {
   return [a, b];
 }
 
+// the frame of the effect that is seen: one that steps back is shown by its twin
+const SEEN = 'out = [round(c.age * 60) for c in unreal.EDITOR.effects if not getattr(c.outer, "hidden", False)][0]';
+
 test('two editors with the same effect: one frame, one camera, one set of values, in both viewports', { skip, timeout: 60000 }, async () => {
   const [a, b] = await together('same');
   assert.equal([live(a).with, live(b).with, live(b).presenter].join(), 'Kim,Ada,Ada');
@@ -167,7 +170,7 @@ test('a colleague with another version of the effect gets pictures from the firs
   b.click('[data-act="live-now"]'); const f = b.d.querySelector('[data-livefollow]'); f.checked = false; f.dispatchEvent(new b.w.Event('change', { bubbles: true }));
   await stopAt(b, 2);
   await both(a, b, () => b.shows('shooter')?.effects[0]?.frame === 2, 'a frame only the second one looks at');
-  await both(a, b, async () => frameNow(a) === 6 && (await a.py('out = round(unreal.EDITOR.effects[0].age * 60)')) === 6, 'the first viewport is back on its frame');
+  await both(a, b, async () => frameNow(a) === 6 && (await a.py(SEEN)) === 6, 'the first viewport is back on its frame');
   // they get the latest: from now on it plays in their own viewport
   await b.py('unreal.TRAIL.users["User.Width"] = 3.0; unreal.save(unreal.TRAIL)');
   await both(a, b, () => /Live in the viewport/.test(b.bar) && live(b)?.on, 'the second editor shows the effect itself');
@@ -249,7 +252,7 @@ test('someone without Unreal opens the link: the same frame, every frame, and th
   assert.ok(a.said.some((m) => /getting every frame/.test(m.text || '')), 'the first one knows why the viewport moves');
   await stopAt(b, 40);
   await both(a, b, () => b.shows('shooter')?.effects[0].frame === 40, 'a frame that was already here');
-  await both(a, b, async () => (await a.py('out = round(unreal.EDITOR.effects[0].age * 60)')) === 6, 'the first viewport is back where it was');
+  await both(a, b, async () => (await a.py(SEEN)) === 6, 'the first viewport is back where it was');
   // Send
   b.click('[data-panel="feedback"]'); type(b, b.d.querySelector('.rk-pbody textarea'), 'Lovely, a bit long');
   b.click('[data-act="send"]');

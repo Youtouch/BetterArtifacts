@@ -17,7 +17,7 @@ from . import setup as S
 from . import studio, waves
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
-from .kept import MOST_PICTURES, Kept, looks
+from .kept import EARLIER, MOST_PICTURES, Kept, looks
 from .moment import Moment
 from .speak import into
 from .team import Handed
@@ -73,6 +73,7 @@ class Session(Handed, Kept):
         self.ended = 0.0  # when the last game ended
         self.why = ""  # why the running game doesn't have the values yet
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
+        self.saw = {}  # { (version, camera, frame): the last picture of it that the page got }
         self.watched = 0.0  # when it was looked whether a tried value was saved
         self.looking = 0.0  # seconds that the last look for changes took
 
@@ -273,7 +274,7 @@ class Session(Handed, Kept):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin)
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)))
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:
@@ -845,6 +846,7 @@ class Session(Handed, Kept):
             self.look_again()
             self.looking = time.monotonic() - now  # what uses hundreds of other assets takes a while, so it's asked less often
         try:
+            self.asked_earlier()
             if self.game:
                 self.catch_tick()
             elif self.flat:
@@ -932,13 +934,15 @@ class Session(Handed, Kept):
 
     def took(self, j):
         x = j["x"]
-        if self.run:
+        if self.run and "key" in x:  # without one it was on its way for the page when the run began
             self.run["files"][x["key"]] = E.smaller(j["file"])
             self.run["at"] += 1
             if self.run["at"] % 5 == 0:
                 self.progress()
             return
         self.have[self.key(x)] = j["file"]
+        if x.get("option"):
+            self.saw[(str(x["option"]), str(x.get("camera")), self.frame(x))] = j["file"]
         if x.get("to"):
             self.give(x)
         else:

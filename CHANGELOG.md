@@ -8,6 +8,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- **Earlier ones**, in Unreal: what Perforce or Git has of an asset, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
+- A note from a colleague brings the picture it was made on, in Unreal: sparks that fall in other places on the author's computer, or a value that was changed since, no longer make it hard to see what was
+  meant. On every review page, a colleague's note shows the pictures they attached to it; those were kept in the file and not shown.
 - Notes that know their spot in the level, in Unreal: **Note from here** makes a picture of where you stand to note on, and **Show it in the level** takes whoever reads the note there and selects what it is on.
 - `ReviewKit.host.place`: a program that shows a review page can offer something of its own under each note that has a place on the picture.
 - A studio's own tracker hears when a review is handed over, answered or closed in Unreal (`events` in `ReviewKit/settings.json`), so its automation can move the task once everything for it is approved.
@@ -25,7 +28,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Gameplay values in Unreal: the points of a curve inside an asset (`Runtime Float Curve`), live in the running game, and the texts in a data table that people read, which keep the key they are translated by.
 - The review window in Unreal follows the editor's language: French, Spanish, German, Portuguese, Japanese and Simplified Chinese. A machine translated it, the window says so, and a button goes back to English.
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
-  the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Tried in a real Unreal 5.8.4 without a graphics card, so pictures and the window itself are not tried there yet.
+  the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Tried in a real Unreal 5.8.4 for Linux that drew in software, not on a graphics card or on Windows yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
 - Hand a review over inside Unreal to someone who looks later: they find it under **Waiting for you**, see it in their own viewport from your cameras, and approve it or ask for
   changes. Rounds, answers to each note, and *Changed since Kim approved it*. It travels with the project's files (Perforce, Git, others) or through a shared folder, with no server.
@@ -90,6 +93,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- In a real Unreal 5.8.4, stepping back in an effect put its particles somewhere else, because most effects roll their dice anew each time they start. The window remembers every frame that went by and shows
+  that one, and goes on from where the effect was. Undo of a value in an interface screen shows in the picture now too.
 - A review in Unreal that is opened again starts with the values the project has now. It showed the ones from the first time as today's, when the asset had been changed in between.
 - What a real Unreal 5.8.4 showed that our stand-in didn't: the window needed the Web Browser plugin and never turned it on, it could not open where Unreal counts the arguments of what it calls, undo after a review took back steps of the review
   instead of the person's own, and a shot was missed when a player joined the server late. All four are fixed, and the stand-in is as strict as Unreal now.

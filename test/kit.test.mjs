@@ -4131,6 +4131,29 @@ test('voice notes: no record button where the browser can\'t record', { skip: !J
   assert.equal(d.querySelector('[data-act="screen-rec"]'), null);
 });
 
+test('a colleague\'s note shows the picture they put with it, also after a reload', { skip: !JSDOM && 'jsdom not installed' }, async () => {
+  const db = new Map(); // a small IndexedDB that both loads of the page see
+  const idb = { open: () => { const r = { result: { createObjectStore() {}, transaction: () => {
+    const t = { objectStore: () => ({ put: (v, k) => void db.set(k, v), get: (k) => ({ result: db.get(k) }), delete: (k) => void (typeof k === 'string' ? db.delete(k) : db.clear()) }) };
+    setTimeout(() => t.oncomplete?.(), 0); return t;
+  } } }; setTimeout(() => r.onsuccess?.(), 0); return r; } };
+  const png = 'data:image/png;base64,' + 'iVBO'.repeat(1000);
+  const one = await load(example, (win) => { win.indexedDB = idb; win.IDBKeyRange = { bound: () => ({}) }; });
+  const fb = JSON.parse(JSON.stringify(one.w.ReviewKit.feedback())), id = one.w.ReviewKit.state.cur;
+  const doc = { ...fb, reviewer: 'Kim', images: [{ name: 'mood.png', type: 'image/png', width: 8, height: 8, data: png }], state: { ...fb.state, marks: [{ id: 'k1', opt: id, kind: 'pin', x: 20, y: 20, color: '#e0352b', label: 'like this', images: [{ name: 'glow.png', type: 'image/png', width: 8, height: 8, data: png }, { name: 'bad', data: 'javascript:alert(1)' }] }] } };
+  assert.match(one.w.ReviewKit.open(doc), /Kim's feedback is beside yours/);
+  const shows = ({ d }) => { d.querySelector('[data-panel="feedback"]').click(); return [...d.querySelectorAll('.rk-olist .rk-thumb img')].map((x) => [x.alt, x.src === png]); };
+  assert.deepEqual(shows(one), [['glow.png', true], ['mood.png', true]], 'only a picture, and without a button to take it off');
+  assert.equal(one.d.querySelector('.rk-olist [data-imgdel]'), null);
+  const kept = Object.entries({ ...one.w.localStorage });
+  assert.ok(kept.every(([, v]) => !v.includes('iVBOiVBO')), 'their pictures stay out of the small store');
+  await until(() => db.size);
+  const two = await load(example, (win) => { win.indexedDB = idb; win.IDBKeyRange = { bound: () => ({}) }; for (const [k, v] of kept) win.localStorage.setItem(k, v); });
+  await until(() => shows(two).length);
+  assert.deepEqual(shows(two), [['glow.png', true], ['mood.png', true]]);
+  assert.deepEqual([...one.errs, ...two.errs], []);
+});
+
 test('reference pictures: pasted on a mark, chosen, dropped or on the whole round; made smaller and kept in the feedback', { skip: !JSDOM && 'jsdom not installed' }, async () => {
   const { check: formatCheck } = await import('../tools/format.mjs');
   const { w, d, errs } = await load(example, (win) => {

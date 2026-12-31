@@ -10,11 +10,12 @@ import os
 import shutil
 import time
 
-from . import setup as S
+from . import earlier, setup as S
 from .engine import ENGINE as E
 from .files import put, quiet
 
 MOST_KEPT = 24
+EARLIER = ("effect", "animation", "model", "material", "screen", "sound", "picture")  # an asset with a file of its own
 MOST_PICTURES = 4000
 KEPT_SIZE, SENT_SIZE = (1280, 720), (960, 540)
 
@@ -51,12 +52,99 @@ class Kept:
         self.on_keep(m)
         self.keep_looks(versions, "Kept %s" % time.strftime("%H:%M"), m.get("sounds") or {}, KEPT_SIZE, lambda new: self.said_kept(new))
 
+    # ---------- the one that source control has ----------
+    guest, asking = None, None  # an earlier file that stands where today's did, and what source control was asked
+
+    def on_earlier(self, m):
+        """Earlier ones: what source control has of the asset on screen. With one of its ids: that one, as a kept look."""
+        if self.flat and self.toplay or self.setup["source"] not in EARLIER or not self.can_keep():
+            raise S.Problem("Nothing can be kept of this one now.")
+        if self.asking:
+            raise S.Problem("Your source control is still busy with the last question.")
+        version = str(m.get("version") or "")
+        it, of = E.control(), self.version_of(version)
+        asset = S.asset_of(self.setup, of)["asset"]
+        file, folder = quiet(E.file_of, asset), E.project()["folder"]
+        if not it:
+            raise S.Problem("This project has no source control connected in %s." % E.name)
+        if not file or not os.path.exists(file):
+            raise S.Problem("%s was never saved, so there is no earlier one." % self.setup["name"])
+        reach, id_ = quiet(it.reach) or [], str(m.get("id") or "")
+        if not id_:
+            self.asking = earlier.Asked(lambda: earlier.history(file, folder, it.name, reach), {"then": lambda got: self.say_earlier(got, version, it.name)})
+            return self.tell("Asking %s" % it.name, 3000)
+        there = E.earlier(asset, id_[:12])
+        if not there:
+            raise S.Problem("%s can't open an earlier one of these beside today's." % E.name)
+        self.on_keep(m)
+        label, words = str(m.get("label") or id_[:12])[:60], str(m.get("words") or "")[:200]
+        self.asking = earlier.Asked(lambda: "" if os.path.exists(there[0]) else earlier.fetch(file, id_, there[0], folder, it.name, reach),
+                                    {"then": lambda got: self.keep_earlier(got, there[1], version, of, label, words, it.name)})
+        self.tell("Getting it from %s" % it.name, 6000)
+
+    def can_keep(self):
+        return not (self.game or self.remote or self.run or self.setup.get("sheet"))
+
+    def asked_earlier(self):
+        """Every tick: whether source control has answered, and whether an earlier file has been seen."""
+        if self.asking and self.asking.done:
+            it, self.asking = self.asking, None
+            it.more["then"](it.answer)
+        if self.guest and not self.run:
+            self.guest_leaves()
+
+    def say_earlier(self, got, version, name):
+        if got is None:
+            raise S.Problem("%s didn't answer. Is it signed in?" % name)
+        if not got:
+            raise S.Problem("%s has no earlier one of this. It was never submitted." % name)
+        self.say_to_page({"is": "earlier", "list": got, "version": version, "with": name})
+
+    def keep_earlier(self, wrong, asset, version, of, label, words, name):
+        if wrong or wrong is None:
+            raise S.Problem("%s has it, but it didn't come: %s." % (name, wrong or "no answer"))
+        if not self.can_keep():
+            raise S.Problem("Nothing can be kept of this one now.")
+        s = self.setup
+        it = E.stage(dict({k: v for k, v in s.items() if k != "compare"}, asset=asset))
+        if not self.flat:
+            self.stage.close()
+        self.guest, self.stage, self.job = self.stage, it, None
+        try:
+            it.open()
+            if not self.flat:
+                it.settle(False)
+            values = {v["name"]: v["value"] for v in self.found_values(it.values(None, self.dir))}
+            it.know(dict(s, asset=asset))
+            shown = {"id": version, "from": of, "label": label, "tokens": S.tokens_with(s, values)}
+            media = [it.media(p["id"], os.path.join(self.dir, "keeping", p["id"])) for p in it.pieces()][:1] if self.flat else None
+            if media is not None and (not media or not media[0]):
+                raise S.Problem("It has to be played to be recorded, and that works for today's only.")
+            self.keep_looks([shown], label, {}, KEPT_SIZE, lambda new: self.said_earlier(new), media=media and media[0], words=words)
+        except Exception:
+            self.run = None
+            self.guest_leaves()
+            raise
+
+    def said_earlier(self, new):
+        self.note = "%s is beside today's now, on the same frame and camera." % new[0]["label"]
+
+    def guest_leaves(self):
+        """Today's stands there again."""
+        guest, self.stage, self.guest = self.stage, self.guest, None
+        quiet(guest.close)
+        if not self.flat:
+            self.stage.open()
+            self.settle()
+        self.know()
+        self.want = self.now
+
     def said_kept(self, new):
         self.note = "%s stays as it is. Go on working: when you save, the others show how it is now." % new[0]["label"]
 
-    def keep_looks(self, versions, label, sounds, size, then, round_=0):
+    def keep_looks(self, versions, label, sounds, size, then, round_=0, media=None, words=""):
         """Takes every picture of these versions, one at a time, and then puts them in the review. then(the new ones)"""
-        if self.game or self.remote or self.run or self.setup.get("sheet"):
+        if not self.can_keep():
             raise S.Problem("Nothing can be kept of this one now.")
         if len(looks(self.setup)) + len(versions) > MOST_KEPT:
             raise S.Problem("%d looks are kept already. Take some out under Set up first." % len(looks(self.setup)))
@@ -66,12 +154,12 @@ class Kept:
         for i, v in enumerate(versions):
             name = str(v.get("label") or v["id"])[:40]
             of = self.version_of(str(v.get("from") or v["id"]))
-            alone = len(versions) == 1 and not S.compared(self.setup) and not v.get("from")
-            new.append(dict({"id": "kept-%d" % (n + i), "kept": True, "label": (label if alone else "%s · %s" % (label, name))[:60], "summary": "How it was on %s." % time.strftime("%d %B %Y at %H:%M").lstrip("0"),
+            alone = bool(words) or len(versions) == 1 and not S.compared(self.setup) and not v.get("from")
+            new.append(dict({"id": "kept-%d" % (n + i), "kept": True, "label": (label if alone else "%s · %s" % (label, name))[:60], "summary": words or "How it was on %s." % time.strftime("%d %B %Y at %H:%M").lstrip("0"),
                              "tokens": {k: t for k, t in (v.get("tokens") or {}).items() if k in specs and k not in ("shot", S.WAVE)}, "files": {}, "frames": 1}, **dict({"of": of} if S.compared(self.setup) else {}, **({"round": round_} if round_ else {}))))
         if self.flat:
             for x, v in zip(new, versions):
-                self.keep_file(x, v, sounds.get(v["id"]))
+                self.keep_file(x, v, sounds.get(v["id"]), media)
             return self.put_kept(new, versions[0]["id"], then)
         jobs = self.jobs_for([dict(v, kept=x["id"]) for x, v in zip(new, versions)])
         if len(jobs) > MOST_PICTURES:
@@ -82,11 +170,17 @@ class Kept:
         self.shots, self.want = [], None
         self.progress()
 
-    def keep_file(self, x, v, made):
+    def keep_file(self, x, v, made, got=None):
         """A sound or a texture is one file: the recording made for these values, or the one from the project."""
         from . import waves
         src = self.media_file(os.path.basename(str(made or "")) + ".js")
-        if made and os.path.exists(src):
+        if got:
+            raw, ending = got["raw"], got["ending"]
+            if ending == ".wav":
+                raw, _ = waves.lighter(raw)
+            elif waves.picture_size(raw):
+                x["size"] = list(waves.picture_size(raw))
+        elif made and os.path.exists(src):
             with open(src, encoding="utf-8") as f:
                 raw, ending = base64.b64decode(json.loads("[%s]" % f.read()[len("window.RKHeard("):-2])[1].split(",", 1)[1]), ".wav"
         else:

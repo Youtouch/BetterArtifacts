@@ -34,10 +34,10 @@ def section(files, name):
     return {}
 
 
-def ask(command, folder):
+def ask(command, folder, wait=None):
     """What a program answers, or None. It never gets to ask anything back, and shows no window of its own."""
     try:
-        got = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=WAIT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        got = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=wait or WAIT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
     return got.stdout

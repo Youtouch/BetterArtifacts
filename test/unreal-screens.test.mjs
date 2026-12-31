@@ -74,6 +74,11 @@ test('Apply writes a bar and a variable, and leaves a text that is there to be t
   await e.until(() => e.said.some((m) => /The rest is in\. Left for you: set Title\.Text = Wave 4 in WBP_HUD\. A text that is there to be translated/.test(m.text)), 'what is in, and what is left');
   assert.deepEqual(await e.py('out = [HUD.tree["Health"].props["percent"], HUD.variables["Ammo"], HUD.tree["Title"].props["text"], HUD.tree["Note"].props["text"], S["compiled"][-1], S["checked_out"], "WBP_HUD" in S["modified"]]'),
     [0.5, 30, 'Wave 3', 'Press R', 'WBP_HUD', ['/Game/UI/WBP_HUD'], true]);
+  // undo in Unreal gives the designer its old bar, and the screen goes on being made from the last compile until there is another one
+  assert.deepEqual(await e.py(`before = len(S["compiled"]); HUD.tree["Health"].props["percent"] = 0.75
+from review_window.stage import Stage
+stage = Stage(W.session.setup); stage.open(); now = [stage.read("Screen.Health.Percent")[1], len(S["compiled"]) - before]; stage.close()
+stage.open(); out = now + [len(S["compiled"]) - before]; stage.close()`), [0.75, 1, 1], 'compiled once, and it shows the old one');
   await e.end();
 });
 

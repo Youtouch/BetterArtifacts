@@ -7,6 +7,7 @@ read which frame, camera, world and values a picture shows. Names and order of a
 import json
 
 import os
+import re
 import shutil
 import sys
 
@@ -765,7 +766,25 @@ class EditorAssetLibrary:
 
 
 def load_asset(name):
-    return ASSETS.get(name.split(".")[0])
+    path = name.split(".")[0]
+    return ASSETS.get(path) or _from_saved(path)
+
+
+def _from_saved(path):
+    """/Temp/ is the project's Saved folder: a file there is another asset, with the numbers that the file says (see save())."""
+    file = os.path.join(PROJECT, "Saved", *path.split("/")[2:]) + ".uasset"
+    today = next((a for p, a in ASSETS.items() if p.startswith("/Game/") and p.endswith("/" + path.rsplit("/", 1)[-1])), None)
+    if not path.startswith("/Temp/") or not today or not os.path.exists(file):
+        return None
+    import copy
+    it = copy.copy(today)
+    it.path, it.dead = path, False
+    if hasattr(it, "users"):
+        with open(file, encoding="utf-8") as f:
+            said = dict(re.findall(r"\('([^']+)', '([^']*)'\)", f.read()))
+        it.users = {k: type(v)(float(said[k])) if k in said and isinstance(v, (int, float)) and not isinstance(v, bool) else v for k, v in today.users.items()}
+    ASSETS[path] = it
+    return it
 
 
 def find_asset(path):
@@ -943,9 +962,14 @@ class WidgetBlueprint(Blueprint):
     def __init__(self, path, tree=(), variables=None, animations=None):
         super().__init__(path)
         self.tree, self.variables = {w.name_: w for w in tree}, dict(variables or {})
+        self.compiled = None  # its parts as the last compile found them: a widget is made from these, not from what the designer shows
         self.cls = WidgetClass(self)
         for name, seconds in (animations or {}).items():
             WidgetAnimation(self.cls, name, seconds)
+
+
+    def _compile(self):
+        self.compiled = [w.copy(self) for w in self.tree.values()]
 
 
 class WidgetBlueprintFactory:
@@ -957,7 +981,9 @@ class UserWidget(Widget):
         super().__init__(outer)
         self.cls, self.props, self.playing, self.moment = cls, dict(cls.blueprint.variables), None, None
         self.tree = Object(self, "WidgetTree")
-        self.inside = [w.copy(self.tree) for w in cls.blueprint.tree.values()]
+        if cls.blueprint.compiled is None:
+            cls.blueprint._compile()
+        self.inside = [w.copy(self.tree) for w in cls.blueprint.compiled]
         self.pre_construct(True)
 
     def set_editor_property(self, name, value, notify_mode=None):
@@ -1032,6 +1058,9 @@ class SceneComponent(ActorComponent):
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
         self.at, self.turn = Vector(), Rotator()
+
+    def set_visibility(self, new_visibility, propagate_to_children=False):
+        self.hidden = not new_visibility
 
     def get_world_location(self):
         return self.outer.at if isinstance(self.outer, Actor) else self.at
@@ -1166,12 +1195,43 @@ class FirstPersonPrimitiveType:
     NONE, FIRST_PERSON, WORLD_SPACE_REPRESENTATION = 0, 1, 2
 
 
+def _roll():
+    STATE["rolls"] = STATE.get("rolls", 0) + 1
+    return STATE["rolls"]
+
+
+class NiagaraAgeUpdateMode(EnumBase):
+    TICK_DELTA_TIME, DESIRED_AGE, DESIRED_AGE_NO_SEEK = 0, 1, 2
+
+
+class NiagaraSimCacheCreateParameters:
+    pass
+
+
+class NiagaraSimCache(Object):
+    kept = None
+
+
+class NiagaraSimCacheFunctionLibrary:
+    @staticmethod
+    def create_niagara_sim_cache(world_context_object):
+        return NiagaraSimCache()
+
+    @staticmethod
+    def capture_niagara_sim_cache_immediate(sim_cache, create_parameters, niagara_component, advance_simulation=False, advance_delta_time=0.01666):
+        if not niagara_component.active or STATE.get("no_cache"):
+            return None
+        sim_cache.kept = (niagara_component.age, list(niagara_component.trail), niagara_component.dice)
+        return sim_cache
+
+
 class NiagaraComponent(Component):
     """Its age is counted in steps of the length it was told: what a picture shows is exact."""
 
     def __init__(self, outer, asset, world):
         super().__init__(outer)
         self.asset, self.values, self.age, self.paused, self.active, self.trail, self.life = asset, dict(asset.users), 0.0, False, True, [], 0.4
+        self.cache, self.dice = None, _roll()
         world.effects.append(self)
 
     def get_asset(self):
@@ -1193,7 +1253,20 @@ class NiagaraComponent(Component):
         pass
 
     def reinitialize_system(self):
-        self.age, self.trail = 0.0, []
+        self.age, self.trail, self.dice = 0.0, [], _roll()  # the seed makes no difference to the particles, as in Unreal
+
+    def set_age_update_mode(self, age_update_mode):
+        self.by_age = age_update_mode == NiagaraAgeUpdateMode.DESIRED_AGE
+
+    def set_desired_age(self, desired_age):
+        self.wanted = desired_age
+
+    def set_sim_cache(self, sim_cache, reset_system=False):
+        """It holds one moment: asked for a later one, the effect is over, as in Unreal."""
+        assert sim_cache.kept and self.by_age, "an empty cache shows nothing, and one moment needs its age"
+        self.cache = sim_cache
+        self.active = self.wanted <= sim_cache.kept[0] + 1e-6
+        self.age, self.trail, self.dice = sim_cache.kept[0], list(sim_cache.kept[1]), sim_cache.kept[2]
 
     def advance_simulation(self, tick_count, tick_delta_seconds):
         if self.paused:
@@ -1203,7 +1276,7 @@ class NiagaraComponent(Component):
             self.trail.append(self.get_world_location().list())
 
     def world_tick(self, step):
-        if not self.paused and self.active:
+        if not self.paused and self.active and not self.cache:
             self.age += step
             if self.get_world().kind != "editor" and self.age > self.life:
                 self.active = False
@@ -1374,8 +1447,8 @@ def see(world, at, fov, camera, hidden=()):
     return {"parts": [c.name_ for c in parts if c not in hidden and not c.props["only_owner_see"]],
             "world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5) if world.kind != "editor" else 0,
             "things": [c.seen() for a in world.actors for c in a.parts if isinstance(c, MeshComponent)],
-            "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "at": c.get_world_location().list(),
-                         "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}, **reads(c.asset.path)} for c in world.effects if not c.dead and c.active]}
+            "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "dice": c.dice, "at": c.get_world_location().list(),
+                         "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}, **reads(c.asset.path)} for c in world.effects if not c.dead and c.active and not getattr(c, "hidden", False) and not getattr(c.outer, "hidden", False)]}
 
 
 def reads(path):
@@ -1456,7 +1529,7 @@ class ImageWriteBlueprintLibrary:
     @staticmethod
     def export_to_disk(texture, filename, options):
         with open(filename, "wb") as f:
-            f.write(picture(b"\x89PNG" if options.format == DesiredImageFormat.PNG else b"\xff\xd8", texture.seen) + b" " * 5000)
+            f.write(picture(b"\x89PNG" if options.format == DesiredImageFormat.PNG else b"\xff\xd8\xff\xc0\x00\x0b\x08\x02\xd0\x05\x00\x01\x01\x11\x00\xff\xd9", texture.seen) + b" " * 5000)
 
 
 class RenderingLibrary:
@@ -1683,7 +1756,7 @@ class HitResult(StructBase):
 
 class SystemLibrary:
     @staticmethod
-    def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self):
+    def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self=True, trace_color=None, trace_hit_color=None, draw_time=5.0):
         """Everything with a mesh is a ball here, as large as the longest side of it."""
         import math
         a, b = (start.x, start.y, start.z), (end.x, end.y, end.z)
@@ -2100,6 +2173,8 @@ class BlueprintEditorLibrary:
     @staticmethod
     def compile_blueprint(blueprint):
         STATE["compiled"] = STATE.get("compiled", []) + [blueprint.get_name()]
+        if isinstance(blueprint, WidgetBlueprint):
+            blueprint._compile()
 
 
 class ToolMenuEntry:

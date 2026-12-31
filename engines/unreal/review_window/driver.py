@@ -123,6 +123,12 @@ class Unreal(engine.Engine):
     def standing(self):
         return editor.standing()
 
+    def file_of(self, asset):
+        return editor.file_of_package(asset.split(".")[0])
+
+    def earlier(self, asset, id):
+        return editor.earlier(asset, id)
+
     def go_to(self, id, view=None):
         editor.go_to(id, view)
 

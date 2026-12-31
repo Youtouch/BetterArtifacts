@@ -2,6 +2,7 @@
 // test/py/window/editor.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { skip, Editor, openEffect } from './py/window/editor.mjs';
 
@@ -47,4 +48,11 @@ test('a language that the window does not have is English, and nothing is said a
   await e.until(() => e.d.getElementById('sel-text')?.textContent, 'the first page');
   assert.equal(e.d.querySelector('h1').textContent, 'Reviews'); assert.ok(e.d.getElementById('speaks').hidden); assert.equal(e.d.getElementById('rk-words'), null);
   await e.end();
+});
+
+test('the browser version of the window answers all that the window asks', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), editor = read('tools/unreal-try/editor.js');
+  const asked = new Set(['window.js', 'home.html'].flatMap((f) => [...read(`engines/window/review_kit_core/${f}`).matchAll(/\btell\('([a-z]+)'/g)].map((m) => m[1])));
+  const only = ['bring', 'speak', 'task']; // it never offers these three: no files come, it is English, and it has no tracker
+  assert.ok(asked.size > 30); assert.deepEqual([...asked].filter((k) => !only.includes(k) && !new RegExp(`^    (?:'home:)?${k}'?: `, 'm').test(editor)), []);
 });

@@ -100,7 +100,7 @@ test('asking about work that nobody has yet: the colleague sees its pictures, an
   assert.deepEqual(labels(c), ['Today', 'Round 1']);
   await approve(c);
   await a.py('team.get_latest()'); await a.until(() => pill(a) === 'Approved by Kim and Sam', 'the approval', 15000);
-  a.click('[data-ue="line"]'); assert.match(a.d.querySelector('.ue-sheet textarea').value, /approved by Kim and Sam on .*, round 1, from pictures of unsaved work$/);
+  a.click('[data-ue="line"]'); assert.match((await a.until(() => a.d.querySelector('.ue-sheet textarea'), 'the line')).value, /approved by Kim and Sam on .*, round 1, from pictures of unsaved work$/);
   assert.deepEqual([a.pageErrors, b.pageErrors, c.pageErrors], [[], [], []]);
   await a.end(); await b.end(); await c.end();
 });

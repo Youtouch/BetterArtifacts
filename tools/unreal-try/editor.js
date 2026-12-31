@@ -140,7 +140,8 @@
   const rows = () => [...team].map(([id, x]) => ({ id, name: setups[id].name, source: setups[id].source, from: x.from, mine: same(x.from, ME()), words: wordsOf(x), state: stateOf(x), round: x.round, to: x.to, task: x.task || '', bad: x.checks ? x.checks.bad.length : 0, open: !['approved', 'closed'].includes(stateOf(x)), note: x.note, since: new Date(x.at).toISOString(), todo: same(x.from, ME()) ? ['changes', 'notes'].includes(stateOf(x)) : stateOf(x) === 'waiting' })).sort((a, b) => b.todo - a.todo);
   const here = (id) => { const x = team.get(id); return x && (given || same(x.from, ME())) ? x : null; }; // a review of your own of the same thing is another one
   const theirs = () => { const x = here(at); return x && !same(x.from, ME()) ? x : null; };
-  function teamState() { const x = here(at), mine = x && theirs() && x.answers[ME()]; say({ is: 'team', text: !x ? '' : !theirs() ? wordsOf(x) : mine ? 'You ' + { approved: 'approved it', 'approved-with-changes': 'approved it with changes', 'changes-required': 'asked for changes' }[mine.approval || ''] : 'From ' + x.from, kind: x ? stateOf(x) : '', from: x?.from || '', reviewing: !!theirs(), round: x?.round, note: x?.note, task: x?.task || '', tracked: false, checks: x?.checks, line: x ? `${x.task ? x.task + ' ' : ''}${setups[at].name}: ${wordsOf(x)[0].toLowerCase()}${wordsOf(x).slice(1)}, round ${x.round}` : '' }); }
+  function teamState() { const x = here(at), mine = x && theirs() && x.answers[ME()]; say({ is: 'team', text: !x ? '' : !theirs() ? wordsOf(x) : mine ? 'You ' + { approved: 'approved it', 'approved-with-changes': 'approved it with changes', 'changes-required': 'asked for changes' }[mine.approval || ''] : 'From ' + x.from, kind: x ? stateOf(x) : '', from: x?.from || '', reviewing: !!theirs(), round: x?.round, note: x?.note, task: x?.task || '', tracked: false, checks: x?.checks }); }
+  const lineOf = (x) => `${x.task ? x.task + ' ' : ''}${setups[at].name}: ${wordsOf(x)[0].toLowerCase()}${wordsOf(x).slice(1)}, round ${x.round}`;
   function withTeam(source, html) {
     const x = here(source); if (!x) return html;
     const mine = same(x.from, ME()), more = { round: x.round, history: x.history, ...(mine ? {} : { from: x.from, question: x.note }) };
@@ -289,6 +290,7 @@
     },
     closed: () => { const x = team.get(at); if (x) { x.state = 'closed'; teamState(); say2('Closed.'); } },
     check: () => say({ is: 'checks', checks: checksOf() }),
+    line: () => { const x = here(at), said = x ? Object.keys(x.answers) : []; say({ is: 'line', line: x ? lineOf(x) : '', asking: !!said.length }); if (said.length) setTimeout(() => say({ is: 'sent', told: said.map((n) => `${n}'s answer was submitted to Perforce by ${n.toLowerCase()}.lee.`).concat('In Unreal your source control is asked. Here it is only an example.') }), 600); },
     'home:name': (m) => { name = m.name.trim() || name; homeState(); },
     'home:overview': () => say2('In Unreal this writes one web page with all of them, for producers: what waits, for whom, since when.'),
     came: () => say({ is: 'came', files: [] }),

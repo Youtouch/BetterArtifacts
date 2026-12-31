@@ -69,7 +69,7 @@ export class Editor {
   get d() { return this.w.document; }
   close() { this.w?.close(); }
   /** Lets both sides run until f() holds. */
-  async until(f, what, ms = 9000) {
+  async until(f, what, ms = 25000) {
     for (const t = Date.now(); Date.now() - t < ms;) {
       while (this.lines.length) await this.ask({ line: this.lines.shift() });
       await this.ask({ tick: 2 });

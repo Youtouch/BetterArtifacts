@@ -458,9 +458,9 @@ def guarded(bench, say):
     os.utime(studio.path(), (time.time() + 9,) * 2)
     said("no result")
     for state in ("failed", "passed"):  # as a build machine says it: with the program, by itself
-        print_ = subprocess.run([sys.executable if "python" in os.path.basename(sys.executable).lower() else unreal.get_interpreter_executable_path(), results.__file__, ENGINE.project()["folder"], "--name=Automation tests", "--state=" + state,
+        ran = subprocess.run([sys.executable if "python" in os.path.basename(sys.executable).lower() else unreal.get_interpreter_executable_path(), results.__file__, ENGINE.project()["folder"], "--name=Automation tests", "--state=" + state,
                                  "--words=3 of 412", *file], capture_output=True, text=True)
-        say("  the program: %s %s" % (print_.stdout.strip(), print_.stderr.strip()[-300:]))
+        say("  the program: %s %s" % (ran.stdout.strip(), ran.stderr.strip()[-300:]))
         said(state)
     yield
 

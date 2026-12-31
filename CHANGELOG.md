@@ -10,6 +10,10 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ### Added
 - A live review between two Unreal editors goes over TLS 1.3 now, with the OpenSSL in Unreal's Python and a certificate made for that one review, instead of an encryption of our own. A studio can name its
   own certificates (`certificate` in `ReviewKit/settings.json`), and colleagues who join from a browser are on `https://`. Both sides need this version.
+- Who really approved: **Line for the changelist** and the overview say who submitted each answer, asked from Perforce or Git and not read from the answer. It says when that is the author's own account, when
+  the file was changed later, and that a name in Git without a signature is only a name.
+- Gameplay values in Unreal: the points of a curve inside an asset (`Runtime Float Curve`), live in the running game, and the texts in a data table that people read, which keep the key they are translated by.
+- The review window in Unreal follows the editor's language: French, Spanish, German, Portuguese, Japanese and Simplified Chinese. A machine translated it, the window says so, and a button goes back to English.
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
   the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Not tried in a real editor yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.

@@ -18,6 +18,7 @@ from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
 from .kept import MOST_PICTURES, Kept, looks
 from .moment import Moment
+from .speak import into
 from .team import Handed
 from .together import LIVE, mark_here
 
@@ -272,7 +273,7 @@ class Session(Handed, Kept):
             about["media"] = self.media(inside=False)
         if self.host:
             about.update(host=self.host, remote=self.remote, store="%s-with-%s" % (self.setup["review"], S.slug(self.host, 24)))
-        write(self.page_file(), S.page(self.setup, about))
+        write(self.page_file(), into(S.page(self.setup, about)))
 
     def place(self):
         """The camera and the frame that the person is on, for a page that is made again while they look."""

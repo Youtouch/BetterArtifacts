@@ -72,7 +72,7 @@ progress{width:100%}
 <h2>Your reviews</h2>
 <div class="find"><input id="findown" type="search" placeholder="Find a name" aria-label="Find one of your reviews" hidden></div>
 <ul id="list"></ul><p id="none" class="none" hidden></p><button id="all" class="quiet" type="button" hidden></button>
-<p class="foot"><button id="check" class="quiet" title="Tries everything this window needs, for about a minute, and writes a short report">Check this RK-ENGINE</button></p>
+<p class="foot"><button id="check" class="quiet" title="Tries everything this window needs, for about a minute, and writes a short report">Check this RK-ENGINE</button> <span id="speaks" hidden><span></span> <button class="quiet" type="button"></button></span></p>
 </main>
 <script>
 /*RK-LINK*/
@@ -92,6 +92,8 @@ progress{width:100%}
     screen: 'Drawn on several sizes of screen. Try other texts and values, and step through its animations.',
   };
   let sayTimer = 0, waiting = false;
+  // a line of small parts, each by itself for its translation. What a person wrote is told as they wrote it
+  function parts(at, all) { at.replaceChildren(...all.filter(Boolean).flatMap((x, i) => { const s = document.createElement('span'); s.textContent = x.own || x; if (x.own) s.dataset.verbatim = ''; return i ? [' · ', s] : [s]; })); }
   function say(text) { $('say').textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('say').textContent = ''; }, 12000); }
   const when = (s) => new Date(s * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   function show(m) {
@@ -114,8 +116,13 @@ progress{width:100%}
     kept = m.reviews; own();
     team(m.team || [], m.sync, m.me); $('away').hidden = !m.away; if (m.away) $('team').hidden = false;
     $('join').hidden = (m.off || []).indexOf('live') >= 0; $('later').hidden = !m.later; $('later').textContent = 'Somebody has a later version of BetterArtifacts, and some of what they did can\'t be shown here. Get the project\'s latest and restart RK-ENGINE.'; $('wrong').hidden = !m.wrong; $('wrong').textContent = m.wrong || '';
+    $('speaks').hidden = !m.speaks;
+    if (m.speaks) {
+      const [t, b] = $('speaks').children; t.textContent = m.speaks.now ? 'The review window is in ' + m.speaks.name + ', translated by a machine.' : '';
+      b.textContent = m.speaks.now ? 'English' : m.speaks.name; b.dataset.verbatim = ''; b.onclick = () => L.tell('speak', { english: m.speaks.now });
+    }
     $('made').hidden = !(m.pages || []).length;
-    $('pages').replaceChildren(...(m.pages || []).map((p) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small'); n.textContent = p.name; t.textContent = p.path; d.textContent = when(p.at); b.append(n, t, d); b.onclick = () => L.tell('file', { path: p.path }); li.append(b); return li; }));
+    $('pages').replaceChildren(...(m.pages || []).map((p) => { const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small'); n.textContent = p.name; t.textContent = p.path; n.dataset.verbatim = t.dataset.verbatim = ''; d.textContent = when(p.at); b.append(n, t, d); b.onclick = () => L.tell('file', { path: p.path }); li.append(b); return li; }));
   }
   // the ones of this computer. Removing one can be undone for as long as the editor is open
   let kept = [], every = false;
@@ -124,8 +131,8 @@ progress{width:100%}
     $('findown').hidden = kept.length < 9;
     $('list').replaceChildren(...shown.map((r) => {
       const li = document.createElement('li'), b = document.createElement('button'), x = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), d = document.createElement('small');
-      n.textContent = r.name;
-      t.textContent = [KIND[r.source], r.with ? 'with ' + r.with : '', r.versions ? r.versions + (r.versions === 1 ? ' shot' : ' shots') : '', r.sent ? 'feedback sent' : ''].filter(Boolean).join(' · ');
+      n.textContent = r.name; n.dataset.verbatim = '';
+      parts(t, [KIND[r.source], r.with ? 'with ' + r.with : '', r.versions ? r.versions + (r.versions === 1 ? ' shot' : ' shots') : '', r.sent ? 'feedback sent' : '']);
       d.textContent = when(r.at);
       b.append(n, t, d); b.onclick = () => L.tell('open', { id: r.id });
       x.className = 'x'; x.textContent = 'Remove'; x.title = 'Takes it off this computer, with its notes and pictures. What was sent or handed over stays.'; x.setAttribute('aria-label', 'Remove ' + r.name); x.onclick = () => L.tell('remove', { id: r.id });
@@ -142,8 +149,8 @@ progress{width:100%}
   // what colleagues handed over, and what waits for their answer. It came with the project's files.
   function row(r) {
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), p = document.createElement('i'), d = document.createElement('small');
-    n.textContent = r.name;
-    t.textContent = [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.task, r.bad ? r.bad + (r.bad === 1 ? ' problem' : ' problems') : '', r.todo && r.note ? '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' : ''].filter(Boolean).join(' · ');
+    n.textContent = r.name; n.dataset.verbatim = '';
+    parts(t, [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.task && { own: r.task }, r.bad ? r.bad + (r.bad === 1 ? ' problem' : ' problems') : '', r.todo && r.note ? { own: '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' } : '']);
     p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = r.state; p.textContent = r.todo && !r.mine ? 'Your turn' : r.words; p.title = r.signed ? 'Answered by ' + r.signed : '';
     d.textContent = since(r.since); d.title = when(Date.parse(r.since) / 1000);
     b.append(n, t, p, d); b.onclick = () => L.tell('team', { id: r.id }); li.append(b); return li;

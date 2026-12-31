@@ -42,7 +42,7 @@ test('one file for the studio: reviewers, checklist, limits and Data Validation,
   assert.equal(e.d.querySelector('.ue-checks').textContent, '2 problems', 'who opens it sees them without asking');
   e.click('[data-ue="task"]'); await e.until(async () => (await e.py('out = S["opened"]')).length, 'the tracker');
   assert.deepEqual(await e.py('out = S["opened"]'), ['https://tracker.example.com/browse/PROP-41']);
-  e.click('[data-ue="line"]'); assert.equal(e.d.querySelector('.ue-sheet textarea').value, 'PROP-41 SM_Crate: waiting for Sam and Lee, round 1');
+  e.click('[data-ue="line"]'); assert.equal((await e.until(() => e.d.querySelector('.ue-sheet textarea'), 'the line')).value, 'PROP-41 SM_Crate: waiting for Sam and Lee, round 1');
   assert.deepEqual(e.pageErrors, []);
   chat.close(); await e.end();
 });

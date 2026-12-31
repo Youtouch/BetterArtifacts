@@ -186,8 +186,8 @@ def kind_of(value):
 
 
 def data_kind(value):
-    """The same for a cell of a data table. Its texts are left out: one can be the address of an asset, and nothing says so."""
-    return None if isinstance(value, str) and not isinstance(value, rk.Choice) else kind_of(value)
+    """The same for a cell of a data table. Other texts than the ones people read are left out: one can be the address of an asset, and nothing says so."""
+    return None if isinstance(value, str) and not isinstance(value, (rk.Choice, rk.Words)) else kind_of(value)
 
 
 def as_text(kind, value):

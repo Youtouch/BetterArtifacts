@@ -150,6 +150,10 @@ class Control:
     pushes = False     # what is submitted still has to be pushed, as in Git
     in_parts = False   # it can get one folder's latest and leave the rest alone
 
+    def reach(self):
+        """How the p4 command reaches the server, as it takes it (["-p", "server:1666"]), where the engine knows it. See proof.py."""
+        return []
+
     def not_submitted(self, assets):
         """Which of these assets the others don't have as they are here."""
         return []
@@ -177,6 +181,10 @@ class Engine:
 
     def user(self):
         """What the person is called on this computer, or ""."""
+        return ""
+
+    def language(self):
+        """The language the editor is in, like "ja" or "pt-BR". The window follows it where it has the words (speak.py)."""
         return ""
 
     def log(self, text, bad=False):

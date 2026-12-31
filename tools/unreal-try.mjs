@@ -7,7 +7,8 @@ import { join, dirname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { addUnrealWindow } from './engines.mjs';
+import { addUnrealWindow, windowWords } from './engines.mjs';
+import { speakScript } from './words.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), here = join(root, 'tools/unreal-try'), read = (...p) => readFileSync(join(...p), 'utf8');
 /** The Python there is, or null. */
@@ -27,7 +28,8 @@ export function tryPage(python = findPython()) {
   for (const k of Object.keys(pages.setups)) pages[k] = pages[k].replace(kit, () => '/*RK-KIT*/');
   const example = read(root, 'examples/bullet-trail/index.html'), config = /<script type="application\/json" id="rk-config">[\s\S]*?<\/script>/.exec(example)[0];
   const inert = (id, text) => `<script type="text/plain" id="${id}">${text}</script>\n`;
-  const data = inert('kit', kit) + `<script type="application/json" id="pages">${JSON.stringify(pages).replace(/</g, '\\u003c')}</script>\n` + config
+  const json = (id, x) => `<script type="application/json" id="${id}">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>\n`;
+  const data = inert('kit', kit) + json('words', { ...windowWords(), script: speakScript() }) + `<script type="application/json" id="pages">${JSON.stringify(pages).replace(/</g, '\\u003c')}</script>\n` + config
     + `\n<script>const MOUNTS={};window.ReviewKit={mount:(n,f)=>{MOUNTS[n]=f}};</script>\n<script>\n${read(root, 'examples/bullet-trail/shots.js')}\n</script>\n<script>\n${read(root, 'examples/bullet-trail/trail.js')}\n</script>\n<script>\n${read(root, 'engines/window/review_kit_core/join.js').replaceAll('RK-ENGINE', 'Unreal')}\n</script>\n<script>\n${read(here, 'things.js')}\n</script>\n<script>\n${read(here, 'screens.js')}\n</script>\n<script>\n${read(here, 'editor.js')}\n</script>`;
   return read(here, 'page.html').replace('<!--DATA-->', () => data);
 }

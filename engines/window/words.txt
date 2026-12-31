@@ -1,0 +1,2443 @@
+# The words of the review window in other languages, in the same form as kit/words.txt, which has the ones of the review itself.
+# RK-ENGINE is the engine's name. What is missing here shows in English. The window takes the language that the editor is in.
+# A machine made these, and nobody who speaks the languages has checked them yet: a better line is very welcome.
+
+Reviews
+fr Revues
+es Revisiones
+de Reviews
+pt Revisões
+ja レビュー
+zh 评审
+
+‹ Reviews
+fr ‹ Revues
+es ‹ Revisiones
+de ‹ Reviews
+pt ‹ Revisões
+ja ‹ レビュー
+zh ‹ 评审
+
+All reviews. This one is kept
+fr Toutes les revues. Celle-ci est conservée
+es Todas las revisiones. Esta se conserva
+de Alle Reviews. Dieses bleibt erhalten
+pt Todas as revisões. Esta fica guardada
+ja レビュー一覧。このレビューは保存されています
+zh 所有评审。当前评审会保留
+
+Review what is selected
+fr Passer en revue la sélection
+es Revisar lo seleccionado
+de Auswahl prüfen
+pt Revisar o que está selecionado
+ja 選択中のものをレビュー
+zh 评审所选内容
+
+Review {0}
+fr Passer {0} en revue
+es Revisar {0}
+de {0} prüfen
+pt Revisar {0}
+ja {0} をレビュー
+zh 评审 {0}
+
+Review it
+fr Passer en revue
+es Revisar
+de Prüfen
+pt Revisar
+ja レビューする
+zh 开始评审
+
+Review them
+fr Tout passer en revue
+es Revisarlos
+de Alle prüfen
+pt Revisar todos
+ja まとめてレビュー
+zh 评审这些
+
+Review the values
+fr Passer les valeurs en revue
+es Revisar los valores
+de Werte prüfen
+pt Revisar os valores
+ja 数値をレビュー
+zh 评审数值
+
+Review its values
+fr Passer ses valeurs en revue
+es Revisar sus valores
+de Seine Werte prüfen
+pt Revisar os valores dele
+ja その数値をレビュー
+zh 评审它的数值
+
+Compare them
+fr Les comparer
+es Compararlos
+de Vergleichen
+pt Comparar
+ja 比較する
+zh 比较
+
+All of them on one sheet: keep, maybe or no on each, with notes.
+fr Tous sur une planche : garder, peut-être ou non pour chacun, avec des notes.
+es Todos en una hoja: conservar, quizá o no en cada uno, con notas.
+de Alle auf einem Blatt: behalten, vielleicht oder nein bei jedem, mit Notizen.
+pt Todos em uma folha: manter, talvez ou não em cada um, com notas.
+ja すべてを1枚のシートに並べ、それぞれに「残す・保留・不要」とメモを付けられます。
+zh 全部放在一张表上：逐个选择保留、待定或不要，并可加批注。
+
+All {0#} in one review.
+fr Les {0} dans une seule revue.
+es Los {0} en una sola revisión.
+de Alle {0} in einem Review.
+pt Todos os {0} em uma revisão.
+ja {0} 件を1つのレビューで。
+zh {0} 个放在同一个评审里。
+
+{0#} side by side, as versions of one review.
+fr {0} côte à côte, comme versions d'une même revue.
+es {0} lado a lado, como versiones de una revisión.
+de {0} nebeneinander, als Versionen eines Reviews.
+pt {0} lado a lado, como versões de uma revisão.
+ja {0} 件を1つのレビューのバージョンとして並べます。
+zh {0} 个并排显示，作为同一评审的不同版本。
+
+It plays by itself in the level.
+fr Il se joue seul dans le niveau.
+es Se reproduce solo en el nivel.
+de Er läuft von selbst im Level.
+pt Ele toca sozinho no nível.
+ja レベル内で自動的に再生されます。
+zh 它会在关卡中自动播放。
+
+Step through it, change the camera, try values.
+fr Avancez image par image, changez de caméra, essayez des valeurs.
+es Avanza paso a paso, cambia la cámara, prueba valores.
+de Bild für Bild durchgehen, Kamera wechseln, Werte ausprobieren.
+pt Avance quadro a quadro, mude a câmera, teste valores.
+ja コマ送り、カメラの切り替え、数値の調整ができます。
+zh 可以逐帧查看、切换相机、尝试数值。
+
+Step through the sequence and change the camera.
+fr Parcourez la séquence et changez de caméra.
+es Recorre la secuencia y cambia la cámara.
+de Die Sequenz durchgehen und die Kamera wechseln.
+pt Percorra a sequência e mude a câmera.
+ja シーケンスをコマ送りし、カメラを切り替えられます。
+zh 逐帧查看序列并切换相机。
+
+Its character stands in the level.
+fr Son personnage est placé dans le niveau.
+es Su personaje está en el nivel.
+de Seine Figur steht im Level.
+pt O personagem dela fica no nível.
+ja キャラクターがレベル内に立ちます。
+zh 角色会站在关卡中。
+
+Step through it frame by frame, change the camera.
+fr Avancez image par image, changez de caméra.
+es Avanza fotograma a fotograma, cambia la cámara.
+de Bild für Bild durchgehen, Kamera wechseln.
+pt Avance quadro a quadro, mude a câmera.
+ja コマ送りとカメラの切り替えができます。
+zh 可以逐帧查看、切换相机。
+
+It turns in the level.
+fr Il tourne dans le niveau.
+es Gira en el nivel.
+de Es dreht sich im Level.
+pt Ele gira no nível.
+ja レベル内で回転します。
+zh 它会在关卡中旋转。
+
+Stop it anywhere, change the camera and the level of detail.
+fr Arrêtez-le où vous voulez, changez la caméra et le niveau de détail.
+es Detenlo donde quieras, cambia la cámara y el nivel de detalle.
+de An jeder Stelle anhalten, Kamera und Detailstufe ändern.
+pt Pare em qualquer ponto, mude a câmera e o nível de detalhe.
+ja 好きな位置で止め、カメラとLODを変更できます。
+zh 可随时停下，切换相机和细节级别。
+
+On a ball, a box and a flat sheet in the level.
+fr Sur une sphère, une boîte et un plan dans le niveau.
+es En una esfera, una caja y un plano en el nivel.
+de Auf einer Kugel, einem Würfel und einer Fläche im Level.
+pt Em uma esfera, uma caixa e um plano no nível.
+ja レベル内の球・箱・平面に表示します。
+zh 显示在关卡中的球体、立方体和平面上。
+
+Turn it, and try other values.
+fr Faites-le tourner et essayez d'autres valeurs.
+es Gíralo y prueba otros valores.
+de Drehen und andere Werte ausprobieren.
+pt Gire e teste outros valores.
+ja 回転させ、別の数値を試せます。
+zh 可旋转并尝试其他数值。
+
+As a waveform to play, loop and mark, with its loudness.
+fr Sous forme d'onde à lire, boucler et annoter, avec son volume perçu.
+es Como onda para reproducir, repetir y marcar, con su sonoridad.
+de Als Wellenform zum Abspielen, Loopen und Markieren, mit Lautheit.
+pt Como forma de onda para tocar, repetir e marcar, com o volume percebido.
+ja 波形で再生・ループ・マークでき、ラウドネスも表示します。
+zh 以波形显示，可播放、循环和标记，并显示响度。
+
+Try it louder or higher.
+fr Essayez-le plus fort ou plus aigu.
+es Pruébalo más fuerte o más agudo.
+de Lauter oder höher ausprobieren.
+pt Teste mais alto ou mais agudo.
+ja 音量やピッチを変えて試せます。
+zh 可尝试更大音量或更高音调。
+
+As the picture it is: zoom in, and lay one over the other.
+fr Comme l'image qu'elle est : zoomez et superposez.
+es Como la imagen que es: amplía y superpón una sobre otra.
+de Als das Bild, das es ist: hineinzoomen und übereinanderlegen.
+pt Como a imagem que é: amplie e sobreponha.
+ja 画像そのものを表示します。拡大や重ね合わせができます。
+zh 按原图显示：可放大，也可互相叠加。
+
+Its numbers, switches and colors.
+fr Ses nombres, interrupteurs et couleurs.
+es Sus números, interruptores y colores.
+de Seine Zahlen, Schalter und Farben.
+pt Seus números, opções e cores.
+ja 数値・オンオフ・色を調整できます。
+zh 它的数字、开关和颜色。
+
+Play while you change them: the game has them at once.
+fr Jouez pendant que vous les changez : le jeu les reçoit aussitôt.
+es Juega mientras los cambias: el juego los recibe al instante.
+de Beim Ändern spielen: Das Spiel hat sie sofort.
+pt Jogue enquanto muda: o jogo recebe na hora.
+ja プレイしながら変更でき、すぐゲームに反映されます。
+zh 可以边玩边改：游戏会立即生效。
+
+The level that is open, as you see it from its cameras.
+fr Le niveau ouvert, vu par ses caméras.
+es El nivel abierto, visto desde sus cámaras.
+de Das geöffnete Level, wie seine Kameras es sehen.
+pt O nível aberto, visto pelas câmeras dele.
+ja 開いているレベルを、そのカメラから見た状態で表示します。
+zh 当前打开的关卡，从它的相机查看。
+
+Drawn on several sizes of screen.
+fr Affiché sur plusieurs tailles d'écran.
+es Dibujada en varios tamaños de pantalla.
+de Auf mehreren Bildschirmgrößen gezeichnet.
+pt Desenhada em vários tamanhos de tela.
+ja 複数の画面サイズで描画します。
+zh 在多种屏幕尺寸上绘制。
+
+Try other texts and values, and step through its animations.
+fr Essayez d'autres textes et valeurs, et parcourez ses animations.
+es Prueba otros textos y valores, y recorre sus animaciones.
+de Andere Texte und Werte ausprobieren und die Animationen durchgehen.
+pt Teste outros textos e valores e percorra as animações.
+ja 別のテキストや数値を試し、アニメーションをコマ送りできます。
+zh 可尝试其他文本和数值，并逐帧查看动画。
+
+Click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.
+fr Cliquez sur un effet, une animation, un modèle, un matériau, un son, une texture ou un écran d'interface dans le Content Browser, ou sur quelque chose dans le niveau.
+es Haz clic en un efecto, animación, modelo, material, sonido, textura o pantalla de interfaz en el Content Browser, o en algo del nivel.
+de Klicken Sie im Content Browser auf einen Effekt, eine Animation, ein Modell, Material, einen Sound, eine Textur oder einen Interface-Bildschirm, oder auf etwas im Level.
+pt Clique em um efeito, animação, modelo, material, som, textura ou tela de interface no Content Browser, ou em algo no nível.
+ja コンテンツブラウザでエフェクト、アニメーション、モデル、マテリアル、サウンド、テクスチャ、UI画面をクリックするか、レベル内のものをクリックしてください。
+zh 在内容浏览器中点击特效、动画、模型、材质、声音、贴图或界面，或点击关卡中的物体。
+
+Or click an effect, animation, model, material, sound, texture or interface screen in the Content Browser, or something in the level.
+fr Ou cliquez sur un effet, une animation, un modèle, un matériau, un son, une texture ou un écran d'interface dans le Content Browser, ou sur quelque chose dans le niveau.
+es O haz clic en un efecto, animación, modelo, material, sonido, textura o pantalla de interfaz en el Content Browser, o en algo del nivel.
+de Oder klicken Sie im Content Browser auf einen Effekt, eine Animation, ein Modell, Material, einen Sound, eine Textur oder einen Interface-Bildschirm, oder auf etwas im Level.
+pt Ou clique em um efeito, animação, modelo, material, som, textura ou tela de interface no Content Browser, ou em algo no nível.
+ja または、コンテンツブラウザのアセットかレベル内のものをクリックしてください。
+zh 或者点击内容浏览器中的资产，或关卡中的物体。
+
+It appears here.
+fr Il apparaît ici.
+es Aparece aquí.
+de Es erscheint hier.
+pt Aparece aqui.
+ja ここに表示されます。
+zh 它会显示在这里。
+
+Stop the game for anything else.
+fr Arrêtez le jeu pour tout le reste.
+es Detén el juego para lo demás.
+de Für alles andere das Spiel anhalten.
+pt Pare o jogo para o resto.
+ja それ以外はゲームを停止してください。
+zh 其他内容请先停止游戏。
+
+Effect by itself
+fr Effet seul
+es Efecto suelto
+de Effekt für sich
+pt Efeito isolado
+ja エフェクト単体
+zh 单个特效
+
+Level sequence
+fr Séquence de niveau
+es Secuencia de nivel
+de Level-Sequenz
+pt Sequência de nível
+ja レベルシーケンス
+zh 关卡序列
+
+From the game
+fr Depuis le jeu
+es Del juego
+de Aus dem Spiel
+pt Do jogo
+ja ゲームから
+zh 来自游戏
+
+Animation
+fr Animation
+es Animación
+de Animation
+pt Animação
+ja アニメーション
+zh 动画
+
+Model
+fr Modèle
+es Modelo
+de Modell
+pt Modelo
+ja モデル
+zh 模型
+
+Material
+fr Matériau
+es Material
+de Material
+pt Material
+ja マテリアル
+zh 材质
+
+Sound
+fr Son
+es Sonido
+de Sound
+pt Som
+ja サウンド
+zh 声音
+
+Texture
+fr Texture
+es Textura
+de Textur
+pt Textura
+ja テクスチャ
+zh 贴图
+
+Interface screen
+fr Écran d'interface
+es Pantalla de interfaz
+de Interface-Bildschirm
+pt Tela de interface
+ja UI画面
+zh 界面
+
+Level
+fr Niveau
+es Nivel
+de Level
+pt Nível
+ja レベル
+zh 关卡
+
+Gameplay values
+fr Valeurs de gameplay
+es Valores de juego
+de Gameplay-Werte
+pt Valores de gameplay
+ja ゲームプレイの数値
+zh 玩法数值
+
+Review page
+fr Page de revue
+es Página de revisión
+de Review-Seite
+pt Página de revisão
+ja レビューページ
+zh 评审页面
+
+Catch a shot from the game
+fr Capturer un tir depuis le jeu
+es Capturar un disparo del juego
+de Einen Schuss aus dem Spiel festhalten
+pt Capturar um tiro do jogo
+ja ゲーム中のショットをキャプチャ
+zh 捕捉游戏中的一次射击
+
+Play and catch the next shot
+fr Jouer et capturer le prochain tir
+es Jugar y capturar el próximo disparo
+de Spielen und den nächsten Schuss festhalten
+pt Jogar e capturar o próximo tiro
+ja プレイして次のショットをキャプチャ
+zh 运行并捕捉下一次射击
+
+Catch the next shot
+fr Capturer le prochain tir
+es Capturar el próximo disparo
+de Nächsten Schuss festhalten
+pt Capturar o próximo tiro
+ja 次のショットをキャプチャ
+zh 捕捉下一次射击
+
+Play and catch a moment
+fr Jouer et capturer un moment
+es Jugar y capturar un momento
+de Spielen und einen Moment festhalten
+pt Jogar e capturar um momento
+ja プレイして一場面をキャプチャ
+zh 运行并捕捉一段画面
+
+Catch a moment
+fr Capturer un moment
+es Capturar un momento
+de Einen Moment festhalten
+pt Capturar um momento
+ja 一場面をキャプチャ
+zh 捕捉一段画面
+
+Catch it now
+fr Capturer maintenant
+es Capturar ahora
+de Jetzt festhalten
+pt Capturar agora
+ja 今すぐキャプチャ
+zh 立即捕捉
+
+Stop waiting
+fr Ne plus attendre
+es Dejar de esperar
+de Nicht mehr warten
+pt Parar de esperar
+ja 待機をやめる
+zh 停止等待
+
+Starting the game.
+fr Le jeu démarre.
+es Iniciando el juego.
+de Das Spiel startet.
+pt Iniciando o jogo.
+ja ゲームを起動しています。
+zh 正在启动游戏。
+
+Fire.
+fr Tirez.
+es Dispara.
+de Schießen Sie.
+pt Atire.
+ja 発射してください。
+zh 请开火。
+
+The next shot is caught on every player's screen.
+fr Le prochain tir est capturé sur l'écran de chaque joueur.
+es El próximo disparo se captura en la pantalla de cada jugador.
+de Der nächste Schuss wird auf dem Bildschirm jedes Spielers festgehalten.
+pt O próximo tiro é capturado na tela de cada jogador.
+ja 次のショットが全プレイヤーの画面でキャプチャされます。
+zh 下一次射击会在每个玩家的画面上被捕捉。
+
+Play as you always do, alone or with a server and clients.
+fr Jouez comme d'habitude, seul ou avec un serveur et des clients.
+es Juega como siempre, solo o con servidor y clientes.
+de Spielen Sie wie immer, allein oder mit Server und Clients.
+pt Jogue como sempre, sozinho ou com servidor e clientes.
+ja いつも通りプレイしてください。1人でも、サーバーとクライアントでも構いません。
+zh 照常运行游戏，单人或服务器加客户端都可以。
+
+Fire once, and that shot is a review.
+fr Tirez une fois, et ce tir devient une revue.
+es Dispara una vez y ese disparo es una revisión.
+de Einmal schießen, und dieser Schuss wird ein Review.
+pt Atire uma vez, e esse tiro vira uma revisão.
+ja 1発撃つと、そのショットがレビューになります。
+zh 开一枪，这一枪就成为一个评审。
+
+Join a colleague's review
+fr Rejoindre la revue d'un collègue
+es Unirse a la revisión de un colega
+de Am Review von Kollegen teilnehmen
+pt Entrar na revisão de um colega
+ja 同僚のレビューに参加
+zh 加入同事的评审
+
+They press Review together in their review and send you a code.
+fr Votre collègue appuie sur « Revoir ensemble » dans sa revue et vous envoie un code.
+es Tu colega pulsa «Revisar juntos» en su revisión y te envía un código.
+de Dort wird im Review „Gemeinsam prüfen“ gedrückt und Ihnen ein Code geschickt.
+pt Seu colega clica em “Revisar juntos” na revisão e envia um código.
+ja 相手がレビューで「一緒にレビュー」を押し、コードを送ります。
+zh 对方在评审中点击“一起评审”，并把代码发给您。
+
+You see the same frame, notes and pointer.
+fr Vous voyez la même image, les mêmes notes et le même pointeur.
+es Ves el mismo fotograma, notas y puntero.
+de Sie sehen dasselbe Bild, dieselben Notizen und denselben Zeiger.
+pt Você vê o mesmo quadro, notas e ponteiro.
+ja 同じフレーム、メモ、ポインターが見えます。
+zh 你们看到相同的帧、批注和指针。
+
+The code
+fr Le code
+es El código
+de Der Code
+pt O código
+ja コード
+zh 代码
+
+Starts with RKU-
+fr Commence par RKU-
+es Empieza por RKU-
+de Beginnt mit RKU-
+pt Começa com RKU-
+ja RKU- で始まります
+zh 以 RKU- 开头
+
+Join
+fr Rejoindre
+es Unirse
+de Teilnehmen
+pt Entrar
+ja 参加
+zh 加入
+
+Connecting
+fr Connexion
+es Conectando
+de Verbinden
+pt Conectando
+ja 接続中
+zh 正在连接
+
+Review a text
+fr Passer un texte en revue
+es Revisar un texto
+de Einen Text prüfen
+pt Revisar um texto
+ja テキストをレビュー
+zh 评审文本
+
+A design doc, a spec or a plan.
+fr Un document de design, une spécification ou un plan.
+es Un documento de diseño, una especificación o un plan.
+de Ein Designdokument, eine Spezifikation oder ein Plan.
+pt Um documento de design, uma especificação ou um plano.
+ja デザインドキュメント、仕様書、計画など。
+zh 设计文档、规格或计划。
+
+Comment on it, strike and rewrite, and Apply puts your edits into the file.
+fr Commentez, barrez et réécrivez, puis « Appliquer » met vos modifications dans le fichier.
+es Comenta, tacha y reescribe, y «Aplicar» pone tus cambios en el archivo.
+de Kommentieren, streichen und umschreiben; „Anwenden“ bringt Ihre Änderungen in die Datei.
+pt Comente, risque e reescreva, e “Aplicar” coloca suas edições no arquivo.
+ja コメント、取り消し線、書き換えができ、「適用」でファイルに反映されます。
+zh 可以评论、删除和改写，点击“应用”会把修改写入文件。
+
+The file
+fr Le fichier
+es El archivo
+de Die Datei
+pt O arquivo
+ja ファイル
+zh 文件
+
+Waiting for you
+fr En attente de vous
+es Esperándote
+de Wartet auf Sie
+pt Esperando por você
+ja あなたの対応待ち
+zh 等待您处理
+
+Nothing now.
+fr Rien pour l'instant.
+es Nada por ahora.
+de Gerade nichts.
+pt Nada agora.
+ja 今はありません。
+zh 目前没有。
+
+What a colleague hands over to you appears here.
+fr Ce qu'un collègue vous transmet apparaît ici.
+es Lo que un colega te entregue aparece aquí.
+de Was Ihnen jemand übergibt, erscheint hier.
+pt O que um colega entregar para você aparece aqui.
+ja 同僚から依頼されたレビューがここに表示されます。
+zh 同事交给您的评审会显示在这里。
+
+Handed over
+fr Transmises
+es Entregadas
+de Übergeben
+pt Entregues
+ja 依頼済み
+zh 已提交
+
+Which ones
+fr Lesquelles
+es Cuáles
+de Welche
+pt Quais
+ja 表示対象
+zh 显示哪些
+
+Find a name, an asset or a task
+fr Chercher un nom, un asset ou une tâche
+es Buscar un nombre, un asset o una tarea
+de Name, Asset oder Aufgabe suchen
+pt Buscar um nome, um asset ou uma tarefa
+ja 名前・アセット・タスクを検索
+zh 搜索姓名、资产或任务
+
+Find
+fr Chercher
+es Buscar
+de Suchen
+pt Buscar
+ja 検索
+zh 搜索
+
+Open {0#}
+fr Ouvertes {0}
+es Abiertas {0}
+de Offen {0}
+pt Abertas {0}
+ja 未完了 {0}
+zh 进行中 {0}
+
+Yours {0#}
+fr Les vôtres {0}
+es Tuyas {0}
+de Ihre {0}
+pt Suas {0}
+ja 自分の {0}
+zh 我的 {0}
+
+Approved {0#}
+fr Approuvées {0}
+es Aprobadas {0}
+de Freigegeben {0}
+pt Aprovadas {0}
+ja 承認済み {0}
+zh 已通过 {0}
+
+All {0#}
+fr Toutes {0}
+es Todas {0}
+de Alle {0}
+pt Todas {0}
+ja すべて {0}
+zh 全部 {0}
+
+Your turn
+fr À vous
+es Te toca
+de Sie sind dran
+pt Sua vez
+ja あなたの番
+zh 轮到您
+
+since yesterday
+fr depuis hier
+es desde ayer
+de seit gestern
+pt desde ontem
+ja 昨日から
+zh 从昨天起
+
+for {0#} days
+fr depuis {0} jours
+es desde hace {0} días
+de seit {0} Tagen
+pt há {0} dias
+ja {0} 日前から
+zh 已 {0} 天
+
+None with that in it.
+fr Aucune ne contient cela.
+es Ninguna con eso.
+de Keine mit diesem Text.
+pt Nenhuma com isso.
+ja 該当するものはありません。
+zh 没有匹配的内容。
+
+None.
+fr Aucune.
+es Ninguna.
+de Keine.
+pt Nenhuma.
+ja ありません。
+zh 没有。
+
+And {0#} more: type a name to find one.
+fr Et {0} de plus : tapez un nom pour en trouver une.
+es Y {0} más: escribe un nombre para encontrar una.
+de Und {0} weitere: Namen eingeben, um eines zu finden.
+pt E mais {0}: digite um nome para encontrar.
+ja ほかに {0} 件あります。名前を入力して検索してください。
+zh 还有 {0} 个：输入名称查找。
+
+You are {0} here.
+fr Ici, vous êtes {0}.
+es Aquí eres {0}.
+de Sie heißen hier {0}.
+pt Aqui você é {0}.
+ja ここでの名前は {0} です。
+zh 您在这里的名字是 {0}。
+
+Not you?
+fr Ce n'est pas vous ?
+es ¿No eres tú?
+de Nicht Sie?
+pt Não é você?
+ja 違いますか？
+zh 不是您？
+
+That's me
+fr C'est moi
+es Soy yo
+de Das bin ich
+pt Sou eu
+ja これで決定
+zh 这是我
+
+Colleagues hand reviews over to this name
+fr Vos collègues transmettent les revues à ce nom
+es Tus colegas entregan revisiones a este nombre
+de Kollegen übergeben Reviews an diesen Namen
+pt Colegas entregam revisões para este nome
+ja 同僚はこの名前宛にレビューを依頼します
+zh 同事会把评审交给这个名字
+
+Get the latest reviews from {0}
+fr Obtenir les dernières revues depuis {0}
+es Obtener las últimas revisiones de {0}
+de Neueste Reviews aus {0} holen
+pt Obter as revisões mais recentes do {0}
+ja {0} から最新のレビューを取得
+zh 从 {0} 获取最新评审
+
+Review pages in this project
+fr Pages de revue de ce projet
+es Páginas de revisión de este proyecto
+de Review-Seiten in diesem Projekt
+pt Páginas de revisão deste projeto
+ja このプロジェクトのレビューページ
+zh 此项目中的评审页面
+
+Your reviews
+fr Vos revues
+es Tus revisiones
+de Ihre Reviews
+pt Suas revisões
+ja 自分のレビュー
+zh 您的评审
+
+Find a name
+fr Chercher un nom
+es Buscar un nombre
+de Namen suchen
+pt Buscar um nome
+ja 名前を検索
+zh 搜索名称
+
+Find one of your reviews
+fr Chercher une de vos revues
+es Buscar una de tus revisiones
+de Eines Ihrer Reviews suchen
+pt Buscar uma das suas revisões
+ja 自分のレビューを検索
+zh 搜索您的评审
+
+None yet.
+fr Aucune pour l'instant.
+es Ninguna todavía.
+de Noch keine.
+pt Nenhuma ainda.
+ja まだありません。
+zh 还没有。
+
+They are kept here, on this computer.
+fr Elles sont conservées ici, sur cet ordinateur.
+es Se guardan aquí, en este equipo.
+de Sie bleiben hier, auf diesem Computer.
+pt Elas ficam aqui, neste computador.
+ja このコンピューターに保存されます。
+zh 它们保存在这台电脑上。
+
+Show all {0#}
+fr Afficher les {0}
+es Mostrar las {0}
+de Alle {0} zeigen
+pt Mostrar todas as {0}
+ja {0} 件すべて表示
+zh 显示全部 {0} 个
+
+Remove
+fr Retirer
+es Quitar
+de Entfernen
+pt Remover
+ja 削除
+zh 移除
+
+{0} is off this computer.
+fr {0} n'est plus sur cet ordinateur.
+es {0} ya no está en este equipo.
+de {0} ist nicht mehr auf diesem Computer.
+pt {0} saiu deste computador.
+ja {0} をこのコンピューターから削除しました。
+zh {0} 已从这台电脑移除。
+
+Takes it off this computer, with its notes and pictures.
+fr La retire de cet ordinateur, avec ses notes et ses images.
+es La quita de este equipo, con sus notas e imágenes.
+de Entfernt es von diesem Computer, mit Notizen und Bildern.
+pt Remove deste computador, com notas e imagens.
+ja メモと画像ごと、このコンピューターから削除します。
+zh 连同批注和图片从这台电脑移除。
+
+What was sent or handed over stays.
+fr Ce qui a été envoyé ou transmis reste.
+es Lo que se envió o entregó se queda.
+de Gesendetes und Übergebenes bleibt.
+pt O que foi enviado ou entregue permanece.
+ja 送信・依頼済みのものは残ります。
+zh 已发送或提交的内容会保留。
+
+Check this RK-ENGINE
+fr Vérifier cet RK-ENGINE
+es Comprobar este RK-ENGINE
+de Dieses RK-ENGINE prüfen
+pt Verificar este RK-ENGINE
+ja この RK-ENGINE を確認
+zh 检查此 RK-ENGINE
+
+Tries everything this window needs, for about a minute, and writes a short report
+fr Essaie tout ce dont cette fenêtre a besoin, pendant une minute environ, et écrit un court rapport
+es Prueba todo lo que esta ventana necesita, durante un minuto, y escribe un breve informe
+de Probiert etwa eine Minute lang alles aus, was dieses Fenster braucht, und schreibt einen kurzen Bericht
+pt Testa tudo de que esta janela precisa, por cerca de um minuto, e escreve um breve relatório
+ja このウィンドウに必要なものを約1分で確認し、短いレポートを書き出します
+zh 用大约一分钟检查此窗口所需的一切，并写一份简短报告
+
+Up to date.
+fr À jour.
+es Al día.
+de Auf dem neuesten Stand.
+pt Atualizado.
+ja 最新の状態です。
+zh 已是最新。
+
+Asking
+fr Demande en cours
+es Preguntando
+de Wird abgefragt
+pt Consultando
+ja 問い合わせ中
+zh 正在查询
+
+Checking
+fr Vérification
+es Comprobando
+de Wird geprüft
+pt Verificando
+ja 確認中
+zh 正在检查
+
+From the project
+fr Depuis le projet
+es Del proyecto
+de Aus dem Projekt
+pt Do projeto
+ja プロジェクトから
+zh 来自项目
+
+The game has these values at once
+fr Le jeu reçoit ces valeurs aussitôt
+es El juego recibe estos valores al instante
+de Das Spiel hat diese Werte sofort
+pt O jogo recebe estes valores na hora
+ja 数値はすぐゲームに反映されます
+zh 这些数值会立即在游戏中生效
+
+Drawn by RK-ENGINE
+fr Dessiné par RK-ENGINE
+es Dibujado por RK-ENGINE
+de Von RK-ENGINE gezeichnet
+pt Desenhado pelo RK-ENGINE
+ja RK-ENGINE で描画
+zh 由 RK-ENGINE 绘制
+
+In the viewport
+fr Dans la fenêtre de vue
+es En el viewport
+de Im Viewport
+pt Na viewport
+ja ビューポート内
+zh 在视口中
+
+Live in the viewport
+fr En direct dans la fenêtre de vue
+es En vivo en el viewport
+de Live im Viewport
+pt Ao vivo na viewport
+ja ビューポートでライブ表示中
+zh 视口中实时显示
+
+Catch it again
+fr Capturer à nouveau
+es Capturar otra vez
+de Noch einmal festhalten
+pt Capturar de novo
+ja もう一度キャプチャ
+zh 再次捕捉
+
+Shoot this version
+fr Tirer avec cette version
+es Disparar esta versión
+de Diese Version schießen
+pt Atirar com esta versão
+ja このバージョンで撃つ
+zh 用此版本射击
+
+New picture
+fr Nouvelle image
+es Nueva imagen
+de Neues Bild
+pt Nova imagem
+ja 画像を撮り直す
+zh 重新截图
+
+Keep‹1›
+fr Garder‹1›
+es Conservar‹1›
+de Behalten‹1›
+pt Guardar‹1›
+ja 残す‹1›
+zh 保留‹1›
+
+this look
+fr cet aspect
+es este aspecto
+de dieses Aussehen
+pt este visual
+ja この見た目
+zh 此外观
+
+this sound
+fr ce son
+es este sonido
+de diesen Sound
+pt este som
+ja このサウンド
+zh 此声音
+
+It stays as it is now, as a version of its own, while you go on working: for before and after
+fr Il reste tel quel, comme version à part, pendant que vous continuez : pour l'avant/après
+es Queda como está ahora, como versión propia, mientras sigues trabajando: para el antes y el después
+de Es bleibt, wie es jetzt ist, als eigene Version, während Sie weiterarbeiten: für Vorher und Nachher
+pt Fica como está agora, como uma versão própria, enquanto você continua: para antes e depois
+ja 今の状態を1つのバージョンとして残し、作業を続けられます（変更前後の比較用）
+zh 把现在的样子保留为单独的版本，您可以继续工作：用于前后对比
+
+Set up
+fr Configurer
+es Configurar
+de Einrichten
+pt Configurar
+ja 設定
+zh 设置
+
+Share
+fr Partager
+es Compartir
+de Teilen
+pt Compartilhar
+ja 共有
+zh 分享
+
+Show it to others
+fr Le montrer aux autres
+es Mostrarlo a otros
+de Anderen zeigen
+pt Mostrar a outros
+ja ほかの人に見せる
+zh 给别人看
+
+Hand it over
+fr Transmettre
+es Entregar
+de Übergeben
+pt Entregar
+ja レビューを依頼
+zh 提交评审
+
+A colleague looks when they have time, and approves it or asks for changes
+fr Un collègue regarde quand il a le temps, et approuve ou demande des changements
+es Un colega lo mira cuando tenga tiempo, y lo aprueba o pide cambios
+de Jemand schaut es an, wenn Zeit ist, und gibt es frei oder wünscht Änderungen
+pt Um colega olha quando tiver tempo, e aprova ou pede mudanças
+ja 同僚が都合のよいときに確認し、承認または修正依頼をします
+zh 同事有空时查看，然后通过或要求修改
+
+Save a web page
+fr Enregistrer une page web
+es Guardar una página web
+de Webseite speichern
+pt Salvar uma página web
+ja Webページとして保存
+zh 保存为网页
+
+With every frame from every camera, for people without RK-ENGINE
+fr Avec chaque image de chaque caméra, pour ceux qui n'ont pas RK-ENGINE
+es Con cada fotograma de cada cámara, para quien no tiene RK-ENGINE
+de Mit jedem Bild jeder Kamera, für alle ohne RK-ENGINE
+pt Com cada quadro de cada câmera, para quem não tem RK-ENGINE
+ja 全カメラの全フレーム入り。RK-ENGINE がない人向け
+zh 包含每个相机的每一帧，供没有 RK-ENGINE 的人使用
+
+With all of it, for people without RK-ENGINE
+fr Avec tout, pour ceux qui n'ont pas RK-ENGINE
+es Con todo, para quien no tiene RK-ENGINE
+de Mit allem, für alle ohne RK-ENGINE
+pt Com tudo, para quem não tem RK-ENGINE
+ja すべて入り。RK-ENGINE がない人向け
+zh 包含全部内容，供没有 RK-ENGINE 的人使用
+
+Bring in feedback
+fr Importer des retours
+es Traer comentarios
+de Feedback hereinholen
+pt Trazer feedback
+ja フィードバックを取り込む
+zh 导入反馈
+
+A file that somebody sent back from the web page
+fr Un fichier renvoyé depuis la page web
+es Un archivo que alguien devolvió desde la página web
+de Eine Datei, die jemand von der Webseite zurückgeschickt hat
+pt Um arquivo que alguém devolveu pela página web
+ja Webページから返送されたファイル
+zh 别人从网页发回的文件
+
+Check it
+fr Vérifier
+es Comprobar
+de Prüfen lassen
+pt Verificar
+ja チェックする
+zh 检查
+
+Data Validation, and the limits of your studio
+fr Data Validation, et les limites de votre studio
+es Data Validation y los límites de tu estudio
+de Data Validation und die Grenzen Ihres Studios
+pt Data Validation e os limites do seu estúdio
+ja Data Validation とスタジオの制限値
+zh 数据验证以及您工作室的限制
+
+Line for the changelist
+fr Ligne pour la changelist
+es Línea para el changelist
+de Zeile für die Changelist
+pt Linha para o changelist
+ja チェンジリスト用の一行
+zh 变更列表说明
+
+Which review it was, and who approved it
+fr Quelle revue c'était, et qui l'a approuvée
+es Qué revisión fue y quién la aprobó
+de Welches Review es war und wer es freigegeben hat
+pt Qual revisão foi e quem aprovou
+ja どのレビューで、誰が承認したか
+zh 是哪个评审，由谁通过
+
+Review together
+fr Revoir ensemble
+es Revisar juntos
+de Gemeinsam prüfen
+pt Revisar juntos
+ja 一緒にレビュー
+zh 一起评审
+
+Now, on the same frame, in their RK-ENGINE or in a web browser
+fr Maintenant, sur la même image, dans leur RK-ENGINE ou un navigateur
+es Ahora, en el mismo fotograma, en su RK-ENGINE o en un navegador
+de Jetzt, auf demselben Bild, in deren RK-ENGINE oder im Browser
+pt Agora, no mesmo quadro, no RK-ENGINE deles ou no navegador
+ja 今すぐ、同じフレームを、相手の RK-ENGINE かブラウザで
+zh 立即在同一帧上，用对方的 RK-ENGINE 或浏览器
+
+Answer
+fr Répondre
+es Responder
+de Antworten
+pt Responder
+ja 回答する
+zh 答复
+
+Answer {0}
+fr Répondre à {0}
+es Responder a {0}
+de {0} antworten
+pt Responder a {0}
+ja {0} に回答
+zh 答复 {0}
+
+Approve it, or say what has to change
+fr Approuver, ou dire ce qui doit changer
+es Aprobar, o decir qué debe cambiar
+de Freigeben oder sagen, was sich ändern muss
+pt Aprovar, ou dizer o que precisa mudar
+ja 承認するか、修正点を伝えます
+zh 通过，或说明需要修改什么
+
+Apply
+fr Appliquer
+es Aplicar
+de Anwenden
+pt Aplicar
+ja 適用
+zh 应用
+
+Connecting to the editor
+fr Connexion à l'éditeur
+es Conectando con el editor
+de Verbindung zum Editor
+pt Conectando ao editor
+ja エディターに接続中
+zh 正在连接编辑器
+
+Get every frame
+fr Obtenir chaque image
+es Obtener cada fotograma
+de Alle Bilder holen
+pt Obter todos os quadros
+ja 全フレームを取得
+zh 获取所有帧
+
+Live · {0#}
+fr En direct · {0}
+es En vivo · {0}
+de Live · {0}
+pt Ao vivo · {0}
+ja ライブ · {0}
+zh 实时 · {0}
+
+Live with {0}
+fr En direct avec {0}
+es En vivo con {0}
+de Live mit {0}
+pt Ao vivo com {0}
+ja {0} とライブ中
+zh 与 {0} 实时进行
+
+Waiting for others
+fr En attente des autres
+es Esperando a los demás
+de Wartet auf andere
+pt Esperando os outros
+ja 参加者を待っています
+zh 等待其他人
+
+Here now: {0}
+fr Présents : {0}
+es Aquí ahora: {0}
+de Jetzt hier: {0}
+pt Aqui agora: {0}
+ja 参加中: {0}
+zh 当前在场：{0}
+
+Nobody has joined yet.
+fr Personne n'a encore rejoint.
+es Todavía no se ha unido nadie.
+de Noch ist niemand dabei.
+pt Ninguém entrou ainda.
+ja まだ誰も参加していません。
+zh 还没有人加入。
+
+This closes when someone does.
+fr Ceci se ferme dès que quelqu'un arrive.
+es Esto se cierra cuando alguien se una.
+de Das schließt sich, sobald jemand kommt.
+pt Isto fecha quando alguém entrar.
+ja 誰かが参加すると閉じます。
+zh 有人加入时会自动关闭。
+
+They have RK-ENGINE
+fr Ils ont RK-ENGINE
+es Tienen RK-ENGINE
+de RK-ENGINE ist vorhanden
+pt Eles têm RK-ENGINE
+ja 相手に RK-ENGINE がある
+zh 对方有 RK-ENGINE
+
+They don't have RK-ENGINE
+fr Ils n'ont pas RK-ENGINE
+es No tienen RK-ENGINE
+de RK-ENGINE ist nicht vorhanden
+pt Eles não têm RK-ENGINE
+ja 相手に RK-ENGINE がない
+zh 对方没有 RK-ENGINE
+
+Look at it together
+fr Regarder ensemble
+es Mirarlo juntos
+de Gemeinsam ansehen
+pt Olhar juntos
+ja 一緒に見る
+zh 一起查看
+
+Send this code.
+fr Envoyez ce code.
+es Envía este código.
+de Schicken Sie diesen Code.
+pt Envie este código.
+ja このコードを送ってください。
+zh 发送此代码。
+
+In their RK-ENGINE they open Review, paste it under ‹1› and press Join.
+fr Dans leur RK-ENGINE, ils ouvrent Review, le collent sous ‹1› et appuient sur Rejoindre.
+es En su RK-ENGINE abren Review, lo pegan en ‹1› y pulsan Unirse.
+de Dort in RK-ENGINE Review öffnen, unter ‹1› einfügen und Teilnehmen drücken.
+pt No RK-ENGINE deles, abrem Review, colam em ‹1› e clicam em Entrar.
+ja 相手は RK-ENGINE で Review を開き、‹1› に貼り付けて「参加」を押します。
+zh 对方在 RK-ENGINE 中打开 Review，粘贴到 ‹1› 下并点击“加入”。
+
+Send this link.
+fr Envoyez ce lien.
+es Envía este enlace.
+de Schicken Sie diesen Link.
+pt Envie este link.
+ja このリンクを送ってください。
+zh 发送此链接。
+
+It opens in their web browser, with nothing to install.
+fr Il s'ouvre dans leur navigateur, sans rien installer.
+es Se abre en su navegador, sin instalar nada.
+de Er öffnet sich im Browser, ohne Installation.
+pt Abre no navegador deles, sem instalar nada.
+ja 相手のブラウザで開きます。インストールは不要です。
+zh 在对方的浏览器中打开，无需安装。
+
+Copy the code
+fr Copier le code
+es Copiar el código
+de Code kopieren
+pt Copiar o código
+ja コードをコピー
+zh 复制代码
+
+Copy the link
+fr Copier le lien
+es Copiar el enlace
+de Link kopieren
+pt Copiar o link
+ja リンクをコピー
+zh 复制链接
+
+The link
+fr Le lien
+es El enlace
+de Der Link
+pt O link
+ja リンク
+zh 链接
+
+Copy
+fr Copier
+es Copiar
+de Kopieren
+pt Copiar
+ja コピー
+zh 复制
+
+Copied
+fr Copié
+es Copiado
+de Kopiert
+pt Copiado
+ja コピーしました
+zh 已复制
+
+Press Ctrl+C to copy
+fr Appuyez sur Ctrl+C pour copier
+es Pulsa Ctrl+C para copiar
+de Zum Kopieren Strg+C drücken
+pt Pressione Ctrl+C para copiar
+ja Ctrl+C でコピー
+zh 按 Ctrl+C 复制
+
+Stop
+fr Arrêter
+es Detener
+de Stopp
+pt Parar
+ja 停止
+zh 停止
+
+Both work on your network or VPN, for everyone you give them to, until you stop.
+fr Les deux marchent sur votre réseau ou VPN, pour tous ceux à qui vous les donnez, jusqu'à l'arrêt.
+es Ambos funcionan en tu red o VPN, para todos a quienes se los des, hasta que detengas.
+de Beides gilt in Ihrem Netzwerk oder VPN für alle, denen Sie es geben, bis Sie stoppen.
+pt Ambos funcionam na sua rede ou VPN, para todos a quem você der, até você parar.
+ja どちらも社内ネットワークまたはVPN内で、停止するまで渡した全員が使えます。
+zh 两者都在您的网络或 VPN 内有效，拿到的人都能用，直到您停止。
+
+Windows may ask once whether RK-ENGINE may be reached: allow it for private networks.
+fr Windows peut demander une fois si RK-ENGINE peut être joint : autorisez-le pour les réseaux privés.
+es Windows puede preguntar una vez si se puede acceder a RK-ENGINE: permítelo en redes privadas.
+de Windows fragt vielleicht einmal, ob RK-ENGINE erreichbar sein darf: für private Netzwerke erlauben.
+pt O Windows pode perguntar uma vez se o RK-ENGINE pode ser acessado: permita em redes privadas.
+ja Windows が RK-ENGINE への接続許可を一度尋ねることがあります。プライベートネットワークで許可してください。
+zh Windows 可能会询问是否允许访问 RK-ENGINE：请在专用网络上允许。
+
+You connect directly, over your network or VPN, and between two editors everything goes over TLS.
+fr Vous vous connectez directement, par votre réseau ou VPN, et entre deux éditeurs tout passe par TLS.
+es Os conectáis directamente, por tu red o VPN, y entre dos editores todo va por TLS.
+de Sie verbinden sich direkt, über Ihr Netzwerk oder VPN; zwischen zwei Editoren läuft alles über TLS.
+pt Vocês se conectam diretamente, pela rede ou VPN, e entre dois editores tudo passa por TLS.
+ja 社内ネットワークまたはVPNで直接つながり、エディター間の通信はすべてTLSで保護されます。
+zh 你们通过网络或 VPN 直接连接，两个编辑器之间的通信全部使用 TLS。
+
+Nothing listens before you make a code.
+fr Rien n'écoute avant que vous créiez un code.
+es Nada escucha antes de que crees un código.
+de Bevor Sie einen Code erstellen, ist nichts offen.
+pt Nada fica aberto antes de você criar um código.
+ja コードを作成するまで、外部からの接続は受け付けません。
+zh 在您生成代码之前，不会开放任何连接。
+
+Make a code
+fr Créer un code
+es Crear un código
+de Code erstellen
+pt Criar um código
+ja コードを作成
+zh 生成代码
+
+Open the task in your tracker
+fr Ouvrir la tâche dans votre outil de suivi
+es Abrir la tarea en tu gestor
+de Aufgabe im Tracker öffnen
+pt Abrir a tarefa no seu rastreador
+ja トラッカーでタスクを開く
+zh 在任务系统中打开
+
+The task it is for
+fr La tâche concernée
+es La tarea a la que corresponde
+de Die zugehörige Aufgabe
+pt A tarefa relacionada
+ja 対象のタスク
+zh 相关任务
+
+{0#} problems
+fr {0} problèmes
+es {0} problemas
+de {0} Probleme
+pt {0} problemas
+ja 問題 {0} 件
+zh {0} 个问题
+
+{0#} problem
+fr {0} problème
+es {0} problema
+de {0} Problem
+pt {0} problema
+ja 問題 {0} 件
+zh {0} 个问题
+
+{0#} warnings
+fr {0} avertissements
+es {0} avisos
+de {0} Warnungen
+pt {0} avisos
+ja 警告 {0} 件
+zh {0} 个警告
+
+{0#} warning
+fr {0} avertissement
+es {0} aviso
+de {0} Warnung
+pt {0} aviso
+ja 警告 {0} 件
+zh {0} 个警告
+
+What Data Validation and your studio's limits say
+fr Ce que disent Data Validation et les limites de votre studio
+es Lo que dicen Data Validation y los límites de tu estudio
+de Was Data Validation und die Grenzen Ihres Studios sagen
+pt O que dizem o Data Validation e os limites do seu estúdio
+ja Data Validation とスタジオの制限値の結果
+zh 数据验证和工作室限制的结果
+
+What the project says about it
+fr Ce que le projet en dit
+es Lo que dice el proyecto
+de Was das Projekt dazu sagt
+pt O que o projeto diz sobre isso
+ja プロジェクトのチェック結果
+zh 项目检查结果
+
+Everything your project checks is fine.
+fr Tout ce que votre projet vérifie est bon.
+es Todo lo que tu proyecto comprueba está bien.
+de Alles, was Ihr Projekt prüft, ist in Ordnung.
+pt Tudo o que seu projeto verifica está certo.
+ja プロジェクトのチェックはすべて問題ありません。
+zh 项目检查全部通过。
+
+This project has no checks for it yet.
+fr Ce projet n'a pas encore de vérifications pour cela.
+es Este proyecto aún no tiene comprobaciones para esto.
+de Dieses Projekt hat dafür noch keine Prüfungen.
+pt Este projeto ainda não tem verificações para isso.
+ja このプロジェクトには対応するチェックがまだありません。
+zh 此项目还没有相应的检查。
+
+Paste it into the description of your changelist or commit, so everyone sees that it was reviewed.
+fr Collez-la dans la description de votre changelist ou commit, pour que tous voient que c'est passé en revue.
+es Pégala en la descripción de tu changelist o commit, para que todos vean que se revisó.
+de In die Beschreibung Ihrer Changelist oder Ihres Commits einfügen, damit alle sehen, dass es geprüft wurde.
+pt Cole na descrição do seu changelist ou commit, para que todos vejam que foi revisado.
+ja チェンジリストやコミットの説明に貼り付けると、レビュー済みだと全員に伝わります。
+zh 粘贴到变更列表或提交的说明中，让大家知道已经评审过。
+
+The line
+fr La ligne
+es La línea
+de Die Zeile
+pt A linha
+ja 一行テキスト
+zh 说明文字
+
+Asking who submitted the answers
+fr Recherche de qui a soumis les réponses
+es Preguntando quién envió las respuestas
+de Es wird gefragt, wer die Antworten eingereicht hat
+pt Consultando quem enviou as respostas
+ja 回答を誰が送信したか確認中
+zh 正在查询是谁提交了答复
+
+{0}'s answer was submitted to Perforce by {1}.
+fr La réponse de {0} a été soumise à Perforce par {1}.
+es La respuesta de {0} la envió a Perforce {1}.
+de Die Antwort von {0} hat {1} in Perforce eingereicht.
+pt A resposta de {0} foi enviada ao Perforce por {1}.
+ja {0} の回答は {1} が Perforce にサブミットしました。
+zh {0} 的答复由 {1} 提交到 Perforce。
+
+{0}'s answer is not submitted yet.
+fr La réponse de {0} n'est pas encore soumise.
+es La respuesta de {0} aún no se ha enviado.
+de Die Antwort von {0} ist noch nicht eingereicht.
+pt A resposta de {0} ainda não foi enviada.
+ja {0} の回答はまだサブミットされていません。
+zh {0} 的答复尚未提交。
+
+Who should look at it?
+fr Qui doit regarder ?
+es ¿Quién debe mirarlo?
+de Wer soll es ansehen?
+pt Quem deve olhar?
+ja 誰に見てもらいますか？
+zh 请谁来看？
+
+What should they look at?
+fr Que doit-on regarder ?
+es ¿Qué deben mirar?
+de Worauf soll geachtet werden?
+pt O que devem olhar?
+ja どこを見てもらいますか？
+zh 请对方看什么？
+
+The task it is for, if there is one
+fr La tâche concernée, s'il y en a une
+es La tarea a la que corresponde, si la hay
+de Die zugehörige Aufgabe, falls es eine gibt
+pt A tarefa relacionada, se houver
+ja 対象のタスク（あれば）
+zh 相关任务（如果有）
+
+Is the tail still too long up close?
+fr La traînée est-elle encore trop longue de près ?
+es ¿La estela sigue siendo demasiado larga de cerca?
+de Ist der Schweif aus der Nähe noch zu lang?
+pt A cauda ainda está longa demais de perto?
+ja 近くで見ると尾がまだ長すぎますか？
+zh 近看拖尾是否仍然太长？
+
+Hand over round {0#}
+fr Transmettre le tour {0}
+es Entregar la ronda {0}
+de Runde {0} übergeben
+pt Entregar a rodada {0}
+ja ラウンド {0} を依頼
+zh 提交第 {0} 轮
+
+Close this review
+fr Clore cette revue
+es Cerrar esta revisión
+de Dieses Review abschließen
+pt Encerrar esta revisão
+ja このレビューを終了
+zh 结束此评审
+
+Done with it: nobody is asked any more
+fr Terminé : plus personne n'est sollicité
+es Terminado: ya no se pide nada a nadie
+de Fertig: niemand wird mehr gefragt
+pt Pronto: ninguém mais é consultado
+ja 完了：これ以上誰にも依頼されません
+zh 已完成：不再询问任何人
+
+Look again
+fr Regarder à nouveau
+es Mirar otra vez
+de Noch einmal nachsehen
+pt Olhar de novo
+ja もう一度確認
+zh 重新查找
+
+Your answer to {0}
+fr Votre réponse à {0}
+es Tu respuesta a {0}
+de Ihre Antwort an {0}
+pt Sua resposta a {0}
+ja {0} への回答
+zh 给 {0} 的答复
+
+Approve
+fr Approuver
+es Aprobar
+de Freigeben
+pt Aprovar
+ja 承認
+zh 通过
+
+It is right as it is
+fr C'est bon tel quel
+es Está bien así
+de Es ist gut so, wie es ist
+pt Está certo como está
+ja このままで問題ありません
+zh 这样就可以
+
+Approve with changes
+fr Approuver avec des changements
+es Aprobar con cambios
+de Mit Änderungen freigeben
+pt Aprovar com mudanças
+ja 修正を条件に承認
+zh 修改后通过
+
+My notes go in, and nobody has to show it again
+fr Mes notes sont appliquées, sans me le remontrer
+es Se aplican mis notas y no hace falta volver a mostrarlo
+de Meine Notizen fließen ein, es muss nicht noch einmal gezeigt werden
+pt Minhas notas entram, e não é preciso mostrar de novo
+ja メモを反映すれば、再確認は不要です
+zh 按我的批注修改，无需再给我看
+
+Ask for changes
+fr Demander des changements
+es Pedir cambios
+de Änderungen anfordern
+pt Pedir mudanças
+ja 修正を依頼
+zh 要求修改
+
+I want to see it again
+fr Je veux le revoir
+es Quiero verlo otra vez
+de Ich möchte es noch einmal sehen
+pt Quero ver de novo
+ja もう一度見せてください
+zh 我要再看一次
+
+Only send my notes
+fr Envoyer seulement mes notes
+es Enviar solo mis notas
+de Nur meine Notizen senden
+pt Enviar só minhas notas
+ja メモだけ送る
+zh 只发送批注
+
+No decision yet
+fr Pas encore de décision
+es Sin decisión todavía
+de Noch keine Entscheidung
+pt Sem decisão ainda
+ja まだ判断しません
+zh 暂不决定
+
+Send it
+fr Envoyer
+es Enviar
+de Senden
+pt Enviar
+ja 送信
+zh 发送
+
+Your note goes with it.
+fr Votre note part avec.
+es Tu nota va incluida.
+de Ihre Notiz geht mit.
+pt Sua nota vai junto.
+ja メモも一緒に送られます。
+zh 您的批注会一起发送。
+
+Your {0#} notes go with it.
+fr Vos {0} notes partent avec.
+es Tus {0} notas van incluidas.
+de Ihre {0} Notizen gehen mit.
+pt Suas {0} notas vão junto.
+ja メモ {0} 件も一緒に送られます。
+zh 您的 {0} 条批注会一起发送。
+
+You left no notes.
+fr Vous n'avez laissé aucune note.
+es No has dejado notas.
+de Sie haben keine Notizen gemacht.
+pt Você não deixou notas.
+ja メモはありません。
+zh 您没有留下批注。
+
+Cancel to add some: Note and Draw are at the bottom.
+fr Annulez pour en ajouter : Note et Dessiner sont en bas.
+es Cancela para añadir alguna: Nota y Dibujar están abajo.
+de Zum Hinzufügen abbrechen: Notiz und Zeichnen sind unten.
+pt Cancele para adicionar: Nota e Desenhar ficam embaixo.
+ja 追加するにはキャンセルしてください。メモと描くは下にあります。
+zh 如需添加请取消：批注和绘制在底部。
+
+Send it to whom?
+fr L'envoyer à qui ?
+es ¿A quién enviarlo?
+de An wen senden?
+pt Enviar para quem?
+ja 誰に送りますか？
+zh 发送给谁？
+
+A colleague
+fr Un collègue
+es Un colega
+de An jemanden im Team
+pt Um colega
+ja 同僚
+zh 同事
+
+A colleague, as the next round
+fr Un collègue, comme prochain tour
+es Un colega, como la siguiente ronda
+de An jemanden im Team, als nächste Runde
+pt Um colega, como a próxima rodada
+ja 同僚に、次のラウンドとして
+zh 同事，作为下一轮
+
+You write who.
+fr Vous indiquez qui.
+es Tú escribes quién.
+de Sie schreiben, wer.
+pt Você escreve quem.
+ja 宛先は次で入力します。
+zh 由您填写是谁。
+
+They look when they have time, and approve it or ask for changes
+fr Ils regardent quand ils ont le temps, et approuvent ou demandent des changements
+es Lo miran cuando tengan tiempo, y lo aprueban o piden cambios
+de Es wird angesehen, wenn Zeit ist, und freigegeben oder geändert gewünscht
+pt Olham quando tiverem tempo, e aprovam ou pedem mudanças
+ja 相手が都合のよいときに確認し、承認または修正依頼をします
+zh 对方有空时查看，然后通过或要求修改
+
+Nobody yet
+fr Personne pour l'instant
+es Nadie por ahora
+de Noch niemanden
+pt Ninguém por enquanto
+ja まだ送らない
+zh 暂时不发
+
+Your notes are kept with the project as a file, which an AI agent can read too
+fr Vos notes sont gardées avec le projet dans un fichier, qu'un agent IA peut aussi lire
+es Tus notas se guardan con el proyecto en un archivo, que un agente de IA también puede leer
+de Ihre Notizen bleiben als Datei beim Projekt, die auch ein KI-Agent lesen kann
+pt Suas notas ficam com o projeto em um arquivo, que um agente de IA também pode ler
+ja メモはプロジェクト内のファイルとして残り、AIエージェントも読めます
+zh 您的批注会作为文件保存在项目中，AI 代理也能读取
+
+Taking the pictures
+fr Prise des images
+es Tomando las imágenes
+de Bilder werden aufgenommen
+pt Tirando as imagens
+ja 画像を撮影中
+zh 正在截图
+
+Picture {0#} of {1#}
+fr Image {0} sur {1}
+es Imagen {0} de {1}
+de Bild {0} von {1}
+pt Imagem {0} de {1}
+ja 画像 {0} / {1}
+zh 图片 {0} / {1}
+
+Length
+fr Durée
+es Duración
+de Länge
+pt Duração
+ja 長さ
+zh 长度
+
+Frames
+fr Images
+es Fotogramas
+de Bilder
+pt Quadros
+ja フレーム数
+zh 帧数
+
+Frames a second
+fr Images par seconde
+es Fotogramas por segundo
+de Bilder pro Sekunde
+pt Quadros por segundo
+ja 1秒あたりのフレーム数
+zh 每秒帧数
+
+Movement
+fr Mouvement
+es Movimiento
+de Bewegung
+pt Movimento
+ja 動き
+zh 运动
+
+The effect flies along a line, like a bullet
+fr L'effet suit une ligne, comme une balle
+es El efecto vuela en línea recta, como una bala
+de Der Effekt fliegt auf einer Linie, wie eine Kugel
+pt O efeito voa em linha, como uma bala
+ja 弾丸のように直線上を飛ばす
+zh 特效沿直线飞行，如子弹
+
+Speed (m/s)
+fr Vitesse (m/s)
+es Velocidad (m/s)
+de Geschwindigkeit (m/s)
+pt Velocidade (m/s)
+ja 速度 (m/s)
+zh 速度 (m/s)
+
+Distance (m)
+fr Distance (m)
+es Distancia (m)
+de Strecke (m)
+pt Distância (m)
+ja 距離 (m)
+zh 距离 (m)
+
+Cameras
+fr Caméras
+es Cámaras
+de Kameras
+pt Câmeras
+ja カメラ
+zh 相机
+
+Add the viewport's view
+fr Ajouter la vue actuelle
+es Añadir la vista del viewport
+de Ansicht des Viewports hinzufügen
+pt Adicionar a vista da viewport
+ja ビューポートの視点を追加
+zh 添加当前视口视角
+
+Values that may change
+fr Valeurs modifiables
+es Valores que pueden cambiar
+de Werte, die sich ändern dürfen
+pt Valores que podem mudar
+ja 変更できる数値
+zh 可调整的数值
+
+Find a value
+fr Chercher une valeur
+es Buscar un valor
+de Wert suchen
+pt Buscar um valor
+ja 数値を検索
+zh 搜索数值
+
+All of these
+fr Toutes celles-ci
+es Todos estos
+de Alle davon
+pt Todos estes
+ja すべて選択
+zh 全部选中
+
+None of these
+fr Aucune de celles-ci
+es Ninguno de estos
+de Keine davon
+pt Nenhum destes
+ja すべて解除
+zh 全部取消
+
+Add a value
+fr Ajouter une valeur
+es Añadir un valor
+de Wert hinzufügen
+pt Adicionar um valor
+ja 数値を追加
+zh 添加数值
+
+Kept as they were
+fr Conservés tels quels
+es Conservados como estaban
+de Behalten, wie sie waren
+pt Guardados como estavam
+ja 残した状態
+zh 保留的版本
+
+Take the tick away, and its pictures are thrown away when you save.
+fr Décochez, et ses images sont supprimées à l'enregistrement.
+es Quita la marca y sus imágenes se eliminan al guardar.
+de Häkchen entfernen, dann werden die Bilder beim Speichern gelöscht.
+pt Desmarque, e as imagens são apagadas ao salvar.
+ja チェックを外すと、保存時にその画像が削除されます。
+zh 取消勾选后，保存时会删除其图片。
+
+Set up this review
+fr Configurer cette revue
+es Configurar esta revisión
+de Dieses Review einrichten
+pt Configurar esta revisão
+ja このレビューの設定
+zh 设置此评审
+
+Sizes of screen
+fr Tailles d'écran
+es Tamaños de pantalla
+de Bildschirmgrößen
+pt Tamanhos de tela
+ja 画面サイズ
+zh 屏幕尺寸
+
+Add a size
+fr Ajouter une taille
+es Añadir un tamaño
+de Größe hinzufügen
+pt Adicionar um tamanho
+ja サイズを追加
+zh 添加尺寸
+
+Send asks who it is for: a colleague, or nobody yet.
+fr « Envoyer » demande pour qui : un collègue, ou personne pour l'instant.
+es «Enviar» pregunta para quién es: un colega, o nadie por ahora.
+de „Senden“ fragt, für wen es ist: jemand im Team oder noch niemand.
+pt “Enviar” pergunta para quem é: um colega, ou ninguém por enquanto.
+ja 「送る」を押すと宛先を選べます（同僚、またはまだ送らない）。
+zh 点击“发送”会询问发给谁：同事，或暂时不发。
+
+Waiting for {0}
+fr En attente de {0}
+es Esperando a {0}
+de Wartet auf {0}
+pt Esperando {0}
+ja {0} の回答待ち
+zh 等待 {0}
+
+{0} asks for changes
+fr {0} demande des changements
+es {0} pide cambios
+de {0} wünscht Änderungen
+pt {0} pede mudanças
+ja {0} が修正を依頼
+zh {0} 要求修改
+
+{0} ask for changes
+fr {0} demandent des changements
+es {0} piden cambios
+de {0} wünschen Änderungen
+pt {0} pedem mudanças
+ja {0} が修正を依頼
+zh {0} 要求修改
+
+{0} sent notes
+fr {0}: notes envoyées
+es {0} envió notas
+de {0} hat Notizen gesendet
+pt {0} enviou notas
+ja {0} がメモを送信
+zh {0} 发来批注
+
+Approved by {0}
+fr Approuvé par {0}
+es Aprobado por {0}
+de Freigegeben von {0}
+pt Aprovado por {0}
+ja {0} が承認
+zh {0} 已通过
+
+Approved with changes by {0}
+fr Approuvé avec des changements par {0}
+es Aprobado con cambios por {0}
+de Mit Änderungen freigegeben von {0}
+pt Aprovado com mudanças por {0}
+ja {0} が条件付きで承認
+zh {0} 修改后通过
+
+Changed since it was approved
+fr Modifié depuis l'approbation
+es Cambiado desde que se aprobó
+de Seit der Freigabe geändert
+pt Mudou depois da aprovação
+ja 承認後に変更あり
+zh 通过后又有修改
+
+Changed since {0} approved it
+fr Modifié depuis l'approbation de {0}
+es Cambiado desde que {0} lo aprobó
+de Seit der Freigabe durch {0} geändert
+pt Mudou depois que {0} aprovou
+ja {0} の承認後に変更あり
+zh {0} 通过后又有修改
+
+Closed by {0}
+fr Clos par {0}
+es Cerrado por {0}
+de Abgeschlossen von {0}
+pt Encerrado por {0}
+ja {0} が終了
+zh {0} 已结束
+
+From {0}
+fr De {0}
+es De {0}
+de Von {0}
+pt De {0}
+ja {0} から
+zh 来自 {0}
+
+You approved it
+fr Vous avez approuvé
+es Lo aprobaste
+de Sie haben es freigegeben
+pt Você aprovou
+ja 承認しました
+zh 您已通过
+
+You approved it with changes
+fr Vous avez approuvé avec des changements
+es Lo aprobaste con cambios
+de Sie haben es mit Änderungen freigegeben
+pt Você aprovou com mudanças
+ja 条件付きで承認しました
+zh 您已修改后通过
+
+You asked for changes
+fr Vous avez demandé des changements
+es Pediste cambios
+de Sie haben Änderungen angefordert
+pt Você pediu mudanças
+ja 修正を依頼しました
+zh 您已要求修改
+
+You sent notes
+fr Vous avez envoyé des notes
+es Enviaste notas
+de Sie haben Notizen gesendet
+pt Você enviou notas
+ja メモを送りました
+zh 您已发送批注
+
+Answered by {0}
+fr Répondu par {0}
+es Respondido por {0}
+de Beantwortet von {0}
+pt Respondido por {0}
+ja 回答者: {0}
+zh 答复人：{0}
+
+{0} is in the project, as one undo step.
+fr {0} est dans le projet, en une seule étape d'annulation.
+es {0} está en el proyecto, como un solo paso de deshacer.
+de {0} ist im Projekt, als ein Rückgängig-Schritt.
+pt {0} está no projeto, como uma única etapa de desfazer.
+ja {0} をプロジェクトに適用しました（1回の取り消しで戻せます）。
+zh {0} 已写入项目，可一步撤销。
+
+Save when you're happy with it.
+fr Enregistrez quand cela vous convient.
+es Guarda cuando te guste.
+de Speichern Sie, wenn es Ihnen gefällt.
+pt Salve quando estiver satisfeito.
+ja よければ保存してください。
+zh 满意后请保存。
+
+Handed over to {0}.
+fr Transmis à {0}.
+es Entregado a {0}.
+de An {0} übergeben.
+pt Entregue a {0}.
+ja {0} に依頼しました。
+zh 已提交给 {0}。
+
+It's submitted to {0}.
+fr C'est soumis à {0}.
+es Se ha enviado a {0}.
+de Es ist in {0} eingereicht.
+pt Foi enviado ao {0}.
+ja {0} にサブミットしました。
+zh 已提交到 {0}。
+
+The review window is in {0}, translated by a machine.
+fr La fenêtre est en {0}, traduite par une machine.
+es La ventana está en {0}, traducida por una máquina.
+de Das Fenster ist auf {0}, maschinell übersetzt.
+pt A janela está em {0}, traduzida por uma máquina.
+ja このウィンドウは{0}で、機械翻訳です。
+zh 此窗口为{0}，由机器翻译。
+
+from {0}
+fr de {0}
+es de {0}
+de von {0}
+pt de {0}
+ja {0} から
+zh 来自 {0}
+
+with {0}
+fr avec {0}
+es con {0}
+de mit {0}
+pt com {0}
+ja {0} と
+zh 与 {0}
+
+round {0#}
+fr tour {0}
+es ronda {0}
+de Runde {0}
+pt rodada {0}
+ja ラウンド {0}
+zh 第 {0} 轮
+
+{0#} shot
+fr {0} tir
+es {0} disparo
+de {0} Schuss
+pt {0} tiro
+ja ショット {0} 件
+zh {0} 次射击
+
+{0#} shots
+fr {0} tirs
+es {0} disparos
+de {0} Schüsse
+pt {0} tiros
+ja ショット {0} 件
+zh {0} 次射击
+
+feedback sent
+fr retours envoyés
+es comentarios enviados
+de Feedback gesendet
+pt feedback enviado
+ja フィードバック送信済み
+zh 反馈已发送
+
+{0#} second
+fr {0} seconde
+es {0} segundo
+de {0} Sekunde
+pt {0} segundo
+ja {0} 秒
+zh {0} 秒
+
+{0#} seconds
+fr {0} secondes
+es {0} segundos
+de {0} Sekunden
+pt {0} segundos
+ja {0} 秒
+zh {0} 秒
+
+Send {0#} pictures along, so they see yours, also where they don't have it yet
+fr Joindre {0} images, pour qu'ils voient les vôtres, même s'ils n'ont pas encore l'asset
+es Enviar también {0} imágenes, para que vean las tuyas, aunque aún no lo tengan
+de {0} Bilder mitschicken, damit Ihre zu sehen sind, auch wo es noch fehlt
+pt Enviar {0} imagens junto, para que vejam as suas, mesmo onde ainda não têm
+ja 画像 {0} 枚も送る（相手がまだ持っていなくても、あなたの状態が見えます）
+zh 同时发送 {0} 张图片，对方即使还没有该资产也能看到您的版本
+
+Send a picture along, so they see yours, also where they don't have it yet
+fr Joindre une image, pour qu'ils voient la vôtre, même s'ils n'ont pas encore l'asset
+es Enviar también una imagen, para que vean la tuya, aunque aún no lo tengan
+de Ein Bild mitschicken, damit Ihres zu sehen ist, auch wo es noch fehlt
+pt Enviar uma imagem junto, para que vejam a sua, mesmo onde ainda não têm
+ja 画像も送る（相手がまだ持っていなくても、あなたの状態が見えます）
+zh 同时发送一张图片，对方即使还没有该资产也能看到您的版本
+
+Send the sound along, so they see yours, also where they don't have it yet
+fr Joindre le son, pour qu'ils aient le vôtre, même s'ils n'ont pas encore l'asset
+es Enviar también el sonido, para que tengan el tuyo, aunque aún no lo tengan
+de Den Sound mitschicken, damit Ihrer da ist, auch wo er noch fehlt
+pt Enviar o som junto, para que tenham o seu, mesmo onde ainda não têm
+ja サウンドも送る（相手がまだ持っていなくても確認できます）
+zh 同时发送声音，对方即使还没有该资产也能听到您的版本
+
+Submit the review to {0} now, so they get it.
+fr Soumettre la revue à {0} maintenant, pour qu'ils la reçoivent.
+es Enviar la revisión a {0} ahora, para que la reciban.
+de Das Review jetzt in {0} einreichen, damit es ankommt.
+pt Enviar a revisão ao {0} agora, para que recebam.
+ja 今すぐ {0} にサブミットして相手に届ける。
+zh 立即提交到 {0}，让对方收到。
+
+Only its own new files, nothing else of yours
+fr Seulement ses propres nouveaux fichiers, rien d'autre de vous
+es Solo sus propios archivos nuevos, nada más tuyo
+de Nur seine eigenen neuen Dateien, sonst nichts von Ihnen
+pt Só os arquivos novos dela, nada mais seu
+ja このレビューの新しいファイルだけで、ほかの変更は含みません
+zh 只提交评审自己的新文件，不涉及您的其他改动
+
+It goes with the project, in ReviewKit/team: your notes, the cameras and the values.
+fr Elle part avec le projet, dans ReviewKit/team : vos notes, les caméras et les valeurs.
+es Va con el proyecto, en ReviewKit/team: tus notas, las cámaras y los valores.
+de Es geht mit dem Projekt, in ReviewKit/team: Ihre Notizen, die Kameras und die Werte.
+pt Vai com o projeto, em ReviewKit/team: suas notas, as câmeras e os valores.
+ja プロジェクトの ReviewKit/team に、メモ・カメラ・数値が入ります。
+zh 随项目保存在 ReviewKit/team 中：您的批注、相机和数值。
+
+It goes into the folder your studio shares: your notes, the cameras and the values.
+fr Elle va dans le dossier partagé de votre studio : vos notes, les caméras et les valeurs.
+es Va a la carpeta que comparte tu estudio: tus notas, las cámaras y los valores.
+de Es geht in den gemeinsamen Ordner Ihres Studios: Ihre Notizen, die Kameras und die Werte.
+pt Vai para a pasta que seu estúdio compartilha: suas notas, as câmeras e os valores.
+ja スタジオの共有フォルダーに、メモ・カメラ・数値が入ります。
+zh 保存到工作室的共享文件夹：您的批注、相机和数值。
+
+It goes with the project, in ReviewKit/team: your notes, the cameras and the values, and the pictures of the shots.
+fr Elle part avec le projet, dans ReviewKit/team : vos notes, les caméras, les valeurs et les images des tirs.
+es Va con el proyecto, en ReviewKit/team: tus notas, las cámaras, los valores y las imágenes de los disparos.
+de Es geht mit dem Projekt, in ReviewKit/team: Ihre Notizen, die Kameras, die Werte und die Bilder der Schüsse.
+pt Vai com o projeto, em ReviewKit/team: suas notas, as câmeras, os valores e as imagens dos tiros.
+ja プロジェクトの ReviewKit/team に、メモ・カメラ・数値・ショットの画像が入ります。
+zh 随项目保存在 ReviewKit/team 中：您的批注、相机、数值和射击画面。
+
+They open Review in their RK-ENGINE and find it under Waiting for you.
+fr Ils ouvrent Review dans leur RK-ENGINE et la trouvent sous « En attente de vous ».
+es Abren Review en su RK-ENGINE y la encuentran en «Esperándote».
+de In deren RK-ENGINE steht es unter Review bei „Wartet auf Sie“.
+pt Abrem Review no RK-ENGINE deles e encontram em “Esperando por você”.
+ja 相手は RK-ENGINE で Review を開くと「あなたの対応待ち」に表示されます。
+zh 对方在 RK-ENGINE 中打开 Review，会在“等待您处理”下看到它。
+
+The looks you kept go with it.
+fr Les aspects que vous avez gardés partent avec.
+es Los aspectos que conservaste van incluidos.
+de Was Sie behalten haben, geht mit.
+pt Os visuais que você guardou vão junto.
+ja 残した見た目も一緒に送られます。
+zh 您保留的外观会一并发送。
+
+Without pictures, what they see is their own copy, so it has to be the same version as yours.
+fr Sans images, ils voient leur propre copie : elle doit donc être de la même version que la vôtre.
+es Sin imágenes ven su propia copia, así que debe ser la misma versión que la tuya.
+de Ohne Bilder ist die eigene Kopie zu sehen, sie muss also dieselbe Version sein wie Ihre.
+pt Sem imagens, eles veem a própria cópia, então precisa ser a mesma versão que a sua.
+ja 画像を送らない場合、相手は自分の手元のデータを見るため、同じバージョンである必要があります。
+zh 如果不发送图片，对方看到的是自己的副本，因此版本必须与您相同。
+
+Your studio's chat gets a line that names you, them and the asset.
+fr Le chat de votre studio reçoit une ligne avec vos noms et celui de l'asset.
+es El chat de tu estudio recibe una línea con los nombres y el asset.
+de Der Chat Ihres Studios bekommt eine Zeile mit den Namen und dem Asset.
+pt O chat do seu estúdio recebe uma linha com os nomes e o asset.
+ja スタジオのチャットに、あなたと相手とアセット名の一行が届きます。
+zh 工作室的聊天中会收到一行信息，包含你们的名字和资产名。
+
+placed for you
+fr placée pour vous
+es colocada para ti
+de für Sie gesetzt
+pt colocada para você
+ja 自動配置
+zh 自动放置
+
+where the viewport is now
+fr la vue actuelle
+es donde está ahora el viewport
+de wo der Viewport jetzt ist
+pt onde a viewport está agora
+ja 現在のビューポートの位置
+zh 当前视口位置
+
+number, now {0}
+fr nombre, actuellement {0}
+es número, ahora {0}
+de Zahl, jetzt {0}
+pt número, agora {0}
+ja 数値、現在 {0}
+zh 数字，当前 {0}
+
+whole number, now {0}
+fr nombre entier, actuellement {0}
+es número entero, ahora {0}
+de ganze Zahl, jetzt {0}
+pt número inteiro, agora {0}
+ja 整数、現在 {0}
+zh 整数，当前 {0}
+
+color, now {0}
+fr couleur, actuellement {0}
+es color, ahora {0}
+de Farbe, jetzt {0}
+pt cor, agora {0}
+ja 色、現在 {0}
+zh 颜色，当前 {0}
+
+on or off, now on
+fr activé ou non, actuellement activé
+es sí o no, ahora sí
+de an oder aus, jetzt an
+pt ligado ou não, agora ligado
+ja オン/オフ、現在オン
+zh 开关，当前开
+
+on or off, now off
+fr activé ou non, actuellement désactivé
+es sí o no, ahora no
+de an oder aus, jetzt aus
+pt ligado ou não, agora desligado
+ja オン/オフ、現在オフ
+zh 开关，当前关
+
+direction, now {0}
+fr direction, actuellement {0}
+es dirección, ahora {0}
+de Richtung, jetzt {0}
+pt direção, agora {0}
+ja 方向、現在 {0}
+zh 方向，当前 {0}
+
+text, now {0}
+fr texte, actuellement {0}
+es texto, ahora {0}
+de Text, jetzt {0}
+pt texto, agora {0}
+ja テキスト、現在 {0}
+zh 文本，当前 {0}
+
+Values come from the effect by themselves.
+fr Les valeurs viennent de l'effet automatiquement.
+es Los valores salen solos del efecto.
+de Die Werte kommen von selbst aus dem Effekt.
+pt Os valores vêm do efeito automaticamente.
+ja 数値はエフェクトから自動的に取得されます。
+zh 数值会自动从特效中读取。
+
+Values come from the material by themselves.
+fr Les valeurs viennent du matériau automatiquement.
+es Los valores salen solos del material.
+de Die Werte kommen von selbst aus dem Material.
+pt Os valores vêm do material automaticamente.
+ja 数値はマテリアルから自動的に取得されます。
+zh 数值会自动从材质中读取。
+
+Its values come by themselves.
+fr Ses valeurs viennent automatiquement.
+es Sus valores salen solos.
+de Seine Werte kommen von selbst.
+pt Os valores dele vêm automaticamente.
+ja 数値は自動的に取得されます。
+zh 数值会自动读取。
+
+Texts, bars and variables come from the screen by themselves.
+fr Les textes, barres et variables viennent de l'écran automatiquement.
+es Los textos, barras y variables salen solos de la pantalla.
+de Texte, Balken und Variablen kommen von selbst aus dem Bildschirm.
+pt Textos, barras e variáveis vêm da tela automaticamente.
+ja テキスト、バー、変数は画面から自動的に取得されます。
+zh 文本、进度条和变量会自动从界面中读取。
+
+For a value in another asset, add it like {0}.
+fr Pour une valeur d'un autre asset, ajoutez-la ainsi : {0}.
+es Para un valor de otro asset, añádelo así: {0}.
+de Einen Wert aus einem anderen Asset so hinzufügen: {0}.
+pt Para um valor de outro asset, adicione assim: {0}.
+ja 別のアセットの数値は {0} のように追加します。
+zh 要添加其他资产的数值，请写成 {0}。
+
+Live in the viewport.
+fr En direct dans la fenêtre de vue.
+es En vivo en el viewport.
+de Live im Viewport.
+pt Ao vivo na viewport.
+ja ビューポートでライブ表示中。
+zh 视口中实时显示。
+
+In the viewport.
+fr Dans la fenêtre de vue.
+es En el viewport.
+de Im Viewport.
+pt Na viewport.
+ja ビューポート内。
+zh 在视口中。
+
+From the project.
+fr Depuis le projet.
+es Del proyecto.
+de Aus dem Projekt.
+pt Do projeto.
+ja プロジェクトから。
+zh 来自项目。
+
+Drawn by RK-ENGINE.
+fr Dessiné par RK-ENGINE.
+es Dibujado por RK-ENGINE.
+de Von RK-ENGINE gezeichnet.
+pt Desenhado pelo RK-ENGINE.
+ja RK-ENGINE で描画。
+zh 由 RK-ENGINE 绘制。
+
+The game has these values at once.
+fr Le jeu reçoit ces valeurs aussitôt.
+es El juego recibe estos valores al instante.
+de Das Spiel hat diese Werte sofort.
+pt O jogo recebe estes valores na hora.
+ja 数値はすぐゲームに反映されます。
+zh 这些数值会立即在游戏中生效。
+
+Nothing in your project has changed
+fr Rien n'a changé dans votre projet
+es Nada ha cambiado en tu proyecto
+de In Ihrem Projekt hat sich nichts geändert
+pt Nada mudou no seu projeto
+ja プロジェクトは変更されていません
+zh 您的项目没有任何改动
+
+Your notes are kept.
+fr Vos notes sont conservées.
+es Tus notas se conservan.
+de Ihre Notizen bleiben erhalten.
+pt Suas notas ficam guardadas.
+ja メモは保存されています。
+zh 您的批注已保留。
+
+Get the project's latest, then open the review again.
+fr Récupérez la dernière version du projet, puis rouvrez la revue.
+es Obtén lo último del proyecto y vuelve a abrir la revisión.
+de Holen Sie den neuesten Stand des Projekts und öffnen Sie das Review erneut.
+pt Obtenha a versão mais recente do projeto e abra a revisão de novo.
+ja プロジェクトを最新にしてから、もう一度レビューを開いてください。
+zh 请获取项目最新版本，然后重新打开评审。
+
+{0} isn't in your project yet.
+fr {0} n'est pas encore dans votre projet.
+es {0} aún no está en tu proyecto.
+de {0} ist noch nicht in Ihrem Projekt.
+pt {0} ainda não está no seu projeto.
+ja {0} はまだプロジェクトにありません。
+zh {0} 还不在您的项目中。
+
+Stop the game first, then review the level
+fr Arrêtez d'abord le jeu, puis passez le niveau en revue
+es Detén primero el juego y luego revisa el nivel
+de Erst das Spiel anhalten, dann das Level prüfen
+pt Pare o jogo primeiro, depois revise o nível
+ja 先にゲームを停止してから、レベルをレビューしてください
+zh 请先停止游戏，再评审关卡
+
+Put your name first, so the others know who is who.
+fr Indiquez d'abord votre nom, pour que les autres sachent qui est qui.
+es Pon primero tu nombre, para que los demás sepan quién es quién.
+de Geben Sie zuerst Ihren Namen ein, damit alle wissen, wer wer ist.
+pt Coloque seu nome primeiro, para os outros saberem quem é quem.
+ja 誰かわかるように、先に名前を入力してください。
+zh 请先填写姓名，让其他人知道您是谁。
+
+Choose a version first, then apply it.
+fr Choisissez d'abord une version, puis appliquez-la.
+es Elige primero una versión y luego aplícala.
+de Erst eine Version wählen, dann anwenden.
+pt Escolha uma versão primeiro, depois aplique.
+ja 先にバージョンを選んでから適用してください。
+zh 请先选择一个版本，再应用。
+
+Write the name of someone else who should look at it.
+fr Indiquez le nom d'une autre personne qui doit regarder.
+es Escribe el nombre de otra persona que deba mirarlo.
+de Nennen Sie jemand anderen, der es ansehen soll.
+pt Escreva o nome de outra pessoa que deva olhar.
+ja 見てもらう別の人の名前を入力してください。
+zh 请填写另一位查看者的姓名。
+
+Closed.
+fr Clos.
+es Cerrado.
+de Abgeschlossen.
+pt Encerrado.
+ja 終了しました。
+zh 已结束。
+
+choice, now {0}
+fr choix, actuellement {0}
+es opción, ahora {0}
+de Auswahl, jetzt {0}
+pt opção, agora {0}
+ja 選択肢、現在 {0}
+zh 选项，当前 {0}
+
+{0} has {1#} values you can try.
+fr {0} a {1} valeurs à essayer.
+es {0} tiene {1} valores que puedes probar.
+de {0} hat {1} Werte zum Ausprobieren.
+pt {0} tem {1} valores que você pode testar.
+ja {0} には試せる数値が {1} 個あります。
+zh {0} 有 {1} 个可以尝试的数值。
+
+Pick what may change, and how far, under Set up.
+fr Choisissez ce qui peut changer, et jusqu'où, sous « Configurer ».
+es Elige qué puede cambiar, y cuánto, en «Configurar».
+de Unter „Einrichten“ wählen Sie, was sich ändern darf und wie weit.
+pt Escolha o que pode mudar, e quanto, em “Configurar”.
+ja 変更できるものと範囲は「設定」で選べます。
+zh 在“设置”中选择哪些可以更改以及范围。
+
+Save an overview for producers
+fr Enregistrer une vue d'ensemble pour la production
+es Guardar un resumen para producción
+de Übersicht für die Produktion speichern
+pt Salvar uma visão geral para a produção
+ja プロデューサー向けの一覧を保存
+zh 为制作人保存总览
+
+of
+fr de
+es de
+de von
+pt de
+ja 長さ
+zh 时长

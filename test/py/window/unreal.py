@@ -597,6 +597,27 @@ class StructBase:
             raise Exception("%s: no property %s" % (type(self).__name__, name))
         self.props[name] = value
 
+    def export_text(self):
+        raise NotImplementedError
+
+    def import_text(self, content):
+        raise NotImplementedError
+
+
+class RuntimeFloatCurve(StructBase):
+    """Its points are only in its text, as in Unreal: Python has no name for them."""
+
+    def __init__(self, text="(EditorCurveData=(Keys=,DefaultValue=340282346638528859811704183484516925440.000000,PreInfinityExtrap=RCCE_Constant,PostInfinityExtrap=RCCE_Constant),ExternalCurve=None)"):
+        super().__init__(external_curve=None)
+        self.text = text
+
+    def export_text(self):
+        return self.text
+
+    def import_text(self, content):
+        self.text = content
+        return True
+
 
 class DataAsset(Asset):
     def get_editor_property(self, name):
@@ -1592,6 +1613,12 @@ class EditorLevelLibrary:
         return [w for w in WORLDS if include_dedicated_server or w.kind != "server"]
 
 
+class InternationalizationLibrary:
+    @staticmethod
+    def get_current_language():
+        return STATE.get("language", "en")
+
+
 class SystemLibrary:
     @staticmethod
     def get_engine_version():
@@ -1802,6 +1829,15 @@ class SourceControl:
             os.makedirs(os.path.dirname(to), exist_ok=True)
             assert not os.path.exists(to), to  # nobody ever writes over what is there
             shutil.copyfile(f, to)
+        if STATE["depot"] and os.environ.get("P4_KEPT"):  # what bin/p4 answers from
+            kept = {}
+            if os.path.exists(os.environ["P4_KEPT"]):
+                with open(os.environ["P4_KEPT"], encoding="utf-8") as at:
+                    kept = json.load(at)
+            for f in files:
+                kept.setdefault("/".join(f.split("/")[-2:]), []).insert(0, [len(STATE["submitted"]), STATE.get("user", "ada.b"), "add"])
+            with open(os.environ["P4_KEPT"], "w", encoding="utf-8") as at:
+                json.dump(kept, at)
         return True
 
     @staticmethod

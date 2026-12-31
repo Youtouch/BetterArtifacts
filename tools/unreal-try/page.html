@@ -10,6 +10,7 @@ html,body{height:100%;margin:0}
 body{display:grid;grid-template-rows:auto auto 1fr;background:#0f0f0f;color:#e2e2e2;font:14px/1.45 system-ui,sans-serif}
 .note{margin:0;padding:8px 14px;background:#f5c04a;color:#221a00}
 .bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#202020;border-bottom:1px solid #000}
+.bar .lang{flex:none;color:#bcbcbc}.bar select{font:inherit;color:#eee;background:#333;border:1px solid #555;border-radius:5px;padding:4px 6px}
 .bar span{color:#bcbcbc;flex:1;min-width:0}
 button{min-height:30px;padding:4px 14px;border:1px solid #4a4a4a;border-radius:5px;background:#333;color:#f2f2f2;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer}
 button:hover{background:#444}
@@ -52,7 +53,7 @@ dialog form{display:flex;justify-content:flex-end;gap:8px}
 </head>
 <body>
 <p class="note">A stand-in for Unreal, to try the review window in a browser. The window on the right is the real one; what it shows is made for this page.</p>
-<div class="bar"><button id="play" type="button">Play</button><button id="fire" type="button" hidden>Fire</button><button id="review" type="button">Review</button><button id="rework" type="button" hidden title="As if you had gone on working on it in Unreal, and not saved yet. Once more and it is as it was">Change the asset</button><span id="hint"></span></div>
+<div class="bar"><button id="play" type="button">Play</button><button id="fire" type="button" hidden>Fire</button><button id="review" type="button">Review</button><button id="rework" type="button" hidden title="As if you had gone on working on it in Unreal, and not saved yet. Once more and it is as it was">Change the asset</button><span id="hint"></span><label class="lang">The window in <select id="lang"><option value="">English</option></select></label></div>
 <main class="work">
   <div class="left">
     <div id="split" data-two="false"><div><canvas id="view-1" width="1280" height="720" role="img" aria-label="Viewport"></canvas><span id="tag-1"></span></div><div><canvas id="view-2" width="1280" height="720" role="img" aria-label="Second player"></canvas><span id="tag-2"></span></div></div>

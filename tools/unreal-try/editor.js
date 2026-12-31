@@ -53,7 +53,11 @@
   const frame = $('window'); let at = 'home', seq = [], page = 0;
   const say = (m) => frame.contentWindow.postMessage({ rkGot: m }, '*');
   const BRIDGE = `<script>(function(){const was=console.log;console.log=function(t){if(String(t).slice(0,4)==='RKW ')parent.postMessage({rkw:String(t),page:PAGE},'*');else was.apply(console,arguments)};addEventListener('message',function(e){if(e.data&&e.data.rkGot&&window.RKLink)RKLink.got(e.data.rkGot)})})();<\/script>`;
-  function show(name, html) { at = name; page++; seq = []; frame.srcdoc = html.replace('<head>', () => '<head>' + BRIDGE.replace('PAGE', page)).replace('/*RK-KIT*/', () => KIT); }
+  // the window follows the editor's language (review_kit_core/speak.py): here a person picks it, or the address has it (?lang=ja)
+  const WORDS = JSON.parse($('words').textContent), spoken = $('lang'); let lang = new URLSearchParams(location.search).get('lang') || '';
+  for (const [k, n] of Object.entries(WORDS.names)) spoken.add(new Option(n, k)); if (!WORDS.names[lang]) lang = ''; spoken.value = lang;
+  let plain = false; const into = (html) => (!lang || plain ? html : html.replace('</head>', () => `<script type="application/json" id="rk-words">${JSON.stringify({ [lang]: WORDS.lines[lang] }).replaceAll('RK-ENGINE', 'Unreal').replace(/</g, '\\u003c')}<\/script><script>${WORDS.script}<\/script></head>`));
+  function show(name, html) { at = name; page++; seq = []; frame.srcdoc = into(html).replace('<head>', () => '<head>' + BRIDGE.replace('PAGE', page)).replace('/*RK-KIT*/', () => KIT); }
   const pieces = new Map();
   addEventListener('message', (e) => {
     if (e.source !== frame.contentWindow || !e.data?.rkw || e.data.page !== page) return;
@@ -69,7 +73,7 @@
   const shots = { game: [], moment: [] }, versions = shots.game; // shots caught in the game: { id, label, summary, tokens, pictures }
   function homeState() {
     say({ is: 'home', selected: selected && (!playing || selected === 'data') ? { name: setups[selected].name, source: setups[selected].source, count: selected === 'pair' ? 2 : 1 } : null, game: playing ? 'The game is running: 2 players and a server' : '', waiting: !!waiting, moment: !!waiting?.moment,
-      heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews: reviews.filter((x) => !team.has(x.id) || !same(team.get(x.id).from, ME())), me: ME(), team: rows(), sync: 'Perforce', joining: !!room && !room.host && !room.hosting });
+      heard: playing && fired ? [{ asset: '/Game/FX/NS_BulletTrail', name: 'NS_BulletTrail' }] : [], reviews: reviews.filter((x) => !team.has(x.id) || !same(team.get(x.id).from, ME())), me: ME(), team: rows(), sync: 'Perforce', joining: !!room && !room.host && !room.hosting, speaks: lang ? { name: WORDS.names[lang], now: !plain } : null });
   }
   function kept(source, more) { reviews = reviews.filter((r) => r.id !== source); reviews.unshift({ id: source, name: setups[source].name, source: setups[source].source, versions: 0, sent: 0, at: Math.round(Date.now() / 1000), ...more }); }
   function look() {
@@ -140,7 +144,8 @@
   const rows = () => [...team].map(([id, x]) => ({ id, name: setups[id].name, source: setups[id].source, from: x.from, mine: same(x.from, ME()), words: wordsOf(x), state: stateOf(x), round: x.round, to: x.to, task: x.task || '', bad: x.checks ? x.checks.bad.length : 0, open: !['approved', 'closed'].includes(stateOf(x)), note: x.note, since: new Date(x.at).toISOString(), todo: same(x.from, ME()) ? ['changes', 'notes'].includes(stateOf(x)) : stateOf(x) === 'waiting' })).sort((a, b) => b.todo - a.todo);
   const here = (id) => { const x = team.get(id); return x && (given || same(x.from, ME())) ? x : null; }; // a review of your own of the same thing is another one
   const theirs = () => { const x = here(at); return x && !same(x.from, ME()) ? x : null; };
-  function teamState() { const x = here(at), mine = x && theirs() && x.answers[ME()]; say({ is: 'team', text: !x ? '' : !theirs() ? wordsOf(x) : mine ? 'You ' + { approved: 'approved it', 'approved-with-changes': 'approved it with changes', 'changes-required': 'asked for changes' }[mine.approval || ''] : 'From ' + x.from, kind: x ? stateOf(x) : '', from: x?.from || '', reviewing: !!theirs(), round: x?.round, note: x?.note, task: x?.task || '', tracked: false, checks: x?.checks, line: x ? `${x.task ? x.task + ' ' : ''}${setups[at].name}: ${wordsOf(x)[0].toLowerCase()}${wordsOf(x).slice(1)}, round ${x.round}` : '' }); }
+  function teamState() { const x = here(at), mine = x && theirs() && x.answers[ME()]; say({ is: 'team', text: !x ? '' : !theirs() ? wordsOf(x) : mine ? 'You ' + { approved: 'approved it', 'approved-with-changes': 'approved it with changes', 'changes-required': 'asked for changes' }[mine.approval || ''] : 'From ' + x.from, kind: x ? stateOf(x) : '', from: x?.from || '', reviewing: !!theirs(), round: x?.round, note: x?.note, task: x?.task || '', tracked: false, checks: x?.checks }); }
+  const lineOf = (x) => `${x.task ? x.task + ' ' : ''}${setups[at].name}: ${wordsOf(x)[0].toLowerCase()}${wordsOf(x).slice(1)}, round ${x.round}`;
   function withTeam(source, html) {
     const x = here(source); if (!x) return html;
     const mine = same(x.from, ME()), more = { round: x.round, history: x.history, ...(mine ? {} : { from: x.from, question: x.note }) };
@@ -289,7 +294,9 @@
     },
     closed: () => { const x = team.get(at); if (x) { x.state = 'closed'; teamState(); say2('Closed.'); } },
     check: () => say({ is: 'checks', checks: checksOf() }),
+    line: () => { const x = here(at), said = x ? Object.keys(x.answers) : []; say({ is: 'line', line: x ? lineOf(x) : '', asking: !!said.length }); if (said.length) setTimeout(() => say({ is: 'sent', told: said.map((n) => `${n}'s answer was submitted to Perforce by ${n.toLowerCase()}.lee.`).concat('In Unreal your source control is asked. Here it is only an example.') }), 600); },
     'home:name': (m) => { name = m.name.trim() || name; homeState(); },
+    'home:speak': (m) => { plain = m.english; show('home', P.home); },
     'home:overview': () => say2('In Unreal this writes one web page with all of them, for producers: what waits, for whom, since when.'),
     came: () => say({ is: 'came', files: [] }),
     'home:catch': (m) => { if (m.moment) { if (waiting?.moment) return count(); waiting = { moment: m.moment }; if (playing) { look(); idle(); homeState(); return count(); } return play(true); } waiting = { tokens: today }; if (playing) { look(); homeState(); } else play(true); },
@@ -358,6 +365,7 @@
       selected = more ? 'pair' : selected === source ? null : source; look(); if (at === 'home') homeState(); }; $('drawer').append(b);
   }
   $('drawer').append(Object.assign(document.createElement('small'), { textContent: 'Click one to review it. Ctrl+click the second paint to compare the two. The last one holds values: press Play and change them.' }));
+  spoken.onchange = () => { lang = spoken.value; plain = false; $('review').click(); };
   $('review').onclick = () => { waiting = null; leave(); show('home', P.home); look(); };
   look(); idle(); show('home', P.home);
 })();

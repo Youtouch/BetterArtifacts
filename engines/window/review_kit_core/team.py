@@ -22,7 +22,7 @@ import shutil
 import threading
 import time
 
-from . import setup as S
+from . import proof, setup as S
 from . import studio
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, write
@@ -36,6 +36,7 @@ EVERY = 4.0        # seconds between two looks through the folder
 WHOLE = 15         # every so many looks, all of it is read again
 SLOW = 15.0        # seconds after which a folder that doesn't answer counts as away
 AT_ONCE = 0.004    # seconds of a turn of the editor that taking in what is new may take
+MOST_ASKED = 400   # reviews that source control is asked about for the overview, the newest ones
 MOST_FILE = 64 * 1024 * 1024
 AWAY = "The folder with the team's reviews doesn't answer, so nothing was sent. Your notes are kept: try again once you are connected."
 SPOT = {"pin": "pin", "pen": "stroke", "loop": "loop around", "cross": "cross out", "arrow": "arrow", "span": "note on a stretch", "box": "box around", "text": "text written on", "measure": "measurement", "words": "words"}
@@ -417,6 +418,21 @@ def extra(item, me, author):
     return out
 
 
+class Asked:
+    """Asks source control who submitted the answers, on a thread of its own: a server can take its time."""
+
+    def __init__(self, items, it):
+        self.items, self.name, self.known, self.done = items, it.name, None, False
+        where, options = place(), quiet(it.reach) or []
+
+        def go():
+            try:
+                self.known = proof.of_all(items, where, self.name, options)
+            finally:
+                self.done = True
+        threading.Thread(target=go, name="review-proof", daemon=True).start()
+
+
 # ---------- open one ----------
 
 def here(setup, level):
@@ -487,6 +503,7 @@ class Handed:
     """What a review can do with others who are not there now. Part of Session."""
 
     reviewing = False  # it was handed to this person
+    asked = None       # the question to source control that is out
     seen = None        # the last thing that this window knows of
 
     @property
@@ -508,7 +525,7 @@ class Handed:
             old = [e["who"] for e in item["answers"].values() if e["mark"] and mark and e["mark"] != mark]
             if old:
                 text, kind = "Changed since %s approved it" % and_(old), "changes"
-        return {"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": item["handed"]["checks"], "line": self.line(), "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "signed": signed(item), "note": item["handed"]["note"]}
+        return {"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": item["handed"]["checks"], "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "signed": signed(item), "note": item["handed"]["note"]}
 
     def line(self):
         """What to put into the changelist: which review it was, and what it came to."""
@@ -516,6 +533,13 @@ class Handed:
         done = item["answers"] and item["state"] == "approved"
         last = max(item["answers"].values(), key=lambda e: e["stamp"])["at"][:10] if done else ""
         return "%s%s: %s%s, round %d%s" % (item["handed"]["task"] + " " if item["handed"]["task"] else "", item["name"], item["words"][:1].lower() + item["words"][1:], " on " + last if last else "", item["round"], ", from pictures of unsaved work" if done and item["handed"]["pictures"] and not item["handed"]["mark"] else "")
+
+    def on_line(self, m):
+        """The line for the changelist, and who submitted the answers. That one is asked of the server, so it comes later."""
+        item, it = self.item, control()
+        self.say_to_page({"is": "line", "line": self.line() if item else "", "asking": bool(it and item and item["answers"])})
+        if it and item and item["answers"]:
+            self.asked = Asked([item], it)
 
     def on_task(self, m):
         page = studio.task_page(self.item["handed"]["task"]) if self.item else ""
@@ -555,6 +579,9 @@ class Handed:
         """Did somebody answer, or hand over another round, while this is open?"""
         while studio.said:
             self.tell(studio.said.pop(0), 12000)
+        if self.asked and self.asked.done:
+            asked, self.asked = self.asked, None
+            self.say_to_page({"is": "sent", "told": proof.told(asked.items[0], asked.known) if asked.known is not None else ["%s could not be asked who submitted it. It needs the %s command on this computer, signed in." % (asked.name, "git" if asked.name.startswith("Git") else "p4")]})
         item = self.item
         if not item or item["last"] == self.seen:
             return
@@ -724,10 +751,15 @@ def rows(me):
     return sorted(sorted(out, key=lambda r: r["since"], reverse=True), key=lambda r: not r["todo"])[:500]
 
 
-def save_overview():
-    """One page about all of them, for people without the engine."""
+def save_overview(known=None):
+    """One page about all of them, for people without the engine. Where source control can tell who submitted the answers, it is
+    asked first: this returns the question that is out then, and wants to be called again with what came of it."""
     from . import overview
-    SHELF.all()
+    if known is None:
+        SHELF.all()
+        said = sorted((i for i in SHELF.items.values() if i["answers"]), key=lambda i: i["last"], reverse=True)[:MOST_ASKED]
+        if said and control():
+            return Asked(said, control())
     out = os.path.join(results_folder(), "reviews.html")
-    write(out, overview.page(list(SHELF.items.values()), settings().get("tracker") or "", old=[id_ for id_, x in SHELF.old.items() if x[1]]))
+    write(out, overview.page(list(SHELF.items.values()), settings().get("tracker") or "", old=[id_ for id_, x in SHELF.old.items() if x[1]], known=known or None))
     E.show(file_url(out))

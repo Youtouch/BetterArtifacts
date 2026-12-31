@@ -95,7 +95,19 @@ Values inside a list have their place in it, counted from 0 as in the Details pa
 component, and for Unreal's own (a camera arm, a light, a projectile's movement) the usual ones and whatever somebody set. In a data table a choice can be tuned when its rows are made
 in C++, and offers what some row already has.
 
-Not here yet: curves, texts in a data table, texts that are there to be translated, and components that a parent Blueprint added: review the parent for those.
+A curve inside an asset (`Runtime Float Curve`) has a slider for each of its points, called by where it stands: *At 10*. The slopes that Unreal sets by itself follow, as they do in its curve editor.
+Where a point has the *smart* slope, Unreal may draw it a little differently once somebody touches the curve there. In a data table the texts that people read are there too, turned off: an edit keeps
+the key a text is translated by, so your translators see that it changed. The name of a sound or the address of an asset is not one of them. For a text without a key, the rows have to be made in C++.
+
+Not here, and why:
+
+- **Curves that are assets of their own, and curve tables.** Unreal's Python can read what a curve asset comes to at a time, and has no way to its points. The only way in is to import it from a file
+  again, which would lose the slopes and can't be tried without a change in the project.
+- **Texts of an asset that are there to be translated.** Unreal's Python can only set them without their key, which would cut the translations off.
+- **Components that a parent Blueprint added.** Review the parent for those.
+
+A small compiled part could do the first two. It would have to be built for each version of Unreal and each system, and again by every studio with an engine of its own, while all of this window works
+without building anything. So it isn't there.
 
 ## Review the level
 

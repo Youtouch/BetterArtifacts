@@ -207,6 +207,8 @@
     team(m) { teamed(m); },
     hand(m) { handForm(m); },
     came(m) { cameList(m); },
+    line(m) { lineForm(m); },
+    sent(m) { whoSent(m.told); },
     checks(m) { status(fine, 'on'); checked(m.checks); checkList(m.checks); },
     capture(m) { progress(m); },
   };
@@ -257,7 +259,7 @@
       if (id === 'task') return tell('task');
       if (id === 'check') { status('Checking', ''); return tell('check'); }
       if (id === 'checks') return checkList(checks);
-      if (id === 'line') return lineForm();
+      if (id === 'line') return tell('line');
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
       if (id === 'fresh') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) for (const k of Array.from(pics.keys())) if (k.indexOf(v.opt + '|' + v.vals + '|') === 0) pics.delete(k); still = performance.now(); if (!DATA) tell('fresh', { doc: window.ReviewKit.feedback() }); return; }
@@ -376,9 +378,10 @@
     const form = open('What the project says about it', body); form.querySelector('p').textContent = checkWords(c) + '.'; form.querySelector('.ue-hint').before(checkRows(c));
     form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
   }
-  function lineForm() {
-    const body = el('div', '', '<p>Paste it into the description of your changelist or commit, so everyone sees that it was reviewed.</p><div class="ue-give"><textarea readonly rows="2" aria-label="The line"></textarea><button type="button" class="ue-copy ue-main">Copy</button></div><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
-    const form = open('Line for the changelist', body), box = form.querySelector('textarea'); box.value = (team && team.line) || '';
+  function whoSent(told) { const s = document.querySelector('.ue-sent'); if (s) s.replaceChildren(...told.map((x) => { const p = el('p', 'ue-hint'); p.textContent = x; return p; })); }
+  function lineForm(m) {
+    const body = el('div', '', '<p>Paste it into the description of your changelist or commit, so everyone sees that it was reviewed.</p><div class="ue-give"><textarea readonly rows="2" aria-label="The line"></textarea><button type="button" class="ue-copy ue-main">Copy</button></div><div class="ue-sent" role="status"></div><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>');
+    const form = open('Line for the changelist', body), box = form.querySelector('textarea'); box.value = m.line; if (m.asking) whoSent(['Asking who submitted the answers']);
     form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
     form.querySelector('.ue-copy').onclick = (e) => copyFrom(box, e.target);
   }
@@ -471,7 +474,7 @@
       const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Its name in the project" placeholder="Width"><small></small>'
         + '<span class="ue-range"><input type="number" step="any" aria-label="Lowest"><span>to</span><input type="number" step="any" aria-label="Highest"></span>');
       const c = r.children, known = !!x.kind, range = !known || /^(float|int|vec3)$/.test(x.kind);
-      c[0].checked = x.on !== false; c[1].value = DATA && known ? x.name.split('/').pop().replace(U.name + '.', '') : x.name || ''; c[1].title = x.help || x.name || ''; c[1].readOnly = known;
+      c[0].checked = x.on !== false; c[1].value = DATA && known ? x.name.split('/').pop().replace(U.name + '.', '').replace(/\.\d+$/, (n) => x.called ? ' ' + x.called.toLowerCase() : n) : x.name || ''; c[1].title = x.help || x.name || ''; c[1].readOnly = known;
       c[2].textContent = known ? KINDS[x.kind] + ', now ' + x.shown : 'read from ' + ENGINE + ' when you save';
       c[3].children[0].value = x.min == null ? '' : x.min; c[3].children[2].value = x.max == null ? '' : x.max; c[3].hidden = !range;
       r._val = x; vals.append(r); return r;

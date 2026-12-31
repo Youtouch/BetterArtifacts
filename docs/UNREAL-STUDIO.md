@@ -71,7 +71,8 @@ here too, and compares it with your `limits`. When a review is handed over, this
 *2 problems* over the review before they approve. It never stops anybody.
 
 **Line for the changelist** has one line to paste: `PROP-41 SM_Crate: approved by Sam on 2026-12-30, round 2`. A submit trigger of
-your own can ask for it.
+your own can ask for it. Under it stands who submitted each answer, as Perforce or Git has it: *Kim's answer was submitted to Perforce by kim.lee*. It also says when that is the account that
+submitted the review itself, and when somebody changed the file later. The overview has the same, and so does the one a build machine makes.
 
 ## What a security review asks
 
@@ -82,6 +83,7 @@ your own can ask for it.
 | What does it cost the editor? | Its first page takes about a fiftieth of its time, measured with 500 reviews on a drive that takes 3 ms for each answer (in our stand-in for the editor, not in Unreal). A review that is open adds the pictures you ask for, one at a time. The shared folder is read beside the editor, so a server that is slow or away never holds it up. |
 | What does it send out? | Nothing by itself: no account, no telemetry, no update check, no server of ours. Two things go out when you turn them on: the line to the address in `notify`, and a live review to the people who were given its code |
 | Does it listen on the network? | Only between **Make a code** and leaving that review, on one TCP port from 41780 to 41799. `"off": ["live"]` ends that for everybody |
+| Which languages does it speak? | The editor's, where that is French, Spanish, German, Portuguese, Japanese or Simplified Chinese, and English for all others. A machine translated it and the window says so; each person can go back to English. Rare messages, and all that leaves the window, are in English. [More](LANGUAGES.md) |
 | How is a live review protected? | Between two editors it is TLS 1.3 from OpenSSL, the one in Unreal's Python, straight between the computers. The certificate is made for that one review, and the code holds its fingerprint. A guest in a browser is on `https://` too once `certificate` names your studio's own certificates. Without them the first page comes unencrypted, and the rest is protected by a scheme of ours that nobody outside has audited. `"off": ["web"]` ends joining from a browser |
 | What does it write? | `ReviewKit/` and `Saved/ReviewKit/` in the project. Into assets only after **Apply**, a question that lists the changes, and a check-out |
 | What if somebody saves an asset while values are being tried in it? | The review warns when such an asset has unsaved changes, notices the save, lists the values that went into the file, and puts back what was there when the person says yes |
@@ -89,6 +91,6 @@ your own can ask for it.
 | What does it submit? | The review's own new files, when the box in **Hand it over** is ticked. Never an asset |
 | What does it read outside the project? | Feedback files in the person's Downloads folder, when they press **Bring in feedback** |
 | Who can read the reviews? | Whoever can read the project, or the shared folder |
-| Can someone approve under another name? | They can type another name, and it shows: each answer has the account of the computer it came from, and an approval from the author's own account says so. Both are texts in a file that a person can edit, so where it has to hold, who submitted the answer's file is what counts |
+| Can someone approve under another name? | They can type another name, and it shows: each answer has the account of the computer it came from, and an approval from the author's own account says so. Both are texts in a file that a person can edit, so where it has to hold, look at who submitted the file: **Line for the changelist** and the overview ask your source control and say it. With Perforce that is proof, as good as your accounts are: the server keeps who submitted each file. Git keeps the name the computer was given, so it counts only when the commit is signed, and the window says which of the two it is. It needs `p4` or `git` on the computer. A shared folder can't tell |
 
 More on each part: [Trust](TRUST.md).

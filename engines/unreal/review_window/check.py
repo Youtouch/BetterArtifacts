@@ -302,6 +302,14 @@ class Check:
             self.add(E.unsaved() == dirty, "nothing counts as changed after that")
         except Exception as error:
             self.add(False, words, hidden(error).replace(path, "it"))
+        words = "a point of a curve moved"
+        try:
+            curve = unreal.RuntimeFloatCurve()
+            curve.import_text("(EditorCurveData=(Keys=((InterpMode=RCIM_Linear,Time=0.000000,Value=1.000000),(InterpMode=RCIM_Linear,Time=10.000000,Value=0.250000))))")
+            rk.set_point(curve, 1, 0.5)
+            self.add([(p["Time"], p["Value"]) for p in rk.curve_points(curve)[1]] == [(0.0, 1.0), (10.0, 0.5)], words)
+        except Exception as error:
+            self.add(False, words, hidden(error))
         words = "the components that a Blueprint added"
         try:
             sky = E.load(SKY)

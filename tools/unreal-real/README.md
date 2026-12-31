@@ -8,9 +8,11 @@ the window opens and its page answers, and compares every name our code uses wit
 | --- | --- |
 | `image.py` | Unpacks the image into a folder while it arrives. A pulled image needs room twice, which a free machine doesn't have |
 | `leave-out.txt` | What an editor that only runs Python never opens: sources, templates, debug symbols, other systems |
-| `project/` | An empty project |
-| `start.py` | Runs in the editor: the check, then the window, and ends it |
+| `project/` | An empty project, which plays with two clients and a server |
+| `bench.py` | Makes an asset for each kind of review, for the [test of the contract](../../docs/ENGINE-CONTRACT.md) |
+| `start.py` | Runs in the editor: the check, the test of the contract, then the window, and ends it |
 | `run.sh` | Starts the editor shut off from the network, and shows only our own words |
+| `software.sh`, `software.ini` | Mesa's Vulkan, which draws without a graphics card, and the settings that make it bearable |
 
 ## What it needs
 

@@ -5,6 +5,7 @@ Nothing in the project changes here. The effect is a copy that is never saved wi
 values of other assets that a review tries are set without marking them changed, and put back when it closes (Stage.close).
 Written from Epic's Python API reference and tested against a stand-in for the unreal module, not inside Unreal.
 """
+import contextlib
 import math
 import os
 import re
@@ -45,11 +46,53 @@ def exists(asset_path):
     return bool(quiet(registry.get_assets_by_package_name, asset_path.split(".")[0]) or load(asset_path))
 
 
+APPLIES = []  # what is being written into the project right now, as one step for undo
+
+
+@contextlib.contextmanager
+def step(title):
+    """What is written into the project in here is one undo step."""
+    APPLIES.append(title)
+    try:
+        with unreal.ScopedEditorTransaction(title):
+            yield
+    finally:
+        APPLIES.pop()
+
+
+@contextlib.contextmanager
+def unseen():
+    """What happens to our own actors is no step for Undo: Ctrl+Z goes on taking back what the person did."""
+    if APPLIES:  # Unreal would throw the whole step away, and with it the way back
+        yield
+        return
+    with unreal.ScopedEditorTransaction("Review") as steps:
+        try:
+            yield
+        finally:
+            steps.cancel()
+
+
+def hear(event, do):
+    """Calls do whenever this event of Unreal's happens, and returns what remove_callable() wants. Unreal takes only a function
+    with exactly as many arguments as the event has, which is not the same in every version."""
+    calls = (lambda: do(), lambda a: do(a), lambda a, b: do(a, b), lambda a, b, c: do(a, b, c), lambda a, b, c, d: do(a, b, c, d))
+    for f in calls[:-1]:
+        try:
+            event.add_callable(f)
+            return f
+        except Exception:  # not kept: it would hold on to everything here
+            pass
+    event.add_callable(calls[-1])
+    return calls[-1]
+
+
 def destroy(actor):
     """Takes one of our own actors out of the level."""
     if playing():
         quiet(actor.destroy_actor)
-    else:
+        return
+    with unseen():
         quiet(subsystem("EditorActorSubsystem").destroy_actor, actor)
 
 
@@ -59,7 +102,8 @@ def put_in_level(what, at, turn):
         raise Problem("Unreal puts nothing in the level while the game runs. Stop the game first")
     actors = subsystem("EditorActorSubsystem")
     make = actors.spawn_actor_from_class if isinstance(what, type) else actors.spawn_actor_from_object
-    return make(what, vector(at), rotator(*turn), transient=True)
+    with unseen():
+        return make(what, vector(at), rotator(*turn), transient=True)
 
 
 def any_world():

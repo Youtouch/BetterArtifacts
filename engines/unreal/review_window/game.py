@@ -39,6 +39,12 @@ def worlds():
     return out
 
 
+def same(list_, now):
+    """Whether these are still the games that run. A client that joins its server, and a game that travels, get a new world for
+    it, and the one from before is gone."""
+    return len(list_) == len(now) and all(quiet(unreal.SystemLibrary.is_valid, a["world"]) and a["world"] == b["world"] for a, b in zip(list_, now))
+
+
 APART = "Unreal is set to start each player on its own, and then only one screen can be caught. For all of them, turn on Run Under One Process in the Play settings."
 
 
@@ -125,8 +131,11 @@ class Watch:
     """Which effects start in the running games. new() gives the ones that started since the last time it was asked."""
 
     def __init__(self, list_):
-        self.worlds = {w["world"].get_path_name(): w for w in list_ if w["screen"]}
         self.on = None
+        self.look_in(list_)
+
+    def look_in(self, list_):
+        self.worlds = {w["world"].get_path_name(): w for w in list_ if w["screen"]}
 
     def new(self):
         now, out = {}, []
@@ -153,6 +162,7 @@ class Heard(Watch):
         start = time.perf_counter()
         if start < self.rest:
             return []
+        self.look_in(worlds())  # a player who joined has another world since
         out = [{"asset": path_of(asset), "name": asset.get_name()} for _, _, asset in super().new()]
         now = time.perf_counter()
         self.rest = now + 20 * (now - start)
@@ -303,6 +313,10 @@ class Catch:
         return self.state == "done"
 
     def tick(self):
+        if self.state == "waiting":
+            now = worlds()
+            if now and not same(self.list, now):
+                self.list, self.watch, self.clock = now, Watch(now), Clock(now, self.fps)
         if self.state == "waiting" and self.now:
             self.clock.hold()
             self.from_now()

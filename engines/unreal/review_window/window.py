@@ -9,7 +9,7 @@ from review_kit_core.desk import Desk
 from review_kit_core.files import quiet
 from review_kit_core.setup import Problem
 
-from .editor import subsystem
+from .editor import hear, subsystem
 
 PLACES = ("/Temp/ReviewKit", "/Game/ReviewKit")  # /Temp is the editor's own scratch folder: never saved with the project
 ASSET = "BetterArtifactsReview"
@@ -58,8 +58,8 @@ class Window(Desk):
         """Takes hold of the browser in the tab, and hears what it says."""
         self.browser = self.find_browser()
         if self.browser:
-            self.browser.on_console_message.add_callable(self.on_line)
-            self.browser.on_url_changed.add_callable(self.on_address)
+            hear(self.browser.on_console_message, self.on_line)
+            hear(self.browser.on_url_changed, self.on_address)
         return self.browser
 
     def join_again(self):
@@ -106,8 +106,9 @@ class Window(Desk):
         for owner, event, do in (("EditorUtilitySubsystem", "on_end_pie", self.on_game_over), ("LevelEditorSubsystem", "on_map_opened", self.on_level)):
             on = getattr(quiet(subsystem, owner), event, None)  # not in every version
             if on is not None:
-                quiet(on.add_callable, do)
-                self.events.append((on, do))
+                heard = quiet(hear, on, do)
+                if heard:
+                    self.events.append((on, heard))
 
     def on_game_over(self, *_):
         self.game_over()

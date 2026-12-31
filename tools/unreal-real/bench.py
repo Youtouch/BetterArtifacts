@@ -141,8 +141,18 @@ class Bench(conform.Bench):
         return sorted(a.get_actor_label() for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors())
 
     def undo(self):
+        said = lambda: self.about_screen() if "screen" in self.samples and len(self.samples) < 4 else None
+        before = said()
         unreal.SystemLibrary.execute_console_command(None, "TRANSACTION UNDO")
+        if before:
+            self.say("  undo, the designer's bar and the compiled one: %s, then %s" % (before, said()))
         return True
+
+    def about_screen(self):
+        asset = E.load(self.samples["screen"]["asset"])
+        made = unreal.new_object(unreal.BlueprintEditorLibrary.generated_class(asset))
+        drawn = [o for o in unreal.ObjectIterator(unreal.ProgressBar) if E.quiet(o.get_outer) and E.quiet(o.get_outer().get_outer) == made]
+        return E.quiet(unreal.EditorUtilityLibrary.find_source_widget_by_name(asset, "Health").get_editor_property, "percent"), [o.get_editor_property("percent") for o in drawn]
 
     def own_step(self):
         """A person puts a tag on the cube."""

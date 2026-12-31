@@ -943,9 +943,14 @@ class WidgetBlueprint(Blueprint):
     def __init__(self, path, tree=(), variables=None, animations=None):
         super().__init__(path)
         self.tree, self.variables = {w.name_: w for w in tree}, dict(variables or {})
+        self.compiled = None  # its parts as the last compile found them: a widget is made from these, not from what the designer shows
         self.cls = WidgetClass(self)
         for name, seconds in (animations or {}).items():
             WidgetAnimation(self.cls, name, seconds)
+
+
+    def _compile(self):
+        self.compiled = [w.copy(self) for w in self.tree.values()]
 
 
 class WidgetBlueprintFactory:
@@ -957,7 +962,9 @@ class UserWidget(Widget):
         super().__init__(outer)
         self.cls, self.props, self.playing, self.moment = cls, dict(cls.blueprint.variables), None, None
         self.tree = Object(self, "WidgetTree")
-        self.inside = [w.copy(self.tree) for w in cls.blueprint.tree.values()]
+        if cls.blueprint.compiled is None:
+            cls.blueprint._compile()
+        self.inside = [w.copy(self.tree) for w in cls.blueprint.compiled]
         self.pre_construct(True)
 
     def set_editor_property(self, name, value, notify_mode=None):
@@ -1683,7 +1690,7 @@ class HitResult(StructBase):
 
 class SystemLibrary:
     @staticmethod
-    def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self):
+    def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self=True, trace_color=None, trace_hit_color=None, draw_time=5.0):
         """Everything with a mesh is a ball here, as large as the longest side of it."""
         import math
         a, b = (start.x, start.y, start.z), (end.x, end.y, end.z)
@@ -2100,6 +2107,8 @@ class BlueprintEditorLibrary:
     @staticmethod
     def compile_blueprint(blueprint):
         STATE["compiled"] = STATE.get("compiled", []) + [blueprint.get_name()]
+        if isinstance(blueprint, WidgetBlueprint):
+            blueprint._compile()
 
 
 class ToolMenuEntry:

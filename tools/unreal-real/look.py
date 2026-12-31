@@ -51,6 +51,8 @@ def look(bench, folder, say, only):
         return (yield from some(bench, folder, say, only))
     if "late" in only:
         return (yield from late(bench, folder, say))
+    if "settle" in only:
+        return (yield from settle(bench, folder, say))
     if "differs" in only:
         return (yield from differs(bench, say))
     if "extend" in only:
@@ -150,6 +152,52 @@ def late(bench, folder, say):
     say("  unsaved after it: %s, its editor was opened for: %s" % (sorted(E.unsaved()), sorted(E._woken)))
 
 
+def settle(bench, folder, say):
+    """After an effect was made ready: does one moment stay the same picture from then on, or does Unreal start it once more by itself?"""
+    x = bench.samples["effect"]
+    here = [n for n in dir(unreal) if n.startswith("Niagara") or "Shader" in n or "Compil" in n]
+    for n in here:
+        got = [m for m in dir(getattr(unreal, n)) if "compil" in m.lower() or "shader" in m.lower() or "ready" in m.lower()]
+        if got:
+            say("  %s: %s" % (n, " ".join(got)[:300]))
+    for turn in range(2):
+        s = dict(S.new_setup("effect", x["asset"], "settle"), at=x["at"], turn=[0.0, 0.0, 0.0])
+        stage = Stage(s)
+        stage.open()
+        try:
+            s["cameras"] = stage.cameras()
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            stage.go(20, {}, None, None)
+            began = tried = time.monotonic()
+            while stage.again() and time.monotonic() - began < 30:
+                yield
+                if time.monotonic() - tried > 1.0:
+                    tried = time.monotonic()
+                    stage.go(20, {}, None, None)
+            c = stage.source.parts[0]
+            tell = lambda: "%s, age %.3f, complete %s" % ("on" if c.is_active() else "off", E.quiet(getattr(c, "get_desired_age", None)) or -1, E.quiet(getattr(c, "is_complete", None)))
+            say("  round %d: ready after %.1f s, %s" % (turn, time.monotonic() - began, tell()))
+            last = None
+            for n in range(14):
+                stage.go(0 if n == 12 else 20, {}, None, None)  # the last two: away from there, and back
+                for _ in range(3):
+                    yield
+                file = os.path.join(folder, "settle-%d-%d.png" % (turn, n))
+                stage.picture(s["cameras"][0]["id"], file, SMALL)
+                while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file) > 0) and time.monotonic() - began < 200:
+                    yield
+                with open(file, "rb") as f:
+                    raw = f.read()
+                far = pictures.apart(last, raw) if last else [0.0]
+                say("    %.1f s: %.2f to %.2f from the one before, brightness %.2f, %s" % (time.monotonic() - began, min(far), max(far), pictures.brightness(raw) or -1, tell()))
+                if n in (0, 1, 11, 12, 13):
+                    say("PIC settle-%d-%d %s" % (turn, n, base64.b64encode(raw).decode()))
+                last = raw
+        finally:
+            E.quiet(stage.close)
+
+
 def differs(bench, say):
     """Unreal's own window with what is different between a file as it was and today's, for each kind of asset."""
     import shutil
@@ -195,7 +243,7 @@ def extended(folder, say):
     mesh = unreal.EditorAssetLibrary.duplicate_asset("/Engine/BasicShapes/Cone", "/Game/Weapons/SM_Rifle")
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
     weapons = {}
-    for name in ("WD_Rifle", "MF_Rifle"):
+    for name in ("WD_Rifle", "MF_Rifle", "WD_Pistol", "LN_Hello"):
         factory = unreal.DataAssetFactory()
         factory.set_editor_property("data_asset_class", lib.generated_class(kind))
         a = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game/Weapons", None, factory)
@@ -205,8 +253,8 @@ def extended(folder, say):
     say("extensions: %s, wrong: %r" % (extend.there(), extend.wrong()))
     actors = lambda: sorted(a.get_actor_label() for a in E.subsystem("EditorActorSubsystem").get_all_level_actors())
     before, dirty = actors(), E.unsaved()
-    for name, asset in weapons.items():
-        got = dict(ENGINE.thing(asset), kinds=E.class_names(asset))
+    for name, asset in list(weapons.items())[:2]:
+        got = ENGINE.thing(asset)
         say("%s: kinds %s" % (name, got["kinds"]))
         x = extend.dress(got)
         said = []
@@ -243,6 +291,24 @@ def extended(folder, say):
         for _ in range(3):
             yield
         say("  the level is as before: %s, unsaved: %s" % (actors() == before, sorted(E.unsaved() - dirty)))
+    with open(os.path.join(place, "line.py"), "w") as f:
+        f.write("from review_kit_core import extend\n\n@extend.asset('Line', match=lambda a: '/LN_' in a)\ndef line(asset):\n"
+                "    return {'show': '/Engine/EditorSounds/Notifications/CompileSuccess', 'values': [asset + '.Spread'], 'group': ['/Game/Weapons/WD_Pistol']}\n")
+    extend.load(True)
+    both = dict(ENGINE.thing(weapons["WD_Rifle"]), title="both", more={"group": [weapons["WD_Pistol"]]})
+    for title, got in (("two picked together", both), ("a line as its sound", ENGINE.thing(weapons["LN_Hello"]))):
+        x = extend.dress(got)
+        s = Session(x["source"], x["asset"], x["title"], x["at"], x["turn"], x["more"], say=lambda m: None)
+        s.open()
+        own = {v["name"].rsplit("/", 1)[-1]: v["value"] for v in s.setup["values"]}
+        say("%s: a %s, beside it %s, values %s" % (title, s.setup["source"], [c["asset"] for c in S.compared(s.setup)][1:], own))
+        spread = next(v["name"] for v in s.setup["values"] if v["name"].endswith(".Spread"))
+        s.stage.try_values({spread: 2.5})
+        say("  tried %s: %s; unsaved: %s; an approval stands for %s" % (S.short(spread), E.property_value(spread), sorted(E.unsaved() - dirty), sorted(team.files_of(s.setup))))
+        s.close()
+        for _ in range(3):
+            yield
+        say("  after it: %s, the level is as before: %s, unsaved: %s" % (E.property_value(spread), actors() == before, sorted(E.unsaved() - dirty)))
     file = gate.short(ENGINE.project()["folder"], ENGINE.file_of(weapons["WD_Rifle"]))
     say("the rule of the studio: %s" % extend.lacks(gate.asset_of(file), {"id": "x", "state": "approved", "from": "Ada", "to": ["Kim"], "round": 1, "handed": {"task": ""}, "answers": {}}))
     with open(os.path.join(place, "broken.py"), "w") as f:

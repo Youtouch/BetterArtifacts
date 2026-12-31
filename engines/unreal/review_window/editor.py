@@ -984,7 +984,8 @@ def thing(path, source=None):
     if source:
         yaw = viewport_view()["turn"][1]
         return {"source": source, "asset": path, "name": path.rsplit("/", 1)[-1], "title": path.rsplit("/", 1)[-1], "at": [0.0, 0.0, 0.0], "turn": [0.0, yaw + 180, 0.0], "more": {"new": True}}
-    return closer(of_asset(pick, [pick])) if pick and pick.kind is not type(None) else None
+    got = closer(of_asset(pick, [pick])) if pick and pick.kind is not type(None) else None
+    return got and dict(got, kinds=class_names(pick.path, [pick]))
 
 
 def class_names(path, picked=()):

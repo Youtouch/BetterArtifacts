@@ -605,6 +605,15 @@ def file(name):
         return f.read().replace("RK-ENGINE", ENGINE["name"])
 
 
+def beside(s):
+    """The page's names for values that aren't the sound's or the texture's own: { all, and the studio's, which nobody hears }."""
+    if s["source"] not in FLAT:
+        return None
+    theirs = (s.get("type") or {}).get("values") or []
+    all_ = {key: name for key, (name, _, _) in tokens_of(s)[1].items() if not effect_name(name)}
+    return {"all": list(all_), "silent": [k for k, name in all_.items() if name in theirs or name.startswith("/ReviewExtension/")]} if all_ else None
+
+
 def page(s, data, options=None):
     """The whole review page as text. data becomes window.RK_WINDOW: live, or the pictures of a saved page."""
     config = dict(config_of(s, options, data.get("media")), **(s.get("extra") or {} if data.get("live") and not data.get("web") else {}))  # what colleagues said in earlier rounds stays in the studio
@@ -612,6 +621,7 @@ def page(s, data, options=None):
         config["checklist"] = s["checklist"]
     info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT, "moment": bool(s.get("moment")), "sheet": bool(s.get("sheet")),
                  "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
+    info.update({"beside": beside(s)} if data.get("live") and beside(s) else {})
     info.pop("media", None)  # the page's config has them
     return dress(empty_page(s["name"], config), info, views_html(s))
 

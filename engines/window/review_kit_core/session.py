@@ -114,7 +114,7 @@ class Session(Handed, Kept):
                 self.new = S.asset_of(s, "")["id"]  # the page opens on the first one
             self.stage.turn_to(S.asset_of(s, "")["id"])
             s["values"] += studio.more_values(s["asset"], self.stage.read, [v["name"] for v in s["values"]]) if not s.get("sheet") else []
-            s["values"] += extend.more_values(s, self.stage.read, [v["name"] for v in s["values"]])
+            s["values"] += extend.more_values(s, self.stage.read, [v["name"] for v in s["values"]], self.dir)
         elif (self.in_level or self.flat) and here and not self.reviewing and s["source"] not in ("level", "sequence"):  # somebody may have worked on it since
             self.as_the_project_has_them()
         if self.moved and self.in_level and not self.fresh:  # where it stands now is another place than the last time
@@ -856,7 +856,11 @@ class Session(Handed, Kept):
             if self.game:
                 self.catch_tick()
             elif self.flat:
-                if self.recorder or self.toplay:
+                if self.want:  # the page plays the sound or shows the texture itself, and this is what goes with it
+                    m, self.want = self.want, None
+                    self.stage.try_values(S.values_from(self.setup, m.get("values") or {})[0])
+                    self.waiting_for()
+                elif self.recorder or self.toplay:
                     self.play_tick()
             elif self.remote:
                 pass

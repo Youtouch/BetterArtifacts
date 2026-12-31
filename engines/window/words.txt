@@ -3746,3 +3746,11 @@ de Die Erweiterung {0} deines Studios hat einen Fehler in {1}, {2}.
 pt A extensão {0} do seu estúdio tem um erro em {1}, {2}.
 ja スタジオの拡張機能 {0} の {1} に誤りがあります：{2}。
 zh 你们工作室的扩展 {0} 在 {1} 中有错误：{2}。
+
+This is {0} alone. What you selected with it can't stand beside it in one review.
+fr Voici {0} tout seul. Ce que tu as sélectionné avec ne peut pas être placé à côté dans une même review.
+es Esto es {0} solo. Lo que seleccionaste con él no puede estar a su lado en una misma revisión.
+de Das ist {0} allein. Was du dazu ausgewählt hast, kann nicht daneben in einem Review stehen.
+pt Este é {0} sozinho. O que você selecionou junto não pode ficar ao lado dele em uma mesma revisão.
+ja {0} だけを開きました。一緒に選択したものは、1 つのレビューで並べられません。
+zh 这里只有 {0}。你一起选中的内容无法在同一次评审中与它并排。

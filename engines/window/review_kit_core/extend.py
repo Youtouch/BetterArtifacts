@@ -289,6 +289,8 @@ def kind_of(got):
     for i in sorted(items("asset", got["asset"]), key=lambda i: (not i.how["match"], not i.how["classes"])):  # the one that says it most closely
         if i.how["classes"] and not names & {str(c).lower() for c in i.how["classes"]}:
             continue
+        if got.get("source") == "level" and not i.how["classes"] and not i.how["match"]:
+            continue  # a folder alone means its assets, and not the level that happens to be open
         if not i.how["match"] or tried(i, i.how["match"], got["asset"]):
             return i
     return None
@@ -300,6 +302,36 @@ def is_address(x):
 
 def dress(got):
     """What a person chose, as the studio wants it shown. Raises Problem."""
+    more = got.get("more") or {}
+    picked = [x["asset"] for x in more.get("compare") or []] or list(more.get("sheet") or []) or [got["asset"]] + list(more.get("group") or [])
+    if len(picked) < 2:
+        return dress_one(got)
+    alone = [x for x in (E.thing(a) for a in picked[:S.MOST_COMPARED]) if x]
+    items_ = [kind_of(x) for x in alone]
+    if not any(items_):
+        return got
+    first, rest = dress_one(alone[0]), []
+    if len(set(i.id if i else None for i in items_)) == 1 and not callable(getattr(items_[0].do, "build", None)):
+        rest = [dress_one(x) for x in alone[1:]]
+    if not rest or any(x["source"] != first["source"] or not (x["more"].get("type")) for x in [first] + rest) or first["source"] not in BESIDE + ("data",):
+        return dict(first, alone=len(picked) - 1)  # they can't stand side by side: the first one, and the page says so
+    all_, type_ = [first] + rest, first["more"]["type"]
+    type_ = dict(type_, values=list(dict.fromkeys(v for x in all_ for v in x["more"]["type"]["values"]))[:60], others=[x["more"]["type"]["asset"] for x in rest], group=list(dict.fromkeys(a for x in all_ for a in x["more"]["type"].get("group") or []))[:20])
+    more = {k: v for k, v in first["more"].items() if k not in ("compare", "sheet", "group")}
+    if first["source"] == "data":
+        more["group"] = list(dict.fromkeys(a for x in all_ for a in [x["asset"]] + list(x["more"].get("group") or []) if a != first["asset"]))[:40]
+    else:
+        more["compare"] = []
+        for n, x in enumerate(all_):
+            id_ = S.slug(x["name"], 28)
+            more["compare"].append({"id": "%s-%d" % (id_, n + 1) if id_ in [c["id"] for c in more["compare"]] else id_, "label": x["name"][:40], "asset": x["asset"], "about": "", "values": {}})
+    return dict(first, title=got["title"], more=dict(more, type=type_))
+
+
+BESIDE = ("effect", "animation", "model", "material", "screen") + S.FLAT  # what can stand side by side as versions of one review
+
+
+def dress_one(got):
     item = kind_of(got)
     if not item:
         return got
@@ -321,7 +353,12 @@ def dress(got):
     values = [v for v in said.get("values") or [] if isinstance(v, str) and is_address(S.file_of(v))]
     group = [a for a in said.get("group") or [] if is_address(a)]
     text = lambda k, most: {k: " ".join(str(said[k]).split())[:most]} if said.get(k) else {}
-    return dict(out, title=got["title"], name=got["name"], more=dict(out["more"], type=dict(type_, values=values[:60], group=group[:20], **text("about", 200)), **text("question", 400)))
+    more = dict(out["more"], type=dict(type_, values=values[:60], **text("about", 200)), **text("question", 400))
+    if group and out["source"] == "data":
+        more["group"] = list(dict.fromkeys(list(more.get("group") or []) + [a for a in group if a != out["asset"]]))[:40]
+    elif group:  # it is a model or a sound that is shown, and these are the numbers behind it
+        more["type"]["group"] = group[:20]
+    return dict(out, title=got["title"], name=got["name"], more=more)
 
 
 def clean_type(raw):
@@ -329,7 +366,7 @@ def clean_type(raw):
     if not isinstance(raw, dict) or not is_address(raw.get("asset")):
         return None
     text = lambda v, most: " ".join(str(v or "").split())[:most]
-    return dict({"name": text(raw.get("name"), 60), "asset": raw["asset"]}, **({"own": S.slug(str(raw["own"]), 40)} if raw.get("own") else {}))
+    return dict({"name": text(raw.get("name"), 60), "asset": raw["asset"]}, **({"own": S.slug(str(raw["own"]), 40)} if raw.get("own") else {}), **{k: [a for a in raw[k] if is_address(a)][:20] for k in ("others", "group") if raw.get(k) and isinstance(raw[k], list)})
 
 
 def builder(setup):
@@ -405,6 +442,10 @@ class Dressed:
         self.put({n: v for n, v in values.items() if n.startswith(PLACE)})
         self.stage.go(frame, {n: v for n, v in values.items() if not n.startswith(PLACE)}, flight, version)
 
+    def try_values(self, values):
+        self.put({n: v for n, v in values.items() if n.startswith(PLACE)})
+        return self.stage.try_values({n: v for n, v in values.items() if not n.startswith(PLACE)})
+
     def put(self, values):
         for name, value in values.items():
             got = self.find().get(name)
@@ -453,18 +494,36 @@ def stage(setup):
     """The engine's stage for a review, with what extensions add to it."""
     made = E.stage(setup)
     type_ = setup.get("type") or {}
-    assets = list(dict.fromkeys([type_.get("asset") or setup["asset"]] + list(setup.get("group") or [])))
+    assets = list(dict.fromkeys([type_.get("asset") or setup["asset"]] + behind(setup) + list(setup.get("group") or [])))
     return Dressed(made, assets) if any(items("values", a) for a in assets) else made
 
 
-def more_values(setup, read, have):
-    """The values that the studio's kind names: single ones by their address."""
-    out = []
+def behind(setup):
+    """The other assets that the studio's kind brought along: the rest of what was picked with it, and those whose values belong to it."""
+    type_ = setup.get("type") or {}
+    return list(type_.get("others") or []) + list(type_.get("group") or [])
+
+
+def values_in(assets, folder):
+    """All values of some assets, as a review of gameplay data finds them. The first ones are there at once, the others wait under Set up."""
+    s = dict(S.new_setup("data", assets[0], "values"), group=assets[1:], at=[0.0, 0.0, 0.0], turn=[0.0, 0.0, 0.0])
+    aside = E.stage(s)
+    aside.open()
+    try:
+        return [S.clean_value(v) for v in aside.values(None, folder)]
+    finally:
+        aside.close()
+
+
+def more_values(setup, read, have, folder=None):
+    """The values that the studio's kind names: single ones by their address, and all of some assets."""
+    out, group = [], (setup.get("type") or {}).get("group")
     for name in (setup.get("type") or {}).get("values") or []:
         got = read(name) if name not in have else None
         if got:
             out.append(S.clean_value(dict({"name": name, "kind": got[0], "value": got[1], "on": True}, **({"options": got[2]} if len(got) > 2 else {}))))
-    return out
+    known = set(have) | {v["name"] for v in out}
+    return out + [v for v in (values_in(group, folder) if group and folder and "data" in E.sources else []) if v["name"] not in known]
 
 
 # ---------- checks, reviewers, approvals, events ----------

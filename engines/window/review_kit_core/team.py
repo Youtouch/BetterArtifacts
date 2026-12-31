@@ -23,7 +23,7 @@ import shutil
 import threading
 import time
 
-from . import carry, gate, proof, setup as S
+from . import carry, extend, gate, proof, setup as S
 from . import since
 from . import studio
 from . import waves
@@ -104,7 +104,7 @@ def get_latest():
 
 def shown(setup):
     usual = [x["asset"] for x in S.compared(setup)] or list(setup.get("sheet") or []) or [setup["asset"]] + list(setup.get("group") or [])
-    return list(dict.fromkeys(usual + ([setup["type"]["asset"]] if setup.get("type") else [])))
+    return list(dict.fromkeys(usual + ([setup["type"]["asset"]] + extend.behind(setup) if setup.get("type") else [])))
 
 
 def about_what(setup):

@@ -241,7 +241,7 @@ def guarded(bench, say):
         with open(os.path.join(at, "20260101T00000000%dZ-%s-%s.json" % (n, more["who"].lower(), more["kind"])), "w") as f:
             json.dump(more, f)
     said("approved")
-    say("  the same without Unreal: %s" % gate.look(ENGINENGINE.project()["folder"], list(file), rounds.read_all(team.place())))
+    say("  the same without Unreal: %s" % gate.look(ENGINE.project()["folder"], list(file), rounds.read_all(team.place())))
     yield
 
 

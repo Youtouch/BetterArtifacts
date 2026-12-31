@@ -1690,7 +1690,7 @@ class AssetRegistryDependencyOptions:
 
 class AssetRegistry:
     def get_assets_by_package_name(self, package_name, include_only_on_disk_assets=False, skip_ar_filtered_assets=True):
-        return [ASSETS[package_name]] if package_name in ASSETS else []
+        return [AssetData(ASSETS[package_name])] if package_name in ASSETS else []
 
     def get_dependencies(self, package_name, dependency_options):
         assert dependency_options.hard

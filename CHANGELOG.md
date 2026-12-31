@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- Hand over everything of a changelist at once, in Unreal: what is selected, or all that Perforce or Git says you have open. Each asset keeps a review of its own; the reader goes from one to the
+  next, and the author gets one line for the changelist with how many are approved.
 - A live review between two Unreal editors goes over TLS 1.3 now, with the OpenSSL in Unreal's Python and a certificate made for that one review, instead of an encryption of our own. A studio can name its
   own certificates (`certificate` in `ReviewKit/settings.json`), and colleagues who join from a browser are on `https://`. Both sides need this version.
 - Who really approved: **Line for the changelist** and the overview say who submitted each answer, asked from Perforce or Git and not read from the answer. It says when that is the author's own account, when

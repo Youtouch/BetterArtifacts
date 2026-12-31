@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""A stand-in for `p4 -G … filelog`: what was submitted is in the file that P4_KEPT names, {"review/file": [[change, user, action], …]}, newest first."""
+"""A stand-in for `p4 -G … filelog`: what was submitted is in the file that P4_KEPT names, {"review/file": [[change, user, action], …]}, newest first.
+And for `p4 -G … fstat -Ro`: what this person has open is in P4_OPEN, as [[path, change, action], …]."""
 import json
 import marshal
 import os
 import sys
 
 args, kept = sys.argv[1:], json.load(open(os.environ["P4_KEPT"], encoding="utf-8")) if os.path.exists(os.environ.get("P4_KEPT", "")) else None
-assert args[0] == "-G" and "filelog" in args, args
+assert args[0] == "-G" and ("filelog" in args or "fstat" in args), args
 say = lambda d: marshal.dump({k.encode(): v.encode() if isinstance(v, str) else v for k, v in d.items()}, sys.stdout.buffer, 0)
 if kept is None:
     say({"code": "error", "data": "Perforce password (P4PASSWD) invalid or unset.\n", "severity": 3, "generic": 34})
     sys.exit(1)
+if "fstat" in args:
+    assert args[args.index("fstat") + 1:-1] == ["-Ro", "-T", "clientFile,action,change"] and args[-1].endswith("/..."), args
+    for path, change, action in json.loads(os.environ["P4_OPEN"]):
+        say({"code": "stat", "clientFile": path, "action": action, "change": change})
+    sys.exit(0)
 for f in args[args.index("filelog") + 1:]:
     if f == "-i":
         continue

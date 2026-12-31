@@ -87,6 +87,9 @@ class Unreal(engine.Engine):
     def chosen(self, source=None):
         return editor.chosen(source)
 
+    def things(self, files=None):
+        return editor.several(files)
+
     def exists(self, asset):
         return editor.exists(asset)
 

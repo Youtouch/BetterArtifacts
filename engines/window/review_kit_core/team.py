@@ -499,12 +499,30 @@ def open_item(id_, say, reopen):
     return s
 
 
+def line_of(item):
+    """One review for the description of a changelist: which it was, and what it came to."""
+    done, task = item["answers"] and item["state"] == "approved", item["handed"]["task"]
+    last = max(item["answers"].values(), key=lambda e: e["stamp"])["at"][:10] if done else ""
+    return "%s%s: %s%s, round %d%s" % (task + " " if task else "", item["name"], item["words"][:1].lower() + item["words"][1:], " on " + last if last else "", item["round"],
+                                       ", from pictures of unsaved work" if done and item["handed"]["pictures"] and not item["handed"]["mark"] else "")
+
+
+def line_of_all(items):
+    """The same for all that was handed over together."""
+    count, name, task = collections.Counter(i["state"] for i in items), items[0]["batch"]["name"], items[0]["handed"]["task"]
+    words = [w % count[k] for k, w in (("approved", "%d approved"), ("changes", "%d to change"), ("notes", "%d with notes"), ("waiting", "%d waiting"), ("closed", "%d closed")) if count[k]]
+    return "%s%s: %s" % (task + " " if task and task != name else "", name, "all %d approved" % len(items) if count["approved"] == len(items) else "%d assets, %s" % (len(items), ", ".join(words)))
+
+
 class Handed:
     """What a review can do with others who are not there now. Part of Session."""
 
     reviewing = False  # it was handed to this person
     asked = None       # the question to source control that is out
     seen = None        # the last thing that this window knows of
+    batch = None       # which others it is being handed over with (several.py)
+    gave = None        # the files that were written for that
+    then = None        # what the first page does next, when this one closes
 
     @property
     def item(self):
@@ -525,21 +543,42 @@ class Handed:
             old = [e["who"] for e in item["answers"].values() if e["mark"] and mark and e["mark"] != mark]
             if old:
                 text, kind = "Changed since %s approved it" % and_(old), "changes"
-        return {"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": item["handed"]["checks"], "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "signed": signed(item), "note": item["handed"]["note"]}
+        return dict({"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": item["handed"]["checks"], "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "signed": signed(item), "note": item["handed"]["note"]}, **self.beside())
+
+    def mates(self):
+        """All that was handed over together with this one, itself too, in their order."""
+        b = self.item["batch"] if self.item else None
+        return sorted((i for i in SHELF.items.values() if i["batch"] and i["batch"]["id"] == b["id"] and same(i["from"], self.item["from"])), key=lambda i: i["batch"]["n"]) if b else []
+
+    def beside(self):
+        """For the page: where this one stands among them, and which come before and after it."""
+        all_, me = self.mates(), LIVE.me()
+        if len(all_) < 2:
+            return {}
+        at = next(n for n, i in enumerate(all_) if i["id"] == self.item["id"])
+        turn = [i for i in all_[at + 1:] + all_[:at] if todo(i, me)]
+        name = lambda i: {"id": i["id"], "name": i["name"]}
+        return {"batch": {"name": self.item["batch"]["name"], "at": at + 1, "of": len(all_), "before": name(all_[at - 1]) if at else None, "after": name(all_[at + 1]) if at + 1 < len(all_) else None,
+                          "next": name(turn[0]) if turn else None, "left": len(turn) if self.reviewing else 0, "done": self.reviewing and not todo(self.item, me)}}
+
+    def on_beside(self, m):
+        """Another one of them: this one closes first, because both would stand in the same level."""
+        if any(i["id"] == m.get("id") for i in self.mates()):
+            self.on_keep(m)
+            self.home, self.then = True, {"is": "team", "id": m["id"]}
 
     def line(self):
         """What to put into the changelist: which review it was, and what it came to."""
-        item = self.item
-        done = item["answers"] and item["state"] == "approved"
-        last = max(item["answers"].values(), key=lambda e: e["stamp"])["at"][:10] if done else ""
-        return "%s%s: %s%s, round %d%s" % (item["handed"]["task"] + " " if item["handed"]["task"] else "", item["name"], item["words"][:1].lower() + item["words"][1:], " on " + last if last else "", item["round"], ", from pictures of unsaved work" if done and item["handed"]["pictures"] and not item["handed"]["mark"] else "")
+        all_ = self.mates()
+        return line_of(self.item) if len(all_) < 2 else "\n".join([line_of_all(all_)] + ["  " + line_of(i) for i in all_])
 
     def on_line(self, m):
         """The line for the changelist, and who submitted the answers. That one is asked of the server, so it comes later."""
         item, it = self.item, control()
-        self.say_to_page({"is": "line", "line": self.line() if item else "", "asking": bool(it and item and item["answers"])})
-        if it and item and item["answers"]:
-            self.asked = Asked([item], it)
+        said = [i for i in self.mates() or [item] if i and i["answers"]]
+        self.say_to_page({"is": "line", "line": self.line() if item else "", "asking": bool(it and said)})
+        if it and said:
+            self.asked = Asked(said, it)
 
     def on_task(self, m):
         page = studio.task_page(self.item["handed"]["task"]) if self.item else ""
@@ -581,7 +620,7 @@ class Handed:
             self.tell(studio.said.pop(0), 12000)
         if self.asked and self.asked.done:
             asked, self.asked = self.asked, None
-            self.say_to_page({"is": "sent", "told": proof.told(asked.items[0], asked.known) if asked.known is not None else ["%s could not be asked who submitted it. It needs the %s command on this computer, signed in." % (asked.name, "git" if asked.name.startswith("Git") else "p4")]})
+            self.say_to_page({"is": "sent", "told": list(dict.fromkeys(x for i in asked.items for x in proof.told(i, asked.known)))[:12] if asked.known is not None else ["%s could not be asked who submitted it. It needs the %s command on this computer, signed in." % (asked.name, "git" if asked.name.startswith("Git") else "p4")]})
         item = self.item
         if not item or item["last"] == self.seen:
             return
@@ -653,14 +692,19 @@ class Handed:
         if doc:
             files[".feedback.json"] = json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False)
         words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(to))
-        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")))
-        remember_submit(m.get("submit"))
-        told = deliver(paths, words, bool(m.get("submit")))
-        studio.notify("%s would like %s to review %s%s%s" % (name, and_(to), s["name"], ", round %d" % round_ if round_ > 1 else "", " (%s)" % task if task else ""))
+        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")), **({"batch": self.batch} if self.batch else {}))
+        if not self.batch:  # with others the whole of it goes out at once, when the last one is written
+            remember_submit(m.get("submit"))
+            told = deliver(paths, words, bool(m.get("submit")))
+            studio.notify("%s would like %s to review %s%s%s" % (name, and_(to), s["name"], ", round %d" % round_ if round_ > 1 else "", " (%s)" % task if task else ""))
         item = SHELF.items[id_]
         s.update(team=id_, extra=extra(item, name, True))
         self.seen = item["last"]
         self.on_keep(m)
+        if self.batch:
+            self.save()
+            self.gave = paths
+            return
         self.again()
         self.reload = True
         self.note = "Handed over to %s. %s" % (and_(to), told)
@@ -720,13 +764,19 @@ class Handed:
         self.tell("%s is in the review now. %s" % (who, deliver(paths, "Review of %s: feedback from %s" % (item["name"], who), submits())), 9000)
 
     # ---------- the reviewer ----------
-    def answer(self, doc):
+    def answer(self, doc, all_=False):
+        """all_: the same decision, without the notes, for the others of its batch that still wait for this person."""
         item, me = self.item, LIVE.me()
         verdict = doc.get("approval") if doc.get("approval") in VERDICTS else None
         doc = dict(doc, reviewer=me)
         paths = SHELF.add(item["id"], "answer", me, {".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, round=item["round"], verdict=verdict, notes=notes_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
-        told = deliver(paths, "Review of %s: %s" % (item["name"], (verdict or "notes").replace("-", " ")), submits())
-        studio.notify("%s %s: %s%s" % (me, VERDICTS.get(verdict, "sent notes on it"), item["name"], " (%s)" % item["handed"]["task"] if item["handed"]["task"] else ""))
+        turn = [i for i in self.mates() if i["id"] != item["id"] and todo(i, me)]
+        others = turn if all_ and verdict else []
+        for i in others:
+            paths += SHELF.add(i["id"], "answer", me, {".feedback.json": json.dumps({"review": i["name"], "reviewer": me, "round": i["round"], "approval": verdict, "options": {}}, indent=1, ensure_ascii=False)}, round=i["round"], verdict=verdict, notes=0, mark=i["handed"]["mark"])
+        what = item["name"] if not others else "%s and %d more of %s" % (item["name"], len(others), item["batch"]["name"])
+        told = deliver(paths, "Review of %s: %s" % (what, (verdict or "notes").replace("-", " ")), submits())
+        studio.notify("%s %s: %s%s" % (me, VERDICTS.get(verdict, "sent notes on it"), what, " (%s)" % item["handed"]["task"] if item["handed"]["task"] else ""))
         self.seen = self.item["last"]
         self.say_to_page(self.team_words())
         self.tell("%s to %s. %s" % ({"approved": "Approved, and sent", "approved-with-changes": "Approved with changes, and sent", "changes-required": "Sent your changes"}.get(verdict, "Sent your notes"), item["from"], told), 12000)
@@ -747,7 +797,7 @@ def rows(me):
     for i in SHELF.items.values():
         old = i["state"] == "approved" and SHELF.old.get(i["id"], (0, False))[1]
         out.append({"id": i["id"], "name": i["name"], "source": i["source"], "from": i["from"], "to": i["to"], "mine": same(i["from"], me), "words": "Changed since it was approved" if old else i["words"], "state": "changes" if old else i["state"], "open": i["state"] not in ("approved", "closed") or old,
-                    "round": i["round"], "signed": signed(i), "todo": todo(i, me), "note": i["handed"]["note"] if i["state"] == "waiting" else "", "task": i["handed"]["task"], "bad": len((i["handed"]["checks"] or {}).get("bad") or []), "since": when(i["since"]).strftime("%Y-%m-%dT%H:%M:%SZ")})
+                    "round": i["round"], "signed": signed(i), "todo": todo(i, me), "note": i["handed"]["note"] if i["state"] == "waiting" else "", "task": i["handed"]["task"], "batch": i["batch"], "bad": len((i["handed"]["checks"] or {}).get("bad") or []), "since": when(i["since"]).strftime("%Y-%m-%dT%H:%M:%SZ")})
     return sorted(sorted(out, key=lambda r: r["since"], reverse=True), key=lambda r: not r["todo"])[:500]
 
 

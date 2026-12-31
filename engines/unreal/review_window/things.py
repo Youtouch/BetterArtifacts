@@ -416,11 +416,11 @@ def facing(source, kind, yaw):
 
 
 def blueprint_source(asset):
-    """A Blueprint is reviewed for its effects, or as a model when it has none. Only a copy in the level can tell."""
+    """A Blueprint is reviewed for its effects, or as a model when it has none, or for its values when there is nothing to see. Only a copy in the level can tell."""
     actor = put_in_level(asset, (0, 0, 0), (0, 0))
     if not actor:
         return "effect"
     try:
-        return "model" if not actor.get_components_by_class(unreal.NiagaraComponent) and actor.get_components_by_class(unreal.MeshComponent) else "effect"
+        return "effect" if actor.get_components_by_class(unreal.NiagaraComponent) else "model" if actor.get_components_by_class(unreal.MeshComponent) else "data"
     finally:
         destroy(actor)

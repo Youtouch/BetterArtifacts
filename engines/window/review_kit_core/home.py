@@ -10,10 +10,12 @@ import time
 from . import pages
 from . import setup as S
 from . import studio
+from .engine import ENGINE, Engine
 from .engine import ENGINE as E
 from .files import folder, quiet, read_json, results_folder, write
 from .moment import Moment
 from .session import LIVE_SIZE, PASSING, Session
+from .several import Several
 from .speak import about, choose, into
 from .team import SHELF, control, get_latest, open_item, rows, save_overview
 from .together import LIVE
@@ -40,13 +42,13 @@ def tidy():
     threading.Thread(target=go, name="review-tidy", daemon=True).start()
 
 
-class Home:
+class Home(Several):
     def __init__(self, say, note=None):
         """note: something to say once the page is up."""
         self.say_to_page, self.note = say, note
         self.home = self.reload = False
         self.next = self.paper = self.catcher = self.watch = self.check = self.finding = None
-        self.agent, self.syncs, self.kept = "", None, {}
+        self.agent, self.syncs, self.changes, self.kept = "", None, "", {}
         self.paged, self.found = 0.0, None
         self.heard, self.last, self.looked, self.game, self.wants = {}, None, 0.0, {"running": [], "words": "", "warn": ""}, None
 
@@ -60,7 +62,9 @@ class Home:
             self.catcher.forget()
         if self.check:
             self.check.close()
-        self.catcher = self.check = None
+        if self.handing:
+            self.handing.close()  # the one that was open goes out of the level
+        self.catcher = self.check = self.handing = None
 
     def game_over(self):
         """The game is about to end, for whatever reason: let go of everything in it, or the engine can't."""
@@ -218,6 +222,11 @@ class Home:
                 self.check = None
                 self.tell("%s The report is in the project's ReviewKit folder as %s-check.txt. It names nothing of your project." % ("Everything the review window needs works here." if not bad else "%d thing%s didn't work." % (bad, "" if bad == 1 else "s"), S.slug(E.name)))
             return
+        try:
+            if self.several_tick():
+                return
+        except S.Problem as p:
+            self.tell(str(p))
         if self.catcher:
             return self.catch_tick()
         if self.wants and self.game["running"]:
@@ -249,6 +258,8 @@ class Home:
     def look(self):
         was, self.game = self.game["running"], E.game()
         if self.syncs is None:
+            own = quiet(E.control)
+            self.changes = own.name if own and own.name.startswith(("Perforce", "Git")) and type(ENGINE.it).things is not Engine.things else ""
             it = control()
             self.syncs = it.name if it and it.in_parts else False
         if self.game["running"] != was:
@@ -258,7 +269,7 @@ class Home:
         SHELF.look_again()
         state = {"is": "home", "selected": self.selected(), "game": self.game["words"], "waiting": bool(self.wants), "moment": bool(self.wants and self.wants.get("moment")),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "away": SHELF.away, "joining": bool(LIVE.visiting), "speaks": about()}
+                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "changes": self.changes, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "away": SHELF.away, "joining": bool(LIVE.visiting), "speaks": about()}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)
@@ -271,7 +282,7 @@ class Home:
                 if "data" not in also:
                     return None
                 return {"name": got["name"], "source": "data", "count": 1, "sheet": False, "also": []}
-            return {"name": got["title"], "source": source, "count": len(more.get("sheet") or more.get("compare") or more.get("group") or [0]), "sheet": bool(more.get("sheet")), "also": also}
+            return {"name": got["title"], "source": source, "count": len(more.get("sheet") or more.get("compare") or more.get("group") or [0]), "sheet": bool(more.get("sheet")), "also": also, "several": int(got.get("several") or 0)}
         except S.Problem:
             return None
         except Exception as error:

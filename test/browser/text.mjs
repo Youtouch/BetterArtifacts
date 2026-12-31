@@ -91,7 +91,7 @@ export async function textReview(file, size, t) {
     await select('Playtesters asked'); await act('keep'); await t.wait(250);
     // a whole bullet: a tap on a phone, its line number with a mouse
     const li = await S(() => { const e = [...document.querySelectorAll('.rk-doc [data-u]')].find((x) => x.textContent.startsWith('Does not cancel')); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(), d = document.querySelector('.rk-doc').getBoundingClientRect(); return { x: b.left + 40, y: b.top + b.height / 2, num: d.left + (innerWidth < 700 ? 14 : 38) }; });
-    if (touch) await page.touchscreen.tap(li.x, li.y); else await page.mouse.click(li.num, li.y);
+    if (touch) await page.touchscreen.tap(li.x, li.y); else { await page.mouse.move(li.num, li.y); await t.wait(150); await page.mouse.click(li.num, li.y); } // the + comes up under the pointer: a hand rests there before it presses
     await t.wait(350); await act('strike'); await t.wait(250);
     // every button of the text's own bar is in sight, with nothing to scroll sideways for
     const out = await S(() => { const bar = document.querySelector('.rk-tbar'); return [...bar.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return r.left < 0 || r.right > innerWidth + 0.5 || !b.contains(document.elementFromPoint(x, y)); }).map((b) => b.textContent.trim() || b.title).concat(bar.scrollWidth > bar.clientWidth + 1 ? ['the bar scrolls sideways'] : []); });

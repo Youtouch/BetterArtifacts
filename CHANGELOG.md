@@ -100,6 +100,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- Values of other assets that stand beside a sound or a texture in Unreal are tried in the project now, as in every other review. They only went in with Apply before.
 - An effect that is new, or was just synced, could stay off in a review in Unreal: since 5.6 Unreal compiles effects only when they are needed, and some don't start until their own editor was open once. The
   window sees that, opens it for a moment, closes it again, and says so meanwhile.
 - A shot from the running game in Unreal is caught whole or not at all: when a player was still joining the server, or the level changed, while its pictures were taken, it was lost with an error of

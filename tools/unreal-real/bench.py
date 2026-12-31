@@ -177,15 +177,22 @@ class Bench(conform.Bench):
         if self.fired < 9:
             self.say("fired in one of %d games, %.2f s into it: %s" % (len(worlds()), unreal.GameplayStatics.get_time_seconds(w) if w else -1, "it is on" if effect and effect.is_active() else "it isn't on" if effect else "no effect came"))
         if effect and not effect.is_active() and self.fired in (1, 4):
-            own = E.load(asset)
-            there = E.any_world()
-            for name, system in (("the one that was reviewed", own), ("one that nobody touched", next(iter(self.others()), None))):
-                for where, world in (("the game", w), ("the level", there)):
-                    c = system and unreal.NiagaraFunctionLibrary.spawn_system_at_location(world, system, unreal.Vector(0, 0, 120), unreal.Rotator(), unreal.Vector(1, 1, 1), False)
-                    self.say("  %s, in %s: %s" % (name, where, "none" if not c else "on %s, has its asset %s, registered %s, in that world %s" % (E.quiet(c.is_active), bool(E.quiet(c.get_asset)), E.quiet(c.is_registered), bool(E.quiet(c.get_world)))))
-                    if c and where == "the level":
-                        E.quiet(c.deactivate_immediate)
+            self.say("  %s" % self.alive(w))
         return bool(effect) or None
+
+    def alive(self, game):
+        """Whether effects start: the one that is reviewed, and one that nobody touched, in the level and in a game."""
+        out = []
+        for name, system in (("ours", E.load(self.samples["effect"]["asset"]) if "effect" in self.samples else None), ("another", next(iter(self.others()), None))):
+            for where, world in (("game", game), ("level", E.any_world())):
+                c = system and world and E.quiet(unreal.NiagaraFunctionLibrary.spawn_system_at_location, world, system, unreal.Vector(0, 0, 120), unreal.Rotator(), unreal.Vector(1, 1, 1), False)
+                if c:
+                    out.append("%s in the %s: on %s, its asset %s, waits for a compile %s" % (name, where, E.quiet(c.is_active), bool(E.quiet(c.get_asset)), E.quiet(getattr(system, "has_outstanding_compilation_requests", None)) if hasattr(system, "has_outstanding_compilation_requests") else "?"))
+                    E.quiet(c.deactivate_immediate)
+                    E.quiet(c.destroy_component, c)
+                elif system and world:
+                    out.append("%s in the %s: none came" % (name, where))
+        return "; ".join(out)
 
     @staticmethod
     def others():

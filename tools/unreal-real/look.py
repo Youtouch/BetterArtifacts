@@ -128,6 +128,17 @@ def some(bench, folder, say, only):
     from review_kit_core import conform
     from review_kit_core.engine import ENGINE
     conform.PATIENCE = 120
+    alive = lambda when: say("  %s: %s" % (when, bench.alive(None)))
+    alive("at first")
+    if "check" in only:
+        check = ENGINE.check(os.path.join(folder, "check"), os.path.join(folder, "check.txt"), "", say)
+        while not check.done:
+            check.tick()
+            yield
+        alive("after the check")
+        for _ in range(100):
+            yield
+        alive("and a hundred turns later")
     bench.samples = {k: v for k, v in bench.samples.items() if k in only}
     bench.plays = "game" in only
     yield from conform.steps(ENGINE.it, bench, lambda ok, what, more="": say("  " + conform.line(ok, what, str(more).replace("\n", " ")[:300])))

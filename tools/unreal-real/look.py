@@ -8,6 +8,7 @@ import unreal
 from review_kit_core import pictures, setup as S
 from review_window import editor as E
 from review_window.stage import Stage
+from review_window import screens
 
 SMALL = (320, 180)
 
@@ -46,10 +47,7 @@ def look(bench, folder, say, only):
         return raw
 
     def jpg(file):
-        texture = unreal.RenderingLibrary.import_file_as_texture2d(world, file)
-        to = file[:-4] + ".jpg"
-        unreal.ImageWriteBlueprintLibrary.export_to_disk(texture, to, unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=70, overwrite_file=True, async_=False))
-        with open(to, "rb") as f:
+        with open(file, "rb") as f:
             return f.read()
     for source in only:
         x = bench.samples.get(source)
@@ -78,7 +76,15 @@ def look(bench, folder, say, only):
             a = yield from shot(stage, cam, 6, today, source + " first", show=True)
             if source == "screen":
                 p = stage.source.panel
-                say("  target after %s" % E.quiet(p.get_render_target))
+                t_ = E.quiet(p.get_render_target)
+                say("  target after %s" % t_)
+                for how in (lambda: unreal.ImageWriteBlueprintLibrary.export_to_disk(t_, os.path.join(folder, "a.png"), unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.PNG, overwrite_file=True, async_=False)),
+                            lambda: unreal.RenderingLibrary.export_render_target(world, t_, folder, "b.png"),
+                            lambda: [t_.get_editor_property(x) for x in ("size_x", "size_y", "render_target_format")]):
+                    try:
+                        say("  export: %s; %s" % (how(), {x: os.path.getsize(os.path.join(folder, x)) for x in ("a.png", "b.png") if os.path.exists(os.path.join(folder, x))}))
+                    except Exception as error:
+                        say("  export: %s" % str(error)[:200])
                 p.set_editor_property("manually_redraw", False)
                 for _ in range(30):
                     yield

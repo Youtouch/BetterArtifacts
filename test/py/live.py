@@ -55,7 +55,7 @@ other = socket.create_connection(("127.0.0.1", port))
 other.sendall(b"GET /../../setup.json HTTP/1.1\r\nHost: x\r\n\r\n")
 seen = run(100, kim, eve, middle)
 assert plain.recv(100) == b""
-assert middle.over and "Nobody answered" in middle.why
+assert middle.over and "Nobody answered" in middle.why and kim.line.open, (middle.why, kim.line.why, [getattr(c, "why", "") for c in vars(host).get("calls", [])])
 assert eve.over and not [e for e in seen if e[0] == "host"], seen
 assert len(odd.recv(100)) < 20, "a stranger hears nothing, or that this is no TLS"
 got = b"".join(iter(lambda: web.recv(4096), b""))

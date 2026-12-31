@@ -1,0 +1,13 @@
+name: try
+on: push
+permissions: {contents: read}
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -c "import ssl,sys;print(sys.version,ssl.OPENSSL_VERSION)"
+          python3 q.py || true
+          for i in $(seq 1 25); do timeout 60 python3 test/py/live.py engines/window 2>&1 | tail -1 | cut -c1-700; done

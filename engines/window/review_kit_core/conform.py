@@ -426,7 +426,7 @@ def game(engine, bench, one, add, true):
     def turn():
         heard.extend(watch.new())
         catch.tick()
-        return catch.done
+        return catch.done and heard  # it may look for new ones less often than it takes pictures
     try:
         yield from until(turn)
         one("hears an effect that starts", lambda: true([h for h in plain(heard) if h["asset"] == x["asset"] and h["name"]], "asset and name of it"))

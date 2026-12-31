@@ -365,6 +365,21 @@ def notes_in(doc):
     return len(marks) + sum(1 for f in (doc.get("options") or {}).values() if isinstance(f, dict) and f.get("note")) + bool(doc.get("overall"))
 
 
+def high_in(doc):
+    """How many of them are marked High: it isn't right before these are done."""
+    return sum(1 for f in (doc.get("options") or {}).values() if isinstance(f, dict) for m in f.get("marks") or [] if isinstance(m, dict) and m.get("priority") == "high")
+
+
+def high_open(item, back):
+    """The notes marked High in the answers to this round that the author neither settled nor answered: ["who: what they said"]."""
+    settled = {str(x.get("on")) for x in (back or {}).get("team") or [] if isinstance(x, dict) and (x.get("replies") or (x.get("resolved") or {}).get("done"))}
+    out = []
+    for who, e in item["answers"].items():
+        for id_, f in ((SHELF.doc(item["id"], e) or {}).get("options") or {}).items() if e["high"] else []:
+            out += ["%s: %s" % (who, m.get("label") or "a mark") for m in f.get("marks") or [] if m.get("priority") == "high" and "%s:%s#%s" % (who, id_, m.get("n")) not in settled]
+    return out
+
+
 def last_round(doc, back, who, number, message=""):
     """Your notes from the round before and what was answered to each, in the form the page takes (its lastRound).
     doc: what you sent. back: what the author did with it: answers under your notes, and notes marked as settled."""
@@ -672,7 +687,7 @@ class Handed:
             answers = [e for e in others if e["kind"] == "answer" and e["round"] == item["round"]]
             self.bring(answers)
             for e in answers:
-                self.tell("%s %s%s" % (e["who"], VERDICTS.get(e["verdict"], "sent notes"), ", with %d note%s" % (e["notes"], "" if e["notes"] == 1 else "s") if e["notes"] and e["verdict"] else ""), 15000)
+                self.tell("%s %s%s" % (e["who"], VERDICTS.get(e["verdict"], "sent notes"), (", with %d note%s" % (e["notes"], "" if e["notes"] == 1 else "s") + (", %d of them High" % e["high"] if e["high"] else "")) if e["notes"] and e["verdict"] else ""), 15000)
 
     # ---------- the author ----------
     def on_hand(self, m):
@@ -690,6 +705,9 @@ class Handed:
             warn.append("%s %s changes that nobody saved. Send pictures along, or save first." % (and_(dirty[:4]), "has" if len(dirty) == 1 else "have") if self.can_picture() else "Save %s first: the others get what is saved." % and_(dirty[:4]))
         if mine:
             warn.append("%s %s checked out or changed, and not submitted to %s. %s" % (and_(mine[:4] + (["%d more" % (len(mine) - 4)] if len(mine) > 4 else [])), "is" if len(mine) == 1 else "are", provider(), "Without pictures the others see the version from before." if self.can_picture() else "Submit %s too, or the others see the version from before." % ("it" if len(mine) == 1 else "them")))
+        high = quiet(high_open, item, m.get("doc")) if item else []
+        if high:
+            warn.append("A note marked High has no answer from you yet. %s" % high[0] if len(high) == 1 else "%d notes marked High have no answer from you yet." % len(high))
         self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": item["to"] if item else studio.of(self.setup["asset"], "reviewers") or [], "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
                           "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty) and not self.can_picture(), "dirty": bool(dirty), "along": bool(dirty or mine), "pictures": len(self.jobs_for([{}])) if self.can_picture() and not self.flat else 1 if self.can_picture() else 0, "kept": len(looks(self.setup)) if self.can_picture() else 0, "state": item["words"] if item else "", "open": bool(item) and item["state"] != "closed"})
 
@@ -809,8 +827,10 @@ class Handed:
         """all_: the same decision, without the notes, for the others of its batch that still wait for this person."""
         item, me = self.item, LIVE.me()
         verdict = doc.get("approval") if doc.get("approval") in VERDICTS else None
+        if verdict == "approved" and high_in(doc):
+            raise S.Problem("A note of yours is marked High, so it isn't right yet. Lower it, or choose another answer.")
         doc = dict(doc, reviewer=me)
-        paths = SHELF.add(item["id"], "answer", me, {".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, round=item["round"], verdict=verdict, notes=notes_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
+        paths = SHELF.add(item["id"], "answer", me, {".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
         turn = [i for i in self.mates() if i["id"] != item["id"] and todo(i, me)]
         others = turn if all_ and verdict else []
         for i in others:
@@ -838,7 +858,7 @@ def rows(me):
     for i in SHELF.items.values():
         old = i["state"] == "approved" and SHELF.old.get(i["id"], (0, False))[1]
         out.append({"id": i["id"], "name": i["name"], "source": i["source"], "from": i["from"], "to": i["to"], "mine": same(i["from"], me), "words": "Changed since it was approved" if old else i["words"], "state": "changes" if old else i["state"], "open": i["state"] not in ("approved", "closed") or old,
-                    "round": i["round"], "signed": signed(i), "todo": todo(i, me), "note": i["handed"]["note"] if i["state"] == "waiting" else "", "task": i["handed"]["task"], "batch": i["batch"], "bad": len((i["handed"]["checks"] or {}).get("bad") or []), "since": when(i["since"]).strftime("%Y-%m-%dT%H:%M:%SZ")})
+                    "round": i["round"], "signed": signed(i), "todo": todo(i, me), "note": i["handed"]["note"] if i["state"] == "waiting" else "", "task": i["handed"]["task"], "batch": i["batch"], "high": sum(e["high"] for e in i["answers"].values()), "bad": len((i["handed"]["checks"] or {}).get("bad") or []), "since": when(i["since"]).strftime("%Y-%m-%dT%H:%M:%SZ")})
     return sorted(sorted(out, key=lambda r: r["since"], reverse=True), key=lambda r: not r["todo"])[:500]
 
 

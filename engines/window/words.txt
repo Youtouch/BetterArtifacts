@@ -3234,3 +3234,91 @@ de Dieser Teil der Welt ist hier nicht geladen
 pt Essa parte do mundo não está carregada aqui
 ja ワールドのその部分はここでは読み込まれていません
 zh 世界的这一部分在这里没有加载
+
+Not while a note of yours is marked High
+fr Pas tant qu'une de vos notes est marquée Haute
+es No mientras una nota tuya esté marcada como Alta
+de Nicht, solange eine Notiz von dir als Hoch markiert ist
+pt Não enquanto uma nota sua estiver marcada como Alta
+ja あなたのメモに優先度「高」がある間は選べません
+zh 你有标为“高”的批注时不能选
+
+Not while {0#} notes of yours are marked High
+fr Pas tant que {0#} de vos notes sont marquées Hautes
+es No mientras {0#} notas tuyas estén marcadas como Altas
+de Nicht, solange {0#} Notizen von dir als Hoch markiert sind
+pt Não enquanto {0#} notas suas estiverem marcadas como Altas
+ja あなたのメモに優先度「高」が{0#}件ある間は選べません
+zh 你有 {0#} 条标为“高”的批注时不能选
+
+Lower the note first, or choose another answer
+fr Baissez d'abord la note, ou choisissez une autre réponse
+es Baja primero la nota, o elige otra respuesta
+de Stufe die Notiz erst herunter, oder wähle eine andere Antwort
+pt Baixe a nota primeiro, ou escolha outra resposta
+ja 先にメモの優先度を下げるか、別の回答を選んでください
+zh 请先降低批注的优先级，或选择其他答复
+
+{0#} High note
+fr {0#} note Haute
+es {0#} nota Alta
+de {0#} Notiz mit Hoch
+pt {0#} nota Alta
+ja 優先度「高」のメモ{0#}件
+zh {0#} 条“高”批注
+
+{0#} High notes
+fr {0#} notes Hautes
+es {0#} notas Altas
+de {0#} Notizen mit Hoch
+pt {0#} notas Altas
+ja 優先度「高」のメモ{0#}件
+zh {0#} 条“高”批注
+
+A note marked High has no answer from you yet.
+fr Une note marquée Haute n'a pas encore de réponse de votre part.
+es Una nota marcada como Alta aún no tiene respuesta tuya.
+de Eine als Hoch markierte Notiz hat noch keine Antwort von dir.
+pt Uma nota marcada como Alta ainda não tem resposta sua.
+ja 優先度「高」のメモに、まだ回答していません。
+zh 一条标为“高”的批注还没有你的答复。
+
+{0#} notes marked High have no answer from you yet.
+fr {0#} notes marquées Hautes n'ont pas encore de réponse de votre part.
+es {0#} notas marcadas como Altas aún no tienen respuesta tuya.
+de {0#} als Hoch markierte Notizen haben noch keine Antwort von dir.
+pt {0#} notas marcadas como Altas ainda não têm resposta sua.
+ja 優先度「高」のメモ{0#}件に、まだ回答していません。
+zh {0#} 条标为“高”的批注还没有你的答复。
+
+High
+fr Haute
+es Alta
+de Hoch
+pt Alta
+ja 高
+zh 高
+
+Medium
+fr Moyenne
+es Media
+de Mittel
+pt Média
+ja 中
+zh 中
+
+Low
+fr Basse
+es Baja
+de Niedrig
+pt Baixa
+ja 低
+zh 低
+
+Priority
+fr Priorité
+es Prioridad
+de Priorität
+pt Prioridade
+ja 優先度
+zh 优先级

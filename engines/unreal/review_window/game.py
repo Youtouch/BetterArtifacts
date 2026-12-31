@@ -131,8 +131,11 @@ class Watch:
     """Which effects start in the running games. new() gives the ones that started since the last time it was asked."""
 
     def __init__(self, list_):
-        self.worlds = {w["world"].get_path_name(): w for w in list_ if w["screen"]}
         self.on = None
+        self.look_in(list_)
+
+    def look_in(self, list_):
+        self.worlds = {w["world"].get_path_name(): w for w in list_ if w["screen"]}
 
     def new(self):
         now, out = {}, []
@@ -159,6 +162,7 @@ class Heard(Watch):
         start = time.perf_counter()
         if start < self.rest:
             return []
+        self.look_in(worlds())  # a player who joined has another world since
         out = [{"asset": path_of(asset), "name": asset.get_name()} for _, _, asset in super().new()]
         now = time.perf_counter()
         self.rest = now + 20 * (now - start)

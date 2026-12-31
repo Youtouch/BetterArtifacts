@@ -31,3 +31,18 @@ test('a moment of the game: the person goes back in, and three seconds later eve
   assert.deepEqual(await e.py('out = [s["label"] for s in W.session.setup["shots"]]'), ['Shot 1', 'Shot 2']);
   assert.deepEqual(e.pageErrors, []); assert.ok(!said(e, /could not/)); await e.end();
 });
+
+test('a player who joins the server late gets another world for it: the shot is caught there', { skip, timeout: 30000 }, async () => {
+  const e = new Editor('late'); await e.py(`${GAME}
+import os
+from review_window import game
+CLOCK = game.Catch(game.worlds(), None, os.path.join(unreal.Paths.project_saved_dir(), "late"), 3, 60, (64, 36))
+CLOCK.tick()
+gone = unreal.WORLDS[1]; gone.dead = True
+unreal.WORLDS[1] = unreal.World("/Game/Maps/UEDPIE_1_L_Arena2", "client")
+CLOCK.tick()
+unreal.fire(unreal.WORLDS[1], unreal.NiagaraSystem("/Game/FX/NS_Late", {"User.Width": 2.0}))`);
+  await e.py('for _ in range(200):\n    if CLOCK.done: break\n    CLOCK.tick(); unreal.world_tick(0.01) if hasattr(unreal, "world_tick") else unreal.engine_tick()\nout = 1');
+  assert.deepEqual(await e.py('out = [CLOCK.state, CLOCK.found, CLOCK.frame, all(v["world"] is not gone for v in CLOCK.views)]'), ['done', '/Game/FX/NS_Late', 3, true]);
+  await e.py('CLOCK.forget()'); await e.end();
+});

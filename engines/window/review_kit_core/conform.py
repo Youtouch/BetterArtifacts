@@ -288,6 +288,12 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
 
     def shot(camera, frame, values):
         stage.go(frame, values, None if source != "screen" else {"animation": (s.get("animations") or [""])[0], "behind": "dark"}, None)
+        began, tried = time.monotonic(), time.monotonic()
+        while stage.again() and time.monotonic() - began < PATIENCE:
+            yield
+            if time.monotonic() - tried > 1.0:
+                tried = time.monotonic()
+                stage.go(frame, values, None, None)
         for _ in range(3):
             yield
         n[0] += 1

@@ -69,6 +69,11 @@ With every hand over goes a list of how it is: the values, `marks()` with a few 
 place and a look for everything in it. Two of them side by side say what changed, so no engine has to open an older version for that. `under()` says which of them a spot of a picture shows, and `go_to()` puts one of them in front of the
 person. All three are optional.
 
+### When the engine isn't ready
+
+An engine that still has to compile or load something says so in `again()`. The core then calls `go()` once a second until it is ready, takes no picture before that, and shows the person what `waits()`
+says. Optional.
+
 ### An earlier one beside today's
 
 Where an engine can open a file of an asset as it was before beside today's, `earlier(asset, id)` says where that file has to lie and by which name `stage()` opens it from there, and `file_of(asset)` where today's is. The core

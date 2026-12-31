@@ -37,6 +37,8 @@ A new value starts the effect again, so its sparks fall in other places then. On
 a note there brings along the picture it was made on. For the same sparks everywhere, tick **Determinism** in the emitter's
 properties in Niagara.
 
+A new effect, or one you just synced, may need a moment: Unreal has to compile it first, and for some it only does that once their own editor was open. The window opens it for you and closes it again.
+
 A level sequence works the same way, with its own frames.
 
 ## Review an animation, a model or a material

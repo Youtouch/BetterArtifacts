@@ -317,6 +317,10 @@ def set_quietly(src, value, ready=False):
 TRIES = 4  # frames: some effects take a moment to start
 
 
+SOON, LATE = 2.0, 60.0  # seconds that an effect gets to start by itself, and after its editor was opened
+_woken = {}  # an effect -> when its own editor was opened to get it ready
+
+
 class Effect:
     """One Niagara effect, by itself in the level: a Niagara system, or a Blueprint that has some.
 
@@ -331,6 +335,7 @@ class Effect:
         self.past, self.far = {}, None   # { frame: what the particles were, for each part }, and the frame that the effect waits on
         self.keeps = None                # whether Unreal can remember its frames. None: it isn't known yet
         self.recalled, self.on = False, True
+        self.asleep, self.opened = None, []  # since when Unreal hasn't it ready, and whose own editor was opened for that
 
     def spawn(self):
         self.remove()
@@ -366,6 +371,28 @@ class Effect:
             if actor:
                 destroy(actor)
         self.actor, self.parts, self.twin, self.echo, self.frame, self.far, self.past, self.recalled = None, [], None, [], None, None, {}, False
+        self.tidy()
+
+    def wake(self):
+        """Since 5.6 Unreal compiles an effect only when it is needed. One that is new, or was just synced, can stay off then, however often
+        it is started, until its own editor was open once. So that is opened for a moment."""
+        now, assets = time.monotonic(), {str(a.get_path_name()): a for a in (quiet(c.get_asset) for c in self.parts) if a}
+        if all(now - _woken.get(path, now) > LATE for path in assets):
+            self.asleep = None  # nothing in it starts, and that is how it was made
+            return
+        self.asleep = self.asleep or now
+        if now - self.asleep < SOON:  # most are ready by themselves
+            return
+        for path, asset in assets.items():
+            if path not in _woken:
+                _woken[path] = now
+                self.opened.append(asset)
+                quiet(subsystem("AssetEditorSubsystem").open_editor_for_assets, [asset])
+
+    def tidy(self):
+        opened, self.opened, self.asleep = self.opened, [], None
+        for asset in opened:
+            quiet(subsystem("AssetEditorSubsystem").close_all_editors_for_asset, asset)
 
     def show(self, on):
         self.on = on
@@ -394,8 +421,14 @@ class Effect:
         self.set(self.parts, values, kinds)
         for c in self.parts:
             c.reinitialize_system()
+        awake = any(quiet(c.is_active) for c in self.parts)
+        for c in self.parts:
             c.set_paused(True)
         self.far, self.past, self.keeps = 0, {}, None
+        if not awake:
+            self.wake()
+        elif self.asleep:
+            self.tidy()
         if self.twin:  # it has the values of before
             self.set(self.echo, values, kinds)
         self.remember()
@@ -434,10 +467,13 @@ class Effect:
         if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
             self.spawn()
         same = (values, flight, fps)
-        if self.far is None or same != self.applied or (frame < self.far and frame not in self.past):
+        if self.far is None or self.asleep or same != self.applied or (frame < self.far and frame not in self.past):
             self.flight = flight
             self.restart(values, kinds, fps)
             self.applied = (dict(values), dict(flight) if flight else None, fps)
+            if self.asleep:
+                self.frame = frame
+                return
         back = frame < self.far
         if back and not (self.recalled and frame == self.frame):
             self.recall(frame, fps, values, kinds)

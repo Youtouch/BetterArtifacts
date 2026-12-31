@@ -3650,3 +3650,11 @@ de Davon gibt es keine frühere Version.
 pt Não há versão anterior disto.
 ja これには以前のバージョンがありません。
 zh 这没有更早的版本。
+
+RK-ENGINE is getting this effect ready. That can take a moment the first time
+fr RK-ENGINE prépare cet effet. La première fois, cela peut prendre un moment
+es RK-ENGINE está preparando este efecto. La primera vez puede tardar un momento
+de RK-ENGINE macht diesen Effekt bereit. Beim ersten Mal kann das einen Moment dauern
+pt O RK-ENGINE está preparando este efeito. Na primeira vez pode levar um momento
+ja RK-ENGINE がこのエフェクトを準備しています。初回は少し時間がかかることがあります
+zh RK-ENGINE 正在准备此特效。首次可能需要片刻

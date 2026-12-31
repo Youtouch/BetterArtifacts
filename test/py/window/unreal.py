@@ -1253,6 +1253,7 @@ class NiagaraComponent(Component):
         pass
 
     def reinitialize_system(self):
+        self.active = self.asset.path not in STATE.get("asleep", ())  # one that Unreal has not compiled doesn't start
         self.age, self.trail, self.dice = 0.0, [], _roll()  # the seed makes no difference to the particles, as in Unreal
 
     def set_age_update_mode(self, age_update_mode):
@@ -2179,6 +2180,18 @@ class EditorUtilityWidgetBlueprint(Asset):
 
 class EditorUtilityWidgetBlueprintFactory:
     pass
+
+
+class AssetEditorSubsystem:
+    def open_editor_for_assets(self, assets):
+        for a in assets:
+            STATE.setdefault("editors", []).append(["open", a.path])
+            STATE["asleep"] = [x for x in STATE.get("asleep", ()) if x != a.path]
+        return True
+
+    def close_all_editors_for_asset(self, asset):
+        STATE.setdefault("editors", []).append(["close", asset.path])
+        return 1
 
 
 class AssetTools:

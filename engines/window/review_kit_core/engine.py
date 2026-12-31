@@ -119,8 +119,12 @@ class Stage:
     def leave_in(self, asset):
         """After "saved": the person wants them in the project, so that is what the project has from now on."""
 
+    def again(self):
+        """Whether the engine wasn't ready to show what go() asked for, and go() has to be called again: every second, until this is False."""
+        return False
+
     def waits(self):
-        """Why the running game doesn't have the values of the last go() yet, and what to do for it, or "". For gameplay data."""
+        """Why the running game doesn't have the values of the last go() yet, and what to do for it, or why again() is True. Else ""."""
         return ""
 
     def write(self, version, values, title):

@@ -204,7 +204,7 @@
       links.set(m.id, link);
     },
     forget() { pics.clear(); if (film) film.waits = null; still = performance.now(); wantKey = ''; }, // something else in the level changed
-    status(m) { status(m.text, m.kind); },
+    status(m) { status(m.text || fine, m.kind); },
     say(m) { window.ReviewKit.say(m.text, m.ms || 6000); },
     open(m) { window.ReviewKit.open(m.doc, m.name); },
     settings(m) { settings(m); },

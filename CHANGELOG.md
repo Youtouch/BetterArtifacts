@@ -97,6 +97,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- An effect that is new, or was just synced, could stay off in a review in Unreal: since 5.6 Unreal compiles effects only when they are needed, and some don't start until their own editor was open once. The
+  window sees that, opens it for a moment, closes it again, and says so meanwhile.
 - A shot from the running game in Unreal is caught whole or not at all: when a player was still joining the server, or the level changed, while its pictures were taken, it was lost with an error of
   Unreal's. Now the window says so and catches the next one.
 - In a real Unreal 5.8.4, stepping back in an effect put its particles somewhere else, because most effects roll their dice anew each time they start. The window remembers every frame that went by and shows

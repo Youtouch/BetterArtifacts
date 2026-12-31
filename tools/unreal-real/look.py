@@ -50,7 +50,7 @@ def look(bench, folder, say, only):
     if "contract" in only:
         return (yield from some(bench, folder, say, only))
     if "guard" in only:
-        return guarded(bench, say)
+        return (yield from guarded(bench, say))
     if "dice" in only:
         return (yield from dice(bench, folder, say, shot))
     if "earlier" in only:

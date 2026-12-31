@@ -436,10 +436,10 @@ class Check:
         host = guest = None
         try:
             host = Host("Check", reach="127.0.0.1")
-            guest = Guest("Guest", write_code(["127.0.0.1"], host.port, host.key))
+            guest = Guest("Guest", write_code(["127.0.0.1"], host.port, host.key, host.seal))
             came = []
             met = yield from self.waits(lambda: came.extend(host.poll()) or came.extend(guest.poll()) or len(came) >= 2, 5)
-            self.add(met, "two editors can connect", "tried on this computer only" if met else guest.why or "no answer in 5 seconds")
+            self.add(met, "two editors can connect", "over %s, tried on this computer only" % guest.line.sock.version() if met else guest.why or "no answer in 5 seconds")
         except Exception as error:
             self.add(False, "two editors can connect", hidden(error))
         finally:

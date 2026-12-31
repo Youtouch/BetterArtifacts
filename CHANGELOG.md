@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- A live review between two Unreal editors goes over TLS 1.3 now, with the OpenSSL in Unreal's Python and a certificate made for that one review, instead of an encryption of our own. A studio can name its
+  own certificates (`certificate` in `ReviewKit/settings.json`), and colleagues who join from a browser are on `https://`. Both sides need this version.
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
   the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Not tried in a real editor yet.
   See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.

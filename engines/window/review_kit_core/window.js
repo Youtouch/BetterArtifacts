@@ -331,7 +331,7 @@
         + '<p class="ue-row"><button type="button" class="ue-stop">Stop</button><button type="button" class="ue-cancel">Close</button></p>'
       : '<p>A colleague sees the same frame, your notes and your pointer as it happens, in their own ' + ENGINE + ' or in a web browser. You see theirs.</p>'
         + '<label>Your name <input name="me" maxlength="40" required></label>'
-        + '<p class="ue-hint">You connect directly, over your network or VPN, and what goes between you is encrypted. Nothing listens before you make a code.</p>'
+        + '<p class="ue-hint">You connect directly, over your network or VPN, and between two editors everything goes over TLS. Nothing listens before you make a code.</p>'
         + '<p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Make a code</button></p>');
     const form = open('Review together', body), q = (s) => form.querySelector(s);
     sheet.dataset.invite = '1';

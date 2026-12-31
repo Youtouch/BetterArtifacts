@@ -51,7 +51,7 @@
   function readCode(code) {
     const m = /^RKU-([\w-]{20,200})$/.exec(String(code || '').replace(/\s+/g, ''));
     if (!m) return null;
-    try { const raw = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); return raw[0] === 1 && raw.length >= 25 ? { key: raw.slice(3, 19) } : null; } catch (e) { return null; }
+    try { const raw = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); return (raw[0] === 1 || raw[0] === 2) && raw.length >= 25 ? { key: raw.slice(3, 19) } : null; } catch (e) { return null; }
   }
   const HELLO = text.encode('RKLIVE2\n'), FRAME = 4 * 1024 * 1024, PIECE = 256 * 1024;
 

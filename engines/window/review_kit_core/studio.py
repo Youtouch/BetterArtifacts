@@ -4,6 +4,7 @@
   team      a shared folder for the reviews, instead of the project's own ReviewKit/team
   tracker   the address of a task, with {task} in it
   notify    where a line goes when a review is handed over or answered: a chat's webhook, or env:NAME for a variable that has it
+  certificate  the certificates that the studio's computers have, for colleagues who join a live review from a browser (tls.py)
   off       what nobody should use here: "live", "web", "agents" (programs that drive the editor)
   folders   for a folder of the project: reviewers, checklist, limits, values, screens. The closest folder that says something counts
 
@@ -67,7 +68,7 @@ def clean(raw):
     out, bad = {}, []
     text = lambda v: isinstance(v, str) and v.strip() != ""
     for k in raw:
-        if k not in ("team", "tracker", "notify", "off", "folders", "$schema"):
+        if k not in ("team", "tracker", "notify", "off", "certificate", "folders", "$schema"):
             bad.append("%s is not a setting" % json.dumps(k))
     for k in ("team", "tracker", "notify"):
         if k in raw and not text(raw[k]):
@@ -80,6 +81,12 @@ def clean(raw):
     if "notify" in out and not re.match(r"https?://|env:\w+$", out["notify"]):
         bad.append("notify should be an address, or env: and the name of a variable")
         del out["notify"]
+    own = raw.get("certificate")
+    if own is not None:
+        if isinstance(own, dict) and text(own.get("file")) and text(own.get("name")) and all(k in ("file", "key", "name") and text(own[k]) for k in own) and re.match(r"[\w.{}$%-]+$", own["name"]):
+            out["certificate"] = {k: own[k].strip() for k in own}
+        else:
+            bad.append("certificate should be like {\"file\": \"C:/certs/{computer}.pem\", \"key\": \"C:/certs/{computer}.key\", \"name\": \"{computer}.studio.example\"}")
     off = raw.get("off", [])
     if not isinstance(off, list) or any(x not in SWITCHES for x in off):
         bad.append("off can have %s" % ", ".join('"%s"' % x for x in SWITCHES))

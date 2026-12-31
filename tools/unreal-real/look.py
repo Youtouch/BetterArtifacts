@@ -46,7 +46,11 @@ def look(bench, folder, say, only):
             say("PIC %s %s" % (note.replace(" ", "-"), base64.b64encode(raw).decode()))
         return raw
 
+    if "game" in only:
+        yield from fired(bench, say)
     for source in only:
+        if source == "game":
+            continue
         x = bench.samples.get(source)
         if not x:
             say("%s: no sample" % source)
@@ -111,3 +115,36 @@ def look(bench, folder, say, only):
             say("%s: %s: %s" % (source, type(error).__name__, str(error)[:300]))
         finally:
             E.quiet(stage.close)
+
+
+def fired(bench, say):
+    """What becomes of an effect that is fired in the running game, for each game with a screen, from its first second on."""
+    from review_window import game
+    level, asset = E.subsystem("LevelEditorSubsystem"), E.load(bench.samples["effect"]["asset"])
+    level.editor_request_begin_play()
+    began, seen, shots = time.monotonic(), {}, []
+    while time.monotonic() - began < 100:
+        yield
+        for w in game.worlds():
+            key, at = w["world"].get_path_name(), game.seconds(w["world"])
+            if key not in seen:
+                seen[key] = 0
+                say("%s is there after %.1f s: screen %s, %.2f s into it" % (w["name"], time.monotonic() - began, w["screen"], at))
+            if not w["screen"] or at < [0.0, 1.0, 5.0, 10.0, 1e9][seen[key]]:
+                continue
+            seen[key] += 1
+            spawn = unreal.NiagaraFunctionLibrary.spawn_system_at_location
+            for how, one in (("as games do", E.quiet(spawn, w["world"], asset, unreal.Vector(0, 0, 120))), ("not destroyed by itself", E.quiet(spawn, w["world"], asset, unreal.Vector(0, 0, 120), unreal.Rotator(), unreal.Vector(1, 1, 1), False))):
+                state = lambda c=one: "none" if not c else "on %s, asset %s, valid %s" % (E.quiet(c.is_active), bool(E.quiet(c.get_asset)), E.quiet(unreal.SystemLibrary.is_valid, c))
+                say("  %s, %.2f s in, %s: %s" % (w["name"], at, how, state()))
+                if one and how != "as games do":
+                    E.quiet(one.activate, True)
+                    say("    after activate(): %s" % state())
+                shots.append([time.monotonic(), "%s, %.2f s in, %s" % (w["name"], at, how), state, 0])
+        for x in shots:
+            if x[3] < 2 and time.monotonic() - x[0] > (0.3, 3.0)[x[3]]:
+                x[3] += 1
+                say("    %s, %.1f s later: %s" % (x[1], time.monotonic() - x[0], x[2]()))
+    level.editor_request_end_play()
+    for _ in range(30):
+        yield

@@ -548,6 +548,82 @@ def unsaved():
     return {str(p.get_path_name()) for p in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
 
 
+def letters(name):
+    """Some letters of one package as it is on the disk, the same on every computer that has the same file."""
+    import hashlib
+    file = file_of_package(name)
+    about = os.stat(file)
+    mark = (about.st_mtime_ns, about.st_size)
+    if _seen.get(file, (None,))[0] != mark:
+        with open(file, "rb") as f:
+            _seen[file] = (mark, hashlib.blake2b(f.read(65536) + b"%d" % about.st_size, digest_size=12).digest())  # Unreal writes a new mark near the start with every save
+    return _seen[file][1]
+
+
+def marks(asset_path):
+    """{ package: letters } of the asset and all it uses."""
+    dirty = unsaved()
+    return {name: "not saved" if name in dirty else (quiet(letters, name) or b"").hex()[:12] for name in uses(asset_path)}
+
+
+def standing():
+    """All that stands in the open level: { its name in the level: { name, what, at, turn, size, mark } }. In a world that is loaded in parts,
+    what isn't loaded is there too, from Unreal's own list of it, which knows no turn."""
+    if playing():
+        return {}
+    parts = quiet(unreal.WorldPartitionBlueprintLibrary.get_actor_descs)
+    if parts:
+        return dict(filter(None, (quiet(described, d, len(parts) < 3000) for d in parts)))
+    out = {}
+    for a in subsystem("EditorActorSubsystem").get_all_level_actors():
+        label = str(a.get_actor_label())
+        if not label.startswith("Review: "):
+            r, s = a.get_actor_rotation(), a.get_actor_scale3d()
+            out[in_level(a)] = {"name": label, "what": shows(a), "at": rounded(a.get_actor_location()), "turn": [round(r.pitch, 2), round(r.yaw, 2), round(r.roll, 2)], "size": rounded(s, 4)}
+    return out
+
+
+def in_level(actor):
+    return str(actor.get_path_name()).split(":", 1)[-1]
+
+
+def rounded(v, to=2):
+    return [round(v.x, to), round(v.y, to), round(v.z, to)]
+
+
+def shows(actor):
+    """The model it shows, where it is one, or else its kind."""
+    if isinstance(actor, unreal.StaticMeshActor):
+        part = actor.get_component_by_class(unreal.StaticMeshComponent)
+        mesh = part and quiet(part.get_editor_property, "static_mesh")
+        if mesh:
+            return str(mesh.get_path_name()).split(".")[0]
+    return str(actor.get_class().get_name())
+
+
+def described(d, closely):
+    get = lambda k: d.get_editor_property(k)
+    box = get("bounds")
+    low, high = rounded(box.min), rounded(box.max)
+    out = {"name": str(get("label")) or str(get("name")), "what": str(get("native_class").__name__), "at": [round((a + b) / 2, 2) for a, b in zip(low, high)], "turn": None, "size": [round(b - a, 2) for a, b in zip(low, high)]}
+    if closely:
+        out["mark"] = (quiet(letters, str(get("actor_package"))) or b"").hex()[:12]
+    return str(get("actor_path")).split(":", 1)[-1], out
+
+
+def go_to(id_):
+    """Selects it in the level and puts it in front of the person, as F does."""
+    level = subsystem("EditorActorSubsystem")
+    actor = next((a for a in level.get_all_level_actors() if in_level(a) == id_), None) if not playing() else None
+    if not actor:
+        raise Problem("Stop the game first" if playing() else "That part of the world isn't loaded here")
+    level.set_selected_level_actors([actor])
+    middle, half = actor.get_actor_bounds(False)
+    away = max(1 * M, 2.5 * max(half.x, half.y, half.z))
+    at = (middle.x - away * 0.8, middle.y - away * 0.4, middle.z + away * 0.45)
+    subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info(vector(at), rotator(*look_at(at, (middle.x, middle.y, middle.z))))
+
+
 def fingerprint(asset_path, level=None):
     """A few letters that are the same on two computers when the effect and all it uses are the same files, in the same level.
     None when something of it is not saved yet or can't be read. level: "" where it doesn't matter."""
@@ -557,13 +633,7 @@ def fingerprint(asset_path, level=None):
     for name in sorted(uses(asset_path)):
         if name in dirty:
             return None
-        file = file_of_package(name)
-        about = os.stat(file)
-        mark = (about.st_mtime_ns, about.st_size)
-        if _seen.get(file, (None,))[0] != mark:
-            with open(file, "rb") as f:
-                _seen[file] = (mark, hashlib.blake2b(f.read(65536) + b"%d" % about.st_size, digest_size=12).digest())  # Unreal writes a new mark near the start with every save
-        out.update(name.encode("utf-8") + _seen[file][1])
+        out.update(name.encode("utf-8") + letters(name))
     return out.hexdigest()
 
 

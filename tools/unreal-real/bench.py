@@ -166,7 +166,22 @@ class Bench(conform.Bench):
         self.fired = getattr(self, "fired", 0) + 1
         if self.fired < 9:
             self.say("fired in one of %d games, %.2f s into it: %s" % (len(worlds()), unreal.GameplayStatics.get_time_seconds(w) if w else -1, "it is on" if effect and effect.is_active() else "it isn't on" if effect else "no effect came"))
+        if effect and not effect.is_active() and self.fired in (1, 4):
+            own = E.load(asset)
+            there = E.any_world()
+            for name, system in (("the one that was reviewed", own), ("one that nobody touched", next(iter(self.others()), None))):
+                for where, world in (("the game", w), ("the level", there)):
+                    c = system and unreal.NiagaraFunctionLibrary.spawn_system_at_location(world, system, unreal.Vector(0, 0, 120), unreal.Rotator(), unreal.Vector(1, 1, 1), False)
+                    self.say("  %s, in %s: %s" % (name, where, "none" if not c else "on %s, has its asset %s, registered %s, in that world %s" % (E.quiet(c.is_active), bool(E.quiet(c.get_asset)), E.quiet(c.is_registered), E.quiet(c.get_world) == world)))
+                    if c and where == "the level":
+                        E.quiet(c.destroy_component, c)
         return bool(effect)
+
+    @staticmethod
+    def others():
+        for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_class(unreal.TopLevelAssetPath("/Script/Niagara", "NiagaraSystem")):
+            if not str(a.package_name).startswith(AT):
+                yield a.get_asset()
 
     def end_game(self):
         unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_request_end_play()

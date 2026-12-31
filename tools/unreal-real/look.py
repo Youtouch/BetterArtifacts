@@ -46,6 +46,8 @@ def look(bench, folder, say, only):
             say("PIC %s %s" % (note.replace(" ", "-"), base64.b64encode(raw).decode()))
         return raw
 
+    if "contract" in only:
+        return (yield from part(bench, folder, say, only))
     if "game" in only:
         yield from fired(bench, say)
     for source in only:
@@ -115,6 +117,27 @@ def look(bench, folder, say, only):
             say("%s: %s: %s" % (source, type(error).__name__, str(error)[:300]))
         finally:
             E.quiet(stage.close)
+
+
+def part(bench, folder, say, only):
+    """The test of the contract with these kinds of review alone, and what its pictures show."""
+    from review_kit_core import conform
+    from review_kit_core.engine import ENGINE
+    conform.PATIENCE = 120
+    bench.samples = {k: v for k, v in bench.samples.items() if k in only}
+    bench.plays = "game" in only
+    yield from conform.steps(ENGINE.it, bench, lambda ok, what, more="": say("  " + conform.line(ok, what, str(more).replace("\n", " ")[:300])))
+    for source in only:
+        n, seen = 1, set()
+        while source != "animation" and os.path.exists(os.path.join(folder, "%s-%d.png" % (source, n))):
+            with open(os.path.join(folder, "%s-%d.png" % (source, n)), "rb") as f:
+                raw = f.read()
+            wide, high, *colors = pictures.pixels(raw)
+            say("  %s-%d: %08x, %s" % (source, n, zlib.crc32(raw), ["%.1f" % (sum(c) / float(len(c))) for c in colors]))
+            if raw not in seen and len(seen) < 4:
+                seen.add(raw)
+                say("PIC %s-%d %s" % (source, n, base64.b64encode(raw).decode()))
+            n += 1
 
 
 def fired(bench, say):

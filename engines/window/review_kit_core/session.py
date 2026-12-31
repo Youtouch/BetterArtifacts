@@ -71,7 +71,8 @@ class Session(Handed, Kept):
         self.tried = {}  # the recordings for other values, for someone who joins later
         self.recorder, self.playing, self.toplay, self.note = None, None, [], None  # a sound that is being recorded, and the ones to come
         self.ended = 0.0  # when the last game ended
-        self.why = ""  # why the running game doesn't have the values yet
+        self.why = ""  # why what was asked for isn't there yet
+        self.tried = 0.0  # when it was asked for again
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
         self.saw = {}  # { (version, camera, frame): the last picture of it that the page got }
         self.watched = 0.0  # when it was looked whether a tried value was saved
@@ -865,6 +866,8 @@ class Session(Handed, Kept):
                 m, self.want = self.want, None
                 self.now = m
                 self.show(m)
+            elif self.now and now - self.tried > 1.0 and self.stage.again():
+                self.tried, self.want = now, self.now
             elif self.shots:
                 x = self.shots.pop(0)
                 self.start(x, LIVE_SIZE, now)
@@ -890,26 +893,38 @@ class Session(Handed, Kept):
 
     def show(self, m):
         cams = [c for c in m.get("cameras") or [] if isinstance(c, str)]
-        values, flight = S.values_from(self.setup, m.get("values") or {})
-        self.stage.go(self.frame(m), values, flight, m.get("of"))
+        self.moment(m)
+        self.waiting_for()
+        if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
+            self.stage.look(cams[0], again=bool(m.get("again")))
+
+    def moment(self, x):
+        values, flight = S.values_from(self.setup, x.get("values") or {})
+        self.stage.go(self.frame(x), values, flight, x.get("of"))
+
+    def waiting_for(self):
         why = self.stage.waits()
         if why != self.why:
             self.why = why
-            self.say_to_page({"is": "status", "text": why or "The game has these values", "kind": "" if why else "on"})
-        if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
-            self.stage.look(cams[0], again=bool(m.get("again")))
+            self.say_to_page({"is": "status", "text": why or ("The game has these values" if self.setup["source"] == "data" else ""), "kind": "" if why else "on"})
 
     def frame(self, m):
         return max(0, min(self.setup["frames"] - 1, int(S.number(m.get("frame")))))
 
     def start(self, x, size, now, file=None):
-        values, flight = S.values_from(self.setup, x.get("values") or {})
-        self.stage.go(self.frame(x), values, flight, x.get("of"))
+        self.moment(x)
         self.n += 1
         self.job = {"x": x, "size": size, "file": file or os.path.join(self.dir, "shots", "%06d.png" % self.n), "ticks": 0, "asked": False, "since": now}
 
     def job_tick(self, now):
         j = self.job
+        if self.stage.again():
+            if now - self.tried > 1.0:
+                self.tried = now
+                self.moment(j["x"])
+                self.waiting_for()
+                j.update(ticks=0, since=now)
+            return
         j["ticks"] += 1
         if j["ticks"] < SETTLE:
             return

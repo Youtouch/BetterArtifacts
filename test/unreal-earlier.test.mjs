@@ -116,3 +116,15 @@ source.go(30, 60, {"User.Width": 8.0}, {"User.Width": "float"}); source.go(4, 60
   assert.notEqual(seen[9][1], seen[8][1], 'where Unreal remembers nothing, it starts again');
   await e.end();
 });
+
+test('an effect that Unreal has not made ready: its own editor is opened for a moment, and closed again', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('asleep');
+  await e.py('from review_window import editor; editor.SOON = 0.5\nS["asleep"] = ["/Game/FX/NS_Trail"]');
+  await openEffect(e, /getting this effect ready|Live in the viewport/);
+  await e.until(() => /Live in the viewport/.test(e.bar), 'that it plays', 20000);
+  await stopAt(e, 6);
+  await e.until(() => e.shows('shooter')?.effects[0]?.frame === 6, 'a picture of it');
+  assert.deepEqual(await e.py('out = S["editors"]'), [['open', '/Game/FX/NS_Trail'], ['close', '/Game/FX/NS_Trail']], 'once');
+  assert.ok(said(e, /Unreal is getting this effect ready/), 'and it is said meanwhile');
+  assert.deepEqual(e.pageErrors, []); await e.end();
+});

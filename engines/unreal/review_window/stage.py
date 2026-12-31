@@ -178,7 +178,12 @@ class Stage(engine.Stage):
             del self.props[n]
         self.files.pop(asset, None)
 
+    def again(self):
+        return bool(getattr(self.source, "asleep", None))
+
     def waits(self):
+        if self.again():
+            return "Unreal is getting this effect ready. That can take a moment the first time"
         return "The game reads a data table when it starts: stop it and play again to feel these values" if self.late else ""
 
     def property_text(self, name, value):

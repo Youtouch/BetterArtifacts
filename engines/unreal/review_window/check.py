@@ -7,6 +7,7 @@ line is one thing the window needs: "ok", "NO" with why, or "skipped". The proje
 import os
 import re
 import shutil
+import threading
 import time
 import zlib
 
@@ -14,7 +15,7 @@ import unreal
 
 import review_kit_bridge as rk
 
-from review_kit_core import conform, engine, pages, pictures, setup as S, studio, team, waves
+from review_kit_core import conform, engine, pages, pictures, proof, setup as S, studio, team, waves
 
 from . import editor as E
 from . import data, flats, names, things, toolset
@@ -112,6 +113,7 @@ class Check:
         self.names()
         self.handing()
         yield
+        yield from self.asking()
         yield from self.effect()
         yield from self.others()
         yield from self.files()
@@ -146,6 +148,17 @@ class Check:
         self.add(not studio.wrong() if there else None, "the studio's settings file", "it has a mistake, the window's first page says where" if studio.wrong() else "" if there else "there is none, and none is needed")
         valid = E.quiet(lambda: unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem).is_object_valid(E.load(FILES[0][2]), unreal.DataValidationUsecase.MANUAL))
         self.add(bool(valid) and len(valid) == 3, "Unreal's Data Validation answers", "" if valid else "is the Data Validation plugin on?")
+
+    def asking(self):
+        """Whether source control says who submitted a file, which is what proves an approval. It is asked about the project's own file."""
+        it, words, known = team.control(), "source control says who submitted a file", []
+        if not it:
+            return
+        project = str(unreal.Paths.convert_relative_path_to_full(unreal.Paths.get_project_file_path()))
+        options = E.quiet(it.reach) or []
+        threading.Thread(target=lambda: known.append(proof.look([project], os.path.dirname(project), it.name, options)), daemon=True).start()
+        yield from self.waits(lambda: known, 30)
+        self.add(True if known and known[0] is not None else None, words, "" if known and known[0] is not None else "the %s command isn't on this computer or not signed in. It is only needed to prove an approval" % ("git" if it.name.startswith("Git") else "p4"))
 
     def effect(self):
         path, own = None, True

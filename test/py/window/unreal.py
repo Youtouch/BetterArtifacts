@@ -96,6 +96,9 @@ class Object:
         self.outer, self.name_, self.dead, self.props = outer, name or "%s_%d" % (type(self).__name__, Object.count), False, {}
         OBJECTS.append(self)
 
+    def __deepcopy__(self, memo):
+        return self  # a list or a struct that is copied still names the same object
+
     def get_name(self):
         return self.name_
 
@@ -248,6 +251,22 @@ class Asset(Object):
     def get_path_name(self):
         return "%s.%s" % (self.path, self.name_)
 
+    def get_class(self):
+        return _Kind(type(self).__name__)
+
+
+class _Kind:
+    """The class of an asset that no Blueprint made."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def get_name(self):
+        return self.name
+
+    def get_path_name(self):
+        return "/Script/Studio." + self.name
+
 
 class AssetData:
     """What Unreal knows of an asset without loading it. get_asset() loads it: STATE["loaded"] counts that."""
@@ -274,10 +293,10 @@ class NiagaraSystem(Asset):
 
 
 class Blueprint(Asset):
-    cls, added = None, ()
+    cls, added, no_actor = None, (), False  # no_actor: it is made from something that never stands in a level
 
     def generated_class(self):
-        return self.cls
+        return self.cls or Class(self, {}, None)
 
     def has(self, props, moves=None):
         self.cls = Class(self, props, moves)
@@ -582,6 +601,13 @@ class Array(list):
         return copy.deepcopy(super().__getitem__(index))
 
 
+class Map(dict):
+    """Entries by a key. It comes back as a copy too."""
+    def __getitem__(self, key):
+        import copy
+        return copy.deepcopy(super().__getitem__(key))
+
+
 class StructBase:
     """A struct comes out of a property as a copy."""
 
@@ -591,7 +617,7 @@ class StructBase:
     def get_editor_property(self, name):
         import copy
         v = self.props[name]
-        return copy.deepcopy(v) if isinstance(v, (StructBase, Array)) else v
+        return copy.deepcopy(v) if isinstance(v, (StructBase, Array, Map)) else v
 
     def set_editor_property(self, name, value, notify_mode=None):
         if name not in self.props:
@@ -627,7 +653,7 @@ class DataAsset(Asset):
     def get_editor_property(self, name):
         import copy
         v = super().get_editor_property(name)
-        return copy.deepcopy(v) if isinstance(v, (StructBase, Array)) else v
+        return copy.deepcopy(v) if isinstance(v, (StructBase, Array, Map)) else v
 
 
 class DataTable(Asset):
@@ -692,7 +718,7 @@ class Class:
     """What a Blueprint makes: its defaults, and a new actor that starts with a copy of them."""
 
     def __init__(self, blueprint, props, moves):
-        self.blueprint, self.defaults = blueprint, Object(None, "Default__" + blueprint.get_name())
+        self.blueprint, self.defaults = blueprint, (Object if blueprint.no_actor else _Default)(None, "Default__" + blueprint.get_name())
         self.defaults.props = dict(props)
         if moves:
             self.defaults.props["character_movement"] = Movement(self.defaults)
@@ -1327,6 +1353,11 @@ class NiagaraComponent(Component):
 
 
 class Actor(Object):
+    made = None  # the class, where a Blueprint made it
+
+    def get_class(self):
+        return self.made or self
+
     def __init__(self, world, label=""):
         super().__init__(world)
         self.at, self.turn, self.label, self.parts, self.scale, self.hidden = Vector(), Rotator(), label or self.name_, [], Vector(1, 1, 1), False
@@ -1386,6 +1417,13 @@ class Actor(Object):
 
     def get_component_by_class(self, component_class=object):
         return next(iter(self.get_components_by_class(component_class)), None)
+
+
+class _Default(Actor):
+    """What every actor of a Blueprint starts with. It stands in no level."""
+
+    def __init__(self, outer, name):
+        Object.__init__(self, outer, name)
 
 
 class NiagaraActor(Actor):

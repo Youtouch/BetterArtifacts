@@ -67,7 +67,9 @@ class Stage(engine.Stage):
         s, thing = self.setup, self.source
         if s["source"] not in things.KINDS:
             out = dict(zip(("frames", "fps"), thing.length())) if fresh and s["source"] == "sequence" else {"frames": 1} if fresh and s["source"] in ("level", "data") else {}
-            return dict(out, frames=min(600, out["frames"])) if out else {}
+            if s["source"] == "data":
+                out["about"] = quiet(thing.about) or ""
+            return dict(out, **({"frames": min(600, out["frames"])} if "frames" in out else {}))
         flat, out = s["source"] in S.FLAT, {}
         if s.get("new") and not flat:
             out["at"] = thing.stand_before(self.home or viewport_view())

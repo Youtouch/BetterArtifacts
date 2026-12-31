@@ -385,12 +385,17 @@ def of_actor(actor):
         source, asset, more = ("animation", plays, {"mesh": mesh.get_path_name().split(".")[0]} if mesh else {}) if plays else ("model", mesh, {})
     else:  # a Blueprint in the level with a model in it, and no effect: selection() looks for those first
         made_by = actor.get_class().get_path_name()
-        has = made_by.endswith("_C") and actor.get_components_by_class(unreal.MeshComponent)
-        source, asset, more = "model", load(made_by.split(".")[0]) if has else None, {}
+        has = list(actor.get_components_by_class(unreal.MeshComponent) or [])
+        source, asset, more = "model", load(made_by.split(".")[0]) if has and made_by.endswith("_C") else next(filter(None, map(mesh_of, has)), None), {}
     if not asset:
         return None
     size = actor.get_actor_scale3d()
     return source, asset, dict(more, instead=actor.get_path_name(), scale=[size.x, size.y, size.z])
+
+
+def mesh_of(part):
+    """The model that a component shows, for an actor whose class is written in C++."""
+    return quiet(part.get_skeletal_mesh_asset) if isinstance(part, unreal.SkeletalMeshComponent) else quiet(part.get_editor_property, "static_mesh") if isinstance(part, unreal.StaticMeshComponent) else None
 
 
 def of_kind(kind):
@@ -408,11 +413,13 @@ def of_kind(kind):
         return "picture"
     if is_(unreal.WidgetBlueprint):
         return "screen"
-    if is_(unreal.DataAsset, unreal.DataTable):
-        return "data"
     if is_(unreal.NiagaraSystem, unreal.Blueprint):
         return "effect"
-    return None
+    if is_(unreal.LevelSequence):
+        return "sequence"
+    if is_(unreal.World):
+        return None  # the level is reviewed when it is open
+    return "data" if is_(unreal.Object) else None  # data assets and tables, and whatever else there is, also of a class that only the project has
 
 
 def facing(source, kind, yaw):
@@ -425,9 +432,11 @@ def facing(source, kind, yaw):
 
 def blueprint_source(asset):
     """A Blueprint is reviewed for its effects, or as a model when it has none, or for its values when there is nothing to see. Only a copy in the level can tell."""
+    if not quiet(lambda: isinstance(unreal.get_default_object(asset.generated_class()), unreal.Actor)):
+        return "data"  # an ability, an effect on a character, an animation's logic: there is nothing to put in a level
     actor = put_in_level(asset, (0, 0, 0), (0, 0))
     if not actor:
-        return "effect"
+        return "data"
     try:
         return "effect" if actor.get_components_by_class(unreal.NiagaraComponent) else "model" if actor.get_components_by_class(unreal.MeshComponent) else "data"
     finally:

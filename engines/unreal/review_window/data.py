@@ -1,5 +1,6 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""Gameplay data under review: a data asset, a data table, or what every new one of a Blueprint starts with.
+"""Gameplay data under review: a data asset, a data table, or what every new one of a Blueprint starts with. And every other asset that
+nothing here knows how to show, also of a class that only the project has: its values, notes on it and an approval are still a review.
 
 Its values are found, and tried in memory. A game that runs in the editor reads the same assets, so it has them at once, in
 every player's game and on the server: whatever reads a data asset while it plays, and every actor of a Blueprint that is
@@ -13,6 +14,7 @@ import glob
 import json
 import os
 import re
+from tempfile import gettempdir
 
 import unreal
 
@@ -38,11 +40,12 @@ TUNED = ("initial_speed", "max_speed", "projectile_gravity_scale", "bounciness",
          "target_arm_length", "camera_lag_speed", "camera_rotation_lag_speed", "field_of_view", "intensity", "light_color",
          "attenuation_radius", "sphere_radius", "capsule_radius", "capsule_half_height", "volume_multiplier", "pitch_multiplier")  # what is tuned of Unreal's own components
 
-KINDS = (unreal.DataAsset, unreal.DataTable)
-
-
-def is_data(asset):
-    return isinstance(asset, KINDS)
+def kind_words(asset):
+    """What kind of asset it is, as people say it: PhysicalMaterial -> "Physical material", also for a class of the project's own."""
+    name = asset.get_class().get_name()
+    words = re.sub(r"_", " ", re.sub(r"_C$", "", name))
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", words).split()
+    return " ".join([w if i == 0 or w.isupper() and len(w) > 1 else w.lower() for i, w in enumerate(words)])
 
 
 def listed(obj):
@@ -72,9 +75,11 @@ def camel(name):
     return out if rk._snake(out) == name else name
 
 
-def walk(obj, names, at, deep=0):
-    """[(address, value, tooltip)] of the plain values, for the point of a curve with what it is called, among these, and of the ones in structs."""
-    out = []
+def walk(obj, names, at, deep=0, seen=None):
+    """[(address, value, tooltip)] of the plain values, for the point of a curve with what it is called, among these, and of the ones in structs,
+    lists and maps, and in the objects that were made inside this asset."""
+    out, inside = [], quiet(package_name, obj) if seen is None else seen[0]
+    seen = seen or (inside, set())
 
     def one(value, address, says, deep):
         if kind_of(value):
@@ -84,13 +89,37 @@ def walk(obj, names, at, deep=0):
                 at = ("%.3f" % p["Time"]).rstrip("0").rstrip(".")
                 out.append(("%s.%d" % (address, i), p["Value"], says or "A point of this curve", "At " + at))
         elif deep < DEEP and isinstance(value, unreal.StructBase):
-            out.extend(walk(value, listed(value), address, deep + 1))
+            out.extend(walk(value, listed(value), address, deep + 1, seen))
         elif deep < DEEP and rk._is_list(value):  # its items by their number, as the Details panel counts them
             for i, item in enumerate(list(value)[:LONGEST]):
                 one(item, "%s.%d" % (address, i), says, deep + 1)
+        elif deep < DEEP and rk._is_map(value):  # its entries by what they are called
+            for key in list(value.keys())[:LONGEST]:
+                one(value[key], "%s.%s" % (address, re.sub(r"[^\w\-]+", "_", rk.key_text(key))), says or rk.key_text(key), deep + 1)
+        elif deep < DEEP and own_object(value, inside) and value.get_path_name() not in seen[1] and len(seen[1]) < MOST:
+            seen[1].add(value.get_path_name())
+            out.extend(walk(value, names_in(value), address, deep + 1, seen))
     for name, says in names.items():
         one(quiet(obj.get_editor_property, rk._own_name(obj, name)), "%s.%s" % (at, camel(re.sub(r"\s", "_", name))), says, deep)
     return out
+
+
+def package_name(obj):
+    return obj.get_path_name().split(".")[0]
+
+
+def own_object(value, inside):
+    """Whether this is an object that somebody made inside the asset, like an entry of a list that asks for its class first, and not another
+    asset it only names. A Blueprint's components have their own rules."""
+    return bool(inside) and isinstance(value, unreal.Object) and not isinstance(value, (unreal.ActorComponent, unreal.Actor)) and quiet(package_name, value) == inside
+
+
+def names_in(obj):
+    """What may be changed in an object: what its class says, and what a Blueprint class added."""
+    says, usual = listed(obj), of_engine(obj)
+    made_by = quiet(lambda: load(obj.get_class().get_path_name().split(".")[0])) if quiet(lambda: obj.get_class().get_name().endswith("_C")) else None
+    more = variables(made_by, os.path.join(gettempdir(), "review-kit")) if isinstance(made_by, unreal.Blueprint) else []
+    return {n: t for n, t in dict({v: "" for v in more}, **says).items() if n not in usual}
 
 
 def own_modules():
@@ -158,6 +187,11 @@ class Data:
 
     def show(self, on):
         pass
+
+    def about(self):
+        """What it is, for whoever opens the review: "Physical material", or "Weapon definition" of the project's own."""
+        kinds = list(dict.fromkeys(kind_words(a) for a in map(load, self.paths) if a and not isinstance(a, unreal.Blueprint)))
+        return kinds[0] if len(kinds) == 1 else ""
 
     def read(self, name):
         return None

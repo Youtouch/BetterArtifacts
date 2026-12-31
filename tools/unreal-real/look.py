@@ -177,7 +177,6 @@ def differs(bench, say):
 def sweep(bench, folder, say):
     """Assets that aren't ours: one of each class, and of each kind of Blueprint, that Unreal and its plugins bring along, opened as a person would."""
     from review_window import things
-    from review_window.driver import Unreal  # noqa: F401  (its parts are loaded)
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     registry.wait_for_completion()
     kinds, bad, began = {}, {}, time.monotonic()
@@ -241,7 +240,8 @@ def sweep(bench, folder, say):
 def along(bench, say):
     """An asset's file that came along with a review opens beside another one of the same name, for each kind."""
     from review_kit_core import carry, gate
-    there, lib = os.path.join(E.project()["folder"], "Saved", "along"), unreal.EditorAssetLibrary
+    from review_kit_core.engine import ENGINE
+    there, lib = os.path.join(ENGINE.project()["folder"], "Saved", "along"), unreal.EditorAssetLibrary
     for kind, x in bench.samples.items():
         asset = x["asset"]
         more, carried = carry.pack([asset], kind, None)
@@ -254,7 +254,7 @@ def along(bench, say):
             with open(at, "wb") as f:
                 f.write(raw)
         path = carried[asset]
-        handed = {"carried": carried, "seen": {path: gate.letters(os.path.join(E.project()["folder"], *path.split("/")))}}
+        handed = {"carried": carried, "seen": {path: gate.letters(os.path.join(ENGINE.project()["folder"], *path.split("/")))}}
         same = carry.unpack(there, handed)
         thing = E.load(asset)
         lib.set_metadata_tag(thing, "Changed", kind)  # this project has another one now

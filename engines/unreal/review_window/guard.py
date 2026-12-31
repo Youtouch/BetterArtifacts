@@ -31,7 +31,7 @@ def about(asset):
         return None
     folder = E.project()["folder"]
     file = gate.short(folder, quiet(E.file_of, path) or "")
-    return next((x for x in gate.look(folder, [file], reviews()) if not x["ok"]), None) if file else None
+    return next((x for x in gate.look(folder, [file], reviews(), place()) if not x["ok"]), None) if file else None
 
 
 @unreal.uclass()

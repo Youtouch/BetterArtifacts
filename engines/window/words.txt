@@ -3754,3 +3754,83 @@ de Das ist {0} allein. Was du dazu ausgewählt hast, kann nicht daneben in einem
 pt Este é {0} sozinho. O que você selecionou junto não pode ficar ao lado dele em uma mesma revisão.
 ja {0} だけを開きました。一緒に選択したものは、1 つのレビューで並べられません。
 zh 这里只有 {0}。你一起选中的内容无法在同一次评审中与它并排。
+
+Show the run
+fr Voir l'exécution
+es Ver la ejecución
+de Lauf anzeigen
+pt Ver a execução
+ja 実行結果を見る
+zh 查看这次运行
+
+Checks passed
+fr Vérifications réussies
+es Comprobaciones superadas
+de Prüfungen bestanden
+pt Verificações aprovadas
+ja チェック合格
+zh 检查已通过
+
+This folder waits for that result
+fr Ce dossier attend ce résultat
+es Esta carpeta espera ese resultado
+de Dieser Ordner wartet auf dieses Ergebnis
+pt Esta pasta aguarda esse resultado
+ja このフォルダーはその結果を待っています
+zh 此文件夹在等待该结果
+
+{0}: {1} failed
+fr {0} : {1} a échoué
+es {0}: {1} ha fallado
+de {0}: {1} ist fehlgeschlagen
+pt {0}: {1} falhou
+ja {0}：{1} は失敗しました
+zh {0}：{1} 失败
+
+{0}: {1} failed ({2})
+fr {0} : {1} a échoué ({2})
+es {0}: {1} ha fallado ({2})
+de {0}: {1} ist fehlgeschlagen ({2})
+pt {0}: {1} falhou ({2})
+ja {0}：{1} は失敗しました（{2}）
+zh {0}：{1} 失败（{2}）
+
+{0}: {1} passed
+fr {0} : {1} a réussi
+es {0}: {1} se ha superado
+de {0}: {1} ist bestanden
+pt {0}: {1} passou
+ja {0}：{1} は合格しました
+zh {0}：{1} 通过
+
+{0}: {1} passed ({2})
+fr {0} : {1} a réussi ({2})
+es {0}: {1} se ha superado ({2})
+de {0}: {1} ist bestanden ({2})
+pt {0}: {1} passou ({2})
+ja {0}：{1} は合格しました（{2}）
+zh {0}：{1} 通过（{2}）
+
+{0}: {1} is still running
+fr {0} : {1} est encore en cours
+es {0}: {1} sigue en marcha
+de {0}: {1} läuft noch
+pt {0}: {1} ainda está em execução
+ja {0}：{1} はまだ実行中です
+zh {0}：{1} 仍在运行
+
+{0}: {1} has no result for this version
+fr {0} : {1} n'a pas de résultat pour cette version
+es {0}: {1} no tiene resultado para esta versión
+de {0}: {1} hat für diese Version kein Ergebnis
+pt {0}: {1} não tem resultado para esta versão
+ja {0}：{1} にはこのバージョンの結果がありません
+zh {0}：{1} 没有此版本的结果
+
+{0}, and this folder waits for it. Choose another answer.
+fr {0}, et ce dossier l'attend. Choisis une autre réponse.
+es {0}, y esta carpeta lo espera. Elige otra respuesta.
+de {0}, und dieser Ordner wartet darauf. Wähle eine andere Antwort.
+pt {0}, e esta pasta aguarda isso. Escolha outra resposta.
+ja {0}。このフォルダーはその結果を待っています。別の回答を選んでください。
+zh {0}，而此文件夹在等待它。请选择其他答复。

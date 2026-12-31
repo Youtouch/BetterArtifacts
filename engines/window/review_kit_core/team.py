@@ -23,7 +23,7 @@ import shutil
 import threading
 import time
 
-from . import carry, extend, gate, proof, setup as S
+from . import carry, extend, gate, proof, results, setup as S
 from . import since
 from . import studio
 from . import waves
@@ -43,6 +43,7 @@ SLOW = 15.0        # seconds after which a folder that doesn't answer counts as 
 AT_ONCE = 0.004    # seconds of a turn of the editor that taking in what is new may take
 MOST_ASKED = 400   # reviews that source control is asked about for the overview, the newest ones
 MOST_FILE = 64 * 1024 * 1024
+RESULTS_EVERY = 10.0  # seconds: whether a build or a test said something new about what is open
 AWAY = "The folder with the team's reviews doesn't answer, so nothing was sent. Your notes are kept: try again once you are connected."
 SPOT = {"pin": "pin", "pen": "stroke", "loop": "loop around", "cross": "cross out", "arrow": "arrow", "span": "note on a stretch", "box": "box around", "text": "text written on", "measure": "measurement", "words": "words"}
 
@@ -603,7 +604,7 @@ class Handed:
             old = [e["who"] for e in item["answers"].values() if e["mark"] and mark and e["mark"] != mark]
             if old:
                 text, kind = "Changed since %s approved it" % and_(old), "changes"
-        return dict({"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": item["handed"]["checks"], "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "signed": signed(item), "note": item["handed"]["note"]}, **self.beside())
+        return dict({"is": "team", "text": text, "kind": kind, "task": item["handed"]["task"], "tracked": bool(studio.task_page(item["handed"]["task"])), "checks": self.and_results(item["handed"]["checks"]), "from": item["from"], "reviewing": self.reviewing, "round": item["round"], "signed": signed(item), "note": item["handed"]["note"]}, **self.beside())
 
     def mates(self):
         """All that was handed over together with this one, itself too, in their order."""
@@ -649,6 +650,39 @@ class Handed:
         """What the project itself says about what is under review, for things that are assets."""
         return studio.look_over(shown(self.setup)) if self.setup["source"] not in ("page", "text", "level", "game") else None
 
+    said_by = (0.0, 0)  # when builds and tests were last asked about, and what was newest then
+
+    def and_results(self, checks):
+        """The checks, with what builds and tests said about the files that this person sees."""
+        s, item = self.setup, self.item
+        if s["source"] in ("page", "text", "game"):
+            return checks
+        if item:
+            self.said_by = (self.said_by[0], quiet(results.newest, place(), list(item["handed"]["seen"])) or 0)
+        files = quiet(looked_at, item["handed"], self.absent or self.carried) if item and self.reviewing else quiet(files_of, s)
+        got = quiet(results.over, place(), files, lambda p: studio.of(gate.asset_of(p), "results") or []) if files else None
+        if not got or not any(got[k] for k in ("bad", "warn", "good")):
+            return checks
+        c = checks or {"bad": [], "warn": [], "count": 0}
+        return dict(got, bad=got["bad"] + c["bad"], warn=got["warn"] + c["warn"], count=c["count"] + 1)
+
+    def results_look(self):
+        """Did a build or a test say something new while this is open?"""
+        now = time.monotonic()
+        if now - self.said_by[0] < RESULTS_EVERY or not self.item or self.setup["source"] in ("page", "text", "game"):
+            return
+        last = quiet(results.newest, place(), list(self.item["handed"]["seen"])) or 0
+        if last != self.said_by[1]:
+            self.say_to_page(self.team_words())
+        self.said_by = (now, last)
+
+    def on_result(self, m):
+        """The page of a build or a test."""
+        c = self.and_results(None) or {}
+        page = (c.get("links") or {}).get(str(m.get("line")))
+        if page:
+            E.show(page)
+
     def changed(self):
         """What changed since this person last saw it: the round they answered, or, for the author, the one before. For an approved
         one, what the project has now against what was approved. None where there is nothing to compare with."""
@@ -677,7 +711,7 @@ class Handed:
         E.go_to(str(m.get("id"))[:500])
 
     def on_check(self, m):
-        got = self.checks()
+        got = self.and_results(self.checks())
         self.say_to_page({"is": "checks", "checks": got or {"bad": [], "warn": [], "count": 0}})
 
     def team_up(self):
@@ -728,6 +762,7 @@ class Handed:
 
     def team_look(self):
         """Did somebody answer, or hand over another round, while this is open?"""
+        self.results_look()
         while studio.said:
             self.tell(studio.said.pop(0), 12000)
         if self.asked and self.asked.done:
@@ -765,7 +800,7 @@ class Handed:
                 raise S.Problem("%s is outside the project, so the others don't have it. Put it in the project first." % self.setup["name"])
         item = self.item
         dirty, mine = not_there_yet(self.setup)
-        checks = quiet(self.checks)
+        checks = self.and_results(quiet(self.checks))
         warn = []
         if dirty:
             warn.append("%s %s changes that nobody saved. Send pictures along, or save first." % (and_(dirty[:4]), "has" if len(dirty) == 1 else "have") if self.can_picture() else "Save %s first: the others get what is saved." % and_(dirty[:4]))
@@ -948,6 +983,9 @@ class Handed:
         verdict = doc.get("approval") if doc.get("approval") in VERDICTS else None
         if verdict == "approved" and high_in(doc):
             raise S.Problem("A note of yours is marked High, so it isn't right yet. Lower it, or choose another answer.")
+        hold = (self.and_results(None) or {}).get("hold") if verdict == "approved" else ""
+        if hold:
+            raise S.Problem("%s, and this folder waits for it. Choose another answer." % hold)
         doc = self.with_pictures(dict(doc, reviewer=me))
         paths = SHELF.add(item["id"], "answer", me, dict({".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, **self.my_spots(doc)), round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent or self.carried else quiet(mark_of, self.setup),
                           seen=looked_at(item["handed"], self.absent or self.carried))

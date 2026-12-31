@@ -24,7 +24,7 @@ from .rounds import TASK
 
 SWITCHES = ("live", "web", "agents", "extensions")
 LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds"}
-OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens", "approval")
+OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens", "approval", "results")
 
 _read = {}  # path -> (its time and size, what is in it, what is wrong with it)
 

@@ -2,6 +2,7 @@
 """For whoever changes how pictures are taken: how far apart pictures of one moment and of others are in a real Unreal, how long they
 take, and small ones of our own test scene as text (lines that start with PIC), since nothing else leaves the machine."""
 import base64
+import json
 import os
 import time
 import zlib
@@ -48,6 +49,10 @@ def look(bench, folder, say, only):
 
     if "contract" in only:
         return (yield from some(bench, folder, say, only))
+    if "late" in only:
+        return (yield from late(bench, say))
+    if "guard" in only:
+        return (yield from guarded(bench, say))
     if "dice" in only:
         return (yield from dice(bench, folder, say, shot))
     if "earlier" in only:
@@ -123,6 +128,78 @@ def look(bench, folder, say, only):
             E.quiet(stage.close)
 
 
+def late(bench, say):
+    """An effect that was made a moment ago doesn't always start, not even minutes later. When does it, and what helps?"""
+    system = E.load(bench.samples["effect"]["asset"])
+    command = lambda words: unreal.SystemLibrary.execute_console_command(None, words)
+
+    def rest(seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            yield
+
+    def starts(when):
+        actor = E.put_in_level(system, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+        c = actor.get_components_by_class(unreal.NiagaraComponent)[0]
+        at_once = c.is_active()
+        yield from rest(3)
+        later = c.is_active()
+        c.reinitialize_system()
+        c.advance_simulation(20, 1.0 / 60.0)
+        again = c.is_active()
+        lib = unreal.NiagaraSimCacheFunctionLibrary
+        cache = E.quiet(lib.create_niagara_sim_cache, c)
+        kept = cache and E.quiet(lib.capture_niagara_sim_cache_immediate, cache, unreal.NiagaraSimCacheCreateParameters(), c, False, 0.0)
+        say("  %s: on at once %s, after 3 s %s, started again %s, has a frame %s" % (when, at_once, later, again, bool(kept)))
+        E.destroy(actor)
+        return later or again
+    for n in range(6):
+        if (yield from starts("made %d s ago" % (n * 6))):
+            break
+        yield from rest(3)
+    for what, do in (("loading finished", unreal.AutomationLibrary.finish_loading_before_screenshot),
+                     ("compiled ahead", lambda: command("fx.Niagara.OnDemandCompileEnabled 0")),
+                     ("opened in its editor", lambda: unreal.get_editor_subsystem(unreal.AssetEditorSubsystem).open_editor_for_assets([system]))):
+        if (yield from starts("before: " + what)):
+            break
+        E.quiet(do)
+        yield from rest(8)
+        yield from starts("after: " + what)
+
+
+def guarded(bench, say):
+    """Whether Unreal asks our rule when somebody submits, and only then."""
+    from review_kit_core import gate, rounds, studio, team
+    from review_kit_core.engine import ENGINE
+    from review_window import guard
+    asset, usecase = bench.samples["model"]["asset"], unreal.DataValidationUsecase
+    ask = unreal.get_editor_subsystem(unreal.EditorValidatorSubsystem).is_object_valid
+
+    def said(when):
+        guard._read[1] = -99.0
+        for use in ("SAVE", "PRE_SUBMIT"):
+            result, bad, warn = ask(E.load(asset), getattr(usecase, use))
+            say("  %s, %s: %s, %s, %s" % (when, use, result.name, [str(x) for x in bad], [str(x) for x in warn]))
+    said("no rule")
+    os.makedirs(os.path.dirname(studio.path()), exist_ok=True)
+    for how in ("must", "warn"):
+        with open(studio.path(), "w") as f:
+            f.write('{"folders": {"/Game": {"approval": "%s"}}} ' % how)
+        os.utime(studio.path(), (time.time() + (5 if how == "warn" else 0),) * 2)
+        said(how)
+    file = team.files_of({"source": "model", "asset": asset})
+    say("  the file as a review keeps it: %s" % file)
+    base = {"v": 1, "round": 1, "at": "", "seen": file}
+    at = os.path.join(team.place(), "crate-1")
+    os.makedirs(at, exist_ok=True)
+    for n, more in enumerate((dict(base, kind="handed", who="Ada", account="ada", to=["Kim"], name="Crate", source="model", asset=asset), dict(base, kind="answer", who="Kim", account="kim", verdict="approved"))):
+        with open(os.path.join(at, "20260101T00000000%dZ-%s-%s.json" % (n, more["who"].lower(), more["kind"])), "w") as f:
+            json.dump(more, f)
+    said("approved")
+    say("  the same without Unreal: %s" % gate.look(ENGINE.project()["folder"], list(file), rounds.read_all(team.place())))
+    yield
+
+
 def some(bench, folder, say, only):
     """The test of the contract with these kinds of review alone, and what its pictures show."""
     from review_kit_core import conform
@@ -152,14 +229,14 @@ def some(bench, folder, say, only):
     bench.plays = "game" in only
     yield from conform.steps(ENGINE.it, bench, lambda ok, what, more="": say("  " + conform.line(ok, what, str(more).replace("\n", " ")[:300]) + ("   | " + seen() if "effect" in what else "")))
     for source in only:
-        n, seen = 1, set()
+        n, had = 1, set()
         while source != "animation" and os.path.exists(os.path.join(folder, "%s-%d.png" % (source, n))):
             with open(os.path.join(folder, "%s-%d.png" % (source, n)), "rb") as f:
                 raw = f.read()
             wide, high, *colors = pictures.pixels(raw)
             say("  %s-%d: %08x, %s" % (source, n, zlib.crc32(raw), ["%.1f" % (sum(c) / float(len(c))) for c in colors]))
-            if raw not in seen and len(seen) < 4:
-                seen.add(raw)
+            if raw not in had and len(had) < 4:
+                had.add(raw)
                 say("PIC %s-%d %s" % (source, n, base64.b64encode(raw).decode()))
             n += 1
 

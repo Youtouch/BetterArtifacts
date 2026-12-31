@@ -23,7 +23,7 @@ import shutil
 import threading
 import time
 
-from . import proof, setup as S
+from . import gate, proof, setup as S
 from . import since
 from . import studio
 from . import waves
@@ -117,6 +117,26 @@ def mark_of(setup):
         return None
     marks = [E.mark(a) for a in shown(setup)]
     return "+".join(marks) if all(marks) else None
+
+
+def files_of(setup):
+    """{ file: its letters } of the assets themselves, for a rule that asks for an approval (gate.py)."""
+    if setup["source"] in ("page", "text"):
+        paths = [os.path.join(E.project()["folder"], setup["asset"])]
+    else:
+        paths = [quiet(E.file_of, a) for a in shown(setup) + ([E.level()["asset"]] if setup["source"] == "level" else [])]
+    files = [gate.short(E.project()["folder"], p) for p in paths if p]
+    return dict(letters_of(filter(None, files)), **({f: "" for f in files if f} if not_there_yet(setup)[0] else {}))
+
+
+def letters_of(files):
+    """What is in these files on this computer."""
+    return {f: got for f, got in ((f, quiet(gate.letters, os.path.join(E.project()["folder"], *f.split("/")))) for f in files) if got}
+
+
+def looked_at(handed, absent=False):
+    """Which files an answer is about: the ones on this computer, or the author's where their pictures were looked at."""
+    return handed["seen"] if absent or handed["pictures"] else dict(handed["seen"], **letters_of(handed["seen"]))
 
 
 def not_there_yet(setup):
@@ -737,13 +757,16 @@ class Handed:
         warn = []
         if dirty:
             warn.append("%s %s changes that nobody saved. Send pictures along, or save first." % (and_(dirty[:4]), "has" if len(dirty) == 1 else "have") if self.can_picture() else "Save %s first: the others get what is saved." % and_(dirty[:4]))
-        if mine:
+        rule = studio.of(self.setup["asset"], "approval")
+        if mine and rule == "must" and not self.can_picture():
+            warn.append("%s can't be submitted before it is approved, so shelve it for them." % and_(mine[:4]))
+        elif mine:
             warn.append("%s %s checked out or changed, and not submitted to %s. %s" % (and_(mine[:4] + (["%d more" % (len(mine) - 4)] if len(mine) > 4 else [])), "is" if len(mine) == 1 else "are", provider(), "Without pictures the others see the version from before." if self.can_picture() else "Submit %s too, or the others see the version from before." % ("it" if len(mine) == 1 else "them")))
         high = quiet(high_open, item, m.get("doc")) if item else []
         if high:
             warn.append("A note marked High has no answer from you yet. %s" % high[0] if len(high) == 1 else "%d notes marked High have no answer from you yet." % len(high))
         self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": line_of_steps(item["steps"] if item else in_steps(studio.of(self.setup["asset"], "reviewers") or [])), "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
-                          "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty) and not self.can_picture(), "dirty": bool(dirty), "along": bool(dirty or mine), "pictures": len(self.jobs_for([{}])) if self.can_picture() and not self.flat else 1 if self.can_picture() else 0, "kept": len(looks(self.setup)) if self.can_picture() else 0, "state": item["words"] if item else "", "open": bool(item) and item["state"] != "closed"})
+                          "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty) and not self.can_picture(), "dirty": bool(dirty), "along": bool(dirty or mine), "pictures": len(self.jobs_for([{}])) if self.can_picture() and not self.flat else 1 if self.can_picture() else 0, "kept": len(looks(self.setup)) if self.can_picture() else 0, "state": item["words"] if item else "Nothing in this folder is submitted without an approval." if rule == "must" else "", "open": bool(item) and item["state"] != "closed"})
 
     def can_picture(self):
         """Whether pictures can go with it, so that the others see it without having it."""
@@ -783,7 +806,7 @@ class Handed:
         if doc:
             files[".feedback.json"] = json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False)
         words = "%sReview: %s, round %d, for %s" % (task + " " if task else "", s["name"], round_, and_(steps[0]))
-        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")), **dict({"batch": self.batch} if self.batch else {}, **({"steps": steps} if len(steps) > 1 else {})))
+        paths = SHELF.add(id_, "handed", name, files, to=to, round=round_, note=str(m.get("note") or "").strip()[:2000], name=s["name"], source=s["source"], asset=given_asset, level=E.level()["asset"] if self.in_level else "", mark=quiet(mark_of, s), seen=quiet(files_of, s) or {}, task=task, checks=quiet(self.checks), pictures=bool(m.get("pictured")), **dict({"batch": self.batch} if self.batch else {}, **({"steps": steps} if len(steps) > 1 else {})))
         if not self.batch:  # with others the whole of it goes out at once, when the last one is written
             remember_submit(m.get("submit"))
             told = deliver(paths, words, bool(m.get("submit")))
@@ -897,11 +920,12 @@ class Handed:
         if verdict == "approved" and high_in(doc):
             raise S.Problem("A note of yours is marked High, so it isn't right yet. Lower it, or choose another answer.")
         doc = self.with_pictures(dict(doc, reviewer=me))
-        paths = SHELF.add(item["id"], "answer", me, dict({".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, **self.my_spots(doc)), round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup))
+        paths = SHELF.add(item["id"], "answer", me, dict({".feedback.json": json.dumps(doc, indent=1, ensure_ascii=False)}, **self.my_spots(doc)), round=item["round"], verdict=verdict, notes=notes_in(doc), high=high_in(doc), mark=item["handed"]["mark"] if self.absent else quiet(mark_of, self.setup),
+                          seen=looked_at(item["handed"], self.absent))
         turn = [i for i in self.mates() if i["id"] != item["id"] and todo(i, me)]
         others = turn if all_ and verdict else []
         for i in others:
-            paths += SHELF.add(i["id"], "answer", me, {".feedback.json": json.dumps({"review": i["name"], "reviewer": me, "round": i["round"], "approval": verdict, "options": {}}, indent=1, ensure_ascii=False)}, round=i["round"], verdict=verdict, notes=0, mark=i["handed"]["mark"])
+            paths += SHELF.add(i["id"], "answer", me, {".feedback.json": json.dumps({"review": i["name"], "reviewer": me, "round": i["round"], "approval": verdict, "options": {}}, indent=1, ensure_ascii=False)}, round=i["round"], verdict=verdict, notes=0, mark=i["handed"]["mark"], seen=i["handed"]["seen"])
         now = self.item
         after = " It is %s's turn now." % and_(now["waits"]) if now["state"] == "waiting" and now["step"] > item["step"] else ""
         what = item["name"] if not others else "%s and %d more of %s" % (item["name"], len(others), item["batch"]["name"])

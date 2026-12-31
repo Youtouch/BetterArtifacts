@@ -6,7 +6,7 @@
   notify    where a line goes when a review is handed over or answered: a chat's webhook, or env:NAME for a variable that has it
   certificate  the certificates that the studio's computers have, for colleagues who join a live review from a browser (tls.py)
   off       what nobody should use here: "live", "web", "agents" (programs that drive the editor)
-  folders   for a folder of the project: reviewers, checklist, limits, values, screens. The closest folder that says something counts
+  folders   for a folder of the project: reviewers, checklist, limits, values, screens, approval (gate.py). The closest folder that says something counts
 
 A mistake in it is said in the window and never stops anybody.
 """
@@ -23,7 +23,7 @@ from .rounds import TASK
 
 SWITCHES = ("live", "web", "agents")
 LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds"}
-OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens")
+OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens", "approval")
 
 _read = {}  # path -> (its time and size, what is in it, what is wrong with it)
 
@@ -109,6 +109,11 @@ def clean(raw):
                 kept[k] = {n: v[n] for n in v if n in LIMITS and isinstance(v[n], (int, float)) and not isinstance(v[n], bool) and v[n] > 0} if isinstance(v, dict) else {}
                 if not isinstance(v, dict) or len(kept[k]) < len(v):
                     bad.append("%s: limits can have %s, each a number" % (name, ", ".join(LIMITS)))
+            elif k == "approval":
+                if v in ("must", "warn", False):
+                    kept[k] = v
+                else:
+                    bad.append("%s: approval should be \"must\", \"warn\" or false" % name)
             elif not isinstance(v, list):
                 bad.append("%s: %s should be a list, like [\"…\"]" % (name, k))
             elif k == "checklist":

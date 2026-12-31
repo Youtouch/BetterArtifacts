@@ -1643,11 +1643,56 @@ DataValidationResult = enum("DataValidationResult", "INVALID", "VALID", "NOT_VAL
 DataValidationUsecase = enum("DataValidationUsecase", "NONE", "MANUAL", "SAVE", "PRE_SUBMIT", "SCRIPT")
 
 
+def uclass():
+    return lambda type_: type_
+
+
+def ufunction(meta=None, ret=None, params=None, override=None, static=None, pure=None, getter=None, setter=None):
+    def made(f):
+        f.over = override
+        return f
+    return made
+
+
+class EditorValidatorBase(Object):
+    def k2_can_validate(self, usecase):
+        return True
+
+    def k2_can_validate_asset(self, asset):
+        return False
+
+    def k2_validate_loaded_asset(self, asset):
+        return DataValidationResult.NOT_VALIDATED
+
+    def asset_fails(self, asset, message):
+        assert isinstance(message, Text)
+        self.said = ([message], [])
+
+    def asset_warning(self, asset, message):
+        assert isinstance(message, Text)
+        self.said = ([], [message])
+
+    def asset_passes(self, asset):
+        self.said = ([], [])
+
+
 class EditorValidatorSubsystem:
-    """The project's own rules: S["rules"][asset] = ([errors], [warnings]). An asset that no rule is about is not validated."""
+    """The project's own rules: S["rules"][asset] = ([errors], [warnings]), and the ones that Python added. An asset that no rule is about is
+    not validated."""
+    added = []
+
+    def add_validator(self, validator):
+        for name in ("k2_can_validate", "k2_can_validate_asset", "k2_validate_loaded_asset"):
+            assert getattr(type(validator), name).over, "Unreal only calls what is marked as an override"
+        self.added.append(validator)
 
     def is_object_valid(self, object, validation_usecase):
         errors, warnings = STATE["rules"].get(object.path, (None, []))
+        for v in self.added:
+            if v.k2_can_validate(validation_usecase) and v.k2_can_validate_asset(object):
+                got = v.k2_validate_loaded_asset(object)
+                assert (got == DataValidationResult.INVALID) == bool(v.said[0]), "it says one thing and answers another"
+                errors, warnings = (errors or []) + v.said[0], warnings + v.said[1]
         if errors is None:
             return DataValidationResult.NOT_VALIDATED, [], []
         return DataValidationResult.INVALID if errors else DataValidationResult.VALID, [Text(e) for e in errors], [Text(w) for w in warnings]

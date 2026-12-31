@@ -44,6 +44,7 @@ submit, and one more file if you want to set things for the whole team.
 | `folders` | Settings for the assets in a folder. For each one, the closest folder that says something about it counts |
 | `reviewers` | Who is suggested when a review from this folder is handed over. The person can still write another name. `["Kim", "Lee", "> Sam"]` asks one after the other: Sam once Kim and Lee have approved it, like a lead first and then the art director |
 | `checklist` | What to go through before the decision: Yes, No or Doesn't apply on each. A point is a text, or has `required`, `for` (whose it is), `help` and `group` |
+| `approval` | `"must"`: nothing in this folder is submitted without an approval. `"warn"`: it is said, and stops nobody. `false`: not in this one. See [below](#nothing-goes-in-without-an-approval) |
 | `limits` | `triangles`, `vertices` and `materials` of a static mesh, `texture` (its longest side), `seconds` of a sound. For a mesh with Nanite these are the numbers of its fallback |
 | `values` | Values in other assets that are always there to try with the ones in this folder, like `/Game/Weapons/DA_Trail.Speed` |
 | `screens` | The sizes an interface screen is looked at in |
@@ -89,9 +90,37 @@ python Plugins/BetterArtifacts/Content/Python/review_kit_core/overview.py Review
 here too, and compares it with your `limits`. When a review is handed over, this happens by itself, and the reviewer sees
 *2 problems* over the review before they approve. It never stops anybody.
 
-**Line for the changelist** has one line to paste: `PROP-41 SM_Crate: approved by Sam on 2026-12-30, round 2`. A submit trigger of
-your own can ask for it. Under it stands who submitted each answer, as Perforce or Git has it: *Kim's answer was submitted to Perforce by kim.lee*. It also says when that is the account that
+**Line for the changelist** has one line to paste: `PROP-41 SM_Crate: approved by Sam on 2026-12-30, round 2`. For a rule that a program
+can ask, see [below](#nothing-goes-in-without-an-approval). Under it stands who submitted each answer, as Perforce or Git has it: *Kim's answer was submitted to Perforce by kim.lee*. It also says when that is the account that
 submitted the review itself, and when somebody changed the file later. The overview has the same, and so does the one a build machine makes.
+
+## Nothing goes in without an approval
+
+Set `"approval": "must"` for a folder, and an asset in it needs a review that says *approved* before it is submitted. The approval is
+for the file as it was looked at: saved again after that, it needs another one. Only *approved with changes* stays good, because it says that nobody has to show it again. An approval that comes from the author's own computer
+account is none, and with reviewers in steps all of them have to say yes. The same rule answers in three places:
+
+- **In Unreal:** submitting from the editor runs Unreal's **Data Validation**, and there it says *SM_Crate needs an approval before it is submitted: waiting for Kim*. It needs the Data Validation plugin, which is on unless you turned it off. Saving and **Check it** are left alone.
+- **On a computer,** before a submit or a push. Without a list it looks at what is open in Perforce or Git:
+
+  ```
+  python Plugins/BetterArtifacts/Content/Python/review_kit_core/gate.py C:/Work/MyGame
+  ```
+
+- **On a build machine,** with the changed files: `--files=list.txt`, or `-` to read them from another program, like `git diff --name-only main... | python …/gate.py . -`.
+  Paths of the Perforce server work too.
+
+```
+NO   Content/FX/NS_Trail.uasset: changed since Kim approved it
+ok   Content/Props/SM_Crate.uasset: approved by Kim and Sam
+1 of 2 files needs an approval and doesn't have it.
+```
+
+It ends with 1 when something needs an approval and has none, with 0 otherwise. Epic's Submit Tool can run it as a validator that starts a program: Python in `ExecutablePath`, the script and the project's folder in `ExecutableArguments`,
+`--files=` in `FileListArgument`, and `bOnlyLookAtExitCode` on. We know those names from Epic's reference and have not run it there.
+
+It looks at the reviews in this workspace, so get the latest of `ReviewKit/team` first, or use a shared folder. Whoever has the rights can still submit around it: where that
+must not happen, let the build machine ask, or a trigger of your Perforce server that has a workspace. Actors that a level keeps in files of their own are not asked about, because an approval of the level can't name them.
 
 ## What a security review asks
 

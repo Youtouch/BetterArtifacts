@@ -3586,3 +3586,19 @@ de Ein Spieler kam gerade noch dazu, oder das Level hat gewechselt, daher ist di
 pt Um jogador ainda estava entrando, ou o nível mudou, por isso esse tiro não está completo. Capturando de novo.
 ja プレイヤーがまだ参加中だったか、レベルが変わったため、このショットは完全ではありません。もう一度キャプチャしています。
 zh 有玩家仍在加入，或关卡已切换，所以这一发不完整。正在重新捕捉。
+
+Nothing in this folder is submitted without an approval.
+fr Rien dans ce dossier n'est soumis sans approbation.
+es Nada de esta carpeta se envía sin una aprobación.
+de Nichts in diesem Ordner wird ohne Freigabe eingereicht.
+pt Nada desta pasta é enviado sem uma aprovação.
+ja このフォルダー内のものは、承認なしではサブミットされません。
+zh 此文件夹中的任何内容未经批准都不会提交。
+
+{0} can't be submitted before it is approved, so shelve it for them.
+fr {0} ne peut pas être soumis avant d'être approuvé : mettez-le en shelve pour eux.
+es {0} no se puede enviar antes de que se apruebe, así que déjalo en un shelve para ellos.
+de {0} kann vor der Freigabe nicht eingereicht werden, also lege es für sie in ein Shelf.
+pt {0} não pode ser enviado antes de ser aprovado, então coloque em um shelve para eles.
+ja {0}は承認されるまでサブミットできないため、相手のためにシェルブしてください。
+zh {0} 在批准之前不能提交，所以请为他们搁置（shelve）。

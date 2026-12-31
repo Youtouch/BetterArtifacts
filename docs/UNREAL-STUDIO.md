@@ -97,7 +97,7 @@ submitted the review itself, and when somebody changed the file later. The overv
 ## Nothing goes in without an approval
 
 Set `"approval": "must"` for a folder, and an asset in it needs a review that says *approved* before it is submitted. The approval is
-for the file as it was looked at: saved again after that, it needs another one. An approval that comes from the author's own computer
+for the file as it was looked at: saved again after that, it needs another one. Only *approved with changes* stays good, because it says that nobody has to show it again. An approval that comes from the author's own computer
 account is none, and with reviewers in steps all of them have to say yes. The same rule answers in three places:
 
 - **In Unreal:** submitting from the editor runs Unreal's **Data Validation**, and there it says *SM_Crate needs an approval before it is submitted: waiting for Kim*. It needs the Data Validation plugin, which is on unless you turned it off. Saving and **Check it** are left alone.

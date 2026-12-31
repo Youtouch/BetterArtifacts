@@ -74,8 +74,9 @@ def clean_event(raw, name):
 
 
 def _files(raw):
-    """{ a file as the project says it: what was in it, in a few letters }, of the assets themselves and not of all they use."""
-    return {k: v for k, v in list(raw.items())[:400] if isinstance(v, str) and re.fullmatch(r"[0-9a-f]{24}", v)} if isinstance(raw, dict) else {}
+    """{ a file as the project says it: what was in it, in a few letters, or "" when it wasn't saved }, of the assets themselves and not of
+    all they use."""
+    return {k: v for k, v in list(raw.items())[:400] if isinstance(v, str) and re.fullmatch(r"([0-9a-f]{24})?", v)} if isinstance(raw, dict) else {}
 
 
 def _batch(raw):

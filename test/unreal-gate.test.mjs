@@ -38,6 +38,7 @@ got = unreal.EditorValidatorSubsystem().is_object_valid(unreal.TRAIL, unreal.Dat
   assert.deepEqual(await ask('PRE_SUBMIT'), ['INVALID', ['NS_Trail needs an approval before it is submitted: nobody was asked to review it. Press Review to see it.'], []]);
   // handed over
   e.click('[data-ue="hand"]'); const form = await e.until(() => e.d.querySelector('.ue-sheet form'), 'the form');
+  assert.equal(form.querySelector('.ue-state').textContent, 'Nothing in this folder is submitted without an approval.');
   type(e, form.elements.to, 'Kim'); if (form.elements.me) type(e, form.elements.me, 'Ada');
   const loads = e.loads; form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true }));
   await e.until(() => e.loads > loads && /Waiting for Kim/.test(e.d.querySelector('.ue-team')?.textContent), 'that it is handed over');
@@ -54,6 +55,9 @@ got = unreal.EditorValidatorSubsystem().is_object_valid(unreal.TRAIL, unreal.Dat
   appendFileSync(file(e), 'more');
   assert.equal(only(), 'NO   Content/FX/NS_Trail.uasset: changed since Kim approved it');
   assert.match((await ask('PRE_SUBMIT'))[1][0], /changed since Kim approved it/);
+  // with changes: the notes go in, and nobody has to show it again
+  answers(e, 'Kim', 'approved-with-changes', 3); assert.equal(only(), 'ok   Content/FX/NS_Trail.uasset: approved with changes by Kim');
+  answers(e, 'Kim', 'approved', 4);
   settings(e, { '/Game': { approval: 'warn' } });
   assert.deepEqual(gate(e, [file(e)]), [0, ['note Content/FX/NS_Trail.uasset: changed since Kim approved it', 'Nothing here lacks an approval.']]);
   await e.until(async () => (await ask('PRE_SUBMIT'))[0] === 'VALID' && (await ask('PRE_SUBMIT'))[2].length === 1, 'only a warning');
@@ -73,6 +77,11 @@ test('an approval from the author\'s own computer account is none, and one that 
   assert.equal(gate(e, [text])[1][0], `NO   ${text}: approved only from the own account of Ada`);
   put(2, 'answer', 'Kim', 'kim.lee', { verdict: 'approved' }); put(3, 'closed', 'Ada', 'ada.lee');
   assert.equal(gate(e, [text])[1][0], `ok   ${text}: approved by Kim`);
+  put(2, 'answer', 'Kim', 'kim.lee', { verdict: 'approved', seen: { [text]: 'a'.repeat(24) } });
+  assert.equal(gate(e, [text])[1][0], `NO   ${text}: Kim approved another version than the one that was handed over`);
+  put(1, 'handed', 'Ada', 'ada.lee', { seen: { [text]: '' }, pictures: true });
+  assert.match(gate(e, [text])[1][0], /approved from pictures of work that wasn't saved yet\. Hand it over again/);
+  put(1, 'handed', 'Ada', 'ada.lee');
   put(2, 'answer', 'Kim', 'kim.lee', { verdict: "approved", seen: {} });
   assert.match(gate(e, [text])[1][0], /Hand it over again/);
   await e.end();

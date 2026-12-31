@@ -7,7 +7,8 @@ files: paths, --files=<a text file with one path to a line>, or - for the same f
 Git what is open. It says one line for each file the rule is about, and ends with 1 when one that needs an approval has none. So
 Epic's Submit Tool, a build machine or a hook of Git can stand on it, and the editor asks the same before it submits (guard.py).
 
-An approval is for the file as it was looked at. When the file is another one now, it isn't approved.
+An approval is for the file as it was looked at. When the file is another one now, it isn't approved. Only "approved with changes" stays
+good after one: whoever chose it said that nobody has to show it again.
 """
 import hashlib
 import os
@@ -69,8 +70,13 @@ def approved(item, path, now):
         return False, item["words"][:1].lower() + item["words"][1:]
     if len(item["own"]) == len(item["answers"]):
         return False, "approved only from the own account of %s" % item["from"]
-    others = [who for who, e in item["answers"].items() if e["seen"].get(path) != now]
+    handed = item["handed"]["seen"]
+    if handed.get(path) == "":
+        return False, "approved from pictures of work that wasn't saved yet. Hand it over again"
+    others = [who for who, e in item["answers"].items() if e["verdict"] == "approved" and e["seen"].get(path) != now]  # with changes: they said that it needn't be shown again
     if others:
+        if handed.get(path) == now and all(item["answers"][w]["seen"] for w in others):
+            return False, "%s approved another version than the one that was handed over" % R.and_(others)
         return False, "changed since %s approved it" % R.and_(others) if all(item["answers"][w]["seen"] for w in others) else "approved with an earlier BetterArtifacts, which didn't say for which file. Hand it over again"
     return True, item["words"][:1].lower() + item["words"][1:]
 

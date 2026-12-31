@@ -5,7 +5,7 @@
 set -euo pipefail
 image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")")
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
-cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$work/start.py"
+cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$work/"
 mkdir -p "$work/out"
 if [ "${RK_DRAW:-0}" = 1 ]; then
   cat "$here/software.ini" >> "$work/Config/DefaultEngine.ini"
@@ -27,6 +27,7 @@ cp "$work"/out/*.txt "$out/" 2>/dev/null || true
 echo "The editor ended with $code"
 echo "--- how far it came"; cat "$out/steps.txt" 2>/dev/null || echo "It never came to our own code"
 echo "--- the check"; cat "$out/check.txt" 2>/dev/null || echo "There is no report"
+echo "--- the contract"; cat "$out/contract.txt" 2>/dev/null || echo "It never came to it"
 if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   echo "--- what Unreal's log says of us, or as its reason (at most 40 lines)"
   grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Fatal error|Unhandled Exception|Refusing|error while loading|LogVulkanRHI: (Error|Warning|Display)|Assertion failed|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -40 || true

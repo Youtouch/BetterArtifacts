@@ -18,7 +18,6 @@ on:
         default: true
 permissions:
   contents: read
-concurrency: real-unreal
 jobs:
   check:
     if: github.repository == 'Youtouch/BetterArtifacts'

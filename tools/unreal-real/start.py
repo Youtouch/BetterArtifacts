@@ -78,7 +78,28 @@ class Run:
         with open(report, "a", encoding="utf-8") as f:
             f.write("\n%d ok, %d wrong%s\n" % (sum(x.startswith("ok") for x in lines), len(wrong) - len(left), ", and %d that can't be told where nothing is drawn" % len(left) if left else ""))
         say("the check is done")
+        yield from self.contract(E)
         yield from self.window(review_window)
+
+    def contract(self, engine):
+        """Everything the review process asks of an engine, on a small project of our own (bench.py)."""
+        from review_kit_core import conform
+        sys.path.insert(0, os.path.dirname(OUT))
+        try:
+            import bench
+        except ImportError as error:
+            return say("no small project to try it on: %s" % error)
+        count = {True: 0, False: 0, None: 0}
+
+        def add(ok, what, more=""):
+            count[ok] += 1
+            with open(os.path.join(OUT, "contract.txt"), "a", encoding="utf-8") as f:
+                f.write(conform.line(ok, what, str(more).replace("\n", " ")[:300]) + "\n")
+        try:
+            yield from conform.steps(engine.it, bench.Bench(os.path.join(OUT, "contract"), say), add)
+        except Exception as error:
+            add(False, "the rest", "it stopped: %s" % str(error)[:300])
+        say("the contract is done: %d ok, %d wrong, %d skipped" % (count[True], count[False], count[None]))
 
     def window(self, review_window):
         """The window itself, with Unreal's own browser in it: does the page answer?"""

@@ -51,6 +51,8 @@ def look(bench, folder, say, only):
         return (yield from some(bench, folder, say, only))
     if "late" in only:
         return (yield from late(bench, folder, say))
+    if "speed" in only:
+        return (yield from speed(bench, say))
     if "settle" in only:
         return (yield from settle(bench, folder, say))
     if "differs" in only:
@@ -150,6 +152,62 @@ def late(bench, folder, say):
     E.destroy(actor)
     yield from some(bench, folder, say, ["effect", "game"])
     say("  unsaved after it: %s, its editor was opened for: %s" % (sorted(E.unsaved()), sorted(E._woken)))
+
+
+def speed(bench, say):
+    """What the open window costs the editor, with 500 reviews of the team, and with a review open."""
+    import review_window
+    from review_kit_core import team
+    from review_window.window import WINDOW
+    asset = bench.samples["model"]["asset"]
+    seen, words = team.files_of({"source": "model", "asset": asset}), ("approved", "changes-required", "approved-with-changes", None)
+    for n in range(500):
+        at = os.path.join(team.place(), "crate-%03d" % n)
+        os.makedirs(at, exist_ok=True)
+        base = {"v": 1, "round": 1, "at": "2026-12-%02dT10:00:00Z" % (1 + n % 28), "seen": seen}
+        events = [dict(base, kind="handed", who="Ada", account="ada", to=["Kim"], name="Crate %d" % n, source="model", asset=asset, note="Is it too heavy?")]
+        events += [dict(base, kind="answer", who="Kim", account="kim", verdict=words[n % 4])] if n % 5 else []
+        for k, x in enumerate(events):
+            with open(os.path.join(at, "202612%02dT10000000%dZ-%s-%s.json" % (1 + n % 28, k, x["who"].lower(), x["kind"])), "w") as f:
+                json.dump(x, f)
+    took, step = [], WINDOW.step
+
+    def timed():
+        began = time.perf_counter()
+        try:
+            step()
+        finally:
+            took.append(time.perf_counter() - began)
+    WINDOW.step = timed
+
+    def measure(what, seconds=15):
+        del took[:]
+        began, turns = time.monotonic(), 0
+        while time.monotonic() - began < seconds:
+            turns += 1
+            yield
+        spent, most = time.monotonic() - began, sorted(took, reverse=True)
+        say("  %s: %.2f %% of the editor's time, %d turns, %.2f ms on average, the longest %s ms; the editor turns %.0f times a second" % (
+            what, 100 * sum(took) / spent, len(took), 1000 * sum(took) / max(1, len(took)), " ".join("%.1f" % (1000 * x) for x in most[:4]), turns / spent))
+    try:
+        for _ in measure("nothing open", 5):
+            yield
+        review_window.open_window()
+        for _ in measure("the first page comes up, 500 reviews"):
+            yield
+        for _ in measure("the first page, later"):
+            yield
+        unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
+        for _ in range(30):
+            yield
+        WINDOW.inbox.append({"is": "selected"})
+        for _ in measure("a review of a model comes up"):
+            yield
+        for _ in measure("the review, later"):
+            yield
+    finally:
+        WINDOW.step = step
+        WINDOW.close()
 
 
 def settle(bench, folder, say):

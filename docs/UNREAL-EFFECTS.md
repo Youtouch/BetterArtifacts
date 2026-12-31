@@ -166,6 +166,8 @@ they should look at, and press the button. They find it under **Waiting for you*
 
 - **They see the real thing**, in their own viewport, from your cameras and with your values. For a shot from the game, the pictures come along.
 - **Answer** gives them four choices: approve, approve with changes, ask for changes, or only send notes.
+- **A note marked High holds the approval back.** Give a note a priority under **Label**. As long as one of yours is High, **Approve** can't be chosen, and the author is told of each High note that has no answer from them before
+  they hand over the next round. Approve with changes stays possible.
 - **You see where it stands** on the first page and over the review: *Waiting for Kim*, *Kim asks for changes*, *Approved by Kim*. The answer opens beside your own notes.
 - **Hand it over again** after your changes and it is round 2. The reader sees each of their notes with what you answered to it, and the rounds before under **History**.
 - **Changed since Kim approved it** appears when the asset, or anything it uses, was saved after the approval.

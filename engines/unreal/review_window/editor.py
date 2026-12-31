@@ -442,6 +442,15 @@ def open_level():
 
 # ---------- cameras and pictures ----------
 
+def at_once(lens):
+    """The eye gets used to the light at once and not over a second, or two pictures of one moment are not as bright."""
+    look = lens.get_editor_property("post_process_settings")
+    for name in ("auto_exposure_speed_up", "auto_exposure_speed_down"):
+        look.set_editor_property("override_" + name, True)
+        look.set_editor_property(name, 100.0)
+    lens.set_editor_property("post_process_settings", look)
+
+
 class Eye:
     """A camera of the review's own. It takes the place and lens of a camera in the level, so that one is never touched."""
 
@@ -452,6 +461,7 @@ class Eye:
         if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
             self.actor = put_in_level(unreal.CameraActor, view["at"], view["turn"])
             quiet(self.actor.set_actor_label, self.label, False)
+            quiet(at_once, self.actor.camera_component)
         self.actor.set_actor_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
         lens = self.actor.camera_component
         quiet(lens.set_constraint_aspect_ratio, False)
@@ -604,7 +614,7 @@ def shows(actor):
 def described(d, closely):
     get = lambda k: d.get_editor_property(k)
     box = get("bounds")
-    low, high = rounded(box.min), rounded(box.max)
+    low, high = rounded(box.get_editor_property("min")), rounded(box.get_editor_property("max"))
     out = {"name": str(get("label")) or str(get("name")), "what": str(get("native_class").__name__), "at": [round((a + b) / 2, 2) for a, b in zip(low, high)], "turn": None, "size": [round(b - a, 2) for a, b in zip(low, high)]}
     if closely:
         out["mark"] = (quiet(letters, str(get("actor_package"))) or b"").hex()[:12]

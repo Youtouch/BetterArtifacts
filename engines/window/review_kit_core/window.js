@@ -447,11 +447,14 @@
     form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-again').onclick = () => tell('came'); form.querySelector('.ue-cancel').onclick = close;
   }
   const SAYS = [['approved', 'Approve', 'It is right as it is'], ['approved-with-changes', 'Approve with changes', 'My notes go in, and nobody has to show it again'], ['changes-required', 'Ask for changes', 'I want to see it again'], ['', 'Only send my notes', 'No decision yet']];
+  const highOf = (doc) => Object.values(doc.options || {}).flatMap((o) => (o.marks || []).filter((m) => m.priority === 'high')); // what has to change before it is right
   function answerForm() {
     const doc = window.ReviewKit.feedback(), n = Object.keys(doc.options || {}).reduce((k, id) => k + ((doc.options[id].marks || []).length) + (doc.options[id].note ? 1 : 0), doc.overall ? 1 : 0), who = team ? team.from : '';
     const body = el('div', '', '<div class="ue-says"></div><p class="ue-hint"></p><label class="ue-check ue-all"><input name="all" type="checkbox"> <span></span></label><p class="ue-row"><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Send it</button></p>');
     const form = open('Your answer to ' + who, body), says = form.querySelector('.ue-says'), now = doc.approval, send = form.querySelector('.ue-main'), ready = () => { send.disabled = !form.querySelector('.ue-say input:checked'); };
     for (const [k, word, what] of SAYS) { const l = el('label', 'ue-say', '<input type="radio" name="say"><span><b></b><small></small></span>'), i = l.querySelector('input'); i.value = k; i.checked = k === now; l.querySelector('b').textContent = word; l.querySelector('small').textContent = what; says.append(l); }
+    const high = highOf(doc).length, first = says.firstChild.querySelector('input');
+    if (high) { first.disabled = true; first.checked = false; says.firstChild.title = 'Lower the note first, or choose another answer'; says.firstChild.querySelector('small').textContent = high === 1 ? 'Not while a note of yours is marked High' : 'Not while ' + high + ' notes of yours are marked High'; }
     const more = team && team.batch ? team.batch.left : 0, every = form.elements.all;
     every.parentNode.hidden = !more; every.nextElementSibling.textContent = 'The same answer for the ' + (more === 1 ? 'other one' : more + ' others') + ' of ' + (more ? team.batch.name : '') + (more === 1 ? ' that still waits' : ' that still wait') + ' for you, without looking at ' + (more === 1 ? 'it' : 'them');
     ready(); says.onchange = ready; // nobody approves by pressing Enter

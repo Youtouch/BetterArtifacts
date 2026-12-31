@@ -23,7 +23,7 @@ button:disabled{opacity:.45;cursor:default}
 input{min-width:0;min-height:32px;padding:5px 8px;border:1px solid #4a4a4a;border-radius:6px;background:#1a1a1a;color:#f2f2f2;font:13px system-ui,sans-serif}
 input:focus-visible{outline:2px solid #58a6ff;outline-offset:1px}
 .card label{display:flex;align-items:center;gap:8px;color:#c4c4c4;white-space:nowrap}
-.card label input{flex:1}
+.card label input:not([type=checkbox]){flex:1}
 .heard{display:flex;flex-wrap:wrap;gap:6px}
 ul{list-style:none;margin:0;padding:0}
 li button{display:flex;width:100%;gap:10px;align-items:baseline;margin-bottom:6px;padding:9px 12px;text-align:left;font-weight:400}
@@ -42,7 +42,7 @@ progress{width:100%}
 .find{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.find input{flex:1 1 180px}.find span{display:flex;gap:4px}.find button{font-weight:400}.find button[aria-pressed=true]{background:#0067c5;border-color:#0067c5}
 .bad{color:#ffb3ad}
 .own{display:flex;gap:6px;align-items:flex-start}.own .x{width:auto;flex:none;border-color:transparent;background:none;color:#bdbdbd}.own .x:hover,.own .x:focus-visible{background:#444;color:#fff}
-#several{margin:14px 0 0;display:flex;flex-direction:column;align-items:stretch;gap:8px}#several label{white-space:normal;flex-wrap:wrap}#several label input:not([type=checkbox]){flex:1 1 200px}#s-list{max-height:260px;overflow:auto;border:1px solid #3a3a3a;border-radius:6px;padding:4px 10px}#s-list label{padding:3px 0;color:#f2f2f2}#s-list small{color:#bdbdbd}#several .tick input{flex:none}#several .row{display:flex;gap:8px;margin:0}
+#several{margin:14px 0 0;display:flex;flex-direction:column;align-items:stretch;gap:8px}#several label{white-space:normal;flex-wrap:wrap}#several label input:not([type=checkbox]){flex:1 1 200px}#s-list{max-height:260px;overflow:auto;border:1px solid #3a3a3a;border-radius:6px;padding:4px 10px}#s-list label{padding:3px 0;color:#f2f2f2}#s-list small{color:#bdbdbd}#several label input[type=checkbox]{flex:none;min-height:0;width:16px;height:16px;margin:0}#several .tick{flex-wrap:nowrap;align-items:flex-start}#several .row{display:flex;gap:8px;margin:0}
 .batch>button{border-left:3px solid #58a6ff}.batch ul{margin:0 0 6px 16px}.batch .open{width:auto;margin:0 0 8px;padding:0 4px}
 #say:empty{margin:0}#say .quiet{padding:0 4px}
 .who{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin:8px 0 0;color:#bdbdbd}
@@ -164,7 +164,7 @@ progress{width:100%}
   function row(r) {
     const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('span'), p = document.createElement('i'), d = document.createElement('small');
     n.textContent = r.name; n.dataset.verbatim = '';
-    parts(t, [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.task && { own: r.task }, r.bad ? r.bad + (r.bad === 1 ? ' problem' : ' problems') : '', r.todo && r.note ? { own: '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' } : '']);
+    parts(t, [r.mine ? '' : 'from ' + r.from, KIND[r.source], r.round > 1 ? 'round ' + r.round : '', r.task && { own: r.task }, r.bad ? r.bad + (r.bad === 1 ? ' problem' : ' problems') : '', r.high ? r.high + (r.high === 1 ? ' High note' : ' High notes') : '', r.todo && r.note ? { own: '“' + (r.note.length > 90 ? r.note.slice(0, 88) + '…' : r.note) + '”' } : '']);
     p.className = 'pill'; p.style.fontStyle = 'normal'; p.dataset.state = r.state; p.textContent = r.todo && !r.mine ? 'Your turn' : r.words; p.title = r.signed ? 'Answered by ' + r.signed : '';
     d.textContent = since(r.since); d.title = when(Date.parse(r.since) / 1000);
     b.append(n, t, p, d); b.onclick = () => L.tell('team', { id: r.id }); li.append(b); return li;

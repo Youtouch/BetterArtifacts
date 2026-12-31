@@ -110,6 +110,8 @@ class Run:
             import bench
         except ImportError as error:
             return say("no small project to try it on: %s" % error)
+        if DRAWS:
+            conform.PATIENCE = 120  # a frame drawn in software takes seconds
         count = {True: 0, False: 0, None: 0}
 
         def add(ok, what, more=""):

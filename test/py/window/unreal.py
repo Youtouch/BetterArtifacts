@@ -980,6 +980,8 @@ class UserWidget(Widget):
 
 class WidgetComponent(Object):
     can = ("widget_class", "manually_redraw", "tick_when_offscreen")
+    by_class = False
+
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
         self.widget, self.target, self.size, self.behind, self.asked = None, None, Vector2D(500, 500), None, False
@@ -990,6 +992,9 @@ class WidgetComponent(Object):
         self.props[name] = value
         if name == "widget_class":
             self.widget = UserWidget(self, value)
+        if self.by_class and notify_mode is None:  # Unreal builds the actor anew, and what AddComponentByClass made isn't there any more
+            self.outer.parts.remove(self)
+            self.widget = None
 
     def get_user_widget_object(self):
         return self.widget
@@ -1041,8 +1046,17 @@ class SceneComponent(ActorComponent):
 Component = SceneComponent
 
 
+class PostProcessSettings(StructBase):
+    pass
+
+
 class CameraComponent(Component):
+    can = ("post_process_settings",)
     field_of_view = 90.0
+
+    def __init__(self, outer=None, name=None):
+        super().__init__(outer, name)
+        self.props = {**(self.props or {}), "post_process_settings": PostProcessSettings(**{"override_auto_exposure_speed_up": False, "override_auto_exposure_speed_down": False, "auto_exposure_speed_up": 3.0, "auto_exposure_speed_down": 1.0})}
 
     def set_field_of_view(self, field_of_view):
         self.field_of_view = field_of_view
@@ -1096,7 +1110,7 @@ class SkeletalMeshComponent(MeshComponent):
     """Moves only when it is told to in the editor, and shows a new pose one turn after it was asked for."""
     asked = posed = 0.0
     lives = False
-    anim = None
+    anim, rate = None, 1.0
 
     def set_forced_lod(self, new_forced_lod):
         self.lod = new_forced_lod
@@ -1115,7 +1129,13 @@ class SkeletalMeshComponent(MeshComponent):
 
     def override_animation_data(self, anim_to_play, is_looping=True, is_playing=True, position=0.0, play_rate=1.0):
         assert not is_playing
-        self.anim, self.asked = anim_to_play, position
+        self.anim, self.asked, self.rate = anim_to_play, position, 1.0  # it plays all the same, as a real one did
+
+    def set_play_rate(self, rate):
+        self.rate = rate
+
+    def stop(self):
+        self.rate = 0.0
 
     def set_position(self, pos, fire_notifies=True):
         assert not fire_notifies and 0 <= pos <= self.anim.seconds
@@ -1123,6 +1143,7 @@ class SkeletalMeshComponent(MeshComponent):
 
     def world_tick(self, step):
         if self.lives:
+            self.asked = min(self.anim.seconds, self.asked + step * self.rate) if self.anim else self.asked
             self.posed = self.asked
 
     def get_num_bones(self):
@@ -1281,6 +1302,7 @@ class Actor(Object):
         if STATE.get("no_add"):
             raise Exception("no such function")
         self.parts.append(WidgetComponent(self))
+        self.parts[-1].by_class = True
 
     def get_components_by_class(self, component_class=object):
         return [c for c in self.parts if isinstance(c, component_class)]
@@ -1472,7 +1494,10 @@ class WorldPartitionBlueprintLibrary:
 
 class Box:
     def __init__(self, min=None, max=None):
-        self.min, self.max = min or Vector(), max or Vector()
+        self.props = {"min": min or Vector(), "max": max or Vector()}
+
+    def get_editor_property(self, name):
+        return self.props[name]
 
 
 class ActorDesc(Object):

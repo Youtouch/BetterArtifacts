@@ -49,7 +49,7 @@ def clean_event(raw, name):
     return {"stamp": stamp, "kind": kind, "file": name, "who": _text(raw.get("who"), 40) or "Guest", "at": _text(raw.get("at"), 40), "round": _whole(raw.get("round"), 1, 999),
             "to": [_text(n, 40) for n in to if _text(n, 40)][:20] if isinstance(to, list) else [], "note": str(raw.get("note") or "")[:2000], "name": _text(raw.get("name"), 80),
             "source": raw["source"] if raw.get("source") in SOURCES else "effect", "asset": _text(raw.get("asset"), 300), "level": _text(raw.get("level"), 300), "mark": _text(raw.get("mark"), 2000) or None,
-            "verdict": raw["verdict"] if raw.get("verdict") in VERDICTS else None, "notes": _whole(raw.get("notes"), 0, 100000), "task": task if isinstance(task, str) and re.fullmatch(TASK, task) else "",
+            "verdict": raw["verdict"] if raw.get("verdict") in VERDICTS else None, "notes": _whole(raw.get("notes"), 0, 100000), "high": _whole(raw.get("high"), 0, 100000), "task": task if isinstance(task, str) and re.fullmatch(TASK, task) else "",
             "checks": {"bad": lines(checks.get("bad")), "warn": lines(checks.get("warn")), "count": _whole(checks.get("count"), 0, 100000)} if isinstance(checks, dict) else None, "plugin": _text(raw.get("plugin"), 20), "pictures": raw.get("pictures") is True, "account": _text(raw.get("account"), 60),
             "batch": _batch(raw.get("batch"))}
 

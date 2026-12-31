@@ -118,6 +118,7 @@ class Screen(Thing):
         for k, v in {"tick_when_offscreen": True, "manually_redraw": True}.items():
             quiet(self.panel.set_editor_property, k, v)
         self.panel.set_editor_property("widget_class", self.cls)  # as if a person chose it in the details: Unreal makes the widget the way its designer does
+        self.panel = quiet(actor.get_component_by_class, unreal.WidgetComponent) or self.panel  # setting it can make another one
         self.widget = quiet(self.panel.get_user_widget_object)
         if not self.widget:
             self.widget = unreal.new_object(self.cls, actor)
@@ -126,14 +127,18 @@ class Screen(Thing):
         self.parts_ = None
 
     def component(self, actor):
-        """A new widget component on the actor. Unreal's Python has no plain call for it."""
+        """A new widget component on the actor, as Add in the level editor's details makes one. Unreal's Python has no plain call for it.
+        AddComponentByClass has one, but what it makes is thrown away with the next property that is set on it."""
         get = lambda: quiet(actor.get_component_by_class, unreal.WidgetComponent)
-        quiet(actor.call_method, "AddComponentByClass", (unreal.WidgetComponent, False, unreal.Transform(), False))
-        if get():
-            return get()
-        data = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
-        root = data.k2_gather_subobject_data_for_instance(actor)[0]
-        data.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=root, new_class=unreal.WidgetComponent))
+
+        def add():
+            data = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+            root = data.k2_gather_subobject_data_for_instance(actor)[0]
+            with E.unseen():
+                data.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=root, new_class=unreal.WidgetComponent))
+        quiet(add)
+        if not get():
+            quiet(actor.call_method, "AddComponentByClass", (unreal.WidgetComponent, False, unreal.Transform(), False))
         return get()
 
     def remove(self):

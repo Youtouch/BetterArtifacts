@@ -8,6 +8,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- The overview for producers says how long each approval took, in how many rounds, and how that is on the whole.
+- A note marked High holds the approval back in Unreal: **Approve** can't be chosen while one of yours is High, the lists say how many there are, and the author hears of the ones without an answer before the next round.
 - What changed since you last looked, in Unreal: round 2 lists the values that are others now, with what they were, the files that were saved again, and in a level every actor that is new, gone, moved,
   turned or shows another mesh, with a button to go there. After an approval it lists what changed since that. Worlds that are loaded in parts too, from Unreal's own list of them.
 - Hand over everything of a changelist at once, in Unreal: what is selected, or all that Perforce or Git says you have open. Each asset keeps a review of its own; the reader goes from one to the

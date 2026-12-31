@@ -289,9 +289,9 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true):
         if noise[0] == 2.0:  # the first two are of one moment: they say how far that is
             noise[0] = min(1.9, 2 * far)
         good = near if same else far > noise[0]
-        add(good, says(what), ("" if not same or not far else "to %.2f of 255" % far) if good else why)
+        add(good, says(what), ("" if not same or not far else "to %.2f of 255" % far) if good else "%s, %.2f of 255 apart" % (why, far))
     today = {v["name"]: v["value"] for v in found}
-    late = min(6, s["frames"] - 1)
+    late = min(30, (s["frames"] - 1) * 2 // 3)  # far enough for something slow to have moved
     one(says("the person's own view through a camera, and back"), lambda: (stage.look(looks[0]), stage.look(None)))
     if source != "screen":
         one(says("where a camera is"), lambda: view_is(stage.view_of(looks[0])))
@@ -426,7 +426,7 @@ def game(engine, bench, one, add, true):
     def turn():
         heard.extend(watch.new())
         catch.tick()
-        return catch.done
+        return catch.done and heard  # it may look for new ones less often than it takes pictures
     try:
         yield from until(turn)
         one("hears an effect that starts", lambda: true([h for h in plain(heard) if h["asset"] == x["asset"] and h["name"]], "asset and name of it"))

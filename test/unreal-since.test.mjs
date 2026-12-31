@@ -53,6 +53,23 @@ test('round 2 says which values and files changed since the round that Kim answe
   assert.deepEqual(e.pageErrors, []); await e.end();
 });
 
+test('a note marked High holds the approval back, and the author hears of one that has no answer', { skip, timeout: 90000 }, async () => {
+  const e = await editor('high'); await called(e, 'Ada'); await openEffect(e); await hand(e, 'Kim'); await open(e, 'Kim');
+  const mark = (priority) => e.w.ReviewKit.open({ format: 'betterartifacts.feedback/1.3', review: 'ns-trail', round: 1, reviewer: 'Kim', state: { v: 1, marks: [{ id: 'm1', kind: 'pin', opt: 'today', x: 300, y: 200, label: 'Too long here', t: 0.15, screen: 'side', color: '#ffb020', priority }] }, options: {} });
+  await mark('high'); e.click('[data-ue="answer"]');
+  const first = e.d.querySelector('.ue-say'); assert.equal(first.querySelector('input').disabled, true); assert.match(first.textContent, /Not while a note of yours is marked High/);
+  e.click('.ue-cancel');
+  await answer(e, 'changes-required');
+  e.click('[data-ue="home"]'); await called(e, 'Ada');
+  await e.until(() => /1 High note/.test(e.d.getElementById('todo')?.textContent), 'that one of them is High');
+  await open(e, 'Ada'); e.click('[data-ue="hand"]');
+  const form = await e.until(() => e.d.querySelector('.ue-sheet form'), 'the form'); assert.match(form.querySelector('.ue-warn').textContent, /A note marked High has no answer from you yet\. Kim: Too long here/);
+  e.click('.ue-cancel');
+  const doc = e.w.ReviewKit.feedback(); doc.team = [{ on: 'Kim:today#1', id: 'm1', replies: [{ text: 'Half as long now', at: '2026-12-31T10:00:00Z' }] }]; e.w.ReviewKit.feedback = () => doc;
+  e.click('[data-ue="hand"]'); await e.until(() => e.d.querySelector('.ue-sheet form'), 'the form again'); assert.ok(!/marked High/.test(e.d.querySelector('.ue-warn').textContent));
+  assert.deepEqual(e.pageErrors, []); await e.end();
+});
+
 test('a level: what is new, gone, moved or something else, and the way to it', { skip, timeout: 90000 }, async () => {
   const e = await editor('since-level');
   await e.py(`S["selected_assets"] = []

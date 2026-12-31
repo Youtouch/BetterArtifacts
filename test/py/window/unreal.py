@@ -1192,12 +1192,48 @@ class FirstPersonPrimitiveType:
     NONE, FIRST_PERSON, WORLD_SPACE_REPRESENTATION = 0, 1, 2
 
 
+def _roll():
+    STATE["rolls"] = STATE.get("rolls", 0) + 1
+    return STATE["rolls"]
+
+
+class NiagaraSimCacheAttributeCaptureMode(EnumBase):
+    ALL, RENDERING_ONLY, EXPLICIT_ATTRIBUTES = 0, 1, 2
+
+
+class NiagaraSimCacheCreateParameters:
+    def __init__(self):
+        self.mode = NiagaraSimCacheAttributeCaptureMode.ALL
+
+    def set_editor_property(self, name, value):
+        assert name == "attribute_capture_mode", name
+        self.mode = value
+
+
+class NiagaraSimCache(Object):
+    kept = None
+
+
+class NiagaraSimCacheFunctionLibrary:
+    @staticmethod
+    def create_niagara_sim_cache(world_context_object):
+        return NiagaraSimCache()
+
+    @staticmethod
+    def capture_niagara_sim_cache_immediate(sim_cache, create_parameters, niagara_component, advance_simulation=False, advance_delta_time=0.01666):
+        if not niagara_component.active or STATE.get("no_cache"):
+            return None
+        sim_cache.kept = (niagara_component.age, list(niagara_component.trail), niagara_component.dice)
+        return sim_cache
+
+
 class NiagaraComponent(Component):
     """Its age is counted in steps of the length it was told: what a picture shows is exact."""
 
     def __init__(self, outer, asset, world):
         super().__init__(outer)
         self.asset, self.values, self.age, self.paused, self.active, self.trail, self.life = asset, dict(asset.users), 0.0, False, True, [], 0.4
+        self.cache, self.dice = None, _roll()
         world.effects.append(self)
 
     def get_asset(self):
@@ -1209,6 +1245,9 @@ class NiagaraComponent(Component):
     def set_paused(self, paused):
         self.paused = paused
 
+    def set_visibility(self, new_visibility, propagate_to_children=False):
+        self.hidden = not new_visibility
+
     def set_force_solo(self, force_solo):
         pass
 
@@ -1219,11 +1258,22 @@ class NiagaraComponent(Component):
         pass
 
     def reinitialize_system(self):
-        self.age, self.trail = 0.0, []
+        self.age, self.trail, self.dice = 0.0, [], _roll()  # the seed makes no difference to the particles, as in Unreal
+
+    def set_sim_cache(self, sim_cache, reset_system=True):
+        """Without one it goes on from what the last one showed, or starts again."""
+        if sim_cache is None and self.cache and reset_system:
+            self.reinitialize_system()
+        self.cache = sim_cache
+        if sim_cache:
+            assert sim_cache.kept, "an empty cache shows nothing"
 
     def advance_simulation(self, tick_count, tick_delta_seconds):
         if self.paused:
             return  # as in Unreal: a paused effect does not move
+        if self.cache:
+            self.age, self.trail, self.dice = self.cache.kept[0], list(self.cache.kept[1]), self.cache.kept[2]
+            return
         for _ in range(tick_count):
             self.age += tick_delta_seconds
             self.trail.append(self.get_world_location().list())
@@ -1400,7 +1450,7 @@ def see(world, at, fov, camera, hidden=()):
     return {"parts": [c.name_ for c in parts if c not in hidden and not c.props["only_owner_see"]],
             "world": world.name_, "camera": camera, "at": at.list(), "fov": fov, "time": round(world.time, 5) if world.kind != "editor" else 0,
             "things": [c.seen() for a in world.actors for c in a.parts if isinstance(c, MeshComponent)],
-            "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "at": c.get_world_location().list(),
+            "effects": [{"asset": c.asset.path, "frame": int(round(c.age * 60)), "dice": c.dice, "at": c.get_world_location().list(),
                          "values": {k: (v if isinstance(v, (int, float, bool)) else v.list() if isinstance(v, Vector) else [round(v.r, 3), round(v.g, 3), round(v.b, 3)]) for k, v in c.values.items()}, **reads(c.asset.path)} for c in world.effects if not c.dead and c.active]}
 
 

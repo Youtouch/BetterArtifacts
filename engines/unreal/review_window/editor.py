@@ -314,12 +314,16 @@ def set_quietly(src, value, ready=False):
 
 # ---------- the effect ----------
 
+TRIES = 4  # frames: some effects take a moment to start
+
+
 class Effect:
     """One Niagara effect, by itself in the level: a Niagara system, or a Blueprint that has some."""
 
     def __init__(self, asset_path, at, turn, seed=1):
         self.path, self.at, self.turn, self.seed = asset_path, at, turn, seed
         self.actor, self.parts, self.frame, self.applied, self.flight = None, [], None, None, None
+        self.keeps = None     # whether Unreal can remember its frames. None: it isn't known yet
         self.recalled = False  # whether what is seen is a frame from before
         self.past, self.far = {}, 0  # { frame: what the particles were, for each part }, and how far it has been stepped
 
@@ -358,29 +362,36 @@ class Effect:
     def remember(self):
         got = []
         for c in self.parts:
+            c.set_paused(False)
             cache = quiet(unreal.NiagaraSimCacheFunctionLibrary.create_niagara_sim_cache, c)
             how = unreal.NiagaraSimCacheCreateParameters()
             quiet(how.set_editor_property, "attribute_capture_mode", unreal.NiagaraSimCacheAttributeCaptureMode.ALL)  # all of it, or it can't go on from there
-            if not cache or not quiet(unreal.NiagaraSimCacheFunctionLibrary.capture_niagara_sim_cache_immediate, cache, how, c, False, 0.0):
-                return False
-            got.append(cache)
+            kept = cache and quiet(unreal.NiagaraSimCacheFunctionLibrary.capture_niagara_sim_cache_immediate, cache, how, c, False, 0.0)
+            c.set_paused(True)
+            got.append(cache if kept else None)  # none of it has started yet, or it is over
         self.past[self.frame] = got
-        return True
+        if any(got):
+            self.keeps = True
+        elif self.keeps is None and self.frame >= TRIES:
+            self.keeps, self.past = False, {}
 
     def recall(self, frame, fps):
         """As it was on a frame that has been seen."""
         self.place(frame, fps)
         for c, cache in zip(self.parts, self.past[frame]):
-            c.set_paused(False)
-            c.set_sim_cache(cache, False)
-            c.advance_simulation(1, 1.0 / fps)
-            c.set_paused(True)
+            c.set_visibility(bool(cache))
+            if cache:
+                c.set_paused(False)
+                c.set_sim_cache(cache, False)
+                c.advance_simulation(1, 1.0 / fps)
+                c.set_paused(True)
         self.frame, self.recalled = frame, True
 
     def go_on(self, fps):
         """From the last frame that was stepped to, after others were looked at."""
         self.recall(self.far, fps)
         for c in self.parts:
+            c.set_visibility(True)
             c.set_sim_cache(None, False)
         self.recalled = False
 
@@ -401,6 +412,7 @@ class Effect:
         for c in self.parts:
             c.set_paused(False)
             if self.recalled:
+                c.set_visibility(True)
                 c.set_sim_cache(None, True)
             for name, value in values.items():
                 if effect_name(name):
@@ -408,7 +420,7 @@ class Effect:
             c.reinitialize_system()
             c.set_paused(True)
         self.frame = self.far = 0
-        self.past, self.recalled = {}, False
+        self.past, self.recalled, self.keeps = {}, False, None
         self.remember()
 
     def go(self, frame, fps, values, kinds, flight=None):
@@ -419,13 +431,16 @@ class Effect:
         if self.frame is not None and same == self.applied and frame in self.past and frame != self.frame:
             return self.recall(frame, fps)
         if self.recalled and same == self.applied:
-            self.go_on(fps)
+            if self.far in self.past:
+                self.go_on(fps)
+            else:
+                self.frame = None
         if self.frame is None or frame < self.frame or same != self.applied:
             self.flight = flight
             self.restart(values, kinds, fps)
             self.applied = (dict(values), dict(flight) if flight else None, fps)
         while self.frame < frame:
-            steps = 1 if self.flight or self.past else frame - self.frame
+            steps = 1 if self.flight or self.keeps is not False else frame - self.frame
             self.frame += steps
             if self.flight:
                 self.place(self.frame, fps)
@@ -434,7 +449,7 @@ class Effect:
                 c.advance_simulation(steps, 1.0 / fps)
                 c.set_paused(True)
             self.far = self.frame
-            if self.past:
+            if self.keeps is not False:
                 self.remember()
 
 

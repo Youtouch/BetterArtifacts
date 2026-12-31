@@ -177,6 +177,8 @@
   }
   const checksOf = () => (at === 'model' ? { bad: ['SM_AmmoCrate has 24,576 triangles. The limit is 20,000.'], warn: [], count: 2 } : { bad: [], warn: [], count: 1 }); // made up: in Unreal, Data Validation and the studio's limits
   /* ---------- a look that is kept as pictures, while the asset goes on changing ---------- */
+  // what Perforce would have of them: the revision, by whom, how many days ago, with which words, and the values that were others then
+  const BEFORE = { effect: [['7', 'Kim', 3, 'Trail reads better at night', { width: 2, length: 2.5 }], ['6', 'Ada', 9, 'First pass', { width: 1, length: 1.5, color: '#ffffff' }]], material: [['4', 'Sam', 5, 'Less worn, for the hero crate', { wear: 0.05, roughness: 0.3 }]] };
   const looks = new Map(), dirty = new Set(), REWORK = { effect: { width: 5.5, length: 6, color: '#7fd4ff' }, material: { tint: '#3f8f5a', roughness: 0.75, wear: 0.05 } };
   const kept_ = (source) => looks.get(source) || [], picturesOf = (source) => (shots[source] || kept_(source)).map((v) => v.pictures).reduce((a, b) => Object.assign(a, b), {});
   const known = (source) => (shots[source] ? shots[source].map((v) => ({ id: v.id })) : kept_(source).map((v) => ({ id: v.id, kept: true, of: v.of, frames: v.frames })));
@@ -188,15 +190,15 @@
       for (const v of kept_(source)) { cfg.options.push({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, ...(source === 'sound' ? {} : { template: 'view' }) }); if (v.sound) cfg.data.sounds[v.id] = v.sound; }
       return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z;
     });
-    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot });
+    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source] });
   }
   // so that the drawing itself is timed too, where it doesn't wait for the page
   const drawn = async (cam, tokens, f) => { if (at === 'effect' || at === 'screen') { const cv = await moment(cam, tokens, f); return () => cv; } return () => RKThings.see(setups[at].source, cam, f, setups[at].frames, tokens); };
   let stopped = false, spot = null; // spot: the camera and the frame that the page is on, for the next one
-  async function keep(all, label, round) { // every camera and frame, one picture at a time, as Unreal does it
+  async function keep(all, label, round, words) { // every camera and frame, one picture at a time, as Unreal does it
     const source = at, s = setups[source], mine = kept_(source).filter((x) => !round || x.round !== round); stopped = false; await ready;
     for (const v of all) {
-      const id = 'kept-' + (++takes), x = { id, label: all.length > 1 || source === 'pair' ? `${label} · ${v.label}` : label, summary: 'How it was a moment ago.', tokens: { ...v.tokens }, pictures: {}, frames: 1, of: source === 'pair' ? v.from || v.id : '', round };
+      const id = 'kept-' + (++takes), x = { id, label: all.length > 1 || source === 'pair' ? `${label} · ${v.label}` : label, summary: words || 'How it was a moment ago.', tokens: { ...v.tokens }, pictures: {}, frames: 1, of: source === 'pair' ? v.from || v.id : '', round };
       if (source === 'sound') { x.sound = RKScreens.url(RKScreens.sound(v.tokens)); x.tokens['snd-sound'] = id; } else {
         x.frames = source === 'screen' && !v.tokens.animation ? 1 : s.frames; const n = x.frames * s.cameras.length; let i = 0;
         await row(async (take) => { for (const c of s.cameras) for (let f = 0; f < x.frames; f++) {
@@ -214,7 +216,7 @@
   const about = () => (room?.host ? { host: room.host, me: room.name, store: 'try-with-' + room.host } : {});
   const dress = (html, info) => html.replace(/(<script>window\.RK_WINDOW=[^\n]*?;)(<\/script>)/, (_, a, z) => a + 'Object.assign(RK_WINDOW,' + JSON.stringify(info) + ');' + z);
   const pageOf = (source) => (source === 'sound' ? P.sound.replace('RK-SOUND', () => RKScreens.url(RKScreens.sound({}))) : P[source]);
-  const openAlone = (source, stay) => { if (['sound', 'screen', 'text'].includes(source)) idle(); if (source === 'data') setTimeout(() => { look(); idle(); }, 0); show(source, withTeam(source, withLooks(source, dress(pageOf(source), about()), stay))); look(); };
+  const openAlone = (source, stay) => { if (['sound', 'screen', 'text'].includes(source)) idle(); if (source === 'data') setTimeout(() => { look(); idle(); }, 0); show(source, withTeam(source, withLooks(source, dress(pageOf(source), { ...about(), earlier: !!BEFORE[source] && !room?.host }), stay))); look(); };
   const gamePage = (which) => P[which].replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => { const cfg = JSON.parse(c); cfg.loop = setups[which].frames / 60; cfg.options = shots[which].map((v) => ({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, template: 'view' })); return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z; });
   function openGame(which = 'game') {
     const info = { shots: picturesOf(which), versions: known(which), frames: setups[which].frames, show: room?.host ? null : shots[which][shots[which].length - 1].id, ...about() };
@@ -354,6 +356,13 @@
     fresh: () => say({ is: 'forget' }),
     spot: () => say2('In Unreal, where you stand in the viewport becomes one more picture to note on, and whoever reads the note can go there.'),
     under: () => say2('In Unreal, the viewport goes to where this note was made, and what is under it is selected.'),
+    earlier: async (m) => {
+      const all = BEFORE[at] || [], x = all.find((e) => e[0] === m.id), day = (n) => new Date(Date.now() - n * 864e5).toISOString();
+      if (!x) return say({ is: 'earlier', with: 'Perforce', version: m.version, list: all.map(([id, by, days, words]) => ({ id, name: '#' + id, by, when: day(days), words })) });
+      doc[at] = m.doc; const now = setups[at].values.reduce((o, v) => { o[v.name.split('.').pop().toLowerCase()] = v.value; return o; }, {}), cfg = JSON.parse(/<script type="application\/json" id="rk-config">([\s\S]*?)<\/script>/.exec(pageOf(at))[1]);
+      const tokens = Object.fromEntries(Object.keys(cfg.tokens).filter((k) => k in now).map((k) => [k, x[4][k] ?? now[k]]));
+      if (await keep([{ id: m.version, label: m.label, tokens }], m.label, undefined, m.words)) setTimeout(() => say2(`${m.label} is beside today's now, on the same frame and camera.`), 900);
+    },
     look: async (m) => { if (!m.versions.length || kept_(at).some((x) => x.id === m.versions[0].id)) return say2('This one is kept already. Choose another version to keep.'); doc[at] = m.doc; const label = 'Kept ' + new Date().toTimeString().slice(0, 5); if (await keep(m.versions, label)) setTimeout(() => say2(`${label} stays as it is. ${REWORK[at] ? 'Now press Change the asset, above the viewport, and compare' : 'Go on working: the others show how it is now'}.`), 900); },
     stop: () => { stopped = true; },
     at: (m) => { spot = { screen: m.cameras.length === 1 ? m.cameras[0] : 'all', ...(m.playing ? {} : { t: (m.frame + 0.5) / setups[at].fps }) }; if (alone() && !playing) { want = m; queue = []; work(); } },

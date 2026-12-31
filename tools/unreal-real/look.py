@@ -146,7 +146,7 @@ def some(bench, folder, say, only):
 
 def dice(bench, folder, say, shot):
     """Whether an effect with chance in it is the same again when somebody goes back to a frame."""
-    path, first = bench.samples["effect"]["asset"], None
+    path = bench.samples["effect"]["asset"]
     lib = getattr(unreal, "NiagaraSimCacheFunctionLibrary", None)
     say("its cache: %s, %s" % (lib and [x for x in dir(lib) if "cache" in x], [x for x in dir(unreal.NiagaraComponent) if "cache" in x or "seed" in x]))
     say("how to fill it: %s" % str(getattr(lib, "capture_niagara_sim_cache_immediate", None).__doc__)[:900] if lib else "")
@@ -164,6 +164,7 @@ def dice(bench, folder, say, shot):
     for n, frame in enumerate((20, 30, 20, 40, 5, 20, 30, 45, 40)):
         raw = yield from shot(stage, "side", frame, {}, "frame %d, %d" % (frame, n), show=True)
         c = stage.source.parts[0]
+        say("  frames: %s" % {k: [bool(x) for x in v] for k, v in list(stage.source.past.items())[:6]}) if not got else None
         say("  frame %d: remembers %d, active %s, paused %s, by cache %s, %s" % (frame, len(getattr(stage.source, "past", ())), E.quiet(c.is_active), E.quiet(c.is_paused), bool(E.quiet(c.get_sim_cache)), "first" if frame not in got else "%.2f/%.2f from the first" % pictures.apart(got[frame], raw)))
         got.setdefault(frame, raw)
     stage.close()

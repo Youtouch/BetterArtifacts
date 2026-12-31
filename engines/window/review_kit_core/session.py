@@ -276,7 +276,7 @@ class Session(Handed, Kept):
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
         about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
-                     differs=E.compares and self.setup["source"] in DIFFERS and not self.absent and not self.setup.get("sheet") and bool(quiet(E.control)))
+                     opens=E.opens and self.setup["source"] == "data" and not self.absent, differs=E.compares and self.setup["source"] in DIFFERS and not self.absent and not self.setup.get("sheet") and bool(quiet(E.control)))
         if self.flat:
             about["media"] = self.media(inside=False)
         if self.host:

@@ -266,6 +266,12 @@ class Engine:
         one that earlier() named. was: { name, by, when } of it, for the window's title. Raises Problem where there is none for this kind."""
         raise setup.Problem("This can't be shown here")
 
+    opens = False  # whether open_it() does something
+
+    def open_it(self, asset):
+        """Opens an asset in the engine's own editor for its kind, for whoever wants to see more of it than values. Raises Problem where there is none."""
+        raise setup.Problem("This can't be shown here")
+
     def go_to(self, id, view=None):
         """Selects one of standing() and puts it in front of the person, or the person where view is. id: None for the view alone.
         Raises Problem when it isn't there."""

@@ -190,7 +190,7 @@
       for (const v of kept_(source)) { cfg.options.push({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, ...(source === 'sound' ? {} : { template: 'view' }) }); if (v.sound) cfg.data.sounds[v.id] = v.sound; }
       return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z;
     });
-    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source] });
+    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source], opens: source === 'data' });
   }
   // so that the drawing itself is timed too, where it doesn't wait for the page
   const drawn = async (cam, tokens, f) => { if (at === 'effect' || at === 'screen') { const cv = await moment(cam, tokens, f); return () => cv; } return () => RKThings.see(setups[at].source, cam, f, setups[at].frames, tokens); };
@@ -304,6 +304,7 @@
       ids.forEach((source, i) => { const x = { from: name, to, steps, note: m.note, task: m.task || '', checks: { bad: [], warn: [], count: 1 }, state: 'open', at: Date.now(), round: 1, answers: {}, history: [], batch: { id, name: m.called || ids.length + ' together', n: i + 1, of: ids.length } }; team.set(source, x); setTimeout(() => later(source, x), i * 1500); });
       homeState(); say({ is: 'handing', done: true, wrong: [] }); say2(`${ids.length} handed over to ${steps.map(and).join(', then ')}. In Unreal they're submitted with the project's files. Here a made-up colleague answers in a moment.`);
     },
+    openit: () => say2('In Unreal this opens it in its own editor.'),
     beside: (m) => { doc[at] = m.doc; if (shots[m.id]) openGame(m.id); else openAlone(m.id); },
     'home:latest': () => { homeState(); say2('Up to date.'); },
     hand: (m) => { doc[at] = m.doc; const x = here(at); say({ is: 'hand', me: ME(), names: ['Kim', 'Sam'], to: askedOf(x), round: x ? x.round + (Object.keys(x.answers).length ? 1 : 0) : 1, control: 'Perforce', shared: false, submit: true, carry: ['game', 'moment', 'text', 'level'].includes(at) || dirty.has(at) || !CHANGED.includes(at) ? null : { n: 1, size: 1.8 * 1048576, on: true }, pictures: ['game', 'moment', 'data', 'text'].includes(at) ? 0 : at === 'sound' ? 1 : setups[at].frames * setups[at].cameras.length, along: dirty.has(at), dirty: dirty.has(at), kept: kept_(at).length, task: x?.task || '', tracker: true, chat: false, checks: checksOf(), warn: dirty.has(at) ? [`${setups[at].name} has changes that nobody saved. Send pictures along, or save first.`] : [], stop: false, state: x ? wordsOf(x) : '', open: !!x && x.state !== 'closed' }); },

@@ -56,6 +56,9 @@ class Kept:
     # ---------- the one that source control has ----------
     guest, asking = None, None  # an earlier file that stands where today's did, and what source control was asked
 
+    def on_openit(self, m):
+        E.open_it(self.setup["asset"])
+
     def on_earlier(self, m):
         """Earlier ones: what source control has of the asset on screen. With one of its ids: that one, as a kept look."""
         differ, id_ = bool(m.get("differ")), str(m.get("id") or "")

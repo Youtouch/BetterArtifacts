@@ -3690,3 +3690,35 @@ de Es benutzt {0}, das du auch geändert hast. Die anderen sehen es mit der Fass
 pt Ele usa {0}, que você também mudou. Os outros o veem com a versão do projeto.
 ja これは {0} を使っていて、それもあなたが変更しています。ほかの人にはプロジェクトにあるバージョンで表示されます。
 zh 它用到了 {0}，你也改过它。其他人看到的是项目里的那个版本。
+
+Open it
+fr Ouvrir
+es Abrirlo
+de Öffnen
+pt Abrir
+ja 開く
+zh 打开
+
+In its own editor in RK-ENGINE
+fr Dans son propre éditeur dans RK-ENGINE
+es En su propio editor en RK-ENGINE
+de In seinem eigenen Editor in RK-ENGINE
+pt No editor próprio dele no RK-ENGINE
+ja RK-ENGINE の専用エディタで
+zh 在 RK-ENGINE 中用它自己的编辑器
+
+The asset
+fr L'asset
+es El asset
+de Das Asset
+pt O asset
+ja アセット
+zh 资产
+
+Unreal has no editor for it.
+fr Unreal n'a pas d'éditeur pour lui.
+es Unreal no tiene un editor para él.
+de Unreal hat keinen Editor dafür.
+pt O Unreal não tem um editor para ele.
+ja Unreal にはこのアセット用のエディタがありません。
+zh Unreal 没有适用于它的编辑器。

@@ -232,6 +232,7 @@
       + (PLACES && !REMOTE ? button('spot', 'Note from here', 'Where you stand in the viewport becomes a picture to note on, and whoever reads the note can go there') : '')
       + (KEEPS && !REVIEWING ? button('look', 'Keep<span> this ' + (U.source === 'sound' ? 'sound' : 'look') + '</span>', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (BEFORE || U.differs && !REMOTE && !HOST ? button('earlier', 'Earlier ones', BEFORE ? 'What your source control has of it, beside today\'s, on the same frame and camera' : 'What your source control has of it, and what is different today') : '')
+      + (U.opens && !REMOTE && !HOST ? button('openit', 'Open it', 'In its own editor in ' + ENGINE) : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
       + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
@@ -275,6 +276,7 @@
       if (id === 'fresh') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) for (const k of Array.from(pics.keys())) if (k.indexOf(v.opt + '|' + v.vals + '|') === 0) pics.delete(k); still = performance.now(); if (!DATA) tell('fresh', { doc: window.ReviewKit.feedback() }); return; }
       if (id === 'spot') return tell('spot', { doc: window.ReviewKit.feedback() });
       if (id === 'look') return tell('look', { versions: versions().filter((v) => v.id === (shown() || {}).id), sounds: made(), doc: window.ReviewKit.feedback() });
+      if (id === 'openit') return tell('openit');
       if (id === 'earlier') return tell('earlier', { version: (shown() || {}).id });
       if (id === 'live') return window.ReviewKit.live().on ? document.querySelector('[data-act="live"]').click() : invite(U.me);
       if (id === 'apply' && PAGE) return tell('apply', { doc: window.ReviewKit.feedback(), texts: window.ReviewKit.texts ? window.ReviewKit.texts() : [] });

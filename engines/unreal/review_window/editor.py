@@ -996,7 +996,6 @@ def name_of(got):
 
 def chosen(source=None):
     """The selection when someone wants to review it: a Blueprint without an effect in it is reviewed as a model, or for its values."""
-    from . import things
     got = _data() if (source == "data" or playing()) and data_selected() else _selection()
     return closer(got)
 

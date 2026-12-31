@@ -42,7 +42,23 @@ test('an asset of a class that only the project has: what it is, its values, and
   assert.deepEqual(await names(e), [['/Combat/Surfaces/Ice.Friction', 0.1], ['/Combat/Surfaces/Ice.Loudness', 0.5]]);
   assert.match(e.d.querySelector('.rk').textContent, /Surface kind/);
   slide(e, 'friction', 0.3); await e.until(async () => await e.py('out = SURFACE.props["friction"]') === 0.3, 'the value in it');
-  assert.deepEqual(await e.py('out = sorted(S["dirty"])'), []); await e.end();
+  assert.deepEqual(await e.py('out = sorted(S["dirty"])'), []);
+  e.click('[data-ue="openit"]'); await e.until(async () => JSON.stringify(await e.py('out = S.get("editors", [])[-1:]')) === '[["open","/Combat/Surfaces/Ice"]]', 'its own editor');
+  await e.end();
+});
+
+test('the small picture that Unreal keeps of an asset is one to note on', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('small picture');
+  await open(e, `import struct, zlib
+def png(size, color):
+    part = lambda name, body: struct.pack(">I", len(body)) + name + body + struct.pack(">I", zlib.crc32(name + body))
+    return b"\\x89PNG\\r\\n\\x1a\\n" + part(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\\0" + bytes(color) * size) * size)) + part(b"IEND", b"")
+file = unreal.SystemLibrary.get_system_path(SURFACE); other, small = png(64, (9, 9, 9)), png(64, (10, 200, 30))
+open(file, "ab").write(b"art" * 9 + other + struct.pack("<iii", 64, 64, len(small)) + small + b"the rest")
+S["selected_assets"] = [SURFACE]`, 'Ice');
+  assert.deepEqual(await e.py('out = [[c["name"], c["on"]] for c in W.session.setup["cameras"]]'), [['The asset', true], ['Your view', false]]);
+  const file = await e.until(() => e.said.find((m) => m.is === 'shot' && m.camera === 'itself'), 'its picture', 15000);
+  assert.equal(await e.py(`import os; out = open(os.path.join(W.session.dir, ${JSON.stringify(file.src)}), "rb").read() == small`), true); await e.end();
 });
 
 test('values by a gameplay tag, and in an object that was made inside the asset', { skip, timeout: 60000 }, async () => {

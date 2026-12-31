@@ -14,6 +14,7 @@ import glob
 import json
 import os
 import re
+import struct
 from tempfile import gettempdir
 
 import unreal
@@ -31,6 +32,7 @@ ALL = 24
 MOST = 400
 DEEP = 3       # structs and lists in one another
 LONGEST = 32   # items of a list
+ITSELF = "the picture that Unreal has of it"
 SEEN = ("what this player sees", "the game, or the viewport")  # where our own cameras are from: they are wherever the person looks
 LINE = re.compile(r"^\s*- ``(\w+)`` \(([^)\n]*)\):\s+\[Read-Write\] ?(.*)$", re.M)
 MOVES = ("max_walk_speed", "jump_z_velocity", "gravity_scale", "air_control", "max_acceleration", "braking_deceleration_walking", "ground_friction", "max_walk_speed_crouched")  # what is tuned of a character
@@ -212,8 +214,27 @@ class Data:
         """What each player sees, or the viewport while no game runs."""
         from .game import MOST_PLAYERS, worlds
         there = [w for w in worlds() if w["screen"]][:MOST_PLAYERS]
-        return [{"id": slug(w["name"]), "name": w["name"], "from": SEEN[0], "on": True, "view": view_from(w["name"])} for w in there] if len(there) > 1 else \
-            [{"id": "view", "name": "Your view", "from": SEEN[1], "on": True, "view": view_from("")}]
+        if len(there) > 1:
+            return [{"id": slug(w["name"]), "name": w["name"], "from": SEEN[0], "on": True, "view": view_from(w["name"])} for w in there]
+        asset = load(self.path)
+        own = not there and not isinstance(asset, (unreal.DataAsset, unreal.DataTable, unreal.Blueprint)) and bool(quiet(small_picture, self.path))
+        return ([{"id": "itself", "name": "The asset", "from": ITSELF, "on": True, "view": view_from("")}] if own else []) + [{"id": "view", "name": "Your view", "from": SEEN[1], "on": not own, "view": view_from("")}]
+
+
+def small_picture(path):
+    """The picture that the Content Browser shows of an asset, as Unreal keeps it in the asset's own file: b"" where it has none. Before each
+    one stand its width, its height (less than 0 for a .jpg) and its length, which tells it from a texture that is a picture too."""
+    file = quiet(editor.file_of_package, path)
+    if not file or os.path.getsize(file) > 64 * 1024 * 1024:
+        return b""
+    with open(file, "rb") as f:
+        raw = f.read()
+    for m in re.finditer(rb"\x89PNG\r\n\x1a\n|\xff\xd8\xff", raw):
+        if m.start() >= 12:
+            wide, high, long = struct.unpack("<iii", raw[m.start() - 12:m.start()])
+            if 0 < wide <= 2048 and 0 < abs(high) <= 2048 and 100 < long <= len(raw) - m.start():
+                return raw[m.start():m.start() + long]
+    return b""
 
 
 def player(name):

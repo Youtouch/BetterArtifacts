@@ -123,6 +123,20 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   await a.end(); await b.end();
 });
 
+test('the overview says how long an approval took, for whoever plans', { skip }, () => {
+  const out = execFileSync(py, ['-c', `
+import sys; sys.path.insert(0, ${JSON.stringify(join(root, 'engines/window/review_kit_core'))})
+import rounds as R, overview as O
+def item(n, *steps):
+    ev = [R.clean_event(dict({"v": 1, "who": w, "at": "", "round": r, "name": n, "to": ["Kim"], "source": "model"}, **({"verdict": v} if v else {})), "%s-%s-%s.json" % (at, w.lower(), "answer" if v else "handed")) for at, w, r, v in steps]
+    return R.state_of(n, ev)
+print(O.page([item("Crate", ("20261228T090000000Z", "Ada", 1, None), ("20261228T100000000Z", "Kim", 1, "changes-required"), ("20261229T090000000Z", "Ada", 2, None), ("20261231T090000000Z", "Kim", 2, "approved")),
+              item("Lamp", ("20261230T090000000Z", "Ada", 1, None), ("20261230T093000000Z", "Kim", 1, "approved")), item("Rock", ("20261230T090000000Z", "Ada", 1, None), ("20261230T140000000Z", "Kim", 1, "approved")),
+              item("Tree", ("20261230T090000000Z", "Ada", 1, None))]))`], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  assert.match(out, /<p>It is the turn of Kim \(1\)\. 3 are approved\. Half of them took no more than 5 hours, and 2 were right in the first round\. Made on/);
+  assert.match(out, /took 3 days and 2 rounds/); assert.match(out, /took 30 minutes and 1 round</); assert.equal(out.match(/, took /g).length, 3);
+});
+
 test('what the others would not have is said before it goes out; a server that is away loses nothing', { skip, timeout: 60000 }, async () => {
   const a = await editor('team-warn', 'S["mine"] = {"/Game/FX/NS_Trail"}');
   await openEffect(a); a.click('[data-ue="hand"]');

@@ -24,7 +24,6 @@ FAR = (0.0, 0.0, -500000.0)  # five kilometres down, where no level is
 BEHIND = {"dark": (0.012, 0.014, 0.02), "gray": (0.216, 0.216, 0.216), "light": (0.8, 0.8, 0.8)}
 SIZES = (("Full-HD", "Full HD", 1920, 1080, True), ("ultrawide", "Ultrawide", 3440, 1440, True), ("handheld", "Handheld", 1280, 800, True),
          ("tablet", "Tablet", 2048, 1536, False), ("phone", "Phone", 2400, 1080, False), ("Old-4-3", "Old 4:3", 1024, 768, False))
-READY = 3                # turns of the editor between asking for a drawing and having it
 AGAIN = 1.0              # seconds after which it is made anew, in case someone changed it in the designer
 MOST_SHOWN = 24          # values that are ready to change; the others wait under Set up
 CURVE = ((480.0, 0.444), (720.0, 0.666), (1080.0, 1.0), (8640.0, 8.0))  # what Unreal starts a project with
@@ -79,11 +78,10 @@ class Drawing:
     """A picture that Unreal draws in its next turns. Asked like Unreal's own screenshot task."""
 
     def __init__(self, screen, file):
-        self.screen, self.file, self.left, self.over = screen, file, READY, False
+        self.screen, self.file, self.moved, self.over = screen, file, E.Moved(), False
 
     def is_task_done(self):
-        self.left -= 1
-        if self.left <= 0 and not self.over:
+        if not self.over and self.moved.done():
             self.over = self.screen.save(self.file)
         return self.over
 
@@ -274,7 +272,10 @@ class Screen(Thing):
         if not target:
             return False
         kind = unreal.DesiredImageFormat.PNG if file.endswith(".png") else unreal.DesiredImageFormat.JPG
-        unreal.ImageWriteBlueprintLibrary.export_to_disk(target, file, unreal.ImageWriteOptions(format=kind, compression_quality=92, overwrite_file=True, async_=False))
+        try:
+            unreal.ImageWriteBlueprintLibrary.export_to_disk(target, file, unreal.ImageWriteOptions(format=kind, compression_quality=92, overwrite_file=True, async_=False))
+        except Exception:
+            return False  # it is there, and nothing is drawn in it yet: asked again the next turn
         return os.path.exists(file) and os.path.getsize(file) > 0
 
     # ---------- what there is to know about it ----------

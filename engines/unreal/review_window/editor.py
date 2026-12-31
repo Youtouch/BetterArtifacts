@@ -11,6 +11,7 @@ import glob
 import math
 import os
 import re
+import time
 
 import unreal
 
@@ -113,6 +114,41 @@ def any_world():
     if playing():
         return next(iter(unreal.EditorLevelLibrary.get_pie_worlds(True) or []), None)
     return subsystem("UnrealEditorSubsystem").get_editor_world()
+
+
+class Moved:
+    """Whether the level has gone on since something in it was changed: a pose, an effect or a screen shows it only then. A turn of
+    the window isn't one of the level: Unreal draws the window too while it compiles shaders, and the level stands still."""
+    ENOUGH = 2
+
+    def __init__(self):
+        self.world, self.count, self.turns, self.began = any_world(), 0, 0, time.monotonic()
+        self.last = self.now()
+
+    def now(self):
+        return quiet(unreal.GameplayStatics.get_time_seconds, self.world) if self.world else None
+
+    def done(self):
+        """Ask it once a turn. A level that never moves (nobody looks at it live) isn't waited for."""
+        self.turns += 1
+        now = self.now()
+        if now is None or now != self.last:
+            self.last = now
+            self.count += 1
+        return self.count >= self.ENOUGH or self.turns >= 40 and time.monotonic() - self.began > 1.5
+
+
+class After:
+    """A picture that starts once the level has moved on. Asked like Unreal's own screenshot task."""
+
+    def __init__(self, moved, start):
+        self.moved, self.start, self.task = moved, start, None
+
+    def is_task_done(self):
+        if self.start and self.moved.done():
+            start, self.start = self.start, None  # it knows the stage, which knows this
+            self.task = start()
+        return bool(self.task) and self.task.is_task_done()
 
 
 def subsystem(name):

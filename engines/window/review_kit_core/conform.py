@@ -421,11 +421,14 @@ def game(engine, bench, one, add, true):
         if catch:
             catch.forget()
         return add(None, "a shot from the running game", "nobody is here to fire it")
-    heard = []
+    heard, last = [], [time.monotonic()]
 
     def turn():
         heard.extend(watch.new())
         catch.tick()
+        if (not heard or not catch.views) and time.monotonic() - last[0] > max(3.0, PATIENCE / 12):
+            last[0] = time.monotonic()  # again, as anybody would: players may still have been joining
+            bench.fire(x["asset"])
         return catch.done and heard  # it may look for new ones less often than it takes pictures
     try:
         yield from until(turn)

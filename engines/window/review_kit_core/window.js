@@ -97,7 +97,8 @@
   const recs = new Map(), SND = 'snd-sound';
   let since = 0, asking = '', wanted = '', first = null;
   const shown = () => { const all = window.ReviewKit.versions(); return all.find((x) => x.shown) || all[0]; };
-  const inputsOf = (tokens) => valuesKey(Object.keys(tokens).filter((k) => k.indexOf('snd-') !== 0).reduce((o, k) => { o[k] = tokens[k]; return o; }, {}));
+  const BESIDE = U.beside || { all: [], silent: [] }; // values of other assets that go with this sound or texture, and those of them that nobody hears
+  const inputsOf = (tokens) => valuesKey(Object.keys(tokens).filter((k) => k.indexOf('snd-') !== 0 && BESIDE.silent.indexOf(k) < 0).reduce((o, k) => { o[k] = tokens[k]; return o; }, {}));
   const recKey = (tokens) => tokens[SND] + '|' + inputsOf(tokens);
   function asRecorded(tokens) { // whether these are the values that the sound came with
     if (!first) { first = new Map(); for (const v of window.ReviewKit.versions()) if (!first.has(v.base[SND])) first.set(v.base[SND], inputsOf(v.base)); }
@@ -112,6 +113,15 @@
   }
   window.RKHeard = (name, src) => window.ReviewKit.sound(name, src);
   if (U.source === 'sound') { window.ReviewKit.soundFor = (tokens) => (asRecorded(tokens) ? null : recs.get(recKey(tokens))); setInterval(listen, 200); }
+
+  let put = null;
+  function besides() { // they are tried in the project, as in every other review
+    const v = shown(); if (!v || KEPT.has(v.from || v.id)) return;
+    const now = JSON.stringify(BESIDE.all.map((k) => v.tokens[k]));
+    if (put === null) put = JSON.stringify(BESIDE.all.map((k) => (v.base || v.tokens)[k]));
+    if (now !== put) { put = now; tell('at', { of: v.id, values: v.tokens, frame: 0, cameras: [] }); }
+  }
+  if (FLAT && LIVE && !REMOTE && BESIDE.all.length) setInterval(besides, 150);
 
   /* ---------- live ---------- */
   function follow() {

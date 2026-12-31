@@ -856,7 +856,11 @@ class Session(Handed, Kept):
             if self.game:
                 self.catch_tick()
             elif self.flat:
-                if self.recorder or self.toplay:
+                if self.want:  # the page plays the sound or shows the texture itself, and this is what goes with it
+                    m, self.want = self.want, None
+                    self.stage.try_values(S.values_from(self.setup, m.get("values") or {})[0])
+                    self.waiting_for()
+                elif self.recorder or self.toplay:
                     self.play_tick()
             elif self.remote:
                 pass

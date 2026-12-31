@@ -162,7 +162,7 @@ def settle(bench, folder, say):
             say("  %s: %s" % (n, " ".join(got)[:300]))
     for turn in range(2):
         s = dict(S.new_setup("effect", x["asset"], "settle"), at=x["at"], turn=[0.0, 0.0, 0.0])
-        stage = Stage(s, folder)
+        stage = Stage(s)
         stage.open()
         try:
             s["cameras"] = stage.cameras()
@@ -176,7 +176,7 @@ def settle(bench, folder, say):
                     tried = time.monotonic()
                     stage.go(20, {}, None, None)
             c = stage.source.parts[0]
-            tell = lambda: "%s, age %.3f, complete %s" % ("on" if c.is_active() else "off", E.quiet(c.get_desired_age) or -1, E.quiet(c.is_complete))
+            tell = lambda: "%s, age %.3f, complete %s" % ("on" if c.is_active() else "off", E.quiet(getattr(c, "get_desired_age", None)) or -1, E.quiet(getattr(c, "is_complete", None)))
             say("  round %d: ready after %.1f s, %s" % (turn, time.monotonic() - began, tell()))
             last = None
             for n in range(12):

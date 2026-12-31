@@ -323,7 +323,10 @@ def dress(got):
     values = [v for v in said.get("values") or [] if isinstance(v, str) and is_address(S.file_of(v))]
     group = [a for a in said.get("group") or [] if is_address(a)]
     text = lambda k, most: {k: " ".join(str(said[k]).split())[:most]} if said.get(k) else {}
-    return dict(out, title=got["title"], name=got["name"], more=dict(out["more"], type=dict(type_, values=values[:60], group=group[:20], **text("about", 200)), **text("question", 400)))
+    more = dict(out["more"], type=dict(type_, values=values[:60], **text("about", 200)), **text("question", 400))
+    if group and out["source"] == "data":
+        more["group"] = list(dict.fromkeys(list(more.get("group") or []) + [a for a in group if a != out["asset"]]))[:40]
+    return dict(out, title=got["title"], name=got["name"], more=more)
 
 
 def clean_type(raw):
@@ -406,6 +409,10 @@ class Dressed:
     def go(self, frame, values, flight, version=None):
         self.put({n: v for n, v in values.items() if n.startswith(PLACE)})
         self.stage.go(frame, {n: v for n, v in values.items() if not n.startswith(PLACE)}, flight, version)
+
+    def try_values(self, values):
+        self.put({n: v for n, v in values.items() if n.startswith(PLACE)})
+        return self.stage.try_values({n: v for n, v in values.items() if not n.startswith(PLACE)})
 
     def put(self, values):
         for name, value in values.items():

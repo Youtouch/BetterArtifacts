@@ -31,6 +31,8 @@ echo "--- how far it came"; cat "$out/steps.txt" 2>/dev/null || echo "It never c
 echo "--- the check"; cat "$out/check.txt" 2>/dev/null || echo "There is no report"
 grep -hE "LogEditorTransaction|LogPluginManager: (Error|Warning)" "$work/unreal.log" 2>/dev/null | cut -c1-160 | sed 's/^\[[^]]*\]\[[^]]*\]//' | sort | uniq -c | head -12 || true
 echo "--- the contract"; cat "$out/contract.txt" 2>/dev/null || echo "It never came to it"
+# how long each part of Unreal was heard, to see what it is busy with: its names for them and times only
+[ "${RK_DRAW:-0}" = 1 ] && { echo "--- busy with"; grep -aoE "^\[[0-9.:-]+\]\[[ 0-9]+\]Log[A-Za-z]+" "$work/unreal.log" 2>/dev/null | awk -F'[][]+' '{n[$4]++; if (!($4 in a)) a[$4]=$2; b[$4]=$2} END {for (k in n) print b[k], n[k], k, "since", a[k]}' | sort | tail -14; grep -aoE "Shaders left to compile [0-9]+|Compiling [0-9]+ shaders|[0-9]+ jobs|Saved [0-9]+ shaders" "$work/unreal.log" 2>/dev/null | tail -4; } || true
 if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   echo "--- what Unreal's log says of us, or as its reason (at most 45 lines)"
   # a crash: the lines before it, and where it was

@@ -80,6 +80,7 @@
   "LevelSequence": {"b": ["MovieSceneSequence"], "m": {}, "p": []},
   "LevelSequenceEditorBlueprintLibrary": {"b": ["BlueprintFunctionLibrary"], "m": {"get_current_level_sequence": [[], 0, "LevelSequence"], "is_playing": [[], 0, "bool"], "open_level_sequence": [["level_sequence"], 0, "bool"], "pause": [[], 0, "None"], "play": [[], 0, "None"], "set_current_time": [["new_frame"], 0, "None"], "set_global_position": [["playback_params", "time_unit"], 1, "None"]}, "p": []},
   "LinearColor": {"b": ["StructBase"], "m": {"__init__": [["r", "g", "b", "a"], 4, "None"], "add": [["b"], 0, "LinearColor"]}, "p": ["a", "b", "g", "r"]},
+  "Map": {"b": ["_WrapperBase", "MutableMapping"], "m": {"__init__": [["key", "value"], 0, "None"], "keys": [[], 0, "KeysView"]}, "p": []},
   "Material": {"b": ["MaterialInterface"], "m": {}, "p": []},
   "MaterialDomain": {"b": ["EnumBase"], "m": {}, "p": ["MD_SURFACE"]},
   "MaterialEditingLibrary": {"b": ["BlueprintFunctionLibrary"], "m": {"get_material_default_scalar_parameter_value": [["material", "parameter_name"], 0, "float"], "get_material_instance_scalar_parameter_value": [["instance", "parameter_name", "association"], 1, "float"], "get_scalar_parameter_names": [["material"], 0, "Array[Name]"], "get_vector_parameter_names": [["material"], 0, "Array[Name]"], "set_material_instance_scalar_parameter_value": [["instance", "parameter_name", "value", "association"], 1, "bool"], "update_material_instance": [["instance"], 0, "None"]}, "p": []},

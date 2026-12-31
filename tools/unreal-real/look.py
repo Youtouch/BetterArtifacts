@@ -53,6 +53,8 @@ def look(bench, folder, say, only):
         return (yield from late(bench, folder, say))
     if "differs" in only:
         return (yield from differs(bench, say))
+    if "sweep" in only:
+        return (yield from sweep(bench, folder, say))
     if "along" in only:
         return (yield from along(bench, say))
     if "guard" in only:
@@ -170,6 +172,68 @@ def differs(bench, say):
         for _ in range(20):
             yield
         say("  %s: %s, %.1f s, an old one that is %s, unsaved now: %s" % (kind, said, time.monotonic() - began, type(E.load(olds[asset][1])).__name__, sorted(E.unsaved())))
+
+
+def sweep(bench, folder, say):
+    """Assets that aren't ours: one of each class, and of each kind of Blueprint, that Unreal and its plugins bring along, opened as a person would."""
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    registry.wait_for_completion()
+    kinds, bad, had, began = {}, {}, E.unsaved(), time.monotonic()
+    for about in registry.get_all_assets():
+        name = str(about.asset_class_path.asset_name)
+        if name in ("World", "ObjectRedirector", "MapBuildDataRegistry"):
+            continue  # a level would be opened by asking for it
+        if name.endswith("Blueprint"):
+            base = str(about.get_tag_value("NativeParentClass") or "").rsplit(".", 1)[-1].strip("'")
+            name += " of " + base
+        kinds.setdefault(name, []).append(about)
+    say("%d classes" % len(kinds))
+    for name, abouts in sorted(kinds.items()):
+        if time.monotonic() - began > 900:
+            say("  no time for %s and the rest" % name)
+            break
+        about, at, what, stage = abouts[0], time.monotonic(), "", None
+        try:
+            pick = E.Picked(about)
+            what = "loads"
+            got = E.of_asset(pick, [pick])
+            if not got:
+                bad[name] = "nothing"
+                say("  %s (%d): nothing" % (name, len(abouts)))
+                continue
+            what = "looks closer"
+            got = E.closer(got)
+            s = S.new_setup(got["source"], got["asset"], got["name"])
+            s.update(at=got["at"], turn=got["turn"], **got["more"])
+            what, stage = "opens", Stage(s)
+            stage.open()
+            what = "settles"
+            s.update(stage.settle(True))
+            stage.know(s)
+            what = "cameras"
+            cams = stage.cameras()
+            what = "values"
+            values = stage.values(None, os.path.join(folder, "sweep"))
+            s["values"] = values
+            stage.know(s)
+            what = "goes"
+            for n in (0, 3):
+                stage.go(n, {v["name"]: v["value"] for v in values if v["on"]}, {}, None)
+                yield
+            what = "closes"
+            stage.close()
+            stage = None
+            dirt, had = sorted(E.unsaved() - had), had | E.unsaved()
+            say("  %s (%d): %s, %d values, %d cameras, %s frames, %s %.1f s%s%s" % (name, len(abouts), got["source"], len(values), len(cams), s["frames"], s.get("about") or "", time.monotonic() - at,
+                ", with its small picture" if any(c["id"] == "itself" for c in cams) else "", ", UNSAVED: %s" % dirt if dirt else ""))
+        except Exception as error:
+            bad[name] = what
+            say("  %s (%d): NO, %s: %s: %s" % (name, len(abouts), what, type(error).__name__, " ".join(str(error).split())[:220]))
+        finally:
+            if stage:
+                E.quiet(stage.close)
+        yield
+    say("%d of %d can be reviewed, unsaved after it: %s" % (len(kinds) - len(bad), len(kinds), sorted(E.unsaved())[:8]))
 
 
 def along(bench, say):

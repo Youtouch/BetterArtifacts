@@ -11,6 +11,7 @@ from review_kit_core import engine
 from review_kit_core import setup as S
 from review_kit_core.files import quiet
 from review_kit_core.proof import section
+from review_kit_core.setup import Problem
 
 from . import editor, game
 from .editor import M, forward, open_level, rotator, subsystem, viewport_view
@@ -133,6 +134,12 @@ class Unreal(engine.Engine):
 
     def differences(self, old, new, was):
         editor.differences(old, new, was)
+
+    opens = True
+
+    def open_it(self, asset):
+        if not quiet(editor.subsystem("AssetEditorSubsystem").open_editor_for_assets, [editor.load(asset)]):
+            raise Problem("Unreal has no editor for it.")
 
     def go_to(self, id, view=None):
         editor.go_to(id, view)

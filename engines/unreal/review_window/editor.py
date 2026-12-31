@@ -874,17 +874,17 @@ def selection():
     from . import things
     got = _selection()
     also = ["data"] if got[0] != "data" and data_selected() else []
-    alone = sum(1 for a in picked_assets() if things.of_kind(a.kind) or issubclass(a.kind, unreal.LevelSequence))
+    alone = sum(1 for a in picked_assets() if things.of_kind(a.kind))
     return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also, several=alone)
 
 
 def data_selected():
     """The paths of what has gameplay values among the selected: data assets, tables, and Blueprints, also of an actor in the level."""
-    from . import data
-    out = [a.path for a in picked_assets() if issubclass(a.kind, data.KINDS + (unreal.Blueprint,)) and not issubclass(a.kind, unreal.WidgetBlueprint)]
+    from . import things
+    out = [a.path for a in picked_assets() if things.of_kind(a.kind) == "data" or issubclass(a.kind, unreal.Blueprint) and not issubclass(a.kind, unreal.WidgetBlueprint)]
     if not out:
         made_by = [a.get_class().get_path_name() for a in picked_actors()]
-        out = [m.split(".")[0] for m in made_by if m.startswith("/Game") and m.endswith("_C")]
+        out = [m.split(".")[0] for m in made_by if m.endswith("_C") and not m.startswith("/Engine/")]
     return list(dict.fromkeys(out))
 
 
@@ -904,7 +904,7 @@ def _selection():
         asset = parts[0].get_asset() if isinstance(a, unreal.NiagaraActor) else None
         if not asset:
             made_by = a.get_class().get_path_name()  # /Game/BP/BP_Bullet.BP_Bullet_C
-            asset = load(made_by.split(".")[0]) if made_by.startswith("/Game") or made_by.endswith("_C") else None
+            asset = load(made_by.split(".")[0]) if made_by.endswith("_C") else parts[0].get_asset()
         if asset:
             return "effect", _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], {}
     for a in picked:
@@ -927,9 +927,9 @@ def of_asset(asset, assets):
     from . import things
     flat, source = [0.0, 0.0, 0.0], things.of_kind(asset.kind)
     if source == "data":
-        return _data() if len(assets) > 1 else ("data", asset.path, asset.name, flat, flat, {})
-    if issubclass(asset.kind, unreal.LevelSequence):
-        return "sequence", asset.path, asset.name, flat, flat, {}
+        return _data() if len(assets) > 1 and data_selected() else ("data", asset.path, asset.name, flat, flat, {})
+    if source == "sequence":
+        return source, asset.path, asset.name, flat, flat, {}
     if source == "effect":
         v = viewport_view()  # in front of the person, level with the ground, flying across what they see
         d = forward(rotator(v["turn"][0], v["turn"][1]))
@@ -996,7 +996,6 @@ def name_of(got):
 
 def chosen(source=None):
     """The selection when someone wants to review it: a Blueprint without an effect in it is reviewed as a model, or for its values."""
-    from . import things
     got = _data() if (source == "data" or playing()) and data_selected() else _selection()
     return closer(got)
 

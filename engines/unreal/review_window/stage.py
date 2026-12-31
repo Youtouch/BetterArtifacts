@@ -67,7 +67,9 @@ class Stage(engine.Stage):
         s, thing = self.setup, self.source
         if s["source"] not in things.KINDS:
             out = dict(zip(("frames", "fps"), thing.length())) if fresh and s["source"] == "sequence" else {"frames": 1} if fresh and s["source"] in ("level", "data") else {}
-            return dict(out, frames=min(600, out["frames"])) if out else {}
+            if s["source"] == "data":
+                out["about"] = quiet(thing.about) or ""
+            return dict(out, **({"frames": min(600, out["frames"])} if "frames" in out else {}))
         flat, out = s["source"] in S.FLAT, {}
         if s.get("new") and not flat:
             out["at"] = thing.stand_before(self.home or viewport_view())
@@ -264,6 +266,12 @@ class Stage(engine.Stage):
         if not view:
             raise Problem("That camera is not in the level any more")
         self.clear(file)
+        if next(c for c in self.setup["cameras"] if c["id"] == camera_id).get("from") == data.ITSELF:
+            raw, self.task = data.small_picture(self.setup["asset"]), None
+            for name in [file] + [file[:-4] + ".jpg"] * raw.startswith(b"\xff"):
+                with open(name, "wb") as f:
+                    f.write(raw)
+            return
         world = data.player(camera_id) if self.setup["source"] == "data" else None
         if world:  # a game runs, and this is a picture of it
             self.task = None

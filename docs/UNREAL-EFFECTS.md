@@ -101,7 +101,8 @@ its numbers, switches and colors under **Tweak**, with what their tooltips say. 
 
 A choice from a list, like a weapon's fire mode, is picked from what the project has. Texts wait under **Set up**, turned off, because they are often names that other things go by.
 
-Values inside a list have their place in it, counted from 0 as in the Details panel. Of a component that a Blueprint added you get all the numbers if your project made that kind of
+Values inside a list have their place in it, counted from 0 as in the Details panel, and the ones of a map what they are called there, like *Damage Fire* for a gameplay tag. What was made
+inside the asset, like the parts of an item that each have a class of their own, is there with its values too. Of a component that a Blueprint added you get all the numbers if your project made that kind of
 component, and for Unreal's own (a camera arm, a light, a projectile's movement) the usual ones and whatever somebody set. In a data table a choice can be tuned when its rows are made
 in C++, and offers what some row already has.
 
@@ -118,6 +119,18 @@ Not here, and why:
 
 A small compiled part could do the first two. It would have to be built for each version of Unreal and each system, and again by every studio with an engine of its own, while all of this window works
 without building anything. So it isn't there.
+
+## Review anything else
+
+Whatever is selected in the Content Browser can be reviewed, also an asset of a class that only your project has, one in a plugin, or a Blueprint that never stands in a level, like an ability. Where the window
+has no way of its own to show it, you get what every asset has:
+
+- its values, as [above](#change-gameplay-values-while-you-play), when it has any
+- the small picture that the Content Browser shows, where Unreal keeps one in the asset's file, to draw and note on
+- **Open it**, for its own editor in Unreal
+- everything of the process: versions, a hand over, answers, what changed since, **Differences**, the checks and an approval
+
+An actor in the level that was written in C++ is reviewed as the model it shows.
 
 ## Review the level
 

@@ -364,6 +364,30 @@ def _is_list(value):
     return isinstance(value, getattr(unreal, "Array", ()))
 
 
+def _is_map(value):
+    return isinstance(value, getattr(unreal, "Map", ()))
+
+
+def key_text(key):
+    """What an entry of a map is called: its text, the name of a choice, a gameplay tag as people write it (Damage.Fire)."""
+    if _is_enum(key):
+        return key.name
+    if isinstance(key, unreal.StructBase):
+        try:
+            return str(key.get_editor_property("tag_name"))
+        except Exception:
+            return str(key.export_text())
+    return str(key.get_name()) if isinstance(key, unreal.Object) else str(key)
+
+
+def _entry(map_, name):
+    """The key in this map that an address means: /Game/Weapons/DA_Rifle.DamageByType.Damage_Fire"""
+    for key in map_.keys():
+        if _bare(key_text(key)) == _bare(name):
+            return key
+    raise ValueError(f"nothing in it is called {name}")
+
+
 # A curve inside an asset (FRuntimeFloatCurve). Unreal's Python knows the struct and not its points, but it writes the whole struct as
 # a text and reads it back: (EditorCurveData=(Keys=((InterpMode=RCIM_Cubic,…,Time=0.0,Value=1.0,ArriveTangent=0.0,…),(…)),…),ExternalCurve=None)
 
@@ -447,6 +471,8 @@ def _get(obj, name):
         if not str(name).isdigit() or int(name) >= len(obj):
             raise ValueError(f"the list has no item {name}")
         return obj[int(name)]
+    if _is_map(obj):
+        return obj[_entry(obj, name)]
     if _is_curve(obj) and str(name).isdigit():
         points = curve_points(obj)[1]
         if int(name) >= len(points):
@@ -458,6 +484,8 @@ def _get(obj, name):
 def _put(obj, name, value, *how):
     if _is_list(obj):
         obj[int(name)] = value
+    elif _is_map(obj):
+        obj[_entry(obj, name)] = value
     elif _is_curve(obj) and str(name).isdigit():
         set_point(obj, int(name), value)
     else:

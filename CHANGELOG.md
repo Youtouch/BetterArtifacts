@@ -8,6 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- **Any asset can be reviewed**, in Unreal: one of a class that only the project has, a physical material, a curve, an ability. It has its values, its small picture, notes, versions, checks and an approval, and **Open it** for its own editor. Values in maps, by gameplay tags too, and in objects that were made inside an asset are found, and what is in a plugin or written in C++ counts like the rest.
 - **Send the asset itself along**, in Unreal: work that is saved and not submitted yet goes with the review, so a colleague sees it live, steps through it and approves it before it is in the project. Theirs stays as it is.
 - **Differences**, in Unreal: from a review, Unreal's own window with what changed between an earlier version in Perforce or Git and today's, for Blueprints, materials, tables and everything else that Unreal can
   compare. For the author and for whoever reviews.

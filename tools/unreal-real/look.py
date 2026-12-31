@@ -176,10 +176,9 @@ def differs(bench, say):
 
 def sweep(bench, folder, say):
     """Assets that aren't ours: one of each class, and of each kind of Blueprint, that Unreal and its plugins bring along, opened as a person would."""
-    from review_window import things
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     registry.wait_for_completion()
-    kinds, bad, began = {}, {}, time.monotonic()
+    kinds, bad, had, began = {}, {}, E.unsaved(), time.monotonic()
     for about in registry.get_all_assets():
         name = str(about.asset_class_path.asset_name)
         if name in ("World", "ObjectRedirector", "MapBuildDataRegistry"):
@@ -221,12 +220,12 @@ def sweep(bench, folder, say):
             for n in (0, 3):
                 stage.go(n, {v["name"]: v["value"] for v in values if v["on"]}, {}, None)
                 yield
-            what = "counts"
-            facts = E.quiet(things.measured, got["asset"]) if hasattr(things, "measured") else None
             what = "closes"
             stage.close()
             stage = None
-            say("  %s (%d): %s, %d values, %d cameras, %s frames, %s %.1f s" % (name, len(abouts), got["source"], len(values), len(cams), s["frames"], facts or "", time.monotonic() - at))
+            dirt, had = sorted(E.unsaved() - had), had | E.unsaved()
+            say("  %s (%d): %s, %d values, %d cameras, %s frames, %s %.1f s%s%s" % (name, len(abouts), got["source"], len(values), len(cams), s["frames"], s.get("about") or "", time.monotonic() - at,
+                ", with its small picture" if any(c["id"] == "itself" for c in cams) else "", ", UNSAVED: %s" % dirt if dirt else ""))
         except Exception as error:
             bad[name] = what
             say("  %s (%d): NO, %s: %s: %s" % (name, len(abouts), what, type(error).__name__, " ".join(str(error).split())[:220]))

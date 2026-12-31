@@ -362,10 +362,18 @@ def shapes(folder, say):
                 except Exception as error:
                     said[k] = "NO: " + " ".join(str(error).split())[:120]
             say("    %s" % said)
-        say("    before it is saved it knows %d" % len(E.standing()))
+        new = E.standing()
+        say("    before it is saved it knows %d" % len(new))
         E.quiet(lambda: unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True))
         parts = E.quiet(unreal.WorldPartitionBlueprintLibrary.get_actor_descs)
         say("    once saved its list has %d; %s" % (len(parts or []), [E.quiet(E.described, d, True) for d in list(parts or [])[-2:]]))
+        between = lambda a, b: [(c["what"], c["text"]) for c in since.between(since.clean({"level": a}), since.clean({"level": b}))]
+        kept_ = E.standing()
+        say("    what saving it changed: %s" % between(new, kept_))
+        far = [a for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if str(a.get_actor_label()) == "Far 2"][0]
+        far.set_actor_location(E.vector((60000, 500, 50)), False, False)
+        E.quiet(lambda: unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True))
+        say("    one moved and saved: %s" % between(kept_, E.standing()))
         facts = since.facts(s, stage)
         say("  a world in parts: %s, %d cameras, it knows %d actors, an approval is for %s" % (there["asset"], len(s["cameras"]), len((facts or {}).get("level") or []), sorted(team.files_of(s))[:3]))
         stage.close()

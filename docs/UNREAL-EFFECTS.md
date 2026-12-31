@@ -102,7 +102,8 @@ its numbers, switches and colors under **Tweak**, with what their tooltips say. 
 A choice from a list, like a weapon's fire mode, is picked from what the project has. Texts wait under **Set up**, turned off, because they are often names that other things go by.
 
 Values inside a list have their place in it, counted from 0 as in the Details panel, and the ones of a map what they are called there, like *Damage Fire* for a gameplay tag. What was made
-inside the asset, like the parts of an item that each have a class of their own, is there with its values too. Of a component that a Blueprint added you get all the numbers if your project made that kind of
+inside the asset, like the parts of an item that each have a class of their own, is there with its values too, and so is a struct that was made in the editor.
+A Blueprint that comes from another one has the values of all of them; what you apply is this one's, and the parent stays as it is. Of a component that a Blueprint added you get all the numbers if your project made that kind of
 component, and for Unreal's own (a camera arm, a light, a projectile's movement) the usual ones and whatever somebody set. In a data table a choice can be tuned when its rows are made
 in C++, and offers what some row already has.
 

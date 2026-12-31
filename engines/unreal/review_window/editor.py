@@ -785,7 +785,7 @@ def described(d, closely):
     get = lambda k: d.get_editor_property(k)
     box = get("bounds")
     low, high = rounded(box.get_editor_property("min")), rounded(box.get_editor_property("max"))
-    out = {"name": str(get("label")) or str(get("name")), "what": str(get("native_class").__name__), "at": [round((a + b) / 2, 2) for a, b in zip(low, high)], "turn": None, "size": [round(b - a, 2) for a, b in zip(low, high)]}
+    out = {"name": str(get("label")) or str(get("name")), "what": str(get("native_class").get_name()), "at": [round((a + b) / 2, 2) for a, b in zip(low, high)], "turn": None, "size": [round(b - a, 2) for a, b in zip(low, high)]}
     if closely:
         out["mark"] = (quiet(letters, str(get("actor_package"))) or b"").hex()[:12]
     return str(get("actor_path")).split(":", 1)[-1], out

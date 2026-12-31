@@ -1629,7 +1629,7 @@ class Box:
 class ActorDesc(Object):
     def __init__(self, name, label, native_class, low, high, actor_package):
         super().__init__(None, name)
-        self.props.update(name=name, label=label, native_class=native_class, bounds=Box(Vector(*low), Vector(*high)), actor_package=actor_package, actor_path="/Game/Maps/Big.Big:PersistentLevel." + name)
+        self.props.update(name=name, label=label, native_class=_Kind(native_class.__name__), bounds=Box(Vector(*low), Vector(*high)), actor_package=actor_package, actor_path="/Game/Maps/Big.Big:PersistentLevel." + name)
 
 
 class EditorActorSubsystem:

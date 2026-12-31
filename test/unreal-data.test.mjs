@@ -268,7 +268,7 @@ MINE = [part(Arm, auto_activate=False, target_arm_length=400.0, probe_size=20.0,
 BP.added = [("CameraArm", MINE[0], "own"), ("Kick", MINE[1], "native"), ("Muzzle Light", MINE[2], "own"), ("FromTheParent", MINE[3], "parent")]
 S["selected_assets"] = [BP]; play("server", "client"); HEROES = [BP.cls.in_game(w) for w in unreal.WORLDS]`, 'BP_Hero');
   const at = '/Game/Characters/BP_Hero.';
-  assert.deepEqual((await names(e)).slice(5).map((v) => [v[0].replace(at, ''), v[2]]), [['CameraArm.TargetArmLength', 400], ['CameraArm.ProbeSize', 20], ['Kick.Strength', 2], ['Muzzle_Light.Intensity', 5000]]);
+  assert.deepEqual((await names(e)).slice(5).map((v) => [v[0].replace(at, ''), v[2]]), [['CameraArm.TargetArmLength', 400], ['CameraArm.ProbeSize', 20], ['Kick.Strength', 2], ['Muzzle_Light.Intensity', 5000], ['FromTheParent.Intensity', 9]]);
   const now = () => e.py('out = [[MINE[0].props["target_arm_length"], MINE[1].props["strength"], MINE[2].props["intensity"]]] + [[a.parts[0].props["target_arm_length"], a.parts[1].props["strength"], a.parts[2].props["intensity"]] for a in HEROES]');
   slide(e, 'camera-arm-target-arm-length', 700); slide(e, 'kick-strength', 3); slide(e, 'muzzle-light-intensity', 8000);
   await e.until(async () => JSON.stringify(await now()) === '[[700,3,8000],[700,3,8000],[700,3,8000]]', 'on the server and the client');
@@ -278,7 +278,7 @@ S["selected_assets"] = [BP]; play("server", "client"); HEROES = [BP.cls.in_game(
   await e.until(() => e.said.some((m) => /is in the project, as one undo step/.test(m.text || '')), 'the values in the project');
   await e.py('review_window.close_review()');
   assert.deepEqual(await now(), [[700, 3, 8000], [700, 3, 8000], [700, 3, 8000]]);
-  assert.equal(await e.py('out = MINE[3].props["intensity"]'), 9, 'what the parent added is left alone');
+  assert.equal(await e.py('out = MINE[3].props["intensity"]'), 9, 'what the parent added, which nobody moved');
   await e.end();
 });
 

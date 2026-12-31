@@ -110,5 +110,10 @@ out = [[c["what"], c["text"]] for c in since.between(was, since.clean({"level": 
 a = unreal.StaticMeshActor(unreal.EDITOR); a.set_actor_label("Bench"); a.parts.append(unreal.StaticMeshComponent(a, unreal.StaticMesh("/Game/SM_Bench")))
 unreal.EDITOR.actors.append(a) if a not in unreal.EDITOR.actors else None
 out = [[c["what"], c["text"]] for c in since.between(since.clean({"level": now}), since.clean({"level": E.standing()}))]`), [['Bench', 'is new']]);
+  // nor where one stands that was moved and not saved yet
+  assert.deepEqual(await e.py(`now = E.standing()
+S["parts"].append(D(E.in_level(a).split(".")[-1], "Bench", unreal.StaticMeshActor, (-50, -50, 0), (50, 50, 100), "/Game/None"))
+kept = E.standing(); a.at = unreal.Vector(300, 0, 0); S["dirty_maps"] = [a.get_outermost().get_path_name()]
+out = [[c["what"], c["text"]] for c in since.between(since.clean({"level": kept}), since.clean({"level": E.standing()}))]`), [['Bench', 'moved']]);
   await e.end();
 });

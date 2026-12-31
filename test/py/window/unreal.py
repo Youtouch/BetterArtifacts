@@ -111,6 +111,9 @@ class Object:
     def get_class(self):
         return self
 
+    def get_outermost(self):
+        return Package("/Game/__ExternalActors__/" + self.get_name())
+
     def get_world(self):
         o = self
         while o and not isinstance(o, World):
@@ -1919,6 +1922,10 @@ def save(asset):
 
 
 class EditorLoadingAndSavingUtils:
+    @staticmethod
+    def get_dirty_map_packages():
+        return [Package(p) for p in STATE.get("dirty_maps", ())]
+
     @staticmethod
     def get_dirty_content_packages():
         return [ASSETS[p] and Package(p) for p in STATE["dirty"]]

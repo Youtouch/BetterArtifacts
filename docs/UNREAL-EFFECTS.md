@@ -103,7 +103,7 @@ A choice from a list, like a weapon's fire mode, is picked from what the project
 
 Values inside a list have their place in it, counted from 0 as in the Details panel, and the ones of a map what they are called there, like *Damage Fire* for a gameplay tag. What was made
 inside the asset, like the parts of an item that each have a class of their own, is there with its values too, and so is a struct that was made in the editor.
-A Blueprint that comes from another one has the values of all of them; what you apply is this one's, and the parent stays as it is. Of a component that a Blueprint added you get all the numbers if your project made that kind of
+A Blueprint that comes from another one has the values of all of them, and of the components that they added; what you apply is this one's, and the parent stays as it is. Of a component that a Blueprint added you get all the numbers if your project made that kind of
 component, and for Unreal's own (a camera arm, a light, a projectile's movement) the usual ones and whatever somebody set. In a data table a choice can be tuned when its rows are made
 in C++, and offers what some row already has.
 
@@ -116,7 +116,6 @@ Not here, and why:
 - **Curves that are assets of their own, and curve tables.** Unreal's Python can read what a curve asset comes to at a time, and has no way to its points. The only way in is to import it from a file
   again, which would lose the slopes and can't be tried without a change in the project.
 - **Texts of an asset that are there to be translated.** Unreal's Python can only set them without their key, which would cut the translations off.
-- **Components that a parent Blueprint added.** Review the parent for those.
 
 A small compiled part could do the first two. It would have to be built for each version of Unreal and each system, and again by every studio with an engine of its own, while all of this window works
 without building anything. So it isn't there.

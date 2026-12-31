@@ -309,6 +309,8 @@ def shapes(folder, say):
             what = "values"
             s["values"] = [S.clean_value(v) for v in stage.values(None, os.path.join(folder, "shapes"))]
             stage.know(s)
+            if E.unsaved() - had:
+                say("    only looking at it left unsaved: %s" % sorted(E.unsaved() - had))
             say("  %s: %s, %s" % (name, got["source"], {v["name"].rsplit("/", 1)[-1]: v["value"] for v in s["values"][:14]}))
             for v in [v for v in s["values"] if v["kind"] in ("float", "int", "bool", "color")][:9]:
                 what, was = "tries %s" % v["name"], v["value"]
@@ -328,6 +330,11 @@ def shapes(folder, say):
             say("    after it closed: %s; unsaved: %s" % (after, sorted(E.unsaved() - had)))
             for a in E.unsaved() - had:
                 E.quiet(unreal.EditorAssetLibrary.save_asset, a, False)
+            if "_Shot_" in asset:  # what is in its file, and that the parent has its own still
+                import review_kit_bridge as rk
+                E.quiet(unreal.EditorLoadingAndSavingUtils.reload_packages, [E.load(asset).get_outermost()])
+                for x in (asset, asset.replace("_Rifle", "")):
+                    say("    %s, read from its file again: %s" % (x, {n: p.get_editor_property("initial_speed") for n, p in rk.added_parts(E.load(x)).items() if isinstance(p, unreal.ProjectileMovementComponent)}))
         except Exception as error:
             say("  %s: NO, %s: %s: %s" % (name, what, type(error).__name__, " ".join(str(error).split())[:300]))
         finally:
@@ -371,9 +378,11 @@ def shapes(folder, say):
         kept_ = E.standing()
         say("    what saving it changed: %s" % between(new, kept_))
         far = [a for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if str(a.get_actor_label()) == "Far 2"][0]
+        far.modify()
         far.set_actor_location(E.vector((60000, 500, 50)), False, False)
+        say("    one moved: %s" % between(kept_, E.standing()))
         E.quiet(lambda: unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True))
-        say("    one moved and saved: %s" % between(kept_, E.standing()))
+        say("    and saved: %s" % between(kept_, E.standing()))
         facts = since.facts(s, stage)
         say("  a world in parts: %s, %d cameras, it knows %d actors, an approval is for %s" % (there["asset"], len(s["cameras"]), len((facts or {}).get("level") or []), sorted(team.files_of(s))[:3]))
         stage.close()

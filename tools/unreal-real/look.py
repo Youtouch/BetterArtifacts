@@ -51,6 +51,8 @@ def look(bench, folder, say, only):
         return (yield from some(bench, folder, say, only))
     if "late" in only:
         return (yield from late(bench, folder, say))
+    if "shapes" in only:
+        return (yield from shapes(folder, say))
     if "speed" in only:
         return (yield from speed(bench, say))
     if "settle" in only:
@@ -152,6 +154,160 @@ def late(bench, folder, say):
     E.destroy(actor)
     yield from some(bench, folder, say, ["effect", "game"])
     say("  unsaved after it: %s, its editor was opened for: %s" % (sorted(E.unsaved()), sorted(E._woken)))
+
+
+def shapes(folder, say):
+    """Projects that are built in other ways than our samples: values in structs and lists, in structs made in the editor, inherited ones, tables of such
+    structs, names in other alphabets, and a level that is loaded in parts. Each is made here, opened, tried, put back and written."""
+    import bench as B
+    from review_kit_core import team
+    lib, B.AT = unreal.BlueprintEditorLibrary, "/Game/Shapes"
+    made, had = [], E.unsaved()
+
+    def make(name, do):
+        try:
+            made.append((name, do()))
+        except Exception as error:
+            say("  %s: can't be made here: %s: %s" % (name, type(error).__name__, " ".join(str(error).split())[:260]))
+
+    def kept(kind, name, type_, value):
+        if not lib.add_member_variable(kind, name, type_):
+            raise RuntimeError("no variable %s" % name)
+        lib.set_blueprint_variable_instance_editable(kind, name, True)
+        lib.compile_blueprint(kind)
+        if value is not None:
+            unreal.get_default_object(lib.generated_class(kind)).set_editor_property(name, value)
+
+    def of_kind(name, kind):
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", lib.generated_class(kind))
+        return unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, B.AT, None, factory)
+    number = lib.get_basic_type_by_name("real")
+
+    def engine_structs():
+        kind = B.new("BP_Tuning", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=unreal.PrimaryDataAsset)
+        kept(kind, "Kick", lib.get_struct_type(unreal.Vector.static_struct()), unreal.Vector(1, 2, 3))
+        kept(kind, "Falloff", lib.get_array_type(number), [24.0, 18.0, 9.0])
+        kept(kind, "Tint", lib.get_struct_type(unreal.LinearColor.static_struct()), unreal.LinearColor(1, 0.5, 0, 1))
+        kept(kind, "ByName", lib.get_map_type(lib.get_basic_type_by_name("name"), number), {"Head": 2.0, "Leg": 0.5})
+        kept(kind, "Loud", lib.get_basic_type_by_name("bool"), True)
+        kept(kind, "Rounds", lib.get_basic_type_by_name("int"), 30)
+        kept(kind, "Größe", number, 1.5)
+        B.save(kind)
+        return B.save(of_kind("DA_Tuning", kind))
+    make("a data asset with structs, a list and a map", engine_structs)
+
+    def own_struct():
+        struct = B.new("S_Row", unreal.UserDefinedStruct, unreal.StructureFactory())
+        B.save(struct)
+        kind = B.new("BP_Squad", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=unreal.PrimaryDataAsset)
+        kept(kind, "Row", lib.get_struct_type(struct), None)
+        B.save(kind)
+        return B.save(of_kind("DA_Squad", kind))
+    make("a data asset with a struct made in the editor", own_struct)
+
+    def own_table():
+        factory = unreal.DataTableFactory()
+        factory.set_editor_property("struct", E.load(B.AT + "/S_Row"))
+        table = B.new("DT_Rows", unreal.DataTable, factory)
+        rows = json.loads(unreal.DataTableFunctionLibrary.export_data_table_to_json_string(table) or "[]")
+        field = next(iter(E.quiet(unreal.DataTableFunctionLibrary.get_data_table_column_names, table) or ["MemberVar_0"]))
+        unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(table, json.dumps([{"Name": n, str(field): False} for n in ("One", "Two")]))
+        say("  the table had %s, its columns are %s" % (rows, [str(x) for x in E.quiet(unreal.DataTableFunctionLibrary.get_data_table_column_names, table) or []]))
+        return B.save(table)
+    make("a table of a struct made in the editor", own_table)
+
+    def heir():
+        base = B.new("BP_Base", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=unreal.Character)
+        kept(base, "Health", number, 100.0)
+        B.save(base)
+        child = B.new("BP_Child", unreal.Blueprint, unreal.BlueprintFactory(), parent_class=lib.generated_class(base))
+        unreal.get_default_object(lib.generated_class(child)).set_editor_property("Health", 60.0)
+        return B.save(child)
+    make("a Blueprint that comes from another", heir)
+
+    def other_letters():
+        B.AT = "/Game/Shapes/Prüfung/武器"
+        try:
+            m = B.new("M_Größe_銃", unreal.Material, unreal.MaterialFactoryNew())
+            x = unreal.MaterialEditingLibrary.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -400, 0)
+            x.set_editor_property("parameter_name", "Glanz stärke")
+            unreal.MaterialEditingLibrary.connect_material_property(x, "", unreal.MaterialProperty.MP_ROUGHNESS)
+            unreal.MaterialEditingLibrary.recompile_material(m)
+            B.save(m)
+            i = B.new("MI_Größe_銃", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            unreal.MaterialEditingLibrary.set_material_instance_parent(i, m)
+            return B.save(i)
+        finally:
+            B.AT = "/Game/Shapes"
+    make("a material with other letters in its name", other_letters)
+    for name, asset in made:
+        at, stage, what = time.monotonic(), None, "looks"
+        try:
+            got = the_engine().thing(asset)
+            s = S.new_setup(got["source"], got["asset"], got["name"])
+            s.update(at=got["at"], turn=got["turn"], **got["more"])
+            what, stage = "opens", Stage(s)
+            stage.open()
+            s.update(stage.settle(True))
+            stage.know(s)
+            what = "values"
+            s["values"] = [S.clean_value(v) for v in stage.values(None, os.path.join(folder, "shapes"))]
+            stage.know(s)
+            say("  %s: %s, %s" % (name, got["source"], {v["name"].rsplit("/", 1)[-1]: v["value"] for v in s["values"][:14]}))
+            for v in [v for v in s["values"] if v["kind"] in ("float", "int", "bool", "color")][:9]:
+                what, was = "tries %s" % v["name"], v["value"]
+                new = {"float": lambda: was + 1, "int": lambda: was + 1, "bool": lambda: not was, "color": lambda: "#336699"}[v["kind"]]()
+                stage.go(0, dict({x["name"]: x["value"] for x in s["values"]}, **{v["name"]: new}), {}, None)
+                yield
+                now = stage.read(v["name"])
+                if not S.effect_name(v["name"]) and (not now or (abs(now[1] - new) > 0.01 if v["kind"] in ("float", "int") else now[1] != new)):
+                    say("    NO, %s should be %s and is %s" % (v["name"], new, now))
+            what = "writes"
+            pick = next((v for v in s["values"] if v["kind"] in ("float", "int", "bool")), None)
+            wrote = stage.write(None, {pick["name"]: (not pick["value"]) if pick["kind"] == "bool" else pick["value"] + 1}, "Try") if pick else None
+            say("    written: %s, left %s; an approval is for %s; %.1f s" % (pick and pick["name"].rsplit("/", 1)[-1], wrote and wrote["left"], sorted(team.files_of(dict(s, asset=asset))), time.monotonic() - at))
+            stage.close()
+            stage = None
+            after = E.property_value(pick["name"]) if pick and not S.effect_name(pick["name"]) else None
+            say("    after it closed: %s; unsaved: %s" % (after, sorted(E.unsaved() - had)))
+            for a in E.unsaved() - had:
+                E.quiet(unreal.EditorAssetLibrary.save_asset, a, False)
+        except Exception as error:
+            say("  %s: NO, %s: %s: %s" % (name, what, type(error).__name__, " ".join(str(error).split())[:300]))
+        finally:
+            if stage:
+                E.quiet(stage.close)
+        yield
+    what = "makes it"
+    try:  # a level that Unreal loads in parts
+        level = E.subsystem("LevelEditorSubsystem")
+        level.new_level("/Game/Shapes/L_World", True)
+        put = E.subsystem("EditorActorSubsystem").spawn_actor_from_object
+        for n in range(6):
+            put(E.load("/Engine/BasicShapes/Cube"), E.vector((n * 30000, 0, 50)), E.rotator(0, 0)).set_actor_label("Far %d" % n)
+        level.save_all_dirty_levels()
+        what = "opens"
+        there = the_engine().level()
+        s = dict(S.new_setup("level", there["asset"], there["name"]), at=[0.0, 0.0, 0.0], turn=[0.0, 0.0, 0.0])
+        stage = Stage(s)
+        stage.open()
+        s.update(stage.settle(True))
+        s["cameras"] = stage.cameras() or [{"id": "view", "name": "View", "on": True, "from": "here", "view": E.viewport_view()}]
+        stage.know(s)
+        from review_kit_core import since
+        facts = since.facts(s, stage)
+        say("  a world in parts: %s, %d cameras, it knows %d actors, an approval is for %s" % (there["asset"], len(s["cameras"]), len((facts or {}).get("level") or []), sorted(team.files_of(s))[:3]))
+        stage.close()
+        yield
+        say("    unsaved: %s" % sorted(E.unsaved() - had))
+    except Exception as error:
+        say("  a world in parts: NO, %s: %s: %s" % (what, type(error).__name__, " ".join(str(error).split())[:300]))
+
+
+def the_engine():
+    from review_kit_core.engine import ENGINE
+    return ENGINE
 
 
 def speed(bench, say):

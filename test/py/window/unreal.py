@@ -2131,12 +2131,15 @@ def log_error(m):
 
 def engine_tick(real=1 / 30.0):
     """One turn of the engine: every game moves on, the level draws, pictures land, then the callbacks."""
-    for w in [EDITOR] + WORLDS:
-        w.tick(real)
-    for a in EDITOR.actors:
-        for c in a.parts:
-            if isinstance(c, WidgetComponent):
-                c.draw()
+    if STATE.get("compiling"):
+        STATE["compiling"] -= 1  # shaders: the window is drawn meanwhile, and the level stands still
+    else:
+        for w in [EDITOR] + WORLDS:
+            w.tick(real)
+        for a in EDITOR.actors:
+            for c in a.parts:
+                if isinstance(c, WidgetComponent):
+                    c.draw()
     if STATE.get("sounding") and STATE["sounding"].left is not None:
         STATE["sounding"].left -= real
         if STATE["sounding"].left <= 0:

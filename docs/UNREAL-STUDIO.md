@@ -60,7 +60,7 @@ The window's first page has **Waiting for you** on top, then every review that w
 [handed over together](UNREAL-EFFECTS.md#everything-of-one-piece-of-work-at-once), a whole changelist for example, is one line that says how many are approved.
 
 **Save an overview for producers** writes `ReviewKit/reviews.html`, one page that opens in any browser: what waits, for whom,
-since when, with links to your tracker. Waits of three days or more stand out. A build machine can make it every morning, without Unreal:
+since when, with links to your tracker. Waits of three days or more stand out. Approved ones say how long they took and in how many rounds, and the top line says it for all of them. A build machine can make it every morning, without Unreal:
 
 ```
 python Plugins/BetterArtifacts/Content/Python/review_kit_core/overview.py ReviewKit/team reviews.html "https://tracker.example.com/browse/{task}"

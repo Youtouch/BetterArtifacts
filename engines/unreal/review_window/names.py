@@ -171,7 +171,7 @@ ANY = {
     "set_position": "SkeletalMeshComponent",
     "set_random_seed_offset": "NiagaraComponent",
     "set_scalar_parameter_value": "MaterialInstanceDynamic",
-    "set_selected_level_actors": "EditorActorSubsystem",
+    "set_selected_level_actors": "EditorActorSubsystem EditorLevelLibrary",
     "set_skinned_asset_and_update": "SkinnedMeshComponent",
     "set_string_command": "ToolMenuEntry",
     "set_tool_tip": "ToolMenuEntry Widget",

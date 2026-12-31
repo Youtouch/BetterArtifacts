@@ -62,6 +62,27 @@ def ago(n):
     return "today" if n == 0 else "1 day" if n == 1 else "%d days" % n
 
 
+def took(item):
+    """(days, rounds) from the first hand over to the answer that approved it, or None."""
+    return ((R.when(item["since"]) - R.when(item["all"][0]["stamp"])).total_seconds() / 86400.0, len({e["round"] for e in item["all"]})) if item["state"] == "approved" else None
+
+
+def long(days_):
+    """In words: a review that takes minutes shouldn't read as 0 days."""
+    hours = days_ * 24
+    n, unit = (days_, "day") if hours >= 36 else (hours, "hour") if hours >= 1.5 else (hours * 60, "minute")
+    n = max(1, int(round(n)))
+    return "%d %s%s" % (n, unit, "" if n == 1 else "s")
+
+
+def in_the_middle(items):
+    """For whoever plans: how long an approval takes here, and how often the first round is enough. "" before three were approved."""
+    done = sorted(filter(None, map(took, items)))
+    if len(done) < 3:
+        return ""
+    return "%d are approved. Half of them took no more than %s, and %d were right in the first round." % (len(done), long(done[(len(done) - 1) // 2][0]), sum(1 for _, rounds in done if rounds == 1))
+
+
 def page(items, tracker="", now=None, old=(), late=3, known=None):
     """items: from rounds.state_of. known: what proof.look() says about the files of the answers. old: the ids of approved ones that changed since. late: from how many days on a wait stands out."""
     from urllib.parse import quote
@@ -76,13 +97,13 @@ def page(items, tracker="", now=None, old=(), late=3, known=None):
         link = '<a href="%s">%s</a>' % (e(tracker.replace("{task}", quote(task, safe="-._:"))), e(task)) if task and tracker.startswith(("http://", "https://")) else e(task)
         bad = len((i["handed"]["checks"] or {}).get("bad") or [])
         rows.append('<tr><td><b>%s</b><small>%s%s%s</small></td><td><span class="s %s">%s</span></td><td%s>%s</td><td>%s</td><td>%s</td></tr>' % (
-            e(i["name"]), R.SOURCES[i["source"]] + (", with " + e(i["batch"]["name"]) if i["batch"] else ""), ", round %d" % i["round"] if i["round"] > 1 else "", ", %d problem%s in its checks" % (bad, "" if bad == 1 else "s") if bad else "", state, e(words) + ('</span><br><small>%s</small><span hidden>' % "<br>".join(e(x) for x in [R.signed(i)] + proof.told(i, known)) if i["answers"] else ""), ' class="late"' if open_ and n >= late else "", ago(n), e(i["from"]), link))
+            e(i["name"]), R.SOURCES[i["source"]] + (", with " + e(i["batch"]["name"]) if i["batch"] else ""), ", round %d" % i["round"] if i["round"] > 1 else "", ", %d problem%s in its checks" % (bad, "" if bad == 1 else "s") if bad else "", state, e(words) + ('</span><br><small>%s</small><span hidden>' % "<br>".join(e(x) for x in [R.signed(i)] + proof.told(i, known)) if i["answers"] else ""), ' class="late"' if open_ and n >= late else "", ago(n) + ("<small>, took %s and %d round%s</small>" % (long(took(i)[0]), took(i)[1], "" if took(i)[1] == 1 else "s") if took(i) else ""), e(i["from"]), link))
     turn = {}
     for i in items:
         for who in R.waits_for(i):
             turn[who] = turn.get(who, 0) + 1
     told = "Nothing waits for anybody." if not turn else "It is the turn of " + ", ".join("%s (%d)" % (e(n), c) for n, c in sorted(turn.items(), key=lambda x: -x[1])) + "."
-    return PAGE.replace("RK-TOLD", "%s Made on %s UTC." % (told, now.strftime("%Y-%m-%d %H:%M")), 1).replace("RK-ROWS", "\n".join(rows) or '<tr><td colspan="5">No review was handed over yet.</td></tr>', 1)
+    return PAGE.replace("RK-TOLD", " ".join(filter(None, [told, in_the_middle(items), "Made on %s UTC." % now.strftime("%Y-%m-%d %H:%M")])), 1).replace("RK-ROWS", "\n".join(rows) or '<tr><td colspan="5">No review was handed over yet.</td></tr>', 1)
 
 
 def main(args):

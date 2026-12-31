@@ -1472,7 +1472,10 @@ class WorldPartitionBlueprintLibrary:
 
 class Box:
     def __init__(self, min=None, max=None):
-        self.min, self.max = min or Vector(), max or Vector()
+        self.props = {"min": min or Vector(), "max": max or Vector()}
+
+    def get_editor_property(self, name):
+        return self.props[name]
 
 
 class ActorDesc(Object):

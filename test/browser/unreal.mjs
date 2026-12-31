@@ -161,6 +161,18 @@ try {
     await until((d, w) => /Kim asks for changes/.test(d.querySelector('.ue-team').textContent) && w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the answer'); await wait(500); await shot('team-answered');
     await click('[data-ue="home"]'); await until((d) => /SM_AmmoCrate/.test(d.getElementById('todo')?.textContent), 'that it is your turn'); await wait(200); await shot('team-turn');
     await page.click('.asset[data-source=effect]'); await click('#todo button'); await until(live, 'the review again');
+    await click('[data-ue="menu"]'); await click('[data-ue="line"]'); await until((d) => /submitted to Perforce by/.test(d.querySelector('.ue-sent')?.textContent), 'who submitted the answer'); await wait(200); await shot('team-line'); await click('.ue-cancel');
+  });
+  await step('the window in the editor\'s language, with nothing cut off', async () => {
+    for (const [lang, title] of [['de', 'Reviews'], ['ja', 'レビュー']]) {
+      await page.select('#lang', lang); await until((d, w, t) => d.documentElement.lang === t[0] && d.querySelector('h1')?.textContent === t[1], 'the first page in ' + lang, [lang, title]); await wait(300); await shot('lang-home-' + lang);
+      await click('#sel'); await until(live, 'the review'); await wait(400); await shot('lang-review-' + lang);
+      const wide = await inside((d) => [...d.querySelectorAll('.ue-bar button,.ue-bar .ue-status')].filter((b) => b.offsetParent && b.getBoundingClientRect().right > d.documentElement.clientWidth + 1).map((b) => b.textContent));
+      if (wide.length) throw new Error(`cut off in ${lang}: ${wide.join(', ')}`);
+      await click('[data-ue="settings"]'); await until((d) => d.querySelector('.ue-sheet form'), 'Set up'); await wait(200); await shot('lang-setup-' + lang); await click('.ue-cancel');
+    }
+    await page.select('#lang', ''); await until((d) => d.querySelector('h1')?.textContent === 'Reviews' && d.documentElement.lang === 'en', 'English again');
+    await click('#sel'); await until(live, 'the review again');
   });
   await step('a colleague joins with a code and sees the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.querySelector('#list li button'), 'the list');

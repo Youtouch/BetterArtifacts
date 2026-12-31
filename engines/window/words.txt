@@ -730,14 +730,6 @@ pt Obter as revisões mais recentes do {0}
 ja {0} から最新のレビューを取得
 zh 从 {0} 获取最新评审
 
-Save an overview
-fr Enregistrer une vue d'ensemble
-es Guardar un resumen
-de Übersicht speichern
-pt Salvar uma visão geral
-ja 一覧を保存
-zh 保存总览
-
 Review pages in this project
 fr Pages de revue de ce projet
 es Páginas de revisión de este proyecto
@@ -2433,3 +2425,19 @@ de Unter „Einrichten“ wählen Sie, was sich ändern darf und wie weit.
 pt Escolha o que pode mudar, e quanto, em “Configurar”.
 ja 変更できるものと範囲は「設定」で選べます。
 zh 在“设置”中选择哪些可以更改以及范围。
+
+Save an overview for producers
+fr Enregistrer une vue d'ensemble pour la production
+es Guardar un resumen para producción
+de Übersicht für die Produktion speichern
+pt Salvar uma visão geral para a produção
+ja プロデューサー向けの一覧を保存
+zh 为制作人保存总览
+
+of
+fr de
+es de
+de von
+pt de
+ja 長さ
+zh 时长

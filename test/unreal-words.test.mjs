@@ -53,6 +53,6 @@ test('a language that the window does not have is English, and nothing is said a
 test('the browser version of the window answers all that the window asks', () => {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), editor = read('tools/unreal-try/editor.js');
   const asked = new Set(['window.js', 'home.html'].flatMap((f) => [...read(`engines/window/review_kit_core/${f}`).matchAll(/\btell\('([a-z]+)'/g)].map((m) => m[1])));
-  const only = ['bring', 'speak', 'task']; // it never offers these three: no files come, it is English, and it has no tracker
+  const only = ['bring', 'task']; // it never offers these two: no files come, and it has no tracker
   assert.ok(asked.size > 30); assert.deepEqual([...asked].filter((k) => !only.includes(k) && !new RegExp(`^    (?:'home:)?${k}'?: `, 'm').test(editor)), []);
 });

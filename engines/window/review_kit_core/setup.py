@@ -266,7 +266,7 @@ def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor", "screen")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
-    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist", "moment")), cameras=cams, values=s["values"],
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist", "moment", "type")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames", "of", "size", "round")) for x in s["shots"]])
 
 
@@ -302,6 +302,11 @@ def from_other(raw):
         s["frames"], s["fps"] = max(1, min(600, int(number(raw.get("frames"), 60)))), max(1, min(240, int(number(raw.get("fps"), 60))))
         p = raw.get("path")
         s["path"] = {"speed": max(0.01, number(p.get("speed"), 400)), "distance": max(0.01, number(p.get("distance"), 40))} if isinstance(p, dict) else None
+        if raw.get("type"):
+            from .extend import clean_type
+            s["type"] = clean_type(raw["type"])
+            if not s["type"]:
+                raise bad
         if raw.get("moment"):
             s["moment"] = max(1, min(4, int(number(raw["moment"], 1))))
         if raw.get("scale"):

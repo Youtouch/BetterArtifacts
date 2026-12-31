@@ -14,7 +14,7 @@ import shutil
 import time
 
 from . import setup as S
-from . import studio, waves
+from . import extend, studio, waves
 from .engine import ENGINE as E
 from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
 from .kept import DIFFERS, EARLIER, MOST_PICTURES, Kept, looks
@@ -47,14 +47,15 @@ class Session(Handed, Kept):
         compare = (more or {}).get("compare") or compare or S.compared(setup or {})
         sheet = (more or {}).get("sheet") or sheet or (setup or {}).get("sheet") or []
         group = (more or {}).get("group") or (setup or {}).get("group") or group or []
-        self.dir = review_folder(source, "+".join([x["asset"] for x in compare] or sheet or [asset] * bool(group) + group) or asset, name) + ("-with-" + S.slug(host, 24) if host else "")
+        type_ = (more or {}).get("type") or (setup or {}).get("type") or {}
+        self.dir = review_folder(source, (type_["asset"] + "=" if type_ else "") + "+".join([x["asset"] for x in compare] or sheet or [asset] * bool(group) + group) or asset, name) + ("-with-" + S.slug(host, 24) if host else "")
         kept = setup or read_json(os.path.join(self.dir, "setup.json"))
         self.fresh = not (kept and kept.get("v") == 1 and kept.get("asset") == asset)
         self.setup = S.new_setup(source, asset, name) if self.fresh else kept
         if host:
             self.setup["with"] = host
         self.moved = not self.fresh and not host and (self.setup.get("at"), self.setup.get("turn")) != (at, turn)
-        for k in ("instead", "scale", "mesh", "sheet", "group", "moment"):  # another one of it may be selected this time
+        for k in ("instead", "scale", "mesh", "sheet", "group", "moment", "type"):  # another one of it may be selected this time
             if more is not None:
                 self.setup.pop(k, None)
         if S.compared(self.setup):  # what was found out about them the last time is still there
@@ -64,7 +65,7 @@ class Session(Handed, Kept):
             self.setup.update(frames=30, review=self.setup["review"] + "-in-game")
         if self.fresh and source == "data":  # the same Blueprint can have a review of how it looks
             self.setup["review"] += "-values"
-        self.stage, self.pieces = E.stage(self.setup), []
+        self.stage, self.pieces = extend.stage(self.setup), []
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
         self.pin = False  # whether the page opens with Note in hand
         self.beat, self.reload, self.home, self.n, self.new, self.plain = 0.0, False, False, 0, None, False
@@ -113,6 +114,7 @@ class Session(Handed, Kept):
                 self.new = S.asset_of(s, "")["id"]  # the page opens on the first one
             self.stage.turn_to(S.asset_of(s, "")["id"])
             s["values"] += studio.more_values(s["asset"], self.stage.read, [v["name"] for v in s["values"]]) if not s.get("sheet") else []
+            s["values"] += extend.more_values(s, self.stage.read, [v["name"] for v in s["values"]])
         elif (self.in_level or self.flat) and here and not self.reviewing and s["source"] not in ("level", "sequence"):  # somebody may have worked on it since
             self.as_the_project_has_them()
         if self.moved and self.in_level and not self.fresh:  # where it stands now is another place than the last time
@@ -237,6 +239,8 @@ class Session(Handed, Kept):
         for id_, x in got.pop("compare", {}).items():
             S.asset_of(s, id_).update(x)
         s.update(got)
+        if s.get("type"):  # the studio's own word for it comes first
+            s["about"] = ". ".join(x.rstrip(".") for x in (s["type"].get("about") or s["type"]["name"], got.get("about")) if x)[:200]
 
     def know(self):
         if not self.absent:

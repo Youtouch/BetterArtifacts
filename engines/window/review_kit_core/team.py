@@ -103,7 +103,13 @@ def get_latest():
 # ---------- the version somebody looked at ----------
 
 def shown(setup):
-    return [x["asset"] for x in S.compared(setup)] or list(setup.get("sheet") or []) or [setup["asset"]] + list(setup.get("group") or [])
+    usual = [x["asset"] for x in S.compared(setup)] or list(setup.get("sheet") or []) or [setup["asset"]] + list(setup.get("group") or [])
+    return list(dict.fromkeys(usual + ([setup["type"]["asset"]] if setup.get("type") else [])))
+
+
+def about_what(setup):
+    """The asset that a review is of: the studio's own one, where an extension shows something else for it."""
+    return (setup.get("type") or setup)["asset"]
 
 
 def mark_of(setup):
@@ -763,7 +769,7 @@ class Handed:
         warn = []
         if dirty:
             warn.append("%s %s changes that nobody saved. Send pictures along, or save first." % (and_(dirty[:4]), "has" if len(dirty) == 1 else "have") if self.can_picture() else "Save %s first: the others get what is saved." % and_(dirty[:4]))
-        rule, goes = studio.of(self.setup["asset"], "approval"), self.can_carry(dirty, mine)
+        rule, goes = studio.of(about_what(self.setup), "approval"), self.can_carry(dirty, mine)
         if goes:
             rest = self.beyond(mine)
             if rest:
@@ -775,7 +781,7 @@ class Handed:
         high = quiet(high_open, item, m.get("doc")) if item else []
         if high:
             warn.append("A note marked High has no answer from you yet. %s" % high[0] if len(high) == 1 else "%d notes marked High have no answer from you yet." % len(high))
-        self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": line_of_steps(item["steps"] if item else in_steps(studio.of(self.setup["asset"], "reviewers") or [])), "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
+        self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": line_of_steps(item["steps"] if item else in_steps(studio.reviewers(about_what(self.setup)))), "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
                           "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty) and not self.can_picture(), "dirty": bool(dirty), "carry": goes, "along": bool(dirty or mine) and not (goes and goes["on"] and not self.beyond(mine)), "pictures": len(self.jobs_for([{}])) if self.can_picture() and not self.flat else 1 if self.can_picture() else 0, "kept": len(looks(self.setup)) if self.can_picture() else 0, "state": item["words"] if item else "Nothing in this folder is submitted without an approval." if rule == "must" else "", "open": bool(item) and item["state"] != "closed"})
 
     def can_carry(self, dirty, mine):

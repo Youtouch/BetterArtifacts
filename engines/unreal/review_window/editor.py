@@ -109,6 +109,16 @@ def put_in_level(what, at, turn):
         return make(what, vector(at), rotator(*turn), transient=True)
 
 
+def place(what, at, turn=None):
+    """For a studio's extension: puts an asset, or an actor of a class, in the level for as long as the review is open. It is never saved with it."""
+    spot = at if isinstance(at, unreal.Vector) else vector(at)
+    turn = turn if isinstance(turn, unreal.Rotator) else rotator(*(turn or (0.0, 0.0, 0.0)))
+    actor = put_in_level(what, [spot.x, spot.y, spot.z], [turn.pitch, turn.yaw, turn.roll])
+    if not actor:
+        raise Problem("Unreal could not put %s in the level" % (what.get_name() if hasattr(what, "get_name") else what))
+    return actor
+
+
 def any_world():
     """The level in the editor, or the running game: for what only wants to know which one it is for."""
     if playing():
@@ -875,7 +885,7 @@ def selection():
     got = _selection()
     also = ["data"] if got[0] != "data" and data_selected() else []
     alone = sum(1 for a in picked_assets() if things.of_kind(a.kind))
-    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also, several=alone)
+    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also, several=alone, kinds=class_names(got[1], picked_assets()))
 
 
 def data_selected():
@@ -963,8 +973,34 @@ def several(files=None):
     else:
         registry, names = unreal.AssetRegistryHelpers.get_asset_registry(), [p for p in map(package_of, files) if p]
         picks = [Picked(a) for n in names[:MOST_PICKED] for a in list(quiet(registry.get_assets_by_package_name, n) or [])[:1]]
-    out = [closer(of_asset(p, [p])) for p in picks if p.kind is not type(None)]
-    return [x for x in out if x]
+    out = [(p, closer(of_asset(p, [p]))) for p in picks if p.kind is not type(None)]
+    return [dict(x, kinds=class_names(p.path, [p])) for p, x in out if x]
+
+
+def thing(path, source=None):
+    """The same of one asset by its address. source "animation": where something new that faces the person would stand."""
+    found = list(quiet(unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name, path.split(".")[0]) or [])
+    pick = Picked(found[0]) if found else None
+    if source:
+        yaw = viewport_view()["turn"][1]
+        return {"source": source, "asset": path, "name": path.rsplit("/", 1)[-1], "title": path.rsplit("/", 1)[-1], "at": [0.0, 0.0, 0.0], "turn": [0.0, yaw + 180, 0.0], "more": {"new": True}}
+    return closer(of_asset(pick, [pick])) if pick and pick.kind is not type(None) else None
+
+
+def class_names(path, picked=()):
+    """The names of an asset's class and of all that it comes from, for the kinds that a studio adds. Of a Blueprint, also the class it was made from. Nothing is loaded."""
+    pick = next((a for a in picked if a.path == path), None)
+    if not pick:
+        found = list(quiet(unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name, path) or [])
+        pick = Picked(found[0]) if found else None
+    if not pick:
+        return []
+    out = [str(pick.about.asset_class_path.asset_name)] + [k.__name__ for k in pick.kind.__mro__ if k.__name__ not in ("object", "_ObjectBase", "_WrapperBase")]
+    for tag in ("ParentClass", "NativeParentClass"):
+        got = quiet(pick.about.get_tag_value, tag)
+        if got:
+            out.append(str(got).rstrip("'").rsplit(".", 1)[-1])
+    return list(dict.fromkeys(out + [n[:-2] for n in out if n.endswith("_C")]))
 
 
 def beside(assets, first, source):
@@ -997,7 +1033,8 @@ def name_of(got):
 def chosen(source=None):
     """The selection when someone wants to review it: a Blueprint without an effect in it is reviewed as a model, or for its values."""
     got = _data() if (source == "data" or playing()) and data_selected() else _selection()
-    return closer(got)
+    out = closer(got)
+    return out and dict(out, kinds=class_names(got[1], picked_assets()))
 
 
 def closer(got):

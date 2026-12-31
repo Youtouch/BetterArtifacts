@@ -12,7 +12,8 @@ import unreal
 
 import review_kit_bridge as rk
 
-from .editor import M, destroy, forward, load, look_at, put_in_level, quiet, rotator, subsystem, vector
+from .editor import M, destroy, forward, load, look_at, put_in_level, quiet, rotator, subsystem, unseen, vector
+from review_kit_core import extend, setup as S
 from review_kit_core.setup import FLAT, OWN, Problem
 
 TURN = (36, 12)          # a model turns once in 36 frames, ten degrees each
@@ -364,6 +365,44 @@ class Material(Thing):
         for i, (id_, name, _) in enumerate(SHAPES):
             out.append(camera(id_, name, view_from([self.at[k] + across[k] * APART * i for k in range(3)], 3.4 * M, 0, 8 if id_ != "box" else 22, self.turn[1], 32.0)))
         return out + [camera("close", "Close", view_from(self.at, 1.1 * M, 30, 12, self.turn[1], 40.0))]
+
+
+class Own(Thing):
+    """What an extension of the studio puts in the level by itself (review_kit_core/extend.py): this only looks after it."""
+
+    def __init__(self, item, path, at, turn, more):
+        super().__init__(path, at, turn, more)
+        self.item, self.do = item, item.do
+
+    def make(self, original):
+        with unseen():
+            got = extend.call(self.item, self.do.build, self.path, vector(self.at), rotator(*self.turn))
+        self.actors = [a for a in (got if isinstance(got, (list, tuple, unreal.Array)) else [got]) if isinstance(a, unreal.Actor)]
+        if not self.actors:
+            raise Problem("Your studio's extension %s put nothing in the level." % self.item.title)
+
+    def measure(self):
+        """The middle of all of them."""
+        low, high = [1e30] * 3, [-1e30] * 3
+        for a in self.actors:
+            middle, reach = a.get_actor_bounds(False)
+            for i, (m, r) in enumerate(((middle.x, reach.x), (middle.y, reach.y), (middle.z, reach.z))):
+                low[i], high[i] = min(low[i], m - r), max(high[i], m + r)
+        self.middle = [(a + b) / 2 for a, b in zip(low, high)]
+        self.size = max(1.0, math.sqrt(sum(((b - a) / 2) ** 2 for a, b in zip(low, high))))
+
+    def length(self):
+        whole = lambda name, usual: max(1, min(600, int(getattr(self.do, name, usual))))
+        return whole("frames", 60), min(240, whole("fps", 60))
+
+    def pose(self, frame, fps, values, kinds, extra):
+        if hasattr(self.do, "step") and not self.item.off:
+            extend.call(self.item, self.do.step, self.actors, frame, frame / float(fps), {S.short(n): v for n, v in values.items()})
+
+    def cameras(self):
+        far = self.size * 3.6
+        return [camera(id_, name, view_from(self.middle, away, side, up, self.turn[1], 40.0)) for id_, name, away, side, up in
+                (("front", "Front", far, 25, 10), ("side", "Side", far, 90, 5), ("above", "Above", far, 35, 55), ("close", "Close", self.size * 1.7, 25, 10))]
 
 
 KINDS = {"model": Model, "animation": Animation, "material": Material}  # and those in flats.py and screens.py, which add them

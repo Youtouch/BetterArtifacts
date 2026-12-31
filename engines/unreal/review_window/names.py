@@ -105,6 +105,7 @@ ANY = {
     "get_skeletal_mesh_asset": "SkeletalMeshComponent",
     "get_socket_location": "SceneComponent",
     "get_start_time": "WidgetAnimation",
+    "get_tag_value": "AssetData",
     "get_type": "MetasoundFrontendLiteralBlueprintAccess",
     "get_url": "WebBrowser",
     "get_user_widget_object": "WidgetComponent",

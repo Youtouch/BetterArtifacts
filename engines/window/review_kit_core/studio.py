@@ -16,6 +16,7 @@ import re
 import threading
 import urllib.request
 
+from . import extend
 from . import setup as S
 from .engine import ENGINE as E
 from .files import quiet, results_folder
@@ -137,6 +138,11 @@ def off(what):
     return what in (settings().get("off") or [])
 
 
+def reviewers(asset):
+    """Who is suggested for an asset: what an extension of the studio says, or else its folder's setting."""
+    return extend.asked(asset, of(asset, "reviewers") or [])
+
+
 def refuse(what, words):
     if off(what):
         raise S.Problem("%s is switched off in this project (ReviewKit/settings.json)." % words)
@@ -146,7 +152,7 @@ def refuse(what, words):
 
 def dress(setup):
     """The studio's checklist into a review. Looked up every time it opens, so a new one counts at once."""
-    items = of(setup["asset"], "checklist")
+    items = of((setup.get("type") or setup)["asset"], "checklist")
     setup.pop("checklist", None)
     if items:
         setup["checklist"] = items
@@ -194,7 +200,8 @@ def look_over(assets):
             has = {k: v for k, v in (quiet(E.measured, path_) or {}).items() if isinstance(v, (int, float)) and 0 < v < 1e9}
             count += any(k in has for k in limits)
             bad += ["%s has %s %s. The limit is %s." % (name, number(has[k]), LIMITS[k], number(limits[k])) for k in LIMITS if k in limits and has.get(k, 0) > limits[k]]
-    return {"bad": bad[:40], "warn": warn[:40], "count": int(count)}
+    own = extend.look_over(assets[:S.MOST_ON_SHEET])
+    return {"bad": (own["bad"] + bad)[:40], "warn": (own["warn"] + warn)[:40], "count": int(count + own["count"])}
 
 
 # ---------- a line to the studio's own chat ----------
@@ -228,6 +235,8 @@ def notify(text):
 
 def events(list_):
     """What happened to reviews, for the studio's own tracker: its automation can move the task. In their order."""
+    for x in list_:
+        extend.happened(x)
     at = hook("events")
     if at and list_:
         send(at, list_, ("Your studio's tracker was not told: %s", "Your studio's tracker did not take it (%s)."))

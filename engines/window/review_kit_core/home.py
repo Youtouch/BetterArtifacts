@@ -7,7 +7,7 @@ import shutil
 import threading
 import time
 
-from . import pages
+from . import extend, pages
 from . import setup as S
 from . import studio
 from .engine import ENGINE as E
@@ -103,6 +103,7 @@ class Home(Several):
 
     def on_selected(self, m):
         x = E.chosen(m.get("source"))
+        x = x if m.get("source") else extend.dress(x)
         self.start(Session(x["source"], x["asset"], x["title"], x["at"], x["turn"], x["more"], say=self.say_to_page))
 
     def on_open(self, m):
@@ -256,6 +257,8 @@ class Home(Several):
             self.looked = now + max(LOOK_EVERY, 50 * (time.monotonic() - now))  # never more than a fiftieth of the editor's time
 
     def look(self):
+        if extend.load() and self.last and not extend.wrong():
+            self.tell("Your studio's extensions were loaded again.")
         was, self.game = self.game["running"], E.game()
         if self.syncs is None:
             own = quiet(E.control)
@@ -269,7 +272,7 @@ class Home(Several):
         SHELF.look_again()
         state = {"is": "home", "selected": self.selected(), "game": self.game["words"], "waiting": bool(self.wants), "moment": bool(self.wants and self.wants.get("moment")),
                  "heard": [{"asset": h["asset"], "name": h["name"]} for h in sorted(self.heard.values(), key=lambda h: -h["at"])[:6]],
-                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "changes": self.changes, "off": studio.settings().get("off"), "wrong": studio.wrong(), "later": len(SHELF.later), "away": SHELF.away, "joining": bool(LIVE.visiting), "speaks": about()}
+                 "reviews": self.reviews(), "pages": self.pages(), "folder": "ReviewKit", "me": LIVE.me(), "team": rows(LIVE.me()), "sync": self.syncs, "changes": self.changes, "off": studio.settings().get("off"), "wrong": studio.wrong() or extend.wrong(), "later": len(SHELF.later), "away": SHELF.away, "joining": bool(LIVE.visiting), "speaks": about()}
         if state != self.last:  # only what changed goes to the page
             self.last = state
             self.say_to_page(state)
@@ -282,7 +285,7 @@ class Home(Several):
                 if "data" not in also:
                     return None
                 return {"name": got["name"], "source": "data", "count": 1, "sheet": False, "also": []}
-            return {"name": got["title"], "source": source, "count": len(more.get("sheet") or more.get("compare") or more.get("group") or [0]), "sheet": bool(more.get("sheet")), "also": also, "several": int(got.get("several") or 0)}
+            return {"name": got["title"], "source": source, "count": len(more.get("sheet") or more.get("compare") or more.get("group") or [0]), "sheet": bool(more.get("sheet")), "also": also, "what": (lambda i: i.title if i else "")(extend.kind_of(got)), "several": int(got.get("several") or 0)}
         except S.Problem:
             return None
         except Exception as error:

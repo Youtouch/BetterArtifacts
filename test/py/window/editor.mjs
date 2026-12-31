@@ -48,7 +48,7 @@ export class Editor {
     this.child.stdin.write(JSON.stringify(c) + '\n');
     const a = this.answers.shift() || await new Promise((r) => this.waiting.push(r));
     assert.equal(a.failed, undefined, a.failed);
-    assert.deepEqual(a.errors, []);
+    assert.deepEqual(this.mayFail ? a.errors.filter((x) => !this.mayFail.test(x)) : a.errors, []);
     for (const x of a.browser) x.load ? await this.load(x.load) : this.run(x.run);
     return a.out;
   }

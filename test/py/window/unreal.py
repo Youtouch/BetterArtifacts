@@ -276,6 +276,10 @@ class AssetData:
         self.package_name, self.asset_name = asset.path, asset.name_
         self.asset_class_path = TopLevelAssetPath("/Script/Engine", type(asset).__name__)
 
+    def get_tag_value(self, tag_name):
+        made = getattr(self._asset, "parent_class", None)  # of a Blueprint: what it was made from
+        return "/Script/CoreUObject.Class'%s'" % made if made and tag_name == "ParentClass" else None
+
     def get_asset(self):
         STATE["loaded"] = STATE.get("loaded", 0) + 1
         return self._asset
@@ -1401,6 +1405,10 @@ class Actor(Object):
 
     def set_actor_location(self, new_location, sweep, teleport):
         self.at = new_location
+
+    def set_actor_rotation(self, new_rotation, teleport_physics):
+        self.turn = new_rotation
+        return True
 
     def set_actor_location_and_rotation(self, new_location, new_rotation, sweep, teleport):
         self.at, self.turn = new_location, new_rotation

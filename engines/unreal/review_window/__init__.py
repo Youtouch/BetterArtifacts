@@ -11,6 +11,7 @@ from .driver import Unreal
 
 use(Unreal())
 
+from .editor import place  # noqa: E402
 from .window import catch_shot, close_review, open_review, open_window  # noqa: E402  (they ask the engine from here on)
 
 # where, section, name, words, tip, what it does
@@ -55,4 +56,4 @@ def start():
         unreal.log(f"Review: a submit isn't asked for approvals: {error}")
 
 
-__all__ = ["open_window", "open_review", "catch_shot", "close_review", "start"]
+__all__ = ["place", "open_window", "open_review", "catch_shot", "close_review", "start"]

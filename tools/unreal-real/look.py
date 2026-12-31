@@ -202,7 +202,7 @@ def along(bench, say):
         try:
             stage.open()
             for n in range(12):
-                stage.go(n, None, None, None)
+                stage.go(n, {}, {}, None)
                 yield
         except Exception as error:
             ok = "%s: %s" % (type(error).__name__, str(error)[:200])

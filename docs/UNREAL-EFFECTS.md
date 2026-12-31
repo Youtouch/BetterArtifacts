@@ -6,8 +6,10 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 
 **[Try it in your browser](https://youtouch.github.io/BetterArtifacts/unreal/)**, with a stand-in for Unreal.
 
-> **Not tried in a real editor yet.** It is written from Epic's Python reference for 5.8 and tested against a stand-in for
-> the `unreal` module. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
+> **How far it has been tried.** In a real Unreal 5.8.4 for Linux, on a machine without a graphics card, everything that needs no picture
+> works: stepping effects, animations, models and levels by the frame, finding and trying values, writing them as one undo step, handing over, and a server
+> with two players that all stand still and move on by one frame together. **Not tried yet:** pictures and their colors, how the window looks and whether its page
+> opens in the editor, playing a sound, Windows and Mac, and a graphics card. Those are only tested against a stand-in. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
 > needs, takes about a minute, and writes `ReviewKit/unreal-check.txt`, which names nothing of your project.
 > [An issue](https://github.com/Youtouch/BetterArtifacts/issues) with that text helps a lot.
 

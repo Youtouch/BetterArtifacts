@@ -1211,21 +1211,21 @@ class NiagaraComponent(Component):
     def set_variable_vec3(self, variable_name, value):
         self._set("vec3", variable_name, value)
 
-    def get_variable_float(self, name):
-        return self._get(float, name)
+    def get_variable_float(self, variable_name):
+        return self._get(float, variable_name)
 
-    def get_variable_int(self, name):
-        return self._get(int, name)
+    def get_variable_int(self, variable_name):
+        return self._get(int, variable_name)
 
-    def get_variable_bool(self, name):
-        v, ok = self._get(bool, name)
+    def get_variable_bool(self, variable_name):
+        v, ok = self._get(bool, variable_name)
         return v if ok else None
 
-    def get_variable_color(self, name):
-        return self._get(LinearColor, name)
+    def get_variable_color(self, variable_name):
+        return self._get(LinearColor, variable_name)
 
-    def get_variable_vec3(self, name):
-        return self._get(Vector, name)
+    def get_variable_vec3(self, variable_name):
+        return self._get(Vector, variable_name)
 
 
 class Actor(Object):
@@ -1864,10 +1864,16 @@ class ScopedEditorTransaction:
         self.name = name
 
     def __enter__(self):
+        self.at = len(STATE["transactions"])
         STATE["transactions"].append(self.name)
+        return self
 
     def __exit__(self, *_):
         return False
+
+    def cancel(self):
+        """None of it is a step for undo."""
+        del STATE["transactions"][self.at:]
 
 
 class ObjectExporterT3D:
@@ -1926,10 +1932,14 @@ class Paths:
 # ---------- the window ----------
 
 class Delegate:
-    def __init__(self):
-        self.calls = []
+    def __init__(self, takes=1):
+        self.calls, self.takes = [], takes
 
     def add_callable(self, f):
+        """As Unreal counts them: the arguments with a name, and neither self nor *more."""
+        has = getattr(f, "__func__", f).__code__.co_argcount - hasattr(f, "__self__")
+        if has != self.takes:
+            raise Exception("Callable has the incorrect number of arguments (expected %d, got %d)" % (self.takes, has))
         self.calls.append(f)
 
     def remove_callable(self, f):
@@ -1940,14 +1950,14 @@ class Delegate:
             f(*a)
 
 
-STATE["on_end_pie"], STATE["on_map_opened"] = Delegate(), Delegate()
+STATE["on_end_pie"], STATE["on_map_opened"] = Delegate(), Delegate(2)
 BROWSERS = []
 
 
 class WebBrowser(Component):
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
-        self.on_console_message, self.on_url_changed, self.url, self.out = Delegate(), Delegate(), "", []
+        self.on_console_message, self.on_url_changed, self.url, self.out = Delegate(3), Delegate(), "", []
 
     def load_url(self, new_url):
         assert not self.dead, "a browser that is gone"
@@ -2188,7 +2198,6 @@ SoundCue("/Engine/EditorSounds/Notifications/CompileSuccess_Cue", seconds=0.3)
 EDITOR = World("Level")
 
 # the classes Unreal has these methods from
-_ObjectBase = Object
 SkinnedMeshComponent, SceneCaptureComponent = SkeletalMeshComponent, SceneCaptureComponent2D
 CharacterMovementComponent = Movement
 MulticastDelegateBase, Controller = Delegate, PlayerController

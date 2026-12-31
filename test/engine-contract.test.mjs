@@ -40,7 +40,7 @@ test('an engine that does one thing wrong is told which', { skip: !py }, () => {
   const said = JSON.parse(python('test/py/contract/broken.py'));
   for (const [wrong, words] of Object.entries({
     Forgets: /back to a frame from a later one/, Stays: /leaves nothing behind/, Sticks: /the project's own value is still known/, Deaf: /one of its own values changes the picture/,
-    Boasts: /left and the project say two things/, Saves: /not saved behind the person's back/, Shy: /no picture in/, Odd: /a view has nothing but/, Short: /a picture is missing/,
+    Boasts: /left and the project say two things/, Saves: /not saved behind the person's back/, Litters: /undo still takes back/, Shy: /no picture in/, Odd: /a view has nothing but/, Short: /a picture is missing/,
   })) assert.ok(said[wrong].some((l) => words.test(l)), `${wrong}: ${said[wrong].join('; ')}`);
 });
 

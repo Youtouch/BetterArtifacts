@@ -3,7 +3,8 @@
 For the technical artist or tools programmer who puts the [review window](UNREAL-EFFECTS.md) in for everybody. It takes one
 submit, and one more file if you want to set things for the whole team.
 
-> **Not tried in a real editor yet.** Written from Epic's Python reference for 5.8 and tested against a stand-in. Before you
+> **Not tried with a graphics card yet.** What needs no picture has run in a real Unreal 5.8.4; pictures and the window itself were only tested
+> against a stand-in, and Perforce against one of its own ([details](UNREAL-EFFECTS.md)). Before you
 > roll it out, press **Check this Unreal** at the bottom of the window in your own version of the engine. It takes about a minute, and
 > every line that says **NO** names something that doesn't work there.
 

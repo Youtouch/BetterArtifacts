@@ -4,7 +4,7 @@ For whoever brings the [review window](UNREAL-EFFECTS.md) to another engine or e
 review process itself doesn't know which engine it runs in: it asks for about forty small things, and this page says what they are.
 
 > **State of it:** a real Godot 4.6 editor keeps to the contract for effects, scenes and gameplay values, checked with every change to this
-> repository. Unreal's side keeps to all of it on a stand-in for Unreal's Python, not yet in a real editor. There is no window
+> repository. Unreal's side keeps to it in a real Unreal 5.8.4 as far as that goes without a graphics card, 150 lines, and to all of it on a stand-in for Unreal's Python. There is no window
 > for Unity or Godot yet.
 
 ## Who does what
@@ -50,7 +50,7 @@ complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of
 
 1. **A frame is a frame.** `go(7)` gives the same picture whether it comes after 6 or after 30. That is what makes a note on frame 7 mean something to somebody else.
 2. **Looking leaves nothing behind.** After `close()` the level, the assets and the list of unsaved files are as before. Trying a value never marks an asset changed. The process also closes and opens a review again when the asset was saved: `read()` then gives the new values, not the ones that were tried.
-3. **Applying is one undo step**, and only the person saves. `write()` says which values did not get in and how to put them in by hand.
+3. **Applying is one undo step**, and only the person saves. Putting things into the level and taking them out again leaves no step at all: undo goes on taking back what the person did. `write()` says which values did not get in and how to put them in by hand.
 4. **Say no before, not halfway.** If somebody else has a file checked out, nothing is changed at all.
 5. **Only plain data goes in and out**: texts, numbers, lists and dictionaries, and the bytes of a recording. So an add-on doesn't have to be in Python.
 6. **Units and axes are yours.** A view is `{ at, turn, fov }`, or `{ at, turn, wide }` for a camera without perspective. The process stores it, sends it to a colleague's editor of the same kind, and never looks inside.
@@ -101,8 +101,8 @@ ok      effect: what it wrote is there, and it says what is not: 2 of 2
 ok      effect: one undo takes it back
 ```
 
-Give it your engine and a `Bench`: a small project with an asset for each kind of review, and how to press undo and fire the
-gun. An add-on is ready when no line says `NO`. Its lines name nothing of a project. **Check this Unreal** in the window runs
+Give it your engine and a `Bench`: a small project with an asset for each kind of review, how to press undo and fire the
+gun, and how to make a step that a person could have made (`own_step`), which undo has to find again after a review. An add-on is ready when no line says `NO`. Its lines name nothing of a project. **Check this Unreal** in the window runs
 the part of it that writes nothing.
 
 For an add-on at the other end of a line, name the program to start: `python3 -m review_kit_core.wire <folder> <editor> <its project>`.

@@ -4,6 +4,8 @@
     python tools/unreal-names.py                 our code and the stand-in of the tests, against test/py/window/names.json
     python tools/unreal-names.py path/unreal.py  the same against Unreal's own listing, and names.json made new from it
 
+    python tools/unreal-names.py again            only review_window/names.py new, from names.json: after the code uses another name that is in it
+
 Unreal writes that listing itself: Edit > Project Settings > Python > Developer Mode, restart, then
 <project>/Intermediate/PythonStub/unreal.py. It has every class, method, argument and property of that version. It is Epic's,
 so it is never put in here: names.json only has the names and the arguments of what our own code uses.
@@ -23,7 +25,6 @@ FACTS = os.path.join(ROOT, "test/py/window/names.json")
 SHIPPED = os.path.join(ROOT, "engines/unreal/review_window/names.py")
 # Read in Epic's Python reference for 5.8 and not in the listing at hand: newer, or of a plugin that was off when it was written.
 DOCS = {
-    "WebBrowser": {"b": ["Widget"], "m": {"execute_javascript": [["script_text"], 0, "None"], "load_url": [["new_url"], 0, "None"], "get_url": [[], 0, "str"]}, "p": ["on_console_message", "on_url_changed"]},
     "MetasoundFrontendLiteralBlueprintAccess": {"m": {"get_meta_sound_literal_as_%s" % k: [["literal"], 0, r] for k, r in (("bool", "bool"), ("float", "float"), ("integer", "int"))}},
     "_ObjectBase": {"m": {"call_method": [["name", "args", "kwargs"], 2, "Any"]}},  # the listing leaves out the last two
 }
@@ -35,7 +36,7 @@ PLAIN = set("TOP EXACT ANY st_mtime st_mtime_ns st_size hexdigest digest byteswa
 MAYBE = {"AudioPreviewSubsystem", "preview_sound", "is_previewing", "stop_preview", "set_preview_float_parameter", "set_preview_int_parameter", "set_preview_bool_parameter",
          "ToolsetRegistry", "is_complete", "get_value_as_json_string", "ReviewKitLibrary", "set_effect_value", "get_variable_float", "get_variable_int", "get_variable_bool",
          "get_variable_color", "get_variable_vec3", "get_variable_position", "get_variable_vec2", "get_variable_vec4"}
-PYTHON = set("os re json time math struct zlib wave array hashlib shutil glob base64 socket threading queue secrets ssl random datetime urllib hmac html sys io subprocess errno collections".split())
+PYTHON = set("contextlib os re json time math struct zlib wave array hashlib shutil glob base64 socket threading queue secrets ssl random datetime urllib hmac html sys io subprocess errno collections".split())
 
 
 # ---------- Unreal's own listing ----------
@@ -295,7 +296,10 @@ def with_docs(facts):
 
 def main(args):
     ours = Ours()
-    if args:
+    if args == ["again"]:
+        with open(FACTS, encoding="utf-8") as f, open(SHIPPED, "w", encoding="utf-8", newline="\n") as to:
+            to.write(shipped(ours, Names(with_docs(json.load(f)))))
+    elif args:
         names = Names(with_docs(listing(args[0])))
         facts = used(ours, names)
         with open(FACTS, "w", encoding="utf-8", newline="\n") as f:

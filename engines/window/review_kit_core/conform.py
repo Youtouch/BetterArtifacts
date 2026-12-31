@@ -39,6 +39,14 @@ class Bench:
         """What Ctrl+Z does. Returns False where there is no way to press it."""
         return False
 
+    def own_step(self):
+        """Changes something small, the way a person would, as one step for undo. Returns False where nobody can."""
+        return False
+
+    def own_step_there(self):
+        """Whether that change is still there."""
+        return False
+
     def fire(self, asset):
         """Starts the effect in the running game. Returns False where there is no game to do it in."""
         return False
@@ -184,6 +192,7 @@ def review(engine, bench, source, x, one, add, true):
     """One review from opening it to leaving no trace, with a pick written and taken back."""
     says, asset, own, outside = (lambda what: "%s: %s" % (source, what)), x["asset"], x.get("own"), x.get("outside")
     left = lambda: json.dumps([engine.mark(asset) if source != "level" else None, sorted(engine.not_saved(asset)), engine.cameras() if source not in S.FLAT + ("screen",) else None, engine.level(), bench.scene()], sort_keys=True)
+    stepped = bench.writes and bench.own_step() is not False
     if source == "level":  # it uses too much to tell whether two are the same, so nobody asks
         before = left()
     else:
@@ -195,6 +204,7 @@ def review(engine, bench, source, x, one, add, true):
         s["at"] = x.get("at") or list(view["at"])
     stage = one(says("opens"), lambda: opened(engine, s))
     if not stage:
+        bench.undo() if stepped else None
         return
     try:
         s.update({k: v for k, v in (one(says("what there is to know about it"), lambda: plain(stage.settle(True))) or {}).items() if k != "compare"})
@@ -209,6 +219,10 @@ def review(engine, bench, source, x, one, add, true):
         one(says("closes"), stage.close)
     if before:
         one(says("leaves nothing behind"), lambda: true(left() == before, "the asset, the level or what is not saved is another one than before"))
+    if stepped:
+        bench.undo()
+        yield
+        one(says("undo still takes back what the person did before it"), lambda: true(not bench.own_step_there(), "it took back a step of the review's own"))
     if (own or outside) and bench.writes:
         yield from written(engine, bench, s, own, outside, one, add, says, true)
 

@@ -1471,7 +1471,7 @@ class WorldPartitionBlueprintLibrary:
 
 
 class Box:
-    min = max = None
+    min = max = 0.0  # there on the class too, as in Unreal
 
     def __init__(self, min=None, max=None):
         self.min, self.max = min or Vector(), max or Vector()

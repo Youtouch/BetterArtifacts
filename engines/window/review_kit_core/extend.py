@@ -289,6 +289,8 @@ def kind_of(got):
     for i in sorted(items("asset", got["asset"]), key=lambda i: (not i.how["match"], not i.how["classes"])):  # the one that says it most closely
         if i.how["classes"] and not names & {str(c).lower() for c in i.how["classes"]}:
             continue
+        if got.get("source") == "level" and not i.how["classes"] and not i.how["match"]:
+            continue  # a folder alone means its assets, and not the level that happens to be open
         if not i.how["match"] or tried(i, i.how["match"], got["asset"]):
             return i
     return None

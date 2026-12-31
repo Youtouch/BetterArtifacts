@@ -12,7 +12,7 @@ from review_kit_core.files import quiet
 from review_kit_core.setup import Problem, effect_name, file_of
 
 from . import data, flats, screens, things, toolset
-from .editor import Effect, Eye, load, Level, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, playing, property_value, rotator, set_quietly, subsystem, unsaved, usual_cameras, vector, viewport_view
+from .editor import Effect, Eye, load, Level, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
 from .game import Lens, OwnEyes
 
 
@@ -349,7 +349,7 @@ class Stage(engine.Stage):
         files = {file_of(n) for n in props} | ({asset} if own and (helper or able) else set())
         check_out(sorted(files))
         left = []
-        with unreal.ScopedEditorTransaction(title):
+        with step(title):
             if props:
                 old = rk.apply_values(props, save=False, transaction=title)
                 left += [n for n in props if n not in old]

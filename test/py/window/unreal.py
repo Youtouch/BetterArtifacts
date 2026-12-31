@@ -1932,10 +1932,14 @@ class Paths:
 # ---------- the window ----------
 
 class Delegate:
-    def __init__(self):
-        self.calls = []
+    def __init__(self, takes=1):
+        self.calls, self.takes = [], takes
 
     def add_callable(self, f):
+        """As Unreal counts them: the arguments with a name, and neither self nor *more."""
+        has = getattr(f, "__func__", f).__code__.co_argcount - hasattr(f, "__self__")
+        if has != self.takes:
+            raise Exception("Callable has the incorrect number of arguments (expected %d, got %d)" % (self.takes, has))
         self.calls.append(f)
 
     def remove_callable(self, f):
@@ -1946,14 +1950,14 @@ class Delegate:
             f(*a)
 
 
-STATE["on_end_pie"], STATE["on_map_opened"] = Delegate(), Delegate()
+STATE["on_end_pie"], STATE["on_map_opened"] = Delegate(), Delegate(2)
 BROWSERS = []
 
 
 class WebBrowser(Component):
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
-        self.on_console_message, self.on_url_changed, self.url, self.out = Delegate(), Delegate(), "", []
+        self.on_console_message, self.on_url_changed, self.url, self.out = Delegate(3), Delegate(), "", []
 
     def load_url(self, new_url):
         assert not self.dead, "a browser that is gone"

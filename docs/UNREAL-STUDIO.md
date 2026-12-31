@@ -49,9 +49,26 @@ submit, and one more file if you want to set things for the whole team.
 | `screens` | The sizes an interface screen is looked at in |
 | `tracker` | Adds a field for the task to **Hand it over**. The key then opens your tracker from the review, and stands first in the submit's description |
 | `notify` | Where a line goes when a review is handed over or answered: a webhook of Slack, Teams (Workflows), Discord, Mattermost, or anything that takes `{"text": "…"}`. It names the people, the asset and the task, and nothing of the notes. A webhook's address works like a password, so rather write `env:NAME` and set that variable on your computers |
+| `events` | Where your own tracker hears of it, so that its automation can move the task: see [below](#move-the-task-in-your-tracker). Also better as `env:NAME` |
 | `team` | A folder everybody can reach, for the reviews, instead of `ReviewKit/team` in the project |
 | `certificate` | For colleagues who join a live review from a browser: `{ "file": "C:/certs/{computer}.pem", "key": "C:/certs/{computer}.key", "name": "{computer}.studio.example" }`. Their link is then `https://` and that name, and nothing answers without TLS. `{computer}` is the computer's own name, and `$VARIABLES` work. The key can't have a password |
 | `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join. `"agents"`: no other program can use the editor through the plugin |
+
+## Move the task in your tracker
+
+With `events` set, each hand over, answer and close is sent there as JSON, from the editor of whoever did it. Nothing of the notes is in it:
+
+```json
+{ "event": "answered", "task": "PROP-41", "task_state": "approved", "state": "approved", "answer": "approved", "who": "Kim", "waits_for": [],
+  "review": "sm-crate-20261231-a1b2c3", "name": "SM_Crate", "asset": "/Game/Props/SM_Crate", "kind": "model", "round": 2, "from": "Ada", "together": "" }
+```
+
+`event` is `handed`, `answered` or `closed`. `state` is the one of this review, and `task_state` counts every review that was handed over for the task: it is
+`approved` once all of them are, and otherwise `waiting`, `changes` or `notes`.
+
+In Jira Cloud, for example, make an automation rule with the trigger **Incoming webhook**, let it find the task with `key = {{webhookData.task}}`, and move it when
+`{{webhookData.task_state}}` is `approved`. The address to set is the one Jira shows, then a slash and the secret. Flow Production Tracking and others take it through a small script or service of
+yours, or a tool like n8n, Make or Zapier. It hasn't been tried with a real Jira yet.
 
 ## Who waits for whom
 
@@ -83,7 +100,7 @@ submitted the review itself, and when somebody changed the file later. The overv
 | What is installed? | One Unreal plugin with Python files and one web page. No compiled code, no other program, no packages. It turns on five plugins of Epic's: Python Editor Script Plugin, Web Browser, Editor Scripting Utilities, Niagara, Sequencer Scripting |
 | Does it need Python's remote execution? | No. Leave it off |
 | What does it cost the editor? | Its first page takes about a fiftieth of its time, measured with 500 reviews on a drive that takes 3 ms for each answer (in our stand-in for the editor, not in Unreal). A review that is open adds the pictures you ask for, one at a time. The shared folder is read beside the editor, so a server that is slow or away never holds it up. |
-| What does it send out? | Nothing by itself: no account, no telemetry, no update check, no server of ours. Two things go out when you turn them on: the line to the address in `notify`, and a live review to the people who were given its code |
+| What does it send out? | Nothing by itself: no account, no telemetry, no update check, no server of ours. Three things go out when you turn them on: the line to the address in `notify`, what happened to the address in `events`, and a live review to the people who were given its code |
 | Does it listen on the network? | Only between **Make a code** and leaving that review, on one TCP port from 41780 to 41799. `"off": ["live"]` ends that for everybody |
 | Which languages does it speak? | The editor's, where that is French, Spanish, German, Portuguese, Japanese or Simplified Chinese, and English for all others. A machine translated it and the window says so; each person can go back to English. Rare messages, and all that leaves the window, are in English. [More](LANGUAGES.md) |
 | How is a live review protected? | Between two editors it is TLS 1.3 from OpenSSL, the one in Unreal's Python, straight between the computers. The certificate is made for that one review, and the code holds its fingerprint. A guest in a browser is on `https://` too once `certificate` names your studio's own certificates. Without them the first page comes unencrypted, and the rest is protected by a scheme of ours that nobody outside has audited. `"off": ["web"]` ends joining from a browser |

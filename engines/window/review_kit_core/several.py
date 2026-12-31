@@ -89,7 +89,7 @@ class Several:
     def hand_all(self, picked, m, steps, task, name):
         """One turn of the editor at a time."""
         batch = {"id": "%s-%s" % (time.strftime("%Y%m%d"), secrets.token_hex(4)), "name": name or (task if task else "%d together" % len(picked)), "of": len(picked)}
-        paths, done, wrong = [], [], []
+        paths, done, wrong, ids = [], [], [], []
         for n, x in enumerate(picked, 1):
             self.say_to_page({"is": "handing", "text": "%d of %d: %s" % (n, len(picked), x["title"]), "part": (n - 1) / float(len(picked))})
             yield
@@ -115,6 +115,7 @@ class Several:
                     yield
                 paths += s.gave
                 done.append(x["title"])
+                ids.append(s.setup["team"])
             except S.Problem as p:
                 wrong.append("%s: %s" % (x["title"], p))
             except Exception as error:
@@ -129,6 +130,7 @@ class Several:
             team.remember_submit(m.get("submit"))
             told = team.deliver(paths, words, bool(m.get("submit")))
             studio.notify("%s would like %s to review %s: %d assets%s" % (m["name"], and_(steps[0]), batch["name"], len(done), " (%s)" % task if task and task != batch["name"] else ""))
+            team.happened("handed", ids, m["name"])
             self.tell("%d handed over to %s%s. %s%s" % (len(done), and_(steps[0]), ", then %s" % and_(n for s in steps[1:] for n in s) if len(steps) > 1 else "", told, " Not these: %s." % "; ".join(wrong[:4]) if wrong else ""))
         else:
             self.tell("Nothing was handed over. %s" % "; ".join(wrong[:4]))

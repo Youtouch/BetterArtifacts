@@ -53,6 +53,8 @@ def look(bench, folder, say, only):
         return (yield from late(bench, folder, say))
     if "differs" in only:
         return (yield from differs(bench, say))
+    if "along" in only:
+        return (yield from along(bench, say))
     if "guard" in only:
         return (yield from guarded(bench, say))
     if "dice" in only:
@@ -168,6 +170,46 @@ def differs(bench, say):
         for _ in range(20):
             yield
         say("  %s: %s, %.1f s, an old one that is %s, unsaved now: %s" % (kind, said, time.monotonic() - began, type(E.load(olds[asset][1])).__name__, sorted(E.unsaved())))
+
+
+def along(bench, say):
+    """An asset's file that came along with a review opens beside another one of the same name, for each kind."""
+    from review_kit_core import carry, gate
+    from review_kit_core.engine import ENGINE
+    there, lib = os.path.join(ENGINE.project()["folder"], "Saved", "along"), unreal.EditorAssetLibrary
+    for kind, x in bench.samples.items():
+        asset = x["asset"]
+        more, carried = carry.pack([asset], kind, None)
+        if not more:
+            say("  %s: can't go along" % kind)
+            continue
+        for name, raw in more.items():
+            at = os.path.join(there, *name.split("/"))
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            with open(at, "wb") as f:
+                f.write(raw)
+        path = carried[asset]
+        handed = {"carried": carried, "seen": {path: gate.letters(os.path.join(ENGINE.project()["folder"], *path.split("/")))}}
+        same = carry.unpack(there, handed)
+        thing = E.load(asset)
+        lib.set_metadata_tag(thing, "Changed", kind)  # this project has another one now
+        lib.save_loaded_asset(thing, False)
+        names = carry.unpack(there, handed)
+        s = S.new_setup(kind, asset, "along")
+        s.update(at=x.get("at") or [0.0, 0.0, 100.0], turn=[0.0, 0.0, 0.0])
+        s, ok = carry.under(s, names), "opened"
+        stage = Stage(s)
+        try:
+            stage.open()
+            for n in range(12):
+                stage.go(n, {}, {}, None)
+                yield
+        except Exception as error:
+            ok = "%s: %s" % (type(error).__name__, str(error)[:200])
+        finally:
+            stage.close()
+        tag = str(lib.get_metadata_tag(E.load(s["asset"]), "Changed"))
+        say("  %s: %s, %d bytes, as %s, %s, the tag of today's: %r, before it differed: %s, unsaved now: %s" % (kind, ok, len(raw), s["asset"], type(E.load(s["asset"])).__name__, tag, same, sorted(E.unsaved())))
 
 
 def guarded(bench, say):

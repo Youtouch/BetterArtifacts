@@ -68,7 +68,7 @@ class Kept:
         version = str(m.get("version") or "")
         it, of = E.control(), self.version_of(version)
         asset = S.asset_of(self.setup, of)["asset"]
-        file, folder = quiet(E.file_of, asset), E.project()["folder"]
+        file, folder = quiet(E.file_of, self.carried.get(asset, asset)), E.project()["folder"]
         if not it:
             raise S.Problem("This project has no source control connected in %s." % E.name)
         if not file or not os.path.exists(file):
@@ -77,7 +77,7 @@ class Kept:
         if not id_:
             self.asking = earlier.Asked(lambda: earlier.history(file, folder, it.name, reach), {"then": lambda got: self.say_earlier(got, version, it.name)})
             return self.tell("Asking %s" % it.name, 3000)
-        there = E.earlier(asset, id_[:12])
+        there = E.earlier(self.carried.get(asset, asset), id_[:12])
         if not there:
             raise S.Problem("%s can't open an earlier one of these beside today's." % E.name)
         if differ:

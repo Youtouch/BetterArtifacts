@@ -102,9 +102,11 @@ class Several:
                     yield
                 dirty, mine = team.not_there_yet(s.setup)
                 # with pictures it can be answered before it is submitted, and before it is saved
-                along = [TODAY] if (dirty or mine) and s.can_picture() else []
+                goes = s.can_carry(dirty, mine)
+                itself = bool(goes and goes["on"])
+                along = [TODAY] if (dirty or mine) and s.can_picture() and not (itself and not s.beyond(mine)) else []
                 s.batch = dict(batch, n=n)
-                s.on_handed(dict(m, along=along))
+                s.on_handed(dict(m, along=along, carry=itself))
                 until = time.monotonic() + PATIENCE
                 while s.gave is None:
                     if not s.run:

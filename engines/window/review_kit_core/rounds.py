@@ -67,7 +67,7 @@ def clean_event(raw, name):
     to, checks, task = raw.get("to"), raw.get("checks"), raw.get("task")
     return {"stamp": stamp, "kind": kind, "file": name, "who": _text(raw.get("who"), 40) or "Guest", "at": _text(raw.get("at"), 40), "round": _whole(raw.get("round"), 1, 999),
             "to": [_text(n, 40) for n in to if _text(n, 40)][:20] if isinstance(to, list) else [], "note": str(raw.get("note") or "")[:2000], "name": _text(raw.get("name"), 80),
-            "source": raw["source"] if raw.get("source") in SOURCES else "effect", "asset": _text(raw.get("asset"), 300), "level": _text(raw.get("level"), 300), "mark": _text(raw.get("mark"), 2000) or None, "seen": _files(raw.get("seen")),
+            "source": raw["source"] if raw.get("source") in SOURCES else "effect", "asset": _text(raw.get("asset"), 300), "level": _text(raw.get("level"), 300), "mark": _text(raw.get("mark"), 2000) or None, "seen": _files(raw.get("seen")), "carried": _carried(raw),
             "verdict": raw["verdict"] if raw.get("verdict") in VERDICTS else None, "notes": _whole(raw.get("notes"), 0, 100000), "high": _whole(raw.get("high"), 0, 100000), "task": task if isinstance(task, str) and re.fullmatch(TASK, task) else "",
             "checks": {"bad": lines(checks.get("bad")), "warn": lines(checks.get("warn")), "count": _whole(checks.get("count"), 0, 100000)} if isinstance(checks, dict) else None, "plugin": _text(raw.get("plugin"), 20), "pictures": raw.get("pictures") is True, "account": _text(raw.get("account"), 60),
             "batch": _batch(raw.get("batch")), "steps": in_steps(" > ".join(", ".join(str(n) for n in s) for s in raw["steps"][:20] if isinstance(s, list))) if isinstance(raw.get("steps"), list) else []}
@@ -77,6 +77,13 @@ def _files(raw):
     """{ a file as the project says it: what was in it, in a few letters, or "" when it wasn't saved }, of the assets themselves and not of
     all they use."""
     return {k: v for k, v in list(raw.items())[:400] if isinstance(v, str) and re.fullmatch(r"([0-9a-f]{24})?", v)} if isinstance(raw, dict) else {}
+
+
+def _carried(raw):
+    """{ asset: its file } of the assets that lie beside the review themselves (carry.py)."""
+    got, seen = raw.get("carried"), _files(raw.get("seen"))
+    plain = lambda x: isinstance(x, str) and len(x) < 400 and ".." not in x and not re.search(r'[\\:*?"<>|\x00-\x1f]', x)
+    return {k: v for k, v in list(got.items())[:40] if plain(k) and plain(v) and seen.get(v)} if isinstance(got, dict) else {}
 
 
 def _batch(raw):

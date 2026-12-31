@@ -3658,3 +3658,35 @@ de RK-ENGINE macht diesen Effekt bereit. Beim ersten Mal kann das einen Moment d
 pt O RK-ENGINE está preparando este efeito. Na primeira vez pode levar um momento
 ja RK-ENGINE がこのエフェクトを準備しています。初回は少し時間がかかることがあります
 zh RK-ENGINE 正在准备此特效。首次可能需要片刻
+
+Send the asset itself along ({0} MB), so they see it live before you submit it
+fr Envoyer aussi l'asset lui-même ({0} Mo), pour qu'ils le voient en direct avant que tu le soumettes
+es Enviar también el propio asset ({0} MB), para que lo vean en vivo antes de que lo envíes
+de Das Asset selbst mitschicken ({0} MB), damit sie es live sehen, bevor du es einreichst
+pt Enviar também o próprio asset ({0} MB), para que vejam ao vivo antes de você enviar
+ja アセット自体も送る（{0} MB）。サブミットする前に、相手がライブで見られます
+zh 把资产本身一起发送（{0} MB），这样在你提交之前他们就能实时看到
+
+Send the {0} assets themselves along ({1} MB), so they see it live before you submit it
+fr Envoyer aussi les {0} assets eux-mêmes ({1} Mo), pour qu'ils les voient en direct avant que tu les soumettes
+es Enviar también los {0} assets ({1} MB), para que los vean en vivo antes de que los envíes
+de Die {0} Assets selbst mitschicken ({1} MB), damit sie sie live sehen, bevor du sie einreichst
+pt Enviar também os próprios {0} assets ({1} MB), para que vejam ao vivo antes de você enviar
+ja {0} 個のアセット自体も送る（{1} MB）。サブミットする前に、相手がライブで見られます
+zh 把 {0} 个资产本身一起发送（{1} MB），这样在你提交之前他们就能实时看到
+
+This is the one that {0} handed over, which isn't in your project yet. Yours stays as it is.
+fr C'est la version que {0} a transmise, qui n'est pas encore dans ton projet. La tienne reste telle quelle.
+es Esta es la versión que entregó {0}, que todavía no está en tu proyecto. La tuya se queda como está.
+de Das ist die Fassung, die {0} übergeben hat und die noch nicht in deinem Projekt ist. Deine bleibt, wie sie ist.
+pt Esta é a versão que {0} entregou, que ainda não está no seu projeto. A sua fica como está.
+ja これは {0} が渡したバージョンで、まだあなたのプロジェクトにはありません。あなたのものはそのままです。
+zh 这是 {0} 交来的版本，还不在你的项目里。你自己的保持不变。
+
+It uses {0}, which you changed too. The others see it with the one from the project.
+fr Il utilise {0}, que tu as aussi modifié. Les autres le voient avec la version du projet.
+es Usa {0}, que también cambiaste. Los demás lo ven con la versión del proyecto.
+de Es benutzt {0}, das du auch geändert hast. Die anderen sehen es mit der Fassung aus dem Projekt.
+pt Ele usa {0}, que você também mudou. Os outros o veem com a versão do projeto.
+ja これは {0} を使っていて、それもあなたが変更しています。ほかの人にはプロジェクトにあるバージョンで表示されます。
+zh 它用到了 {0}，你也改过它。其他人看到的是项目里的那个版本。

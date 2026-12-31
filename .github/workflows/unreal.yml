@@ -21,7 +21,7 @@ on:
         type: boolean
         default: true
       look:
-        description: "In place of the check when drawing: kinds of review to take pictures of and measure, like effect,model"
+        description: "In place of the check when drawing: kinds of review to take pictures of and measure, like effect,model; several after one another with a +"
         default: ""
 permissions:
   contents: read

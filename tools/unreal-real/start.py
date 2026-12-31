@@ -90,12 +90,18 @@ class Run:
         if os.environ.get("RK_LOOK"):
             import bench
             import look
-            if "late" in os.environ["RK_LOOK"].split(","):  # the check first, as the whole of it goes: what is made after that is new to Unreal
+            if "late" in os.environ["RK_LOOK"].replace("+", ",").split(","):  # the check first, as the whole of it goes: what is made after that is new to Unreal
                 check = E.check(folder("check"), os.path.join(OUT, "check.txt"), "", say)
                 while not check.done:
                     check.tick()
                     yield
-            yield from look.look(bench.Bench(os.path.join(OUT, "contract"), say), os.path.join(OUT, "contract"), say, os.environ["RK_LOOK"].split(","))
+            samples = bench.Bench(os.path.join(OUT, "contract"), say)
+            for only in os.environ["RK_LOOK"].split("+"):  # several after one another
+                say("--- " + only)
+                try:
+                    yield from look.look(samples, os.path.join(OUT, "contract"), say, only.split(","))
+                except Exception:
+                    say("stopped: " + traceback.format_exc().strip().splitlines()[-1][:300])
             return say("the check is done")
         report = os.path.join(OUT, "check.txt")
         check = E.check(folder("check"), report, "", say)

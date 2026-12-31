@@ -8,6 +8,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 ## Unreleased
 
 ### Added
+- **Send the asset itself along**, in Unreal: work that is saved and not submitted yet goes with the review, so a colleague sees it live, steps through it and approves it before it is in the project. Theirs stays as it is.
 - **Differences**, in Unreal: from a review, Unreal's own window with what changed between an earlier version in Perforce or Git and today's, for Blueprints, materials, tables and everything else that Unreal can
   compare. For the author and for whoever reviews.
 - **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and

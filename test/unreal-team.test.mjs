@@ -142,8 +142,8 @@ test('what the others would not have is said before it goes out; a server that i
   const a = await editor('team-warn', 'S["mine"] = {"/Game/FX/NS_Trail"}');
   await openEffect(a); a.click('[data-ue="hand"]');
   const form = await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');
-  assert.match(form.querySelector('.ue-warn').textContent, /NS_Trail is checked out or changed, and not submitted to Perforce\. Without pictures the others see the version from before\./);
-  assert.ok(form.elements.along.checked, 'so the pictures go along, unless you say no');
+  assert.match(form.querySelector('.ue-carry').textContent, /Send the asset itself along \(0\.1 MB\), so they see it live before you submit it/);
+  assert.ok(form.elements.carry.checked && !form.elements.along.checked, 'so the asset goes along, and pictures aren\'t needed');
   assert.ok(!form.querySelector('.ue-main').disabled);
   a.click('.ue-cancel');
   await a.py('S["dirty"].add("/Game/FX/NS_Trail"); S["mine"] = set(); a = 1'); a.click('[data-ue="hand"]');

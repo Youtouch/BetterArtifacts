@@ -426,6 +426,7 @@
       + '<label class="ue-wide">The task it is for, if there is one <input name="task" maxlength="300" placeholder="ABC-123" autocomplete="off"></label>'
       + '<div class="ue-found"></div>'
       + '<label class="ue-wide">Your name <input name="me" maxlength="40" required></label>'
+      + '<label class="ue-check ue-carry"><input name="carry" type="checkbox"> <span></span></label>'
       + '<label class="ue-check ue-along"><input name="along" type="checkbox"> <span></span></label>'
       + '<label class="ue-check ue-submit"><input name="submit" type="checkbox"> <span></span></label>'
       + '<p class="ue-hint ue-how"></p><p class="ue-row"><button type="button" class="ue-closeit">Close this review</button><button type="button" class="ue-cancel">Cancel</button><button type="submit" class="ue-main">Hand it over</button></p>');
@@ -442,9 +443,11 @@
     const mine = versions().filter((v) => !KEPT.has(v.id)), n = m.pictures * mine.length;
     q('.ue-along').hidden = !m.pictures; f.along.checked = !!m.along; if (m.dirty) f.along.onchange = () => { q('.ue-main').disabled = !f.along.checked; };
     q('.ue-along span').textContent = 'Send ' + (n === 1 ? (U.source === 'sound' ? 'the sound' : 'a picture') : n + ' pictures') + ' along, so they see yours, also where they don\'t have it yet';
+    const mb = m.carry && Math.max(0.1, m.carry.size / 1048576).toFixed(1); q('.ue-carry').hidden = !m.carry; f.carry.checked = !!(m.carry && m.carry.on);
+    if (m.carry) q('.ue-carry span').textContent = (m.carry.n === 1 ? 'Send the asset itself along (' + mb + ' MB)' : 'Send the ' + m.carry.n + ' assets themselves along (' + mb + ' MB)') + ', so they see it live before you submit it';
     q('.ue-closeit').hidden = !m.open; q('.ue-closeit').title = 'Done with it: nobody is asked any more'; q('.ue-closeit').onclick = () => { tell('closed'); close(); };
     q('.ue-cancel').onclick = close; q('.ue-main').disabled = m.stop;
-    form.onsubmit = (e) => { e.preventDefault(); tell('handed', { to: f.to.value, note: f.note.value, task: f.task.value, name: window.ReviewKit.me(f.me.value) || f.me.value, submit: f.submit.checked, along: m.pictures && f.along.checked ? versions().filter((v) => !KEPT.has(v.id)) : [], sounds: made(), doc: window.ReviewKit.feedback() }); close(); };
+    form.onsubmit = (e) => { e.preventDefault(); tell('handed', { to: f.to.value, note: f.note.value, task: f.task.value, name: window.ReviewKit.me(f.me.value) || f.me.value, submit: f.submit.checked, carry: !!m.carry && f.carry.checked, along: m.pictures && f.along.checked ? versions().filter((v) => !KEPT.has(v.id)) : [], sounds: made(), doc: window.ReviewKit.feedback() }); close(); };
   }
   function cameList(m) {
     const body = el('div', '', '<p></p><div class="ue-files"></div><p class="ue-row"><button type="button" class="ue-again">Look again</button><button type="button" class="ue-cancel">Close</button></p>');

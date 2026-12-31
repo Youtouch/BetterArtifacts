@@ -220,7 +220,11 @@ It travels the way your project does. The review is a few small files in `Review
 | Another source control, or none | They are in the project's folder, and reach the others with it |
 | Anything, and you rather keep reviews out of it | Put `{ "team": "//server/reviews" }` in `ReviewKit/settings.json`, with a folder everyone can reach. Submit that one file, and the whole team uses the folder |
 
-**It doesn't have to be submitted, or even saved.** The window says what the others would not have, and then **Send pictures along** is
+**It doesn't have to be submitted.** For an asset that is saved and not submitted yet, **Send the asset itself along** is ticked, up to 20 MB: its file goes with the review, and your colleague
+opens it live, steps through it and moves its values, before anything of yours is in the project. Theirs stays as it is, because Unreal opens the one that came along from the project's `Saved` folder,
+beside it. An approval then stands for the very file you have. What the asset uses comes from their project, so when you changed one of those too, the window says which. A level can't go along like this: that one has its pictures.
+
+**It doesn't even have to be saved.** The window says what the others would not have, and then **Send pictures along** is
 ticked: every frame from every camera goes with the review. Your colleague sees those pictures as *Round 1*, also when the asset isn't in
 their project at all, and can approve them. The line for the changelist says when it was approved from pictures of unsaved work. When the reader's project has another version than yours, it says so on their side. In another level than the one
 you used, it stands in front of the reader, with its cameras around it.

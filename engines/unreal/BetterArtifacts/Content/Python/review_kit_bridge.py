@@ -130,6 +130,10 @@ def _convert(text, current):
         now = Choice(text)
         now.options = current.options
         return now
+    if isinstance(current, Words):
+        now = Words(text)
+        now.around = current.around
+        return now
     if isinstance(current, bool):
         return text in ("true", "1")
     if isinstance(current, int):
@@ -257,23 +261,51 @@ class Choice(str):
     options = ()
 
 
+class Words(str):
+    """A cell with a text that people read. around: what stands before and after it in the table, for one that is translated: its
+    key stays the same, so the translators see that the text behind it is another one now."""
+    around = None
+
+    def whole(self):
+        if not self.around:
+            return str(self)
+        said = str(self).replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t")
+        return self.around[0] + said + self.around[1]
+
+
+_KEYED = re.compile(r'((?:NSLOCTEXT\("(?:[^"\\]|\\.)*"\s*,\s*"(?:[^"\\]|\\.)*"\s*,\s*|INVTEXT\()")((?:[^"\\]|\\.)*)("\))', re.S)
+
+
+def _words(text):
+    """A cell's text as Words: the one a person reads, without the key it is translated by."""
+    got = _KEYED.fullmatch(text)
+    out = Words(re.sub(r"\\(.)", lambda m: {"n": "\n", "r": "\r", "t": "\t"}.get(m.group(1), m.group(1)), got.group(2)) if got else text)
+    out.around = (got.group(1), got.group(3)) if got else None
+    return out
+
+
 def table_values(table):
-    """[(row, column, value)]. Only a row made in C++ tells which columns are choices. Python has other names for them than a table
-    wants (FULL_AUTO for FullAuto), so what is offered is what some row of the table has already."""
-    cells, choices = table_cells(table), {}
+    """[(row, column, value)]. Only a row made in C++ tells which columns are choices, and which are texts and not the name or the
+    address of something. Python has other names for choices than a table wants (FULL_AUTO for FullAuto), so what is offered is what
+    some row of the table has already."""
+    cells, choices, said = table_cells(table), {}, set()
     try:
         row = getattr(unreal, str(unreal.DataTableFunctionLibrary.get_data_table_row_struct(table).get_name()))()
     except Exception:
         row = None
     for column in dict.fromkeys(c for _, c, _ in cells) if row else ():
         try:
-            if _is_enum(row.get_editor_property(_own_name(row, column))):
+            starts = row.get_editor_property(_own_name(row, column))
+            if type(starts) is str:
+                said.add(column)
+            if _is_enum(starts):
                 choices[column] = list(dict.fromkeys(t for _, c, t in cells if c == column))
         except Exception:
             continue
+    said -= {c for _, c, text in cells if re.match(r"/\w+/|\w+'", text)}  # a text that holds an address
     out = []
     for r, c, text in cells:
-        value = Choice(text) if c in choices else _cell_value(text)
+        value = Choice(text) if c in choices else _words(text) if c in said or _KEYED.fullmatch(text) else _cell_value(text)
         if c in choices:
             value.options = choices[c]
         out.append((r, c, value))
@@ -310,6 +342,8 @@ def set_cells(table, cells):
         if isinstance(value, (unreal.LinearColor, unreal.Color)):
             now = it[key]
             value = {k: getattr(value, k.lower()) for k in now} if isinstance(now, dict) else "(R=%s,G=%s,B=%s,A=%s)" % (value.r, value.g, value.b, value.a)
+        elif isinstance(value, Words):
+            value = value.whole()
         it[key] = value
     if not lib.fill_data_table_from_json_string(table, json.dumps(rows)):
         raise ValueError(f"Unreal could not fill {table.get_name()} again")
@@ -330,18 +364,102 @@ def _is_list(value):
     return isinstance(value, getattr(unreal, "Array", ()))
 
 
+# A curve inside an asset (FRuntimeFloatCurve). Unreal's Python knows the struct and not its points, but it writes the whole struct as
+# a text and reads it back: (EditorCurveData=(Keys=((InterpMode=RCIM_Cubic,…,Time=0.0,Value=1.0,ArriveTangent=0.0,…),(…)),…),ExternalCurve=None)
+
+def _is_curve(value):
+    return isinstance(value, getattr(unreal, "RuntimeFloatCurve", ()))
+
+
+def _inside(text, start):
+    """(from, to) of what is in the bracket that opens at start."""
+    deep, quoted = 0, False
+    for i in range(start, len(text)):
+        c = text[i]
+        if c == '"' and text[i - 1] != "\\":
+            quoted = not quoted
+        elif not quoted and c in "()":
+            deep += 1 if c == "(" else -1
+            if not deep:
+                return start + 1, i
+    raise ValueError("the curve can't be read")
+
+
+def curve_points(curve):
+    """(the curve as text, [{ at: (from, to) in it, Time, Value, …}]). A curve that comes from an asset of its own has no points here."""
+    text = curve.export_text()
+    own = re.search(r"ExternalCurve=([^,()]*)", text)
+    begin = re.search(r"\bKeys=\(", text)
+    if not begin or (own and own.group(1).strip("\"' ") not in ("", "None")):
+        return text, []
+    at, end = _inside(text, begin.end() - 1)
+    out = []
+    while at < end:
+        if text[at] != "(":
+            at += 1
+            continue
+        a, b = _inside(text, at)
+        fields = dict(re.findall(r"(\w+)=([^,()]*)", text[a:b]))
+        out.append(dict(fields, at=(a, b), Time=float(fields.get("Time") or 0), Value=float(fields.get("Value") or 0)))
+        at = b + 1
+    return text, out
+
+
+def _slopes(points):
+    """The tangents that Unreal sets by itself, for the points as they are now. (arrive, leave) for each, or None where a person set them.
+
+    Unreal does this when somebody moves a point in its own editor, and not when a curve is filled from a text."""
+    out = []
+    for i, p in enumerate(points):
+        mode = p.get("TangentMode", "RCTM_Auto")
+        if p.get("InterpMode") != "RCIM_Cubic" or mode not in ("RCTM_Auto", "RCTM_SmartAuto"):
+            out.append(None)
+            continue
+        slope = 0.0
+        if 0 < i < len(points) - 1:
+            a, b = points[i - 1], points[i + 1]
+            if b["Time"] > a["Time"]:
+                slope = (b["Value"] - a["Value"]) / (b["Time"] - a["Time"])
+            if mode == "RCTM_SmartAuto" and (p["Value"] - a["Value"]) * (b["Value"] - p["Value"]) <= 0:
+                slope = 0.0  # a smart one is flat where the curve turns, so that it never goes past the point
+        out.append((slope, slope))
+    return out
+
+
+def set_point(curve, number, value):
+    """Moves one point of a curve up or down."""
+    text, points = curve_points(curve)
+    points[number]["Value"] = float(value)
+    for p, slope in reversed(list(zip(points, _slopes(points)))):
+        a, b = p["at"]
+        key = text[a:b]
+        for name, now in [("Value", p["Value"])] + ([("ArriveTangent", slope[0]), ("LeaveTangent", slope[1])] if slope else []):
+            key, there = re.subn(r"(^|,)%s=[^,()]*" % name, lambda m: "%s%s=%f" % (m.group(1), name, now), key, count=1)
+            key += "" if there else "%s%s=%f" % ("," if key else "", name, now)
+        text = text[:a] + key + text[b:]
+    if curve.import_text(text) is False:
+        raise ValueError("Unreal did not take the curve")
+
+
 def _get(obj, name):
-    """A property, or the item with this number in a list: /Game/Weapons/DA_Rifle.Falloff.2, counted from 0 as in the Details panel."""
+    """A property, or a point of a curve, or the item with this number in a list: /Game/Weapons/DA_Rifle.Falloff.2, counted from 0 as in the Details panel."""
     if _is_list(obj):
         if not str(name).isdigit() or int(name) >= len(obj):
             raise ValueError(f"the list has no item {name}")
         return obj[int(name)]
+    if _is_curve(obj) and str(name).isdigit():
+        points = curve_points(obj)[1]
+        if int(name) >= len(points):
+            raise ValueError(f"the curve has no point {name}")
+        return points[int(name)]["Value"]
     return obj.get_editor_property(_own_name(obj, name))
 
 
 def _put(obj, name, value, *how):
     if _is_list(obj):
         obj[int(name)] = value
+    elif _is_curve(obj) and str(name).isdigit():
+        set_point(obj, int(name), value)
     else:
         obj.set_editor_property(_own_name(obj, name), value, *how)
 

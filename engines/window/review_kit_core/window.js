@@ -474,7 +474,7 @@
       const r = el('div', 'ue-item ue-val', '<input type="checkbox" aria-label="May change"><input type="text" aria-label="Its name in the project" placeholder="Width"><small></small>'
         + '<span class="ue-range"><input type="number" step="any" aria-label="Lowest"><span>to</span><input type="number" step="any" aria-label="Highest"></span>');
       const c = r.children, known = !!x.kind, range = !known || /^(float|int|vec3)$/.test(x.kind);
-      c[0].checked = x.on !== false; c[1].value = DATA && known ? x.name.split('/').pop().replace(U.name + '.', '') : x.name || ''; c[1].title = x.help || x.name || ''; c[1].readOnly = known;
+      c[0].checked = x.on !== false; c[1].value = DATA && known ? x.name.split('/').pop().replace(U.name + '.', '').replace(/\.\d+$/, (n) => x.called ? ' ' + x.called.toLowerCase() : n) : x.name || ''; c[1].title = x.help || x.name || ''; c[1].readOnly = known;
       c[2].textContent = known ? KINDS[x.kind] + ', now ' + x.shown : 'read from ' + ENGINE + ' when you save';
       c[3].children[0].value = x.min == null ? '' : x.min; c[3].children[2].value = x.max == null ? '' : x.max; c[3].hidden = !range;
       r._val = x; vals.append(r); return r;

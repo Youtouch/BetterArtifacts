@@ -164,6 +164,8 @@ def clean_value(v):
         out["min"], out["max"] = min([lo] + nums), max([hi] + nums)
     if v.get("help"):  # what the project itself says about it
         out["help"] = " ".join(str(v["help"]).split())[:160]
+    if v.get("called"):  # where its own name is only a number
+        out["called"] = " ".join(str(v["called"]).split())[:40]
     return out
 
 
@@ -400,7 +402,7 @@ def tokens_of(s):
         parts = re.split(r"[.#:]", name.rsplit("/", 1)[-1])
         if s["source"] == "data" and len(parts) > 2 and "#" not in name:  # the row of a table, or the part that it is in
             group = words(parts[-2])
-        called = parts[-1] if s["source"] == "data" else re.sub(r"\.(Text|Percent)$", "", short(name)) if s["source"] == "screen" else short(name)
+        called = v["called"] if v.get("called") else parts[-1] if s["source"] == "data" else re.sub(r"\.(Text|Percent)$", "", short(name)) if s["source"] == "screen" else short(name)
         key, label = slug(short(name), 48 if s["source"] == "data" else 32), re.sub(r"\s", "_", words(called))
         tail = "@%s :%s ~%s" % (re.sub(r"\s", "_", group), label, src)
         if kind == "color":

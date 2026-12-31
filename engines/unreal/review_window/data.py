@@ -72,12 +72,16 @@ def camel(name):
 
 
 def walk(obj, names, at, deep=0):
-    """[(address, value, tooltip)] of the plain values among these, and of the ones in structs."""
+    """[(address, value, tooltip)] of the plain values, for the point of a curve with what it is called, among these, and of the ones in structs."""
     out = []
 
     def one(value, address, says, deep):
         if kind_of(value):
             out.append((address, value, says))
+        elif rk._is_curve(value):  # its points by their number, from the left
+            for i, p in enumerate((quiet(rk.curve_points, value) or ("", []))[1][:LONGEST]):
+                at = ("%.3f" % p["Time"]).rstrip("0").rstrip(".")
+                out.append(("%s.%d" % (address, i), p["Value"], says or "A point of this curve", "At " + at))
         elif deep < DEEP and isinstance(value, unreal.StructBase):
             out.extend(walk(value, listed(value), address, deep + 1))
         elif deep < DEEP and rk._is_list(value):  # its items by their number, as the Details panel counts them
@@ -112,7 +116,7 @@ def of_part(part, at):
     if not where.startswith("/Script/") or where.split("/")[2].split(".")[0] in own_modules():
         return [x for x in got if x[0][len(at) + 1:].split(".")[0].lower() not in {camel(n).lower() for n in PLACE}]
     first = quiet(unreal.get_default_object, kind)
-    begins = {a: kind_of(v) for a, v, _ in walk(first, says, at)} if first else {}
+    begins = {x[0]: kind_of(x[1]) for x in walk(first, says, at)} if first else {}
     wanted = {camel(n).lower() for n in TUNED}
     return [x for x in got if x[0][len(at) + 1:].split(".")[0].lower() in wanted or first and begins.get(x[0]) != kind_of(x[1])]
 
@@ -163,10 +167,10 @@ class Data:
     def found(self, folder):
         got = [x for p in self.paths for x in values_of(p, folder)][:MOST]
         out = []
-        for i, (address, value, says) in enumerate(got):
+        for i, (address, value, says, *called) in enumerate(got):
             kind, now, *options = kind_of(value)
             out.append({"name": address, "kind": kind, "value": now, "on": kind != "text" and (len(got) <= ALL or i < READY)})  # a text is more often a name that other things go by
-            out[-1].update({"help": says} if says else {}, **({"options": options[0]} if options else {}))
+            out[-1].update({"help": says} if says else {}, **({"called": called[0]} if called else {}), **({"options": options[0]} if options else {}))
         return out
 
     def cameras(self):

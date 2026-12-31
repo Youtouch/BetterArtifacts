@@ -191,6 +191,49 @@ S["selected_assets"] = [G]; play("client")`, 'DA_Gun');
   await e.end();
 });
 
+test('a curve: each of its points by its place, with the slopes that Unreal would give it', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data curve');
+  await open(e, `
+class Gun(unreal.DataAsset):
+    """
+    - \`\`falloff\`\` (RuntimeFloatCurve):  [Read-Write] What is left of the damage
+    - \`\`spread\`\` (RuntimeFloatCurve):  [Read-Write]
+    """
+key = lambda t, v, mode="RCTM_Auto", way="RCIM_Cubic": "(InterpMode=%s,TangentMode=%s,TangentWeightMode=RCTWM_WeightedNone,Time=%f,Value=%f,ArriveTangent=-0.010000,ArriveTangentWeight=0.000000,LeaveTangent=-0.010000,LeaveTangentWeight=0.000000)" % (way, mode, t, v)
+curve = lambda *k, own="None": unreal.RuntimeFloatCurve("(EditorCurveData=(Keys=(%s),DefaultValue=340282346638528859811704183484516925440.000000,PreInfinityExtrap=RCCE_Constant,PostInfinityExtrap=RCCE_Constant),ExternalCurve=%s)" % (",".join(k), own))
+G = Gun("/Game/Weapons/DA_Gun"); G.props.update(falloff=curve(key(0, 1), key(10, .8), key(20, .5, "RCTM_User"), key(50, .2)), spread=curve(key(0, 1), own="\\"/Script/Engine.CurveFloat'/Game/C/C_Spread.C_Spread'\\""))
+S["selected_assets"] = [G]; play("client")`, 'DA_Gun');
+  assert.deepEqual((await names(e)).map((x) => [x[0].split('.').slice(1).join('.'), x[2], x[3]]), [['Falloff.0', 1, true], ['Falloff.1', 0.8, true], ['Falloff.2', 0.5, true], ['Falloff.3', 0.2, true]], 'and none of one that comes from an asset of its own');
+  e.click('[data-ue="settings"]'); await e.until(() => e.d.querySelector('.ue-sheet form'), 'Set up');
+  assert.ok([...e.d.querySelectorAll('.ue-sheet input')].some((i) => i.value === 'Falloff at 10'), 'called by where it stands'); e.click('.ue-cancel');
+  const spec = e.w.ReviewKit.config.tokens, token = Object.keys(spec);
+  assert.match(JSON.stringify(spec[token[1]]), /At[_ ]10/); assert.match(JSON.stringify(spec[token[1]]), /Falloff/);
+  const points = () => e.py('import review_kit_bridge as rk\nout = [[p["Value"], float(p["ArriveTangent"]), float(p["LeaveTangent"])] for p in rk.curve_points(G.props["falloff"])[1]]');
+  slide(e, token[1], 0.6);
+  await e.until(async () => (await points())[1][0] === 0.6, 'the point in the game at once');
+  assert.deepEqual(await points(), [[1, 0, 0], [0.6, -0.025, -0.025], [0.5, -0.01, -0.01], [0.2, 0, 0]], 'the slope a person set stays');
+  await e.py('S["answers"].append(unreal.AppReturnType.YES)'); e.click('[data-ue="apply"]');
+  await e.until(() => e.said.some((m) => /is in the project, as one undo step/.test(m.text || '')), 'the curve in the project');
+  await e.py('review_window.close_review()');
+  assert.equal((await points())[1][0], 0.6); assert.match(await e.py('out = G.props["falloff"].text'), /^\(EditorCurveData=\(Keys=\(\(InterpMode=RCIM_Cubic,.*\)\),DefaultValue=3.*ExternalCurve=None\)$/);
+  await e.end();
+});
+
+test('texts in a table: what people read, and never the key it is translated by', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('data words');
+  await open(e, `
+class GunRow:
+    def get_editor_property(self, name): return {"title": unreal.Text(""), "note": "", "sound": unreal.Name("")}[name]
+unreal.GunRow = GunRow
+T = unreal.DataTable("/Game/Data/DT_Guns", {"Rifle": {"Title": 'NSLOCTEXT("Guns", "Rifle_Title", "The \\\\"Long\\\\" one")', "Note": "12", "Sound": "Bang"}}, "GunRow")
+S["selected_assets"] = [T]`, 'DT_Guns');
+  assert.deepEqual((await names(e)).map((x) => [x[0].split('.').pop(), x[1], x[2], x[3]]), [['Title', 'text', 'The "Long" one', false], ['Note', 'text', '12', false]], 'and not the name of a sound');
+  const put = (v) => e.py(`from review_window import editor\nout = [str(editor.set_quietly("/Game/Data/DT_Guns.Rifle.Title", ${JSON.stringify(v)})), T.rows["Rifle"]["Title"]]`);
+  assert.deepEqual(await put('A "short"\none'), ['The "Long" one', 'NSLOCTEXT("Guns", "Rifle_Title", "A \\"short\\"\\none")']);
+  assert.deepEqual(await put('The "Long" one'), ['A "short"\none', 'NSLOCTEXT("Guns", "Rifle_Title", "The \\"Long\\" one")']);
+  await e.end();
+});
+
 test('the components that a Blueprint added: what is usually tuned, what somebody set, and all of the project\'s own', { skip, timeout: 60000 }, async () => {
   const e = new Editor('data components');
   await open(e, `

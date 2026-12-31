@@ -597,6 +597,27 @@ class StructBase:
             raise Exception("%s: no property %s" % (type(self).__name__, name))
         self.props[name] = value
 
+    def export_text(self):
+        raise NotImplementedError
+
+    def import_text(self, content):
+        raise NotImplementedError
+
+
+class RuntimeFloatCurve(StructBase):
+    """Its points are only in its text, as in Unreal: Python has no name for them."""
+
+    def __init__(self, text="(EditorCurveData=(Keys=,DefaultValue=340282346638528859811704183484516925440.000000,PreInfinityExtrap=RCCE_Constant,PostInfinityExtrap=RCCE_Constant),ExternalCurve=None)"):
+        super().__init__(external_curve=None)
+        self.text = text
+
+    def export_text(self):
+        return self.text
+
+    def import_text(self, content):
+        self.text = content
+        return True
+
 
 class DataAsset(Asset):
     def get_editor_property(self, name):

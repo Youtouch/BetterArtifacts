@@ -105,6 +105,8 @@ class Home(Several):
         x = E.chosen(m.get("source"))
         x = x if m.get("source") else extend.dress(x)
         self.start(Session(x["source"], x["asset"], x["title"], x["at"], x["turn"], x["more"], say=self.say_to_page))
+        if x.get("alone"):
+            self.next.note = "This is %s alone. What you selected with it can't stand beside it in one review." % x["title"]
 
     def on_open(self, m):
         kept = read_json(os.path.join(folder(os.path.basename(str(m.get("id")))), "setup.json"))

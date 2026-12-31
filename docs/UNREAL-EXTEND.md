@@ -66,9 +66,28 @@ What you give back, all of it optional:
 | --- | --- |
 | `show` | The address of the asset to show: a model, an effect, an animation, a sequence, an interface screen, a sound, anything. Without it the asset itself is shown |
 | `values` | Values that are always there to try, by their address: `/Game/Weapons/WD_Rifle.Damage`, `….Recoil.Up` in a struct, `….Falloff.2` in a list, `….DamageByType.Fire` in a map |
-| `group` | More assets whose values belong to it, where the values themselves are what is reviewed |
+| `group` | More assets whose values belong to it, like the row of a table behind an enemy: all their numbers are there to try, and an approval is for them too |
 | `question` | What the reviewer is asked |
 | `about` | One line on it, in place of the kind's name |
+
+Several weapons picked together stand side by side, each with its own numbers. What can't stand together, like a weapon and a level, opens the first one, and the window says so.
+
+A line of dialogue that opens as its recording, and an enemy whose numbers are in a table, are as short:
+
+```python
+@extend.asset("Line of dialogue", classes=["DialogueLine"], folder=["/Story", "/Game/Story"])
+def line(asset):
+    voice = unreal.load_asset(asset).get_editor_property("Voice")
+    if not voice:
+        raise extend.Problem("Nobody has recorded this line yet.")
+    return {"show": voice.get_path_name().split(".")[0], "values": [asset + ".Pause"], "question": "Does it sound like her?"}
+
+@extend.asset("Enemy", classes=["EnemyBase"])
+def enemy(asset):
+    return {"group": ["/Game/Data/DT_Enemies"]}
+```
+
+`/Story` is a plugin's own folder: assets in a plugin begin with its name.
 
 Give back `None`, and it is reviewed as if you had said nothing. To stop with a sentence for the person, `raise extend.Problem("This weapon has no model yet.")`.
 

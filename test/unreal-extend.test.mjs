@@ -57,6 +57,21 @@ from review_kit_core import extend; X = extend.items("values")[0].do; out = X.pu
   assert.deepEqual(e.pageErrors, []); await e.end();
 });
 
+test('two weapons picked together: their models side by side, each with its own numbers; what can\'t stand together opens alone and says so', { skip, timeout: 60000 }, async () => {
+  let e = new Editor('extend two'); extensions(e);
+  const pistol = 'PISTOL = weapon("WD_Pistol", Damage=12.0, Mesh=unreal.StaticMesh("/Game/Weapons/Art/SM_Pistol"))';
+  await open(e, `${pistol}\nS["selected_assets"] = [RIFLE, PISTOL]`, 'WD_Rifle and WD_Pistol');
+  assert.deepEqual(await e.py('out = [[c["label"], c["asset"]] for c in W.session.setup["compare"]]'), [['WD_Rifle', '/Game/Weapons/Art/SM_Rifle'], ['WD_Pistol', '/Game/Weapons/Art/SM_Pistol']]);
+  const damage = await e.py('out = {v["name"].rsplit("/", 1)[-1]: v["value"] for v in W.session.setup["values"]}');
+  assert.deepEqual([damage['WD_Rifle.Damage'], damage['WD_Pistol.Damage'], damage['Game_Weapons_WD_Pistol.Price']], [24, 12, 1200]);
+  assert.deepEqual(await e.py('out = sorted(team.files_of(W.session.setup))', await e.py('from review_kit_core import team')), ['Art/SM_Pistol', 'Art/SM_Rifle', 'WD_Pistol', 'WD_Rifle'].map((n) => `Content/Weapons/${n}.uasset`));
+  const sent = 'import json\nfrom review_kit_core import setup as RS\nout = RS.from_other(json.loads(json.dumps(RS.for_others(W.session.setup, W.session.stage.view_of))))["type"]';
+  assert.deepEqual((await e.py(sent)).others, ['/Game/Weapons/WD_Pistol']); assert.deepEqual(e.pageErrors, []); await e.end();
+  e = new Editor('extend alone'); extensions(e);
+  await open(e, 'S["selected_assets"] = [RIFLE, FLASH]', 'WD_Rifle and MF_Rifle'); assert.equal(await setup(e, 'name'), 'WD_Rifle');
+  await e.until(() => said(e, /^This is WD_Rifle alone\. What you selected with it can't stand beside it in one review\.$/), 'that the other one isn\'t in it'); await e.end();
+});
+
 test('something only the extension can show, by the frame; and it goes to a colleague, who needs the extension too', { skip, timeout: 90000 }, async () => {
   const e = new Editor('extend flash'); extensions(e);
   await open(e, 'S["selected_assets"] = [FLASH]', 'MF_Rifle');
@@ -180,8 +195,13 @@ test('a line of dialogue opens as its sound: values of its own and from elsewher
   assert.deepEqual(e.pageErrors, []); await e.end();
 });
 
-test('a kind that says why it can\'t be reviewed, and one whose numbers are in another asset', { skip, timeout: 60000 }, async () => {
+test('a kind that says why it can\'t be reviewed, one with numbers behind it, and one whose numbers are in another asset', { skip, timeout: 60000 }, async () => {
   let e = new Editor('extend long'); await story(e, 'LONG'); await e.until(() => said(e, /^Nobody has recorded this line yet\.$/), 'the reason, in the studio\'s words'); await e.end();
+  e = new Editor('extend shout'); extensions(e, { 'more.py': 'from review_kit_core import extend\n@extend.asset("Shout", match=lambda a: a.endswith("Hello"))\ndef shout(asset):\n    return {"show": "/Story/Voice/SW_Hello", "values": [asset + ".Pause"], "group": ["/Game/Data/DT_Enemies"]}\n' });
+  await story(e, 'LINE'); await e.until(() => e.w.ReviewKit?.config && e.bar, 'the review page', 20000);
+  assert.deepEqual(await e.py('out = [[v["name"].rsplit("/", 1)[-1], v["on"]] for v in W.session.setup["values"]][6:]'), [['DL_Hello.Pause', true], ['DT_Enemies.Wolf.Health', true], ['DT_Enemies.Wolf.Speed', true], ['DT_Enemies.Bear.Health', true], ['DT_Enemies.Bear.Speed', true]], 'the numbers behind what is heard');
+  slide(e, 'wolf-health', 55); await e.until(async () => JSON.stringify(await e.py('out = [r.get("Health") for r in DT.rows.values()]')) === '[55,160]', 'tried in the table');
+  assert.equal(await e.py('from review_kit_core import team; out = "Content/Data/DT_Enemies.uasset" in team.files_of(W.session.setup)'), true, 'an approval is for the table too'); await e.end();
   e = new Editor('extend enemy'); await story(e, 'WOLF'); await e.until(() => e.w.ReviewKit?.config && e.bar, 'the review page', 20000);
   assert.deepEqual(await e.py('out = [v["name"].rsplit("/", 1)[-1] for v in W.session.setup["values"]]'), ['BP_Wolf.Aggro', 'DT_Enemies.Wolf.Health', 'DT_Enemies.Wolf.Speed', 'DT_Enemies.Bear.Health', 'DT_Enemies.Bear.Speed']);
   assert.deepEqual(await e.py('from review_kit_core import team; out = sorted(team.files_of(W.session.setup))'), ['Content/Data/DT_Enemies.uasset', 'Content/Enemies/BP_Wolf.uasset'], 'an approval is for both');

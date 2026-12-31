@@ -205,7 +205,8 @@ class Animation(Thing):
         tick = getattr(unreal, "VisibilityBasedAnimTickOption", None)
         if tick:
             quiet(self.body.set_editor_property, "visibility_based_anim_tick_option", tick.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
-        self.body.override_animation_data(self.asset, False, False, 0.0, 1.0)
+        self.body.override_animation_data(self.asset, False, False, 0.0, 0.0)
+        self.hold()
 
     def seconds(self):
         return max(0.001, float(self.asset.get_play_length()))
@@ -219,7 +220,13 @@ class Animation(Thing):
         count = max(1, int(count or round(self.seconds() * 30)))
         return count + 1, max(1, min(240, int(round(count / self.seconds()))))
 
+    def hold(self):
+        """It plays on in the editor, whatever override_animation_data() is told: a slow one would be frames further by the picture."""
+        quiet(self.body.set_play_rate, 0.0)
+        quiet(self.body.stop)
+
     def pose(self, frame, fps, values, kinds, extra):
+        self.hold()
         self.body.set_position(min(self.seconds(), frame / float(fps)), False)  # with no sounds or effects set off by it
 
     def about(self):

@@ -175,7 +175,8 @@ def differs(bench, say):
 def along(bench, say):
     """An asset's file that came along with a review opens beside another one of the same name, for each kind."""
     from review_kit_core import carry, gate
-    there, lib = os.path.join(E.project()["folder"], "Saved", "along"), unreal.EditorAssetLibrary
+    from review_kit_core.engine import ENGINE
+    there, lib = os.path.join(ENGINE.project()["folder"], "Saved", "along"), unreal.EditorAssetLibrary
     for kind, x in bench.samples.items():
         asset = x["asset"]
         more, carried = carry.pack([asset], kind, None)
@@ -188,7 +189,7 @@ def along(bench, say):
             with open(at, "wb") as f:
                 f.write(raw)
         path = carried[asset]
-        handed = {"carried": carried, "seen": {path: gate.letters(os.path.join(E.project()["folder"], *path.split("/")))}}
+        handed = {"carried": carried, "seen": {path: gate.letters(os.path.join(ENGINE.project()["folder"], *path.split("/")))}}
         same = carry.unpack(there, handed)
         thing = E.load(asset)
         lib.set_metadata_tag(thing, "Changed", kind)  # this project has another one now
@@ -240,7 +241,7 @@ def guarded(bench, say):
         with open(os.path.join(at, "20260101T00000000%dZ-%s-%s.json" % (n, more["who"].lower(), more["kind"])), "w") as f:
             json.dump(more, f)
     said("approved")
-    say("  the same without Unreal: %s" % gate.look(ENGINE.project()["folder"], list(file), rounds.read_all(team.place())))
+    say("  the same without Unreal: %s" % gate.look(ENGINENGINE.project()["folder"], list(file), rounds.read_all(team.place())))
     yield
 
 

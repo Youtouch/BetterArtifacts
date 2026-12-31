@@ -47,7 +47,7 @@ def look(bench, folder, say, only):
         return raw
 
     if "contract" in only:
-        return (yield from part(bench, folder, say, only))
+        return (yield from some(bench, folder, say, only))
     if "earlier" in only:
         return (yield from earlier(bench, folder, say))
     if "game" in only:
@@ -121,7 +121,7 @@ def look(bench, folder, say, only):
             E.quiet(stage.close)
 
 
-def part(bench, folder, say, only):
+def some(bench, folder, say, only):
     """The test of the contract with these kinds of review alone, and what its pictures show."""
     from review_kit_core import conform
     from review_kit_core.engine import ENGINE

@@ -17,7 +17,6 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   compare. For the author and for whoever reviews.
 - **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and
   `gate.py` answers a computer, a build machine or Epic's Submit Tool. An approval is for the file as it was looked at, so one that was saved again needs another.
-- **A whole game was packaged** in a real Unreal 5.8.4 with the plugin in its project, and started. Two small texts of the plugin were in it, and [one line in the `.uproject`](docs/UNREAL-STUDIO.md#keep-it-out-of-your-game-altogether) keeps those out too.
 - **Earlier ones**, in Unreal: what Perforce or Git has of an asset, with what was made of it in the Perforce stream it came from or under another name, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
 - A note from a colleague brings the picture it was made on, in Unreal: sparks that fall in other places on the author's computer, or a value that was changed since, no longer make it hard to see what was
   meant. On every review page, a colleague's note shows the pictures they attached to it; those were kept in the file and not shown.
@@ -98,6 +97,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Look at one moment from several places: `"screens": "views"` keeps the time when you switch cameras, and each note stays with its view.
 - Review a text: `betterartifacts document spec.md --out reviews/spec` makes a page of a Markdown or text file where people comment on, strike, replace and add to the words
   themselves. `apply` writes their edits into the file letter for letter, also when it changed since, and the next round shows what is new and what is gone. See docs/TEXT.md.
+- **A whole game was packaged** in a real Unreal 5.8.4 with the plugin in its project, and started. Two small texts of the plugin were in it, and [one line in the `.uproject`](docs/UNREAL-STUDIO.md#keep-it-out-of-your-game-altogether) keeps those out too.
 - Page makers can add review checklists, specify print sizes, and show web pages at phone, tablet and desktop widths. Failed checks carry into the next round.
 - Print a session summary and annotated pages together. On phones, the question stays visible when the feedback panel is closed. Long notes expand as you type.
 - Sixteen gallery examples have new artwork and updated credits.

@@ -108,7 +108,7 @@ def staged(bench, folder, say, small):
     """The same through the window's own stage, as a person has it who picks As on Low and goes back."""
     for path in [bench.samples["effect"]["asset"]] + [str(a.get_path_name()).split(".")[0] for a in bench.others()][:2]:
         s = S.new_setup("effect", path, "levels")
-        s["at"] = [0.0, 0.0, 120.0]
+        s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
         stage = Stage(s)
         try:
             stage.open()

@@ -145,6 +145,8 @@ review_window.open_window()`);
   await e.py('S["selected_assets"] = [DOOR]'); await is('BP_Door', /^It opens as what it shows/); // not "an effect", before anybody looked
   await e.py('S["selected_actors"] = []; S["selected_assets"] = [HALL]');
   await e.until(() => /^L_Hall isn't open. Open it to review it./.test(e.d.getElementById('sel-text').textContent), 'that it has to be open');
+  e.click('#sel'); await e.until(() => /L_Hall isn't open. This is the level that is open/.test(e.d.querySelector('.ue-status')?.parentNode.parentNode.textContent + e.d.body.textContent), 'the level, and why');
+  e.click('[data-ue="home"]'); await e.until(() => e.d.getElementById('sel-name'), 'the first page');
   // the right click menu: for every kind of asset, and of the one that was clicked, whatever is selected in the level
   await e.py('review_window.start()'); const entry = (menu) => e.py(`m = [x for x in unreal.ToolMenus.menus[${JSON.stringify(menu)}].entries][0]; out = [str(m.label), m.command]`);
   const [label, command] = await entry('ContentBrowser.AssetContextMenu'); assert.equal(label, 'Review This');

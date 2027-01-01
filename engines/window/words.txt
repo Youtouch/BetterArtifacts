@@ -3746,6 +3746,14 @@ pt Ou clique em qualquer coisa no Content Browser ou no nível.
 ja または、Content Browser かレベルにあるものをどれでもクリックしてください。
 zh 或者点击 Content Browser 或关卡中的任何东西。
 
+This is the level that is open.
+fr C'est le niveau qui est ouvert.
+es Este es el nivel que está abierto.
+de Das ist das Level, das gerade offen ist.
+pt Este é o nível que está aberto.
+ja 現在開いているレベルです。
+zh 这是当前打开的关卡。
+
 {0} isn't open.
 fr {0} n'est pas ouvert.
 es {0} no está abierto.

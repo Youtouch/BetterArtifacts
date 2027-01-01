@@ -102,9 +102,13 @@ class Home(Several):
             self.note = None
 
     def on_selected(self, m):
-        x = E.chosen(m.get("source"))
+        x, passed = E.chosen(m.get("source")), None
+        if x["source"] == "level":
+            passed = E.selected().get("passed")
         x = x if m.get("source") else extend.dress(x)
         self.start(Session(x["source"], x["asset"], x["title"], x["at"], x["turn"], x["more"], say=self.say_to_page))
+        if passed:
+            self.next.note = ("%s isn't open." if passed["closed"] else "%s can't be reviewed by itself.") % passed["name"] + " This is the level that is open."
         if x.get("alone"):
             self.next.note = "This is %s alone. What you selected with it can't stand beside it in one review." % x["title"]
 

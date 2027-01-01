@@ -410,9 +410,10 @@ def shapes(folder, say):
 
 def leave(bench, say, only):
     """Another level is opened while an effect is there, again and again: does the editor live through it? It did not once. control: an
-    effect as anybody puts one in a level. solo: the same, with what we ask of ours. ahead: a review that only goes on. back: one that goes back."""
+    effect as anybody puts one in a level. solo: the same, with what we ask of ours. ahead: a review that only goes on. back: one that goes back. fresh: none to
+    three turns after it came. twin: none to three turns after it went back for the first time."""
     level, asset = E.subsystem("LevelEditorSubsystem"), bench.samples["effect"]["asset"]
-    for n in range(8):
+    for n in range(16 if "fresh" in only or "twin" in only else 8):
         level.load_level(bench.samples["level"]["asset"])
         for _ in range(5):
             yield
@@ -424,7 +425,7 @@ def leave(bench, say, only):
                     if "solo" in only:
                         c.set_force_solo(True)
                     c.reinitialize_system()
-            for _ in range(10 + n):
+            for _ in range(n % 4 if "fresh" in only else 10 + n):
                 yield
         else:
             s = dict(S.new_setup("effect", asset, "leave"), at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
@@ -432,8 +433,12 @@ def leave(bench, say, only):
             stage.open()
             s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
             stage.know(s)
-            for f in range(12 + n):
+            for f in range(1 if "fresh" in only else 12 + n):
                 stage.go(f, {}, {}, None)
+                yield
+            if "twin" in only:
+                stage.go(4, {}, {}, None)
+            for _ in range(n % 4 if "fresh" in only or "twin" in only else 0):
                 yield
             if "back" in only:
                 for f in range(10, 2 + n % 3, -1):

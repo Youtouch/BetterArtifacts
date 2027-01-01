@@ -1,0 +1,18 @@
+name: Pictures
+on:
+  push:
+    branches: [claude/pictures]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: BROWSER_EXE="$(command -v google-chrome)" node test/browser/unreal.mjs --only "$(cat .look)" --out shots/look || true
+      - run: for f in shots/look/*.jpg; do echo "PIC $(basename $f .jpg) $(base64 -w0 $f)"; done

@@ -157,15 +157,9 @@
       p.textContent = s.words ? s.name + ': ' + s.words : s.name; p.dataset.verbatim = '';
       const ul = el('ul', 'ue-changed'); body.append(ul);
       for (const x of changes().slice(0, 300)) {
-<<<<<<< HEAD
-        const li = el('li'), kind = el('b', 'ue-gword ue-gw-' + x.kind, x.kind), name = el('button', 'ue-kind', x.name), w = el('span'); name.type = 'button'; name.dataset.verbatim = '';
-        x.words.forEach((t) => w.append(el('div', '', t)));
-        if (x.page) { name.title = 'Go to it'; name.onclick = () => { close(); go(x); }; } else { name.disabled = true; name.className += ' ue-gpart'; }
-=======
         const li = el('li'), kind = el('b', 'ue-gword ue-gw-' + x.kind, x.kind), name = el(x.page ? 'button' : 'b', x.page ? 'ue-kind' : 'ue-gpart', x.name), w = el('span'); name.dataset.verbatim = '';
         if (x.own) w.dataset.verbatim = ''; x.words.forEach((t) => w.append(el('div', '', t)));
         if (x.page) { name.type = 'button'; name.title = 'Go to it'; name.onclick = () => { close(); go(x); }; }
->>>>>>> origin/main
         li.append(kind, name, w); if (x.page) { const g = el('small', '', x.page.name); g.dataset.verbatim = ''; li.append(g); } ul.append(li);
       }
       if (G.left.length) { const more = el('p', 'ue-hint', 'Too much for one review: these graphs are not drawn.'); body.append(more); const names = el('p', 'ue-hint', G.left.join(', ')); names.dataset.verbatim = ''; body.append(names); }

@@ -166,6 +166,7 @@ class Unreal(engine.Engine):
     def graphs(self, asset, folder):
         it = editor.load(asset)
         read = graph.graphs if isinstance(it, unreal.Blueprint) else graph.material if isinstance(it, (unreal.Material, unreal.MaterialFunction)) else None
+        graph.ask[0] = lambda path: editor.object_text(quiet(editor.load, path), folder)
         return read(editor.object_text(it, folder)) if read else None
 
     tells = True
@@ -174,6 +175,7 @@ class Unreal(engine.Engine):
         it = editor.load(asset)
         if isinstance(it, unreal.Texture):  # its text has the whole picture in it
             return [("Texture", editor.set_in(it))]
+        graph.ask[0] = lambda path: editor.object_text(quiet(editor.load, path), folder)
         return facts.facts(editor.object_text(it, folder))
 
     opens = True

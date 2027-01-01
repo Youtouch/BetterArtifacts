@@ -6,7 +6,7 @@ import hashlib
 import re
 import struct
 
-from .graph import Thing, last, parts, read, short_value, split_name, unquote, words
+from .graph import Thing, chosen, last, parts, read, short_value, split_name, unquote, words
 
 # what nobody sets by hand: numbers that Unreal counts up with each save, what it made of the asset, and how somebody's editor looked
 OURS_NOT = re.compile(
@@ -14,7 +14,7 @@ OURS_NOT = re.compile(
     r"EditorParameters$|MergeId|^Signature|ShaderLUT|^UniqueEmitterName$|^NodeGraph$|^GraphSource$|^Source$|NodeComment|bCommentBubble|^MetaData|MetaDataObjects|^Generated|^SkeletonGenerated|^ParentClass$|^Ubergraph|^FunctionGraphs|^MacroGraphs|"
     r"^EventGraphs|^DelegateSignatureGraphs|^IntermediateGenerated|^BlueprintSystemVersion|^CategorySorting|^SimpleConstructionScript$|^RootNodes\(|^AllNodes\(|^DefaultSceneRootNode$|^ComponentTemplate$|^VariableGuid|^bLegacy|^OriginalSection|"
     r"^AssetViewportSettings|^BakerSettings|^UserParameterHierarchy|^RootFolder|^SystemOverviewGraph|^SummaryViewRoot|^ScratchPad|^EditorParameters|^SummaryRoot|^ParameterHierarchy|^CustomProperties|^Usage(Id)?$|^SystemSpawnScript$|"
-    r"^SystemUpdateScript$|^VersionData\(\d+\), (GraphSource|Script|Version|Spawn|Update|Event|Simulation|GPU|Emitter)|^RapidIteration|^OuterEmitterVersion|^LibraryVisibility|^bIsInheritable")
+    r"^SystemUpdateScript$|^VersionData\(\d+\), (GraphSource|Script|Version|Spawn|Update|Event|Simulation|GPU|Emitter)|^RapidIteration|^OuterEmitterVersion|^LibraryVisibility|^bIsInheritable|^NewVariables\(|BulkData|GUID$|^LUT|BindingExists|CacheMesh|UVVersion|^IsControlActive|CompressCommandlet|^WidgetVariableNameToGuid|^WidgetTree$|^NodeGroupCollection$|^bPopulated|^Created$|^Author$|MeshDescription")
 NOT_OURS = re.compile(
     r"^(EdGraph|K2Node|AnimGraph|AnimState|AnimationGraph|AnimationState|NiagaraGraph|NiagaraNode|NiagaraOverview|NiagaraScriptSource|NiagaraStack|NiagaraEditorParam|NiagaraBaker|NiagaraScriptRuntime|HierarchyRoot|Hierarchy|MaterialGraph|"
     r"MaterialExpression|ControlRigGraph|RigVM|RigVMEd|MetaData|SCS_Node|SimpleConstructionScript|WidgetGraph|PCGEditorGraph|ThumbnailInfo)|Graph$|GraphNode|GraphSchema|EditorData$|ThumbnailInfo|EditorFolder$|GeneratedClass$|BakerOutput")
@@ -37,6 +37,37 @@ def name_of(key):
     return ("%s %d" % (split_name(m.group(1)), int(m.group(2)) + 1)) if m else split_name(key)
 
 
+NAMES = ("Name", "VarName", "ParameterName", "MaterialSlotName", "SlotName", "SocketName", "BoneName", "TagName", "RowName", "CurveName", "SectionName")
+
+
+def named(inner):
+    """What an entry of a list is called, where it says so."""
+    info = parts(inner["ParameterInfo"][1:-1]) if inner.get("ParameterInfo", "").startswith("(") else {}
+    got = next((unquote(x[k]) for x in (info, inner) for k in NAMES if x.get(k) and not x[k].startswith("(")), "")
+    return words(got) if got and got != "None" else ""
+
+
+def items(text):
+    """The entries of ((…),(…)), each without its brackets."""
+    return [x.strip()[1:-1] for x in split(text[1:-1]) if x.strip().startswith("(")] if text.startswith("(") else []
+
+
+def split(text):
+    """By the commas that are in no brackets and no quotes."""
+    out, deep, at, quoted = [], 0, 0, False
+    for n, c in enumerate(text):
+        if c == '"' and text[n - 1:n] != "\\":
+            quoted = not quoted
+        elif quoted:
+            continue
+        elif c in "()":
+            deep += 1 if c == "(" else -1
+        elif c == "," and not deep:
+            out.append(text[at:n])
+            at = n + 1
+    return out + [text[at:]]
+
+
 def leaves(key, value, deep=0, name=None):
     """[(name, value)] of one property, with the parts of a struct each on its own."""
     name, value = name or name_of(key), value.strip()
@@ -46,10 +77,21 @@ def leaves(key, value, deep=0, name=None):
     if len(value) > 60000:
         return [(name, much(value))]
     inner = parts(value[1:-1])
+    called = named(inner) if inner and "(" in key else ""
+    if called:  # an entry with a name of its own: the slot Barrel, the parameter Glow
+        base = split_name(key.partition("(")[0])
+        name = (name.rpartition(", ")[0] + ", " if ", " in name else "") + ("%s" if base.endswith(("Parameter Values", "Parameters")) else base + " %s") % called
+        inner = {k: v for k, v in inner.items() if k not in NAMES + ("ParameterInfo",) and not re.search(OURS_NOT, k)}
+        if len(inner) == 1 and list(inner)[0] in ("ParameterValue", "Value"):
+            return leaves(list(inner)[0], list(inner.values())[0], deep + 1, name)
+    if "(" in key and not deep and len(value) > MOST_LONG and not key.startswith("VersionData("):
+        return [(name, much(value))]
+    if not inner and called:
+        return [(name, "yes")]
     if not inner:
         plain = [short_value(x) for x in value[1:-1].split(",")] if "(" not in value[1:-1] else []
         return [(name, ", ".join(x for x in plain if x))] if 0 < len(plain) < 7 else [] if value == "()" else [(name, much(value))]
-    if all(re.fullmatch(r"-?[\d.]+", v) for v in inner.values()) and len(inner) < 5:
+    if all(re.fullmatch(r"-?[\d.]+", v) and (len(k) < 2 or k in ("Min", "Max", "Pitch", "Yaw", "Roll")) for k, v in inner.items()) and len(inner) < 5:
         return [(name, ", ".join(re.sub(r"(\.\d*?[1-9])0+$|\.0+$", lambda m: m.group(1) or "", v) for v in inner.values()))]
     if deep > 2 or len(value) > MOST_LONG and deep > 1:
         return [(name, much(value))]
@@ -133,14 +175,14 @@ def effect(top):
                 mine = calls.setdefault(name, [])
                 if y.get("EnabledState") == "Disabled":
                     mine.append(("On", "no"))
-                mine.extend((split_name(unquote(p.get("PinName", ""))), short_value(p["DefaultValue"])) for p in y.pins
+                mine.extend((split_name(unquote(p.get("PinName", ""))), chosen(short_value(p["DefaultValue"]), p.get("PinType.PinSubCategoryObject", ""))) for p in y.pins
                             if p.get("DefaultValue") and p["DefaultValue"] != p.get("AutogeneratedDefaultValue") and not p.get("LinkedTo") and p.get("Direction") != '"EGPD_Output"')
             elif y.cls == "NiagaraNodeParameterMapSet":
                 for p in y.pins:
                     name = unquote(p.get("PinName", ""))
                     if "." in name and p.get("DefaultValue") and not p.get("LinkedTo") and p.get("Direction") != '"EGPD_Output"':
                         module, _, value = name.partition(".")
-                        given.setdefault(module, []).append((split_name(value), short_value(p["DefaultValue"])))
+                        given.setdefault(module, []).append((split_name(value), chosen(short_value(p["DefaultValue"]), p.get("PinType.PinSubCategoryObject", ""))))
             if y.cls == "NiagaraScript":
                 numbers.extend(fast(y.get("RapidIterationParameters"), emitters))
             for z in y.inside.values():
@@ -190,9 +232,10 @@ def fast(value, emitters):
     got = parts(value[1:-1]) if value.startswith("(") else {}
     data = bytes(int(x or 0) & 255 for x in got.get("ParameterData", "()")[1:-1].split(",")) if got.get("ParameterData", "()") != "()" else b""
     at = []
-    for m in re.finditer(r'\(Name="?([^",)]+)"?((?:[^()]|\([^()]*\))*)\)', got.get("SortedParameterOffsets", "")):
-        offset = re.search(r"Offset=(\d+)", m.group(2))
-        at.append((m.group(1), int(offset.group(1)) if offset else 0))
+    for entry in items(got.get("SortedParameterOffsets", "")):
+        name, offset = re.search(r'\bName="?([^",)]+)', entry), re.search(r"\bOffset=(\d+)", entry)
+        if name:
+            at.append((name.group(1), int(offset.group(1)) if offset else 0))
     ends = sorted({n for _, n in at} | {len(data)})
     out = []
     for name, n in at:
@@ -206,5 +249,7 @@ def fast(value, emitters):
 def facts(text):
     """[(part, [(name, value)])], in the form that review_kit_core/graphs.py takes."""
     top = read(text)
+    ticks = re.search(r"\bTickResolution=\(Numerator=(\d+)", text)
+    span = lambda v: re.sub(r"^Inclusive:(-?\d+):(?:Ex|In)clusive:(-?\d+)$", lambda m: "%g to %g s" % tuple(round(int(x) / float(ticks.group(1)), 3) for x in m.groups()), v) if ticks else v  # a sequence counts in parts of a second of its own
     got = effect(top) if top.cls == "NiagaraSystem" else generic(top)
-    return [(name, [(k, v) for k, v in values if k and v]) for name, values in got if name and any(v for _, v in values)]
+    return [(name, [(k, span(v)) for k, v in values if k and v]) for name, values in got if name and any(v for _, v in values)]

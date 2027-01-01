@@ -101,6 +101,15 @@ def told(bench, folder, say):
     from review_window import facts
     from review_window.driver import Unreal
     engine = Unreal()
+    if "numbers" in os.environ.get("RK_LOOK", ""):  # the form of a store and of an enum made in the editor, with every word but Unreal's own taken out
+        for deep, x in tree(graph.read(E.object_text(E.load(bench.samples["effect"]["asset"]), folder))):
+            if x.cls == "NiagaraScript" and "SortedParameterOffsets" in x.get("RapidIterationParameters"):
+                say("    %s: %s" % (x.name, x.get("RapidIterationParameters")[:700]))
+                break
+        enums = E.quiet(unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_class, unreal.TopLevelAssetPath("/Script/Engine", "UserDefinedEnum"), False) or []
+        for d in enums[:1]:
+            say("    an enum: %s" % re.sub(r"[a-z]{3,}", "x", E.object_text(E.load(str(d.package_name)), folder))[:900])
+        yield
     read = lambda path: G.clean(G.listed(engine.facts(path, folder)))
     for kind in OWN:
         if kind not in bench.samples:
@@ -154,3 +163,4 @@ def told(bench, folder, say):
         rows.append("%s %s, %.2f s" % (cls, " ".join("%d/%d" % c for c in counts[:5]), longest))
     say("  parts and values of up to five of each kind: %s" % "; ".join(rows))
     say("  wrong: %s" % wrong[:40])
+    say("  enums made in the editor: %d asked for, %d of their values have words" % (len(graph.known), sum(len(v) for v in graph.known.values())))

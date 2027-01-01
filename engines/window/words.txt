@@ -3946,3 +3946,243 @@ de verschoben, ist jetzt ein anderes
 pt movido, agora é outro
 ja 移動、別のものになりました
 zh 已移动，现在是另一个
+
+What it costs
+fr Ce que ça coûte
+es Lo que cuesta
+de Was es kostet
+pt Quanto custa
+ja 負荷
+zh 开销
+
+What it costs: its particles by part, and on which frame there are the most
+fr Ce que ça coûte : les particules par partie, et l'image où il y en a le plus
+es Lo que cuesta: las partículas por parte, y en qué fotograma hay más
+de Was es kostet: die Partikel nach Teilen, und auf welchem Bild es die meisten sind
+pt Quanto custa: as partículas por parte, e em que quadro há mais
+ja 負荷: 部分ごとのパーティクル数と、最も多いフレーム
+zh 开销：各部分的粒子数，以及哪一帧最多
+
+{0} particles
+fr {0} particules
+es {0} partículas
+de {0} Partikel
+pt {0} partículas
+ja パーティクル {0}
+zh {0} 个粒子
+
+1 particle
+fr 1 particule
+es 1 partícula
+de 1 Partikel
+pt 1 partícula
+ja パーティクル 1
+zh 1 个粒子
+
+Part
+fr Partie
+es Parte
+de Teil
+pt Parte
+ja 部分
+zh 部分
+
+This frame
+fr Cette image
+es Este fotograma
+de Dieses Bild
+pt Este quadro
+ja このフレーム
+zh 这一帧
+
+Most
+fr Maximum
+es Máximo
+de Höchstens
+pt Máximo
+ja 最大
+zh 最多
+
+Go to the frame with the most
+fr Aller à l'image où il y en a le plus
+es Ir al fotograma con más
+de Zum Bild mit den meisten
+pt Ir para o quadro com mais
+ja 最も多いフレームへ移動
+zh 转到最多的那一帧
+
+At most {0} particles, on frame {1}.
+fr Au plus {0} particules, à l'image {1}.
+es Como máximo {0} partículas, en el fotograma {1}.
+de Höchstens {0} Partikel, auf Bild {1}.
+pt No máximo {0} partículas, no quadro {1}.
+ja 最大 {0} パーティクル（フレーム {1}）。
+zh 最多 {0} 个粒子，在第 {1} 帧。
+
+At most {0} particles, on frame {1}
+fr Au plus {0} particules, à l'image {1}
+es Como máximo {0} partículas, en el fotograma {1}
+de Höchstens {0} Partikel, auf Bild {1}
+pt No máximo {0} partículas, no quadro {1}
+ja 最大 {0} パーティクル（フレーム {1}）
+zh 最多 {0} 个粒子，在第 {1} 帧
+
+More particles than your studio allows: {0} on frame {1}, and the limit is {2}.
+fr Plus de particules que votre studio ne l'autorise : {0} à l'image {1}, et la limite est de {2}.
+es Más partículas de las que permite tu estudio: {0} en el fotograma {1}, y el límite es {2}.
+de Mehr Partikel, als Ihr Studio erlaubt: {0} auf Bild {1}, und die Grenze ist {2}.
+pt Mais partículas do que seu estúdio permite: {0} no quadro {1}, e o limite é {2}.
+ja スタジオの上限を超えています: フレーム {1} で {0}、上限は {2} です。
+zh 粒子数超过工作室的上限：第 {1} 帧有 {0} 个，上限是 {2}。
+
+Counted on {0} of {1} frames so far.
+fr Compté sur {0} images sur {1} pour l'instant.
+es Contado en {0} de {1} fotogramas hasta ahora.
+de Bisher auf {0} von {1} Bildern gezählt.
+pt Contado em {0} de {1} quadros até agora.
+ja これまでに {1} フレーム中 {0} フレームで数えました。
+zh 目前已统计 {1} 帧中的 {0} 帧。
+
+Counted on every frame.
+fr Compté sur chaque image.
+es Contado en todos los fotogramas.
+de Auf jedem Bild gezählt.
+pt Contado em todos os quadros.
+ja すべてのフレームで数えました。
+zh 已统计每一帧。
+
+Play it through
+fr Tout jouer une fois
+es Reproducirlo entero
+de Einmal ganz abspielen
+pt Reproduzir inteiro
+ja 最後まで再生する
+zh 完整播放一遍
+
+Frame {0#}
+fr Image {0}
+es Fotograma {0}
+de Bild {0}
+pt Quadro {0}
+ja フレーム {0}
+zh 第 {0} 帧
+
+All of it
+fr En tout
+es En total
+de Alles zusammen
+pt Tudo junto
+ja 合計
+zh 合计
+
+The limit is {0}.
+fr La limite est de {0}.
+es El límite es {0}.
+de Die Grenze ist {0}.
+pt O limite é {0}.
+ja 上限は {0} です。
+zh 上限是 {0}。
+
+As in the game
+fr Comme dans le jeu
+es Como en el juego
+de Wie im Spiel
+pt Como no jogo
+ja ゲームと同じ表示
+zh 与游戏中相同
+
+With its light and its materials
+fr Avec sa lumière et ses matériaux
+es Con su luz y sus materiales
+de Mit Licht und Materialien
+pt Com sua luz e seus materiais
+ja ライトとマテリアルつきで
+zh 带光照和材质
+
+How the viewport shows it, and the pictures: overdraw, shader complexity and more
+fr Comment la vue le montre, et les images : superposition, complexité des shaders et plus
+es Cómo lo muestra la ventana gráfica, y las imágenes: sobredibujado, complejidad de shaders y más
+de Wie das Ansichtsfenster und die Bilder es zeigen: Overdraw, Shader-Komplexität und mehr
+pt Como a viewport o mostra, e as imagens: overdraw, complexidade de shader e mais
+ja ビューポートと画像での見せ方: オーバードロー、シェーダーの複雑さなど
+zh 视口和图片的显示方式：过度绘制、着色器复杂度等
+
+Overdraw
+fr Superposition
+es Sobredibujado
+de Overdraw
+pt Overdraw
+ja オーバードロー
+zh 过度绘制
+
+How often each spot is drawn over itself
+fr Combien de fois chaque point est redessiné
+es Cuántas veces se dibuja encima cada punto
+de Wie oft jede Stelle übereinander gezeichnet wird
+pt Quantas vezes cada ponto é desenhado por cima
+ja 各点が何回重ねて描かれるか
+zh 每个位置被重复绘制多少次
+
+Shader complexity
+fr Complexité des shaders
+es Complejidad de shaders
+de Shader-Komplexität
+pt Complexidade de shader
+ja シェーダーの複雑さ
+zh 着色器复杂度
+
+What each spot costs to draw: green is cheap, red and white are expensive
+fr Ce que coûte le dessin de chaque point : le vert est bon marché, le rouge et le blanc sont chers
+es Lo que cuesta dibujar cada punto: el verde es barato, el rojo y el blanco son caros
+de Was das Zeichnen jeder Stelle kostet: Grün ist billig, Rot und Weiß sind teuer
+pt O que custa desenhar cada ponto: verde é barato, vermelho e branco são caros
+ja 各点の描画の重さ: 緑は軽く、赤と白は重い
+zh 每个位置的绘制开销：绿色便宜，红色和白色昂贵
+
+Wireframe
+fr Fil de fer
+es Malla de alambre
+de Drahtgitter
+pt Aramado
+ja ワイヤーフレーム
+zh 线框
+
+Its triangles
+fr Ses triangles
+es Sus triángulos
+de Seine Dreiecke
+pt Seus triângulos
+ja 三角形
+zh 它的三角形
+
+Unlit
+fr Sans lumière
+es Sin luz
+de Unbeleuchtet
+pt Sem luz
+ja ライトなし
+zh 无光照
+
+Its colors without any light
+fr Ses couleurs sans aucune lumière
+es Sus colores sin ninguna luz
+de Seine Farben ganz ohne Licht
+pt Suas cores sem nenhuma luz
+ja 光を当てない素の色
+zh 不带任何光照的颜色
+
+{0} shader instructions, {1} texture samplers
+fr {0} instructions de shader, {1} échantillonneurs de texture
+es {0} instrucciones de shader, {1} muestreadores de textura
+de {0} Shader-Anweisungen, {1} Textur-Sampler
+pt {0} instruções de shader, {1} amostradores de textura
+ja シェーダー命令 {0}、テクスチャサンプラー {1}
+zh {0} 条着色器指令，{1} 个纹理采样器
+
+Another of your viewports still shows it that way. Pick Lit in that one's own menu.
+fr Une autre de vos vues le montre encore ainsi. Choisissez Lit dans son propre menu.
+es Otra de tus ventanas gráficas aún lo muestra así. Elige Lit en su propio menú.
+de Ein anderes Ihrer Ansichtsfenster zeigt es noch so. Wählen Sie dort im eigenen Menü Lit.
+pt Outra das suas viewports ainda o mostra assim. Escolha Lit no menu dela.
+ja ほかのビューポートはまだその表示のままです。そのビューポートのメニューで「ライティングあり」を選んでください。
+zh 另一个视口仍以这种方式显示。请在该视口自己的菜单中选择“带光照”。

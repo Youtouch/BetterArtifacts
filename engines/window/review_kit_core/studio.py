@@ -23,7 +23,8 @@ from .files import quiet, results_folder
 from .rounds import TASK
 
 SWITCHES = ("live", "web", "agents", "extensions")
-LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds"}
+LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds", "particles": "particles on one frame",
+          "instructions": "shader instructions", "samplers": "texture samplers", "memory": "MB in memory"}
 OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens", "approval", "results")
 
 _read = {}  # path -> (its time and size, what is in it, what is wrong with it)
@@ -185,8 +186,9 @@ def number(v):
     return "{:,}".format(int(v)) if v == int(v) or v >= 100 else S.shown(round(v, 2))
 
 
-def look_over(assets):
-    """{ bad: [...], warn: [...], count } of what the project itself says about these assets. Asks only: nothing is changed."""
+def look_over(assets, counted=None):
+    """{ bad: [...], warn: [...], count } of what the project itself says about these assets. Asks only: nothing is changed.
+    counted: { asset: { particles } }, what only the review itself can count."""
     bad, warn, count = [], [], 0
     for path_ in assets[:S.MOST_ON_SHEET]:
         got, name = E.validate(path_), path_.rsplit("/", 1)[-1]
@@ -197,7 +199,7 @@ def look_over(assets):
         warn += ["%s: %s" % (name, " ".join(str(w).split())[:300]) for w in got["warn"]]
         limits = of(path_, "limits") or {}
         if limits:
-            has = {k: v for k, v in (quiet(E.measured, path_) or {}).items() if isinstance(v, (int, float)) and 0 < v < 1e9}
+            has = {k: v for k, v in dict(quiet(E.measured, path_) or {}, **(counted or {}).get(path_, {})).items() if isinstance(v, (int, float)) and 0 < v < 1e9}
             count += any(k in has for k in limits)
             bad += ["%s has %s %s. The limit is %s." % (name, number(has[k]), LIMITS[k], number(limits[k])) for k in LIMITS if k in limits and has.get(k, 0) > limits[k]]
     own = extend.look_over(assets[:S.MOST_ON_SHEET])

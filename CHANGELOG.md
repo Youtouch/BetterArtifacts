@@ -18,10 +18,13 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and
   `gate.py` answers a computer, a build machine or Epic's Submit Tool. An approval is for the file as it was looked at, so one that was saved again needs another.
 - **A Perforce server can refuse a submit without an approval by itself**: `trigger.py` is the question of `gate.py` for a trigger of the server, and needs no workspace. Nobody brings their own rule or approval along with the work, and an answer that its author submitted doesn't count. See [the studio's guide](docs/UNREAL-STUDIO.md#on-the-perforce-server-so-that-nobody-gets-around-it). Not tried on a real server yet.
+- **What an effect costs**, in Unreal: how many particles it has on the frame you are on, by emitter, and on which frame there are the most, for today's values and the ones you try. A studio can set how many there may be: the limit `particles`, for a folder. The next round says what got more or less expensive since the last, for models, textures and materials too.
+- **Overdraw, shader complexity, wireframe and unlit**, in Unreal: one press in a review, and the viewport and its pictures show it that way, to step through and to note on. What others get stays as the game shows it.
+- **Limits for more kinds of asset**, in Unreal: `instructions` and `samplers` of a material, which its review says too, `memory` of a texture in MB, and `vertices` and `materials` of a character.
 - **Earlier ones**, in Unreal: what Perforce or Git has of an asset, with what was made of it in the Perforce stream it came from or under another name, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
 - A note from a colleague brings the picture it was made on, in Unreal: sparks that fall in other places on the author's computer, or a value that was changed since, no longer make it hard to see what was
-- **A whole game was packaged** in a real Unreal 5.8.4 with the plugin in its project, and started. Two small texts of the plugin were in it, and [one line in the `.uproject`](docs/UNREAL-STUDIO.md#keep-it-out-of-your-game-altogether) keeps those out too.
   meant. On every review page, a colleague's note shows the pictures they attached to it; those were kept in the file and not shown.
+- **A whole game was packaged** in a real Unreal 5.8.4 with the plugin in its project, and started. Two small texts of the plugin were in it, and [one line in the `.uproject`](docs/UNREAL-STUDIO.md#keep-it-out-of-your-game-altogether) keeps those out too.
 - Notes that know their spot in the level, in Unreal: **Note from here** makes a picture of where you stand to note on, and **Show it in the level** takes whoever reads the note there and selects what it is on.
 - `ReviewKit.host.place`: a program that shows a review page can offer something of its own under each note that has a place on the picture.
 - A studio's own tracker hears when a review is handed over, answered or closed in Unreal (`events` in `ReviewKit/settings.json`), so its automation can move the task once everything for it is approved.
@@ -104,6 +107,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- **One slow picture no longer changes the camera for the rest of a review**, in Unreal. The first picture of an effect can take longer than eight seconds, while Unreal makes its shaders; a camera of the window's own then takes it, and went on taking all of them. The viewport has them back now as soon as it gives one.
 - A review of a Blueprint or an interface screen with an event dispatcher crashed Unreal 5.8: its Python gives out a dispatcher that it has thrown away already, and ends when it is asked for the same one again. The window leaves them alone now, as they are no values.
 - A Blueprint whose construction script reports an error when it is put into the level, like one that misses another actor there, can be reviewed in Unreal. Until now the window gave up on it and left its copy in the level until the editor closed.
 - The values in a struct that was made in Unreal's editor have the names people gave them, and no longer the letters that Unreal adds inside (*Damage*, not *Damage_2_01A2CE…*).

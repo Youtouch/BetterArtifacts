@@ -54,6 +54,19 @@ class Stage:
         flight: { speed, distance, lead } of something that flies, or an empty one."""
         raise NotImplementedError
 
+    def ways(self):
+        """[{ id, name, hint }]: other ways in which the editor can show what is under review, like where it is drawn over itself."""
+        return []
+
+    def see(self, way):
+        """Shows it in one of these ways, in the editor's own view and in the pictures. None: as it was before. close() does that too.
+        Returns a sentence for the person where something is left for them to do."""
+
+    def counts(self):
+        """What the moments cost: { "18": { a part of it: how many particles it has } }, by frame, of the frames that were seen with the values of the
+        last go(). Another set of values gives another dict. None where the engine can't tell."""
+        return None
+
     def cameras(self):
         """The cameras a new review starts with: the ones in the level, or some placed around what is under review."""
         return []
@@ -344,7 +357,7 @@ class Engine:
         return None
 
     def measured(self, asset):
-        """{ triangles, vertices, materials, texture, seconds }: the ones that make sense for it."""
+        """{ triangles, vertices, materials, texture, memory, instructions, samplers, seconds }: the ones that make sense for it. What moves is counted by Stage.counts()."""
         return {}
 
     def validate(self, asset):

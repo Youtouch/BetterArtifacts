@@ -180,12 +180,15 @@ def put(lens, name, value):
 class Lens:
     """A camera in one running game that belongs to no level: pictures of it change nothing in the game."""
 
-    def __init__(self, world, size):
+    def __init__(self, world, size, flags=()):
+        """flags: [(one of Unreal's show flags, on)], where it isn't to show the world as the game does."""
         self.cold = True
         lib = unreal.RenderingLibrary
         self.target = lib.create_render_target2d(world, size[0], size[1], unreal.TextureRenderTargetFormat.RTF_RGBA8)
         quiet(self.target.set_editor_property, "target_gamma", 2.2)  # without it Unreal draws for another shader, and the file comes out dark
         self.camera = unreal.new_object(unreal.SceneCaptureComponent2D, world.get_world_settings())
+        if flags:  # Unreal only goes by them if it is told of the change; with nothing to draw into yet, no picture comes of that
+            quiet(self.camera.set_editor_property, "show_flag_settings", [unreal.EngineShowFlagsSetting(show_flag_name=n, enabled=on) for n, on in flags])
         for k, v in {"capture_every_frame": False, "capture_on_movement": False, "always_persist_rendering_state": True,
                      "capture_source": unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, "texture_target": self.target}.items():
             put(self.camera, k, v)

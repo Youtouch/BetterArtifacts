@@ -648,7 +648,7 @@ class Handed:
 
     def checks(self):
         """What the project itself says about what is under review, for things that are assets."""
-        return studio.look_over(shown(self.setup)) if self.setup["source"] not in ("page", "text", "level", "game") else None
+        return studio.look_over(shown(self.setup), quiet(self.count_up)) if self.setup["source"] not in ("page", "text", "level", "game") else None
 
     said_by = (0.0, 0)  # when builds and tests were last asked about, and what was newest then
 
@@ -864,7 +864,7 @@ class Handed:
             more, carried = carry.pack(shown(s), s["source"], os.path.join(place(), id_) if item else None)
             files.update(more)
         stage = self.stage if self.in_level and not s.get("compare") else None
-        now = quiet(since.facts, s, stage)
+        now = quiet(since.facts, s, stage, None if self.absent else quiet(self.costs))
         if now:
             files[".facts.json"] = json.dumps(now, ensure_ascii=False, separators=(",", ":"))
         if doc:

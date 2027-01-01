@@ -348,6 +348,11 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
                 break
         good = min(far) <= noise[0]
         add(good, says("back to a frame from a later one"), ("on try %d" % (turn + 1) if turn else "") if good else "it is not the same picture as before, %.2f of 255 apart in its colors and %.2f in its shapes" % far)
+    def counted():
+        got = plain(stage.counts())
+        true(got is None or isinstance(got, dict) and all(f.isdigit() and isinstance(x, dict) and all(isinstance(c, int) and c >= 0 for c in x.values()) for f, x in got.items()), "counts() gives { frame: { a part of it: how many } }, or None")
+        return max(sum(x.values()) for x in got.values()) if got else "it isn't told here"
+    one(says("what its moments cost"), counted, str)
     if len(looks) > 1:
         yield from pair("another camera is another picture", (looks[0], late, today), (looks[1], late, today), False, "both see the same")
     for name, what in ((own, "one of its own values"), (outside, "a value in another asset")):

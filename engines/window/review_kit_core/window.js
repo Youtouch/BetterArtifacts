@@ -137,6 +137,7 @@
     if (GAME) { const need = !taken(v); if (bar && bar.classList.contains('ue-need') !== need) { bar.classList.toggle('ue-need', need); status(need ? 'These values have no shot yet' : fine, need ? '' : 'on'); } return; }
     const cams = on.map((x) => x.cam), f = at(v), playing = FRAMES > 1 && v.ctx.playing;
     const key = shotKey(v.opt, v.vals, cams.join('+'), f), now = performance.now();
+    costNow(v, f);
     if (PICS) { // the effect plays in the other editor, or a screen that is drawn on its own: only pictures can be asked for
       if (key !== wantKey) { if (asked) { asked = false; tell('shoot', { shots: [] }); } wantKey = key; still = now; if (film && film.of !== [v.opt, v.vals, cams.join('+')].join('|')) endFilm(); }
       if (film) return filmStep(on, f);
@@ -148,7 +149,7 @@
       return;
     }
     if (key !== wantKey || playing !== (want && want.playing)) {
-      want = { option: v.opt, of: of(v.opt), values: v.tokens, frame: f, cameras: cams, playing, key };
+      want = { option: v.opt, vals: v.vals, of: of(v.opt), values: v.tokens, frame: f, cameras: cams, playing, key };
       wantKey = key; still = now;
       tell('at', want);
     } else if (!playing && still && now - still > 180) { // stopped here: ask for a picture to draw on, of every version in sight
@@ -188,7 +189,51 @@
     together();
   }
 
+  /* ---------- what it costs: how many particles there are, on each frame that was seen ---------- */
+  const costs = new Map(); // a version with its values -> { limit, frames: { frame: { a part of the effect: how many } } }
+  let costKey = '', costSheet = null;
+  const many = (n) => n.toLocaleString('en-US'), sum = (parts) => Object.keys(parts).reduce((n, k) => n + parts[k], 0);
+  const mostOf = (c, count) => Object.keys(c.frames).reduce((b, f) => { const n = count(c.frames[f]); return n > b.n ? { n, f: +f } : b; }, { n: -1, f: 0 });
+  function costNow(v, f) {
+    const c = costs.get(v.opt + '|' + v.vals), parts = c && c.frames[f], b = bar && bar.querySelector('.ue-cost');
+    const key = parts ? [v.opt, v.vals, f, Object.keys(c.frames).length].join('|') : c ? costKey : '';
+    if (!b || key === costKey) return;
+    costKey = key; b.hidden = !c;
+    if (!c) return;
+    const n = sum(parts), most = mostOf(c, sum).n;
+    b.textContent = n === 1 ? '1 particle' : many(n) + ' particles'; b.dataset.bad = c.limit && most > c.limit ? '1' : '';
+    if (costSheet && costSheet.isConnected && !v.ctx.playing) costList();
+  }
+  function costList() {
+    const v = Array.from(views).find((x) => x.ctx.active()), c = v && costs.get(v.opt + '|' + v.vals); if (!c) return;
+    const f = at(v), here = c.frames[f] || {}, most = mostOf(c, sum), seen = Object.keys(c.frames).length, names = [];
+    for (const k of Object.keys(c.frames)) for (const n of Object.keys(c.frames[k])) if (names.indexOf(n) < 0) names.push(n);
+    const body = el('div', '', '<p></p><table class="ue-costs"><thead><tr><th>Part</th><th>This frame</th><th>Most</th><th></th></tr></thead><tbody></tbody></table><div class="ue-others"></div><p class="ue-hint"></p><p class="ue-row"><button type="button" class="ue-all">Play it through</button><button type="button" class="ue-cancel">Close</button></p>');
+    const row = (name, now, m, own) => {
+      const tr = el('tr', '', '<td></td><td></td><td></td><td><button type="button"></button></td>'), b = tr.querySelector('button');
+      tr.children[0].textContent = name; if (own) tr.children[0].dataset.verbatim = ''; tr.children[1].textContent = many(now); tr.children[2].textContent = many(Math.max(0, m.n));
+      b.textContent = 'Frame ' + m.f; b.title = 'Go to the frame with the most'; b.onclick = () => { close(); window.ReviewKit.show(v.opt, { t: (m.f + 0.5) / FPS }); };
+      return tr;
+    };
+    const rows = body.querySelector('tbody'), sorted = names.map((n) => [n, mostOf(c, (p) => p[n] || 0)]).sort((a, b) => b[1].n - a[1].n);
+    for (const x of sorted) rows.append(row(x[0], here[x[0]] || 0, x[1], true));
+    if (names.length > 1) { const all = row('All of it', sum(here), most); all.className = 'ue-sum'; rows.append(all); }
+    const p = body.querySelector('p'), over = c.limit && most.n > c.limit;
+    p.textContent = over ? 'More particles than your studio allows: ' + many(most.n) + ' on frame ' + most.f + ', and the limit is ' + many(c.limit) + '.' : 'At most ' + many(most.n) + ' particles, on frame ' + most.f + '.' + (c.limit ? ' The limit is ' + many(c.limit) + '.' : '');
+    if (over) p.className = 'ue-over';
+    const others = window.ReviewKit.versions().map((x) => [x, x.id !== v.opt && costs.get(x.id + '|' + valuesKey(x.tokens))]).filter((x) => x[1]);
+    for (const x of others) { const d = el('p', '', '<b data-verbatim></b><span></span>'), m = mostOf(x[1], sum); d.firstChild.textContent = x[0].label; d.lastChild.textContent = 'At most ' + many(m.n) + ' particles, on frame ' + m.f; body.querySelector('.ue-others').append(d); }
+    body.querySelector('.ue-hint').textContent = seen < FRAMES ? 'Counted on ' + seen + ' of ' + FRAMES + ' frames so far.' : 'Counted on every frame.';
+    const all = body.querySelector('.ue-all'); all.hidden = seen >= FRAMES; all.onclick = () => { all.disabled = true; tell('cost'); };
+    const form = open('What it costs', body); costSheet = form; form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
+  }
+
   const answers = {
+    cost(m) {
+      const k = m.option + '|' + m.vals, had = costs.get(k), c = { limit: m.limit, frames: Object.assign(had ? had.frames : {}, m.frames) };
+      costs.set(k, c); costKey = '';
+      if (costs.size > 60) costs.delete(costs.keys().next().value);
+    },
     heard(m) { // from the disk, or with a browser's connection the recording itself
       const here = () => { recs.set(m.key, m.name); window.ReviewKit.sound(m.name); if (wanted === m.key) { wanted = asking = ''; status(fine, 'on'); } };
       if (m.data) { window.RKHeard(m.name, m.data); return here(); }
@@ -213,6 +258,7 @@
       const link = window.ReviewKit.liveOver((s) => { if (current.get(m.id) === turn && !(window.RKLink.slow() && s.indexOf('{"t":"ptr"') === 0)) tell('live', { id: m.id, s }); }, m.hosting);
       links.set(m.id, link);
     },
+    way(m) { waysNow(m.id); },
     forget() { pics.clear(); if (film) film.waits = null; still = performance.now(); wantKey = ''; }, // something else in the level changed
     status(m) { status(m.text || fine, m.kind); },
     say(m) { window.ReviewKit.say(m.text, m.ms || 6000); },
@@ -244,7 +290,8 @@
       + (BEFORE || U.differs && !REMOTE && !HOST ? button('earlier', 'Earlier ones', BEFORE ? 'What your source control has of it, beside today\'s, on the same frame and camera' : 'What your source control has of it, and what is different today') : '')
       + (U.opens && !REMOTE && !HOST ? button('openit', 'Open it', 'In its own editor in ' + ENGINE) : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
-      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
+      + ((U.ways || []).length ? '<span class="ue-way">' + button('ways', 'As in the game', 'How the viewport shows it, and the pictures: overdraw, shader complexity and more') + '<span class="ue-menu ue-ways" hidden></span></span>' : '')
+      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><button type="button" class="ue-cost" data-ue="cost" title="What it costs: its particles by part, and on which frame there are the most" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
         + '<span class="ue-drop">' + button('menu', 'Share', 'Show it to others') + '<span class="ue-menu" hidden>'
         + (REVIEWING ? '' : button('hand', '<b>Hand it over</b><small>A colleague looks when they have time, and approves it or asks for changes</small>', ''))
@@ -255,7 +302,7 @@
         + button('line', '<b>Line for the changelist</b><small>Which review it was, and who approved it</small>', '')
         + '</span></span>'
         + (REVIEWING ? button('answer', 'Answer', 'Approve it, or say what has to change', 'ue-main') : U.source === 'picture' || (PAGE && !U.writes) ? '' : button('apply', 'Apply', U.source === 'text' ? 'Put your edits into the file. Nothing else in it changes' : 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'))));
-    statusEl = bar.querySelector('.ue-status');
+    statusEl = bar.querySelector('.ue-status'); waysNow(U.way || null);
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
     if (REVIEWING) document.documentElement.classList.add('ue-answers'); // one button to answer with, not two
@@ -281,6 +328,8 @@
       if (id === 'check') { status('Checking', ''); return tell('check'); }
       if (id === 'checks') return checkList(checks);
       if (id === 'since') return changes && sinceList(changes);
+      if (id === 'cost') return costList();
+      if (id === 'ways') { const w = bar.querySelector('.ue-ways'); w.hidden = !w.hidden; if (!w.hidden) w.firstChild.focus(); return; }
       if (id === 'line') return tell('line');
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
@@ -302,9 +351,16 @@
       tell('settings');
     });
   }
-  const menu = () => bar.querySelector('.ue-menu');
+  function waysNow(id) { // the ways in which the editor can show it, and the one that is on
+    const box = bar && bar.querySelector('.ue-ways'), b = bar && bar.querySelector('[data-ue="ways"]'); if (!box) return;
+    const all = [{ id: null, name: 'As in the game', hint: 'With its light and its materials' }].concat(U.ways), on = all.find((x) => x.id === id) || all[0];
+    U.way = id; b.textContent = on.name; b.dataset.on = on.id ? '1' : ''; box.textContent = '';
+    for (const x of all) { const o = el('button', '', '<b></b><small></small>'); o.type = 'button'; o.children[0].textContent = x.name; o.children[1].textContent = x.hint; o.setAttribute('aria-pressed', String(x === on)); o.onclick = () => { box.hidden = true; b.focus(); tell('way', { id: x.id }); }; box.append(o); }
+  }
+  const menu = () => bar.querySelector('.ue-drop .ue-menu');
   function drop(on) { const m = menu(); if (!m || m.hidden === !on) return; m.hidden = !on; bar.querySelector('[data-ue="menu"]').setAttribute('aria-expanded', String(on)); if (on) (Array.from(m.children).find((x) => !x.hidden) || m).focus(); }
-  addEventListener('pointerdown', (e) => { if (bar && !(e.target.closest && e.target.closest('.ue-drop'))) drop(false); }, true);
+  addEventListener('pointerdown', (e) => { if (bar && !(e.target.closest && e.target.closest('.ue-drop'))) drop(false); const w = bar && bar.querySelector('.ue-ways'); if (w && !(e.target.closest && e.target.closest('.ue-way'))) w.hidden = true; }, true);
+  addEventListener('keydown', (e) => { const w = bar && bar.querySelector('.ue-ways'); if (e.key === 'Escape' && w && !w.hidden) { w.hidden = true; bar.querySelector('[data-ue="ways"]').focus(); e.stopPropagation(); } }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar && menu() && !menu().hidden) { drop(false); bar.querySelector('[data-ue="menu"]').focus(); e.stopPropagation(); } }, true);
   const made = () => (U.source === 'sound' ? versions().reduce((o, v) => { const n = !asRecorded(v.tokens) && recs.get(recKey(v.tokens)); if (n) o[v.id] = n; return o; }, {}) : {}); // the recordings with other values
   const versions = () => (window.ReviewKit.versions ? window.ReviewKit.versions() : []); // a page from before it had them
@@ -401,7 +457,7 @@
   let checks = null, changes = null;
   function sinceList(m) {
     const body = el('div', '', '<p></p><ul class="ue-changed"></ul><p class="ue-hint"></p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>'), form = open('What changed since ' + m.since, body), list = form.querySelector('ul');
-    const kinds = { value: 'Values', file: 'Files', level: 'In the level' }; let last = '';
+    const kinds = { value: 'Values', file: 'Files', cost: 'What it costs', level: 'In the level' }; let last = '';
     form.querySelector('p').textContent = m.count === 1 ? 'One thing is not as it was.' : m.count + ' things are not as they were.';
     for (const r of m.rows) {
       if (r.kind !== last && m.rows.some((x) => x.kind !== r.kind)) { const h = el('li', 'ue-kind'); h.textContent = kinds[r.kind]; list.append(h); } last = r.kind;

@@ -189,6 +189,8 @@ class Kept:
             raise S.Problem("That is %d pictures. Take out some cameras or frames under Set up first; %d is the most." % (len(jobs), MOST_PICTURES))
         room = os.path.join(self.dir, "keeping")
         shutil.rmtree(room, ignore_errors=True)
+        if self.way:
+            self.show_as(None)
         self.run = {"jobs": jobs, "at": 0, "room": room, "files": {}, "size": size, "end": lambda r: self.kept_all(r, new, versions[0]["id"], then)}
         self.shots, self.want = [], None
         self.progress()
@@ -290,6 +292,8 @@ class Kept:
             return False
         self.stage.close()
         self.stage.open()
+        if self.way:
+            self.stage.see(self.way)
         self.settle()
         self.know()
         self.want = self.now

@@ -9,6 +9,7 @@ import re
 import zlib
 
 from . import setup as S
+from . import studio
 from .engine import ENGINE as E
 from .files import quiet
 
@@ -22,8 +23,9 @@ def assets(setup):
     return [x["asset"] for x in S.compared(setup)] or list(setup.get("sheet") or []) or [setup["asset"]] + list(setup.get("group") or [])
 
 
-def facts(setup, stage=None):
-    """stage: where the review stands, which knows what other assets have at this moment. { values: { name: as a person reads it }, files: { asset: letters }, level: { id: { name, what, at, turn, size } } }"""
+def facts(setup, stage=None, costs=None):
+    """stage: where the review stands, which knows what other assets have at this moment. { values: { name: as a person reads it }, files: { asset: letters }, level: { id: { name, what, at, turn, size } } }
+    costs: { asset: { triangles, particles, … } }, where somebody counted."""
     def now(v):
         return v["value"] if not stage or S.effect_name(v["name"]) else quiet(stage.now, v["name"], v["value"])
     out = {"v": 1, "values": {v["name"]: S.shown(now(v)) for v in setup.get("values") or []}, "files": {}, "level": {}}
@@ -35,6 +37,8 @@ def facts(setup, stage=None):
         return out
     for a in assets(setup):
         out["files"].update(quiet(E.marks, a) or {})
+    if costs:
+        out["costs"] = costs
     return out
 
 
@@ -68,6 +72,7 @@ def clean(raw):
     if len(level) >= MOST:  # an older version left the rest out, and which ones those were changes with the first that is deleted
         level = []
     return {"values": {text(k): text(v) for k, v in part("values")}, "files": {text(k): text(v, 80) for k, v in part("files")}, "crowd": crowd,
+            "costs": {text(a): {k: S.number(v, 0.0) for k, v in x.items() if k in studio.LIMITS} for a, x in part("costs") if isinstance(x, dict)},
             "level": {text(k, 500): {"name": text(v.get("name")), "what": text(v.get("what")), "at": nums(v.get("at")), "turn": nums(v.get("turn")), "size": nums(v.get("size")), "mark": text(v.get("mark") or "", 80)} for k, v in level if isinstance(v, dict)}}
 
 
@@ -80,7 +85,7 @@ def _turned(a, b):
 
 
 def between(was, now):
-    """[{ kind, what, text, id }]: kind is value, file or level, text what happened to it, id a thing that stands in the level now."""
+    """[{ kind, what, text, id }]: kind is value, file, cost or level, text what happened to it, id a thing that stands in the level now."""
     out = []
     add = lambda kind, what, text, id_=None: out.append(dict({"kind": kind, "what": what, "text": text}, **({"id": id_} if id_ else {})))
     for n, v in now["values"].items():
@@ -96,6 +101,11 @@ def between(was, now):
         for a in was["files"]:
             if a not in now["files"]:
                 add("file", name(a), "is used no more")
+    for a, x in now["costs"].items():
+        for k, v in x.items():
+            old = was["costs"].get(a, {}).get(k)
+            if old and v != old and (k != "particles" or abs(v - old) > 0.05 * old):  # an effect rolls dice: it never has quite the same
+                add("cost", name(a), "%s %s, was %s" % (studio.number(v), studio.LIMITS[k], studio.number(old)))
     if was["crowd"] or now["crowd"]:
         old, new = (apart(x["crowd"] or packed(x["level"])) for x in (was, now))
         if old and new:

@@ -67,6 +67,9 @@ def look(bench, folder, say, only):
         return (yield from tune.steps(dict(bench.samples, folder=folder), say))
     if "leave" in only:
         return (yield from leave(bench, say, only))
+    if "cost" in only:
+        import cost
+        return (yield from (cost.modes if "modes" in only else cost.steps)(bench, folder, say, SMALL))
     if "jpg" in only:
         return (yield from jpg(folder, say))
     if "peer" in only:

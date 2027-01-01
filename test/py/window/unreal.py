@@ -316,16 +316,18 @@ class Blueprint(Asset):
         return self
 
 
-class StaticMesh(Asset):
+class _Mesh(Asset):
     def __init__(self, path, lods=1, verts=24, nanite=False, middle=(0, 0, 50), reach=(50, 50, 50)):
         super().__init__(path)
         self.lods, self.verts, self.nanite, self.middle, self.reach = lods, verts, nanite, middle, reach
 
+
+class StaticMesh(_Mesh):
     def get_num_triangles(self, lod_index):
         return self.verts // 2
 
 
-class SkeletalMesh(StaticMesh):
+class SkeletalMesh(_Mesh):
     pass
 
 
@@ -397,7 +399,20 @@ class MaterialInstanceDynamic(Object):
         self.users[parameter_name] = value
 
 
+class MaterialStatistics:
+    """A program of 30 instructions, and 8 more for each value that it has."""
+    def __init__(self, values):
+        self.props = {"num_pixel_shader_instructions": 30 + 8 * values, "num_samplers": 2}
+
+    def get_editor_property(self, name):
+        return self.props[name]
+
+
 class MaterialEditingLibrary:
+    @staticmethod
+    def get_statistics(material):
+        return MaterialStatistics(len(MaterialEditingLibrary._all(material)))
+
     @staticmethod
     def _all(m):
         out = {}
@@ -486,7 +501,12 @@ class TextureExporterPNG:
 TextureCompressionSettings = enum("TextureCompressionSettings", "TC_DEFAULT", "TC_NORMALMAP", "TC_HDR")
 
 
-class Texture2D(Asset):
+class Texture(Asset):
+    def blueprint_get_memory_size(self):
+        return self.size[0] * self.size[1] * 4
+
+
+class Texture2D(Texture):
     def __init__(self, path, width=64, height=32, color=(200, 80, 20), compression_settings=None):
         super().__init__(path)
         self.size, self.color = (width, height), color
@@ -1248,7 +1268,20 @@ class NiagaraSimCacheCreateParameters:
 
 
 class NiagaraSimCache(Object):
+    """Its particles: of "Sparks" one more on each frame up to 40 and then one less, and 12 of "Smoke" from frame 10 on. An effect whose
+    "User.Width" is more has as many times the sparks."""
     kept = None
+
+    def _count(self, emitter_name):
+        n = int(round(self.kept[0] * 60)) if self.kept else 0
+        return {"Sparks": max(0, min(n, 80 - n)) * self.times, "Smoke": 12 if n >= 10 else 0}[str(emitter_name)]
+
+    def get_emitter_names(self):
+        return Array([Name("Sparks"), Name("Smoke")] if self.kept else [])
+
+    def read_position_attribute(self, attribute_name="Position", emitter_name="None", local_space_to_world=True, frame_index=0):
+        assert attribute_name == "Position" and frame_index == 0, "it holds one frame"
+        return Array([Vector(0, 0, 0)] * self._count(emitter_name))
 
 
 class NiagaraSimCacheFunctionLibrary:
@@ -1261,6 +1294,7 @@ class NiagaraSimCacheFunctionLibrary:
         if not niagara_component.active or STATE.get("no_cache") or STATE.get("slow", {}).get(niagara_component.asset.path):
             return None
         sim_cache.kept = (niagara_component.age, list(niagara_component.trail), niagara_component.dice)
+        sim_cache.times = int(round(niagara_component.values.get("User.Width", 3.0) / 3.0))
         return sim_cache
 
 
@@ -1551,14 +1585,26 @@ def picture(start, seen):
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 64, 36, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(row * 36)) + part(b"IEND", b"") + text
 
 
+class ViewModeIndex(EnumBase):
+    VMI_BRUSH_WIREFRAME, VMI_UNLIT, VMI_LIT, VMI_SHADER_COMPLEXITY, VMI_QUAD_OVERDRAW = 0, 2, 3, 8, 9
+
+
 class AutomationLibrary:
+    @staticmethod
+    def get_editor_active_viewport_view_mode():
+        return STATE.setdefault("view modes", {}).get(STATE.get("pane", "1"), STATE.get("view mode", ViewModeIndex.VMI_LIT))
+
+    @staticmethod
+    def set_editor_active_viewport_view_mode(view_mode):
+        STATE["view mode"] = STATE.setdefault("view modes", {})[STATE.get("pane", "1")] = view_mode
+
     @staticmethod
     def take_high_res_screenshot(res_x, res_y, filename, camera=None, mask_enabled=False, capture_hdr=False, comparison_tolerance=None, comparison_notes="", delay=0.0, force_game_view=True):
         def do():
             if STATE["no_viewport"]:
                 return
             with open(filename, "wb") as f:
-                f.write(picture(b"\x89PNG", see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label)))
+                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
         STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
         TASKS.append(Task(2, do))
         return TASKS[-1]
@@ -1569,12 +1615,19 @@ class RenderTarget(Object):
     seen = None
 
 
+class EngineShowFlagsSetting:
+    def __init__(self, show_flag_name="", enabled=False):
+        self.show_flag_name, self.enabled = show_flag_name, enabled
+
+
 class SceneCaptureComponent2D(Component):
-    can = ("fov_angle", "texture_target", "capture_source", "capture_every_frame", "capture_on_movement", "always_persist_rendering_state", "post_process_settings", "post_process_blend_weight",
+    can = ("show_flag_settings", "fov_angle", "texture_target", "capture_source", "capture_every_frame", "capture_on_movement", "always_persist_rendering_state", "post_process_settings", "post_process_blend_weight",
            "first_person_field_of_view", "enable_first_person_field_of_view", "first_person_scale", "enable_first_person_scale")
     def set_editor_property(self, name, value, notify_mode=None):
         super().set_editor_property(name, value, notify_mode)
-        if notify_mode is not PropertyAccessChangeNotifyMode.NEVER:  # Unreal takes one more picture at its next turn, and 5.7 crashes if the target is gone by then
+        if name == "show_flag_settings" and notify_mode is not PropertyAccessChangeNotifyMode.NEVER:  # Unreal goes by them only when it hears of them
+            self.flags = {x.show_flag_name: x.enabled for x in value}
+        if self.props.get("texture_target") and notify_mode is not PropertyAccessChangeNotifyMode.NEVER:  # Unreal takes one more picture at its next turn, and 5.7 crashes if the target is gone by then
             STATE["late captures"] = STATE.get("late captures", 0) + 1
 
     def hide_component(self, component):
@@ -1585,6 +1638,8 @@ class SceneCaptureComponent2D(Component):
 
     def capture_scene(self):
         self.props["texture_target"].seen = see(self.get_world(), self.at, self.props["fov_angle"], "capture", self.props.get("hidden") or ())
+        if getattr(self, "flags", None):
+            self.props["texture_target"].seen["flags"] = self.flags
 
 
 class ImageWriteOptions:
@@ -1773,6 +1828,11 @@ class EditorValidatorSubsystem:
         return DataValidationResult.INVALID if errors else DataValidationResult.VALID, [Text(e) for e in errors], [Text(w) for w in warnings]
 
 
+class SkeletalMeshEditorSubsystem:
+    def get_num_verts(self, mesh, lod_index):
+        return mesh.verts
+
+
 class StaticMeshEditorSubsystem:
     def get_number_materials(self, static_mesh):
         return 2
@@ -1790,6 +1850,9 @@ class StaticMeshEditorSubsystem:
 
 
 class LevelEditorSubsystem:
+    def get_active_viewport_config_key(self):
+        return Name("FourPanes2x2.Viewport " + STATE.get("pane", "1"))
+
     def pilot_level_actor(self, actor_to_pilot, viewport_config_key="None"):
         STATE["pilot"] = actor_to_pilot
 

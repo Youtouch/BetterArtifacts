@@ -25,15 +25,15 @@ test('an editor in Japanese has the window in Japanese, says who translated it, 
   // a review
   await openEffect(e, /ビューポートでライブ表示中/); await settle();
   assert.equal(e.d.querySelector('[data-ue="settings"]').textContent, '設定'); assert.equal(e.d.querySelector('[data-ue="apply"]').textContent, '適用');
-  const left = {};
-  for (const id of ['hand', 'settings', 'share', 'line']) {
-    if (id !== 'settings') e.click('[data-ue="menu"]'); await settle(); left.menu ||= id === 'settings' ? null : english(e, e.d.querySelector('.ue-menu'));
+  const left = {}; e.click('[data-ue="ways"]'); await settle(); assert.deepEqual(english(e, e.d.querySelector('.ue-way')), []); e.click('[data-ue="ways"]');
+  for (const id of ['hand', 'settings', 'cost', 'share', 'line']) {
+    if (id !== 'settings' && id !== 'cost') e.click('[data-ue="menu"]'); await settle(); left.menu ||= id === 'settings' || id === 'cost' ? null : english(e, e.d.querySelector('.ue-drop .ue-menu'));
     if (id === 'share') { e.click('[data-ue="menu"]'); continue; }
     e.click(`[data-ue="${id}"]`); const f = await e.until(() => e.d.querySelector('.ue-sheet form'), id); await settle(); left[id] = english(e, f); e.click('.ue-sheet .ue-cancel'); await settle();
   }
   if (process.env.SHOW) { console.log(english(e, e.d.body)); for (const x of e.d.querySelectorAll('[title],[aria-label],[placeholder]')) if (!x.closest('.rk-stage')) for (const a of ['title', 'aria-label', 'placeholder']) { const v = x.getAttribute(a); if (v && /[A-Za-z]{3}/.test(v) && !/[ぁ-んァ-ヶ一-龯]/.test(v)) console.log(a, v); } }
   if (process.env.SHOW) console.log(left, english(e, e.d.querySelector('.ue-bar')));
-  assert.deepEqual(left, { menu: [], hand: [], settings: [], line: [] });
+  assert.deepEqual(left, { menu: [], hand: [], settings: [], cost: [], line: [] });
   // what goes out is as it always was
   e.w.ReviewKit.config && assert.equal(e.w.ReviewKit.feedback().format.split('/')[0], 'betterartifacts.feedback');
   e.click('[data-ue="home"]'); await e.until(() => e.d.querySelector('#speaks button')?.textContent === 'English', 'the way back');
@@ -54,6 +54,6 @@ test('a language that the window does not have is English, and nothing is said a
 test('the browser version of the window answers all that the window asks', () => {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), editor = read('tools/unreal-try/editor.js');
   const asked = new Set(['window.js', 'home.html'].flatMap((f) => [...read(`engines/window/review_kit_core/${f}`).matchAll(/\btell\('([a-z]+)'/g)].map((m) => m[1])));
-  const only = ['bring', 'task', 'thing']; // it never offers these: no files come, and it has no tracker and no level
+  const only = ['bring', 'task', 'thing', 'way']; // it never offers these: no files come, and it has no tracker, no level and no view modes
   assert.ok(asked.size > 30); assert.deepEqual([...asked].filter((k) => !only.includes(k) && !new RegExp(`^    (?:'home:)?${k}'?: `, 'm').test(editor)), []);
 });

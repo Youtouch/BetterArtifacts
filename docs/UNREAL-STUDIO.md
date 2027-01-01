@@ -60,7 +60,7 @@ A game packaged like that in a real Unreal 5.8.4 had no file of ours, and everyt
 | `checklist` | What to go through before the decision: Yes, No or Doesn't apply on each. A point is a text, or has `required`, `for` (whose it is), `help` and `group` |
 | `approval` | `"must"`: nothing in this folder is submitted without an approval. `"warn"`: it is said, and stops nobody. `false`: not in this one. See [below](#nothing-goes-in-without-an-approval) |
 | `results` | The builds or tests that have to pass before an asset in this folder counts as approved, like `["Automation tests"]`. See [below](#what-a-build-or-a-test-says) |
-| `limits` | `triangles`, `vertices` and `materials` of a static mesh, `texture` (its longest side), `seconds` of a sound. For a mesh with Nanite these are the numbers of its fallback |
+| `limits` | `triangles`, `vertices` and `materials` of a model, `texture` (its longest side) and `memory` (in MB) of a texture, `instructions` and `samplers` of a material, `particles` that an effect has on one frame, `seconds` of a sound. For a mesh with Nanite these are the numbers of its fallback |
 | `values` | Values in other assets that are always there to try with the ones in this folder, like `/Game/Weapons/DA_Trail.Speed` |
 | `screens` | The sizes an interface screen is looked at in |
 | `tracker` | Adds a field for the task to **Hand it over**. The key then opens your tracker from the review, and stands first in the submit's description |

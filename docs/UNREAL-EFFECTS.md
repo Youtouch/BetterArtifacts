@@ -35,6 +35,10 @@ plays by itself in the level, as a copy that is never saved.
 - **Fly around it** in the viewport as you always do. You stay where you flew while you step on, and a press on the camera takes you back to it.
 - **Tweak** has the effect's own values. A slider changes the effect at once.
 - When you stop, a picture of that moment arrives in the window, to pin a note on or draw on.
+- **312 particles** in the bar is what this frame costs, and it changes as you step. Press it for each emitter: how many there are now, how many at most, and a button to the frame
+  that has the most. **Play it through** counts the frames you haven't been on. Try other values, and both counts stand there, one under the other. Your studio can set [how many there may be](UNREAL-STUDIO.md#one-settings-file-for-everybody).
+- **As in the game** in the bar changes how the viewport shows it: **Overdraw**, **Shader complexity**, **Wireframe** or **Unlit**, which are Unreal's own views. The pictures go with it, so a note can
+  say *here it is drawn over itself nine times*. It works for models, materials, animations and levels too. What you hand over, keep or save as a web page is always as the game shows it, and your viewport has its own view back when the review closes.
 
 A new value starts the effect again, so its sparks fall in other places then. On a colleague's computer they do too, and
 a note there brings along the picture it was made on. For the same sparks everywhere, tick **Determinism** in the emitter's
@@ -215,7 +219,7 @@ they should look at, and press the button. They find it under **Waiting for you*
 - **Hand it over again** after your changes and it is round 2. The reader sees each of their notes with what you answered to it, and the rounds before under **History**.
 - **Changed since Kim approved it** appears when the asset, or anything it uses, was saved after the approval.
 - **3 changed** in the bar lists what is not as it was in the round the reader answered: values with what they were, files that were saved again, and in a level every actor that is new, gone, moved, turned or shows
-  another mesh, with **Show it** to go there. After an approval it lists what changed since that.
+  another mesh, with **Show it** to go there, and what got more or less expensive: *1,240 particles on one frame, was 800*. After an approval it lists what changed since that.
   In a world that is loaded in parts, what isn't loaded counts too. Another setting of an actor that stands where it was, like a light's brightness, is seen in such a world alone, and up to 3,000 actors.
 
 ### Everything of one piece of work at once

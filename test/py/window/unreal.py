@@ -1248,7 +1248,20 @@ class NiagaraSimCacheCreateParameters:
 
 
 class NiagaraSimCache(Object):
+    """Its particles: of "Sparks" one more on each frame up to 40 and then one less, and 12 of "Smoke" from frame 10 on. An effect whose
+    "User.Width" is more has as many times the sparks."""
     kept = None
+
+    def _count(self, emitter_name):
+        n = int(round(self.kept[0] * 60)) if self.kept else 0
+        return {"Sparks": max(0, min(n, 80 - n)) * self.times, "Smoke": 12 if n >= 10 else 0}[str(emitter_name)]
+
+    def get_emitter_names(self):
+        return Array([Name("Sparks"), Name("Smoke")] if self.kept else [])
+
+    def read_position_attribute(self, attribute_name="Position", emitter_name="None", local_space_to_world=True, frame_index=0):
+        assert attribute_name == "Position" and frame_index == 0, "it holds one frame"
+        return Array([Vector(0, 0, 0)] * self._count(emitter_name))
 
 
 class NiagaraSimCacheFunctionLibrary:
@@ -1261,6 +1274,7 @@ class NiagaraSimCacheFunctionLibrary:
         if not niagara_component.active or STATE.get("no_cache") or STATE.get("slow", {}).get(niagara_component.asset.path):
             return None
         sim_cache.kept = (niagara_component.age, list(niagara_component.trail), niagara_component.dice)
+        sim_cache.times = int(round(niagara_component.values.get("User.Width", 3.0) / 3.0))
         return sim_cache
 
 

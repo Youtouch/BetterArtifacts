@@ -216,6 +216,8 @@ class Check:
                 prints.append(zlib.crc32(f.read()))
         if len(prints) == 3:
             self.add(True, "a picture through a camera", "%.1f seconds each" % (sum(took) / 3))
+            counted = self.stage.counts() or {}
+            self.add(True if counted else None, "its particles, counted on each frame", "%d at most, in %s" % (max(sum(x.values()) for x in counted.values()), ", ".join(sorted({n for x in counted.values() for n in x}))[:120]) if counted else "none of its frames is remembered")
             self.add(prints[0] != prints[1], "one frame on looks different")
             self.add(True if prints[0] == prints[2] else None, "the same frame looks the same twice", "" if prints[0] == prints[2] else "not to the last pixel, which can be Unreal smoothing over time")
         yield from self.guard(self.colors)

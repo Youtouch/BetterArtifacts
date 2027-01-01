@@ -292,7 +292,12 @@
     running = false;
   }
   const ask = (title, text) => new Promise((done) => { const d = $('ask'); d.querySelector('h2').textContent = title; d.querySelector('p').textContent = text; d.returnValue = 'no'; d.onclose = () => done(d.returnValue === 'yes'); d.showModal(); });
+  // How many particles the trail would have, by its parts: the real window asks Unreal. The trail is a strip of points, and the sparks are there from the hit on
+  const particles = (v, f) => { const hit = 9 + Math.round((400 - Math.min(800, v.speed)) / 60), t = f - hit; return { Tracer: f < hit ? Math.max(1, Math.round(v.length * 8)) : 0, Sparks: t >= 0 ? Math.round(90 * v.bright * Math.max(0, 1 - t / 18)) : 0, Smoke: Math.round(v.smoke * 120 * Math.min(1, f / 8)) }; };
+  const cost = (m, n, whole) => at === 'effect' && say({ is: 'cost', option: m.option, vals: m.vals, whole, limit: 150, frames: Object.fromEntries(Array.from({ length: n }, (_, f) => [f, particles(Object.assign({}, today, m.values), f)])) });
+  let costs = null;
   const on = {
+    cost: () => costs && cost(costs, setups.effect.frames, true),
     'home:hello': () => homeState(),
     'home:selected': () => { given = false; kept(selected); openAlone(selected); },
     'home:open': (m) => (given = false, shots[m.id] ? openGame(m.id) : openAlone(m.id)),
@@ -369,7 +374,7 @@
     },
     look: async (m) => { if (!m.versions.length || kept_(at).some((x) => x.id === m.versions[0].id)) return say2('This one is kept already. Choose another version to keep.'); doc[at] = m.doc; const label = 'Kept ' + new Date().toTimeString().slice(0, 5); if (await keep(m.versions, label)) setTimeout(() => say2(`${label} stays as it is. ${REWORK[at] ? 'Now press Change the asset, above the viewport, and compare' : 'Go on working: the others show how it is now'}.`), 900); },
     stop: () => { stopped = true; },
-    at: (m) => { spot = { screen: m.cameras.length === 1 ? m.cameras[0] : 'all', ...(m.playing ? {} : { t: (m.frame + 0.5) / setups[at].fps }) }; if (alone() && !playing) { want = m; queue = []; work(); } },
+    at: (m) => { costs = m; cost(m, m.frame + 1); spot = { screen: m.cameras.length === 1 ? m.cameras[0] : 'all', ...(m.playing ? {} : { t: (m.frame + 0.5) / setups[at].fps }) }; if (alone() && !playing) { want = m; queue = []; work(); } },
     shoot: (m) => { queue = m.shots; work(); },
     'moment:catch': () => { if (waiting?.moment) return count(); waiting = { moment: setups.moment.frames / 60 }; if (playing) return count(); say({ is: 'count', left: null }); play(true); },
     catch: (m) => { waiting = { tokens: m.values, label: m.label }; say({ is: 'caught', text: 'Press Fire: the next shot is caught with these values', kind: 'on' }); if (!playing) play(true); else look(); },

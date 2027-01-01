@@ -342,6 +342,16 @@ _slow = {}  # an effect -> since when that is so
 _woken = {}  # an effect -> when its own editor was opened to get it ready
 
 
+def particles_in(caches):
+    """{ a part of the effect: how many particles it has } in what Niagara remembers of one frame. Every particle has a place."""
+    out = {}
+    for cache in caches:
+        for name in (quiet(cache.get_emitter_names) or []) if cache else []:
+            there = quiet(cache.read_position_attribute, "Position", name, False, 0)
+            out[str(name)] = out.get(str(name), 0) + len(there or [])
+    return out
+
+
 class Effect:
     """One Niagara effect, by itself in the level: a Niagara system, or a Blueprint that has some.
 
@@ -355,6 +365,7 @@ class Effect:
         self.twin, self.echo = None, []  # the actor that shows a frame from before, and its parts
         self.past, self.far = {}, None   # { frame: what the particles were, for each part }, and the frame that the effect waits on
         self.keeps = None                # whether Unreal can remember its frames. None: it isn't known yet
+        self.counted = {}                # { "frame": { a part of it: how many particles it has } }, of the frames that were seen since it was started
         self.recalled, self.on = False, True
         self.asleep, self.opened = None, []  # since when Unreal hasn't it ready, and whose own editor was opened for that
 
@@ -445,7 +456,7 @@ class Effect:
         awake = any(quiet(c.is_active) for c in self.parts)
         for c in self.parts:
             c.set_paused(True)
-        self.far, self.past, self.keeps = 0, {}, None
+        self.far, self.past, self.keeps, self.counted = 0, {}, None, {}
         if not awake:
             self.wake()
         elif self.asleep:
@@ -466,6 +477,7 @@ class Effect:
         self.past[self.far] = got
         if any(got):
             self.keeps = True
+            self.counted[str(self.far)] = particles_in(got)
             _slow.pop(self.path, None)
         elif self.keeps is None and self.far >= TRIES:
             since = _slow.setdefault(self.path, time.monotonic())

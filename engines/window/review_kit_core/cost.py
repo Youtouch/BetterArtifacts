@@ -1,0 +1,79 @@
+# Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
+"""What a moment costs, for what is made of particles: how many there are on each frame, in which part of the effect, and where the most are.
+
+The engine counts while the review steps and plays (Stage.counts), so this costs nothing of its own. "Play it through" counts the frames that
+nobody has been on yet, a few at each turn of the editor. A studio sets how many there may be ("limits": { "particles": 800 })."""
+import time
+
+from . import setup as S
+from . import studio
+
+BUDGET = 0.012   # seconds of one turn of the editor
+LONGEST = 2.0    # seconds, where somebody waits for the answer
+SAY_EVERY = 0.1  # seconds, while it plays
+
+
+class Cost:
+    """The part of a Session that counts."""
+    counting = None        # what "Play it through" is at: { the page's own words, "at": the next frame }
+    told = (None, {}, 0.0)  # the version and its values, what the page knows of its frames, and when that was
+
+    def limit_of(self, asset):
+        most = (studio.of(asset, "limits") or {}).get("particles")
+        return most if isinstance(most, (int, float)) else None
+
+    def tell_counts(self, m, whole=False):
+        """The frames that were counted since the last time go to the page."""
+        got, of = self.stage.counts(), (m.get("option"), m.get("vals"))
+        knows, at = self.told[1] if self.told[0] == of else {}, self.told[2]
+        new = {f: parts for f, parts in (got or {}).items() if knows.get(f) != parts}
+        now = time.monotonic()
+        if not got or not (new or whole) or (m.get("playing") and not whole and now - at < SAY_EVERY):
+            return
+        self.told = (of, dict(got), now)
+        self.say_to_page({"is": "cost", "option": of[0], "vals": of[1], "frames": new, "whole": whole, "limit": self.limit_of(S.asset_of(self.setup, m.get("of"))["asset"])})
+
+    def on_cost(self, m):
+        """Every frame of the version on screen, with the values it has there."""
+        if self.now and not self.remote and not self.run:
+            self.counting = dict(self.now, at=0, playing=False)
+            self.told = (None, {}, 0.0)
+
+    def count_tick(self):
+        c, end = self.counting, time.monotonic() + BUDGET
+        if not self.now or any(c.get(k) != self.now.get(k) for k in ("option", "vals")):  # they went on to something else
+            self.counting = None
+            return
+        while c["at"] < self.setup["frames"]:
+            self.put(dict(c, frame=c["at"]))
+            if self.stage.waits():  # it isn't ready yet: the same frame again in a moment
+                return
+            c["at"] += 1
+            if time.monotonic() > end:
+                return
+        self.counting, self.want = None, self.want or self.now
+        self.tell_counts(c, True)
+
+    def count_up(self):
+        """{ asset: { particles } } for the ones that the studio has a limit for: played through once, as the project has them."""
+        s, out = self.setup, {}
+        if s["source"] != "effect" or self.remote or self.run or self.absent:
+            return out
+        for x in S.compared(s) or [{"id": None, "asset": s["asset"]}]:
+            if not self.limit_of(x["asset"]):
+                continue
+            end = time.monotonic() + LONGEST
+            values, flight = S.values_from(s, S.tokens_with(s, x["values"]) if x.get("values") else {})
+            for f in range(s["frames"]):
+                self.stage.go(f, values, flight, x["id"])
+                if time.monotonic() > end:
+                    break
+            got = self.stage.counts()
+            if got:
+                out[x["asset"]] = {"particles": max(sum(parts.values()) for parts in got.values())}
+        if out and self.job:  # a picture was on its way: it is taken again, of the right moment
+            j = self.job
+            self.start(j["x"], j["size"], time.monotonic())
+        elif out:
+            self.want = self.want or self.now
+        return out

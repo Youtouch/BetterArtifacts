@@ -226,6 +226,9 @@ class Stage(engine.Stage):
         self.moved = Moved()
         quiet(subsystem("LevelEditorSubsystem").editor_invalidate_viewports)
 
+    def counts(self):
+        return self.source.counted if isinstance(self.source, Effect) and self.source.counted else None
+
     def view_of(self, camera_id):
         c = next((c for c in self.setup["cameras"] if c["id"] == camera_id), None)
         if not c:

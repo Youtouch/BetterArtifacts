@@ -15,6 +15,7 @@ import time
 
 from . import setup as S
 from . import extend, studio, waves
+from .cost import Cost
 from .engine import ENGINE as E
 from .files import file_url, folder, free_name, hash_of, put, quiet, read_json, results_folder, safe_name, write
 from .kept import DIFFERS, EARLIER, MOST_PICTURES, Kept, looks
@@ -36,7 +37,7 @@ def review_folder(source, asset, name):
     return folder("%s-%08x%s" % (S.slug(name), hash_of(asset), "-" + source if source in ("game", "data") else ""))
 
 
-class Session(Handed, Kept):
+class Session(Handed, Kept, Cost):
     """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "level" (the one that is open, as it is), "sequence", or "game" (shots caught
     while someone played)."""
 
@@ -886,6 +887,8 @@ class Session(Handed, Kept):
                 self.show(m)
             elif self.now and now - self.put_on > 1.0 and self.stage.again():
                 self.put_on, self.want = now, self.now
+            elif self.counting:
+                self.count_tick()
             elif self.shots:
                 x = self.shots.pop(0)
                 self.start(x, LIVE_SIZE, now)
@@ -913,6 +916,7 @@ class Session(Handed, Kept):
         cams = [c for c in m.get("cameras") or [] if isinstance(c, str)]
         self.put(m)
         self.waiting_for()
+        self.tell_counts(m)
         if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
             if self.back:
                 self.back = False

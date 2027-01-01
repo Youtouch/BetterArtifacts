@@ -35,6 +35,8 @@ plays by itself in the level, as a copy that is never saved.
 - **Fly around it** in the viewport as you always do. You stay where you flew while you step on, and a press on the camera takes you back to it.
 - **Tweak** has the effect's own values. A slider changes the effect at once.
 - When you stop, a picture of that moment arrives in the window, to pin a note on or draw on.
+- **312 particles** in the bar is what this frame costs, and it changes as you step. Press it for each emitter: how many there are now, how many at most, and a button to the frame
+  that has the most. **Play it through** counts the frames you haven't been on. Try other values, and both counts stand there, one under the other. Your studio can set [how many there may be](UNREAL-STUDIO.md#one-settings-file-for-everybody).
 
 A new value starts the effect again, so its sparks fall in other places then. On a colleague's computer they do too, and
 a note there brings along the picture it was made on. For the same sparks everywhere, tick **Determinism** in the emitter's

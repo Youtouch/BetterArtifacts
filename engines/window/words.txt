@@ -3946,3 +3946,139 @@ de verschoben, ist jetzt ein anderes
 pt movido, agora é outro
 ja 移動、別のものになりました
 zh 已移动，现在是另一个
+
+What it costs
+fr Ce que ça coûte
+es Lo que cuesta
+de Was es kostet
+pt Quanto custa
+ja 負荷
+zh 开销
+
+What it costs: its particles by part, and on which frame there are the most
+fr Ce que ça coûte : les particules par partie, et l'image où il y en a le plus
+es Lo que cuesta: las partículas por parte, y en qué fotograma hay más
+de Was es kostet: die Partikel nach Teilen, und auf welchem Bild es die meisten sind
+pt Quanto custa: as partículas por parte, e em que quadro há mais
+ja 負荷: 部分ごとのパーティクル数と、最も多いフレーム
+zh 开销：各部分的粒子数，以及哪一帧最多
+
+{0} particles
+fr {0} particules
+es {0} partículas
+de {0} Partikel
+pt {0} partículas
+ja パーティクル {0}
+zh {0} 个粒子
+
+1 particle
+fr 1 particule
+es 1 partícula
+de 1 Partikel
+pt 1 partícula
+ja パーティクル 1
+zh 1 个粒子
+
+Part
+fr Partie
+es Parte
+de Teil
+pt Parte
+ja 部分
+zh 部分
+
+This frame
+fr Cette image
+es Este fotograma
+de Dieses Bild
+pt Este quadro
+ja このフレーム
+zh 这一帧
+
+Most
+fr Maximum
+es Máximo
+de Höchstens
+pt Máximo
+ja 最大
+zh 最多
+
+Go to the frame with the most
+fr Aller à l'image où il y en a le plus
+es Ir al fotograma con más
+de Zum Bild mit den meisten
+pt Ir para o quadro com mais
+ja 最も多いフレームへ移動
+zh 转到最多的那一帧
+
+At most {0} particles, on frame {1}.
+fr Au plus {0} particules, à l'image {1}.
+es Como máximo {0} partículas, en el fotograma {1}.
+de Höchstens {0} Partikel, auf Bild {1}.
+pt No máximo {0} partículas, no quadro {1}.
+ja 最大 {0} パーティクル（フレーム {1}）。
+zh 最多 {0} 个粒子，在第 {1} 帧。
+
+At most {0} particles, on frame {1}
+fr Au plus {0} particules, à l'image {1}
+es Como máximo {0} partículas, en el fotograma {1}
+de Höchstens {0} Partikel, auf Bild {1}
+pt No máximo {0} partículas, no quadro {1}
+ja 最大 {0} パーティクル（フレーム {1}）
+zh 最多 {0} 个粒子，在第 {1} 帧
+
+More particles than your studio allows: {0} on frame {1}, and the limit is {2}.
+fr Plus de particules que votre studio ne l'autorise : {0} à l'image {1}, et la limite est de {2}.
+es Más partículas de las que permite tu estudio: {0} en el fotograma {1}, y el límite es {2}.
+de Mehr Partikel, als Ihr Studio erlaubt: {0} auf Bild {1}, und die Grenze ist {2}.
+pt Mais partículas do que seu estúdio permite: {0} no quadro {1}, e o limite é {2}.
+ja スタジオの上限を超えています: フレーム {1} で {0}、上限は {2} です。
+zh 粒子数超过工作室的上限：第 {1} 帧有 {0} 个，上限是 {2}。
+
+Counted on {0} of {1} frames so far.
+fr Compté sur {0} images sur {1} pour l'instant.
+es Contado en {0} de {1} fotogramas hasta ahora.
+de Bisher auf {0} von {1} Bildern gezählt.
+pt Contado em {0} de {1} quadros até agora.
+ja これまでに {1} フレーム中 {0} フレームで数えました。
+zh 目前已统计 {1} 帧中的 {0} 帧。
+
+Counted on every frame.
+fr Compté sur chaque image.
+es Contado en todos los fotogramas.
+de Auf jedem Bild gezählt.
+pt Contado em todos os quadros.
+ja すべてのフレームで数えました。
+zh 已统计每一帧。
+
+Play it through
+fr Tout jouer une fois
+es Reproducirlo entero
+de Einmal ganz abspielen
+pt Reproduzir inteiro
+ja 最後まで再生する
+zh 完整播放一遍
+
+Frame {0#}
+fr Image {0}
+es Fotograma {0}
+de Bild {0}
+pt Quadro {0}
+ja フレーム {0}
+zh 第 {0} 帧
+
+All of it
+fr En tout
+es En total
+de Alles zusammen
+pt Tudo junto
+ja 合計
+zh 合计
+
+The limit is {0}.
+fr La limite est de {0}.
+es El límite es {0}.
+de Die Grenze ist {0}.
+pt O limite é {0}.
+ja 上限は {0} です。
+zh 上限是 {0}。

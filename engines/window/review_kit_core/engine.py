@@ -54,6 +54,11 @@ class Stage:
         flight: { speed, distance, lead } of something that flies, or an empty one."""
         raise NotImplementedError
 
+    def counts(self):
+        """What the moments cost: { "18": { a part of it: how many particles it has } }, by frame, of the frames that were seen with the values of the
+        last go(). Another set of values gives another dict. None where the engine can't tell."""
+        return None
+
     def cameras(self):
         """The cameras a new review starts with: the ones in the level, or some placed around what is under review."""
         return []
@@ -344,7 +349,7 @@ class Engine:
         return None
 
     def measured(self, asset):
-        """{ triangles, vertices, materials, texture, seconds }: the ones that make sense for it."""
+        """{ triangles, vertices, materials, texture, seconds }: the ones that make sense for it. What moves is counted by Stage.counts()."""
         return {}
 
     def validate(self, asset):

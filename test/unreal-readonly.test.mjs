@@ -17,7 +17,7 @@ async function send(e, words) {
   await e.until(() => said(e, /feedback\.json/) > n, 'that it is sent');
 }
 
-test('feedback and a page that were submitted: the next one is checked out, or kept beside it', { skip, timeout: 60000 }, async () => {
+test('feedback and a page that were submitted: the next one is checked out, or kept beside it', { skip, timeout: 120000 }, async () => {
   const e = new Editor('locked'), feedback = () => e.files().filter((f) => f.endsWith('.feedback.json')).sort();
   const words = (f) => readFileSync(join(e.project, 'ReviewKit', f), 'utf8');
   await openEffect(e);

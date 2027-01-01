@@ -596,7 +596,7 @@
       live: { open() { invite(U.me); }, leave() { links.clear(); current.clear(); tell('leave'); } },
       save(name, data, type) { b64(data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }), (text) => tell('save', { name, data: text })); },
       sent(doc) { if (REVIEWING) answerForm(); else if (HOST || PAGE) return tell('sent', { doc }); else whereTo(doc); return false; },
-      changed() { clearTimeout(keepTimer); keepTimer = setTimeout(() => tell('keep', { doc: window.ReviewKit.feedback() }), 1500); }, // the editor keeps a copy on disk
+      changed() { keepTimer = keepTimer || setTimeout(() => { keepTimer = 0; tell('keep', { doc: window.ReviewKit.feedback() }); }, 1500); }, // the editor keeps a copy on disk, also while somebody goes on and on
     };
     addEventListener('DOMContentLoaded', () => {
       buildBar();

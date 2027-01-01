@@ -74,6 +74,8 @@ def look(bench, folder, say, only):
         import concert
         say("  there is: %s" % [n for n in dir(unreal) if "MultiUser" in n])
         return (yield from concert.ada(bench, say, the_engine()))
+    if "through" in only:
+        return (yield from through(bench, say))
     if "lost" in only:
         import lost
         return (yield from lost.before(bench, say, the_engine()))
@@ -617,6 +619,46 @@ def jpg(folder, say):
         yield
     say("  a screenshot called .jpg: %s" % [(f, os.path.getsize(os.path.join(folder, f)), open(os.path.join(folder, f), "rb").read(4).hex()) for f in os.listdir(folder) if f.startswith("shot")])
     yield
+
+
+def through(bench, say):
+    """The viewport looks through a camera, one thing more each time: which of them an Unreal can't draw. A crash says where."""
+    level, actors = E.subsystem("LevelEditorSubsystem"), E.subsystem("EditorActorSubsystem")
+
+    def turns(what, n=60):
+        say("  %s ..." % what)
+        for _ in range(n):
+            yield
+        say("  ... drawn")
+    at, turn = unreal.Vector(-400, 0, 200), unreal.Rotator(0, -15, 0)
+    yield from turns("the viewport by itself")
+    plain = actors.spawn_actor_from_class(unreal.CameraActor, at, turn, transient=True)
+    yield from turns("a camera in the level")
+    level.pilot_level_actor(plain)
+    yield from turns("the viewport goes along with it")
+    level.set_exact_camera_view(True)
+    yield from turns("and looks through its lens")
+    plain.camera_component.set_constraint_aspect_ratio(False)
+    yield from turns("without a shape of its own")
+    E.at_once(plain.camera_component)
+    yield from turns("with our exposure")
+    level.set_exact_camera_view(False)
+    level.eject_pilot_level_actor()
+    yield from turns("given back")
+    actors.destroy_actor(plain)
+    for kind in ("effect", "material", "model"):
+        if kind in bench.samples:
+            it = actors.spawn_actor_from_object(E.load(bench.samples[kind]["asset"]), unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0), transient=True) if kind != "material" else None
+            if it:
+                yield from turns("%s in the level" % kind)
+                eye = E.Eye("Review: Camera")
+                level.pilot_level_actor(eye.at({"at": [-400, 0, 200], "turn": [-15, 0, 0], "fov": 60}))
+                level.set_exact_camera_view(True)
+                yield from turns("%s through our camera" % kind, 200)
+                level.set_exact_camera_view(False)
+                level.eject_pilot_level_actor()
+                eye.remove()
+                actors.destroy_actor(it)
 
 
 def the_engine():

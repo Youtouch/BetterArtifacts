@@ -212,6 +212,7 @@ they should look at, and press the button. They find it under **Waiting for you*
 - **Changed since Kim approved it** appears when the asset, or anything it uses, was saved after the approval.
 - **3 changed** in the bar lists what is not as it was in the round the reader answered: values with what they were, files that were saved again, and in a level every actor that is new, gone, moved, turned or shows
   another mesh, with **Show it** to go there. After an approval it lists what changed since that.
+  In a world that is loaded in parts, what isn't loaded counts too. Another setting of an actor that stands where it was, like a light's brightness, is seen in such a world alone, and up to 3,000 actors.
 
 ### Everything of one piece of work at once
 

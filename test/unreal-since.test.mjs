@@ -117,3 +117,24 @@ kept = E.standing(); a.at = unreal.Vector(300, 0, 0); S["dirty_maps"] = [a.get_o
 out = [[c["what"], c["text"]] for c in since.between(since.clean({"level": kept}), since.clean({"level": E.standing()}))]`), [['Bench', 'moved']]);
   await e.end();
 });
+
+test('a level with more things than can be written down: what changed is told all the same, and nothing else', { skip, timeout: 90000 }, async () => {
+  const e = await editor('since-crowd');
+  await e.py(`S["selected_assets"] = []
+mesh = unreal.StaticMesh("/Game/Props/SM_Rock")
+def put(name, at):
+    a = unreal.StaticMeshActor(unreal.EDITOR, name.replace("_", " ")); a.name_, a.at = name, unreal.Vector(*at); a.parts.append(unreal.StaticMeshComponent(a, mesh)); return a
+unreal.PUT = [put("Rock_%d" % n, (n, 0, 0)) for n in range(6000)]
+review_window.open_window()`); await called(e, 'Ada');
+  await e.until(() => e.d.getElementById('sel') && !e.d.getElementById('sel').disabled, 'the first page'); e.click('#sel');
+  await e.until(() => e.d.querySelector('[data-ue="hand"]') && /viewport/i.test(e.bar), 'the review of the level'); await hand(e, 'Kim');
+  const facts = async () => e.py(`import glob, json, os
+at = sorted(glob.glob(os.path.join(team.place(), "*", "*.facts.json")))[-1]; x = json.load(open(at)); out = [len(x["crowd"]), len(x["level"]), os.path.getsize(at) < 200000]`);
+  assert.deepEqual(await facts(), [6000 * 32, 0, true], 'some letters for each');
+  await open(e, 'Kim'); await answer(e, 'changes-required');
+  await e.py('unreal.EDITOR.actors.remove(unreal.PUT[5]); unreal.PUT[7].at = unreal.Vector(7, 50, 0); put("Barrel_1", (7, 0, 0))');
+  await open(e, 'Ada'); await hand(e, 'Kim');
+  await open(e, 'Kim'); await e.until(() => changed(e) === '3 changed', 'how much changed');
+  assert.deepEqual(list(e), ['Rock 7 moved', 'Barrel 1 is new', '1 thing is gone']);
+  assert.deepEqual(e.pageErrors, []); await e.end();
+});

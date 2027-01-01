@@ -4,11 +4,17 @@
 Every hand over writes down how it is at that moment ("….facts.json" beside it). Two of them side by side say what changed, so
 nobody has to remember it, and an older version of the asset is never needed.
 """
+import hashlib
+import re
+import zlib
+
 from . import setup as S
 from .engine import ENGINE as E
 from .files import quiet
 
-MOST = 20000   # things of a level that are written down
+MOST = 20000   # of a kind that are written down
+FULL = 5000    # things of a level that are written down with all there is to say. Of a larger one it is some letters for each: 32 in place of 200
+CROWD = 500000
 LINES = 400    # that a person gets to see
 
 
@@ -24,11 +30,30 @@ def facts(setup, stage=None):
     if setup["source"] in ("page", "text", "game"):
         return out
     if setup["source"] == "level":
-        out["level"] = dict(list((quiet(E.standing) or {}).items())[:MOST])
+        there = quiet(E.standing) or {}
+        out.update({"level": there} if len(there) <= FULL else {"crowd": packed(there)})
         return out
     for a in assets(setup):
         out["files"].update(quiet(E.marks, a) or {})
     return out
+
+
+PARTS = ("at", "turn", "size", "what", "mark")
+
+
+def packed(level):
+    """Many things as one text: 12 letters of each one's name in the level, and 4 for each of its PARTS, or ---- where that isn't known."""
+    few = lambda v: "%04x" % (zlib.crc32(repr(v).encode("utf-8")) & 0xFFFF) if v else "----"
+    nums = lambda v, to=2: [round(float(x), to) + 0.0 for x in v] if v else None
+    return "".join(key(id_) + few(nums(x.get("at"))) + few(nums(x.get("turn"))) + few(nums(x.get("size"), 4)) + few(x.get("what")) + few(x.get("mark")) for id_, x in list(level.items())[:CROWD])
+
+
+def key(id_):
+    return hashlib.blake2b(id_.encode("utf-8"), digest_size=6).hexdigest()
+
+
+def apart(crowd):
+    return {crowd[n:n + 12]: crowd[n + 12:n + 32] for n in range(0, len(crowd), 32)}
 
 
 def clean(raw):
@@ -38,8 +63,12 @@ def clean(raw):
     text = lambda v, most=200: str(v)[:most]
     nums = lambda v: [S.number(x, 0.0) for x in v[:3]] if isinstance(v, list) and len(v) == 3 else None
     part = lambda k: list(raw[k].items())[:MOST] if isinstance(raw.get(k), dict) else []
-    return {"values": {text(k): text(v) for k, v in part("values")}, "files": {text(k): text(v, 80) for k, v in part("files")},
-            "level": {text(k, 500): {"name": text(v.get("name")), "what": text(v.get("what")), "at": nums(v.get("at")), "turn": nums(v.get("turn")), "size": nums(v.get("size")), "mark": text(v.get("mark") or "", 80)} for k, v in part("level") if isinstance(v, dict)}}
+    crowd = raw.get("crowd") if isinstance(raw.get("crowd"), str) and len(raw["crowd"]) <= 32 * CROWD and re.fullmatch(r"(?:[0-9a-f]{12}[0-9a-f-]{20})*", raw["crowd"]) else ""
+    level = part("level")
+    if len(level) >= MOST:  # an older version left the rest out, and which ones those were changes with the first that is deleted
+        level = []
+    return {"values": {text(k): text(v) for k, v in part("values")}, "files": {text(k): text(v, 80) for k, v in part("files")}, "crowd": crowd,
+            "level": {text(k, 500): {"name": text(v.get("name")), "what": text(v.get("what")), "at": nums(v.get("at")), "turn": nums(v.get("turn")), "size": nums(v.get("size")), "mark": text(v.get("mark") or "", 80)} for k, v in level if isinstance(v, dict)}}
 
 
 def _near(a, b, by):
@@ -67,7 +96,11 @@ def between(was, now):
         for a in was["files"]:
             if a not in now["files"]:
                 add("file", name(a), "is used no more")
-    if was["level"] and now["level"]:
+    if was["crowd"] or now["crowd"]:
+        old, new = (apart(x["crowd"] or packed(x["level"])) for x in (was, now))
+        if old and new:
+            out += among(old, new)
+    elif was["level"] and now["level"]:
         for k, x in now["level"].items():
             old = was["level"].get(k)
             if not old:
@@ -83,6 +116,24 @@ def between(was, now):
         for k, x in was["level"].items():
             if k not in now["level"]:
                 add("level", x["name"], "is gone")
+    return out
+
+
+def among(old, new):
+    """between() for a large level, where only letters were written down: what a thing is called comes from the level that is open."""
+    did, gone = {}, sum(1 for k in old if k not in new)
+    for k, x in new.items():
+        y = old.get(k)
+        if x != y:
+            parts = [n for n in range(5) if y and "----" not in (x[4 * n:4 * n + 4], y[4 * n:4 * n + 4]) and x[4 * n:4 * n + 4] != y[4 * n:4 * n + 4]]
+            text = ", ".join(("moved", "turned", "has another size", "is another one now")[n] for n in parts if n < 4) or ("was changed" if parts else "" if y else "is new")
+            if text:
+                did[k] = text
+    here = {key(id_): (id_, x["name"]) for id_, x in (quiet(E.standing) or {}).items()} if did else {}
+    out = [{"kind": "level", "what": here[k][1], "text": text, "id": here[k][0]} for k, text in did.items() if k in here]
+    for count, text in ((len(did) - len(out), ("was changed and isn't loaded here", "were changed and aren't loaded here")), (gone, ("is gone", "are gone"))):
+        if count:
+            out.append({"kind": "level", "what": "1 thing" if count == 1 else "%d things" % count, "text": text[count > 1]})
     return out
 
 

@@ -114,7 +114,7 @@ def sequence():
 def effect():
     """One of Unreal's own, with a number of its own where there is such a one."""
     all_ = [str(a.package_name) for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_class(unreal.TopLevelAssetPath("/Script/Niagara", "NiagaraSystem"))]
-    found = next((p for p in all_ if "Explosion" in p or "Fountain" in p), None) or all_[0]
+    found = next((p for name in ("Explosion", "Fountain", "DefaultSystem") for p in all_ if name in p), None) or all_[0]  # most of the others draw nothing by themselves, and which one is first differs from run to run
     copy = tools().duplicate_asset("NS_Burst", AT, E.load(found))
     return {"asset": save(copy), "at": [0.0, 0.0, 120.0]}
 

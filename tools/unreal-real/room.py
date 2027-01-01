@@ -51,7 +51,9 @@ def first(bench, folder, say):
             stage.know(s)
             for c in (lit[0], lit[2]):
                 stage.stand(c["stand"])
-                got = [(yield from shot(c, frame, size)) for _ in range(2)]
+                got = []
+                for _ in range(2):
+                    got.append((yield from shot(c, frame, size)))
                 look = stage.lens.actor.camera_component.get_editor_property("post_process_settings")
                 say("  %s, %s: %s; the camera at %s, the model at %s, its sky %s %s" % (how, c["name"], got, stage.lens.put, [x.get_actor_location().to_tuple() for x in [getattr(stage.source, "actor", None)] if x], look.ambient_cubemap and look.ambient_cubemap.get_name(), look.ambient_cubemap_intensity))
                 stage.stand(None)

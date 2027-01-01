@@ -2236,13 +2236,14 @@ class SystemLibrary:
 
     @staticmethod
     def get_console_variable_int_value(variable_name):
-        return STATE.setdefault("console", {"sg.EffectsQuality": 3}).get(variable_name, 0)
+        return STATE.setdefault("console", {"sg.EffectsQuality": 3, "fx.Niagara.SystemSimulation.AllowASyncSimCache": 1}).get(variable_name, 0)
 
     @staticmethod
     def execute_console_command(world_context_object, command, specific_player=None):
         name, value = command.split()
         STATE.setdefault("console", {})[name] = int(value)
-        STATE["console at"] = STATE.get("turns", 0)  # effects have it from a later turn on
+        if name == "sg.EffectsQuality":
+            STATE["console at"] = STATE.get("turns", 0)  # effects have it from a later turn on
 
     @staticmethod
     def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self=True, trace_color=None, trace_hit_color=None, draw_time=5.0):

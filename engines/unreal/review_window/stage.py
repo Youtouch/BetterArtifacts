@@ -12,7 +12,7 @@ from review_kit_core.files import quiet
 from review_kit_core.setup import Problem, effect_name, file_of
 
 from . import data, flats, screens, things, toolset
-from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, lit_apart, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
+from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, lit_apart, one_after_another, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
 from .game import Lens, OwnEyes
 from .room import Room, places
 
@@ -451,6 +451,7 @@ class Stage(engine.Stage):
         self.look(None)
         for source in self.all_of_it(True):
             quiet(source.remove)
+        one_after_another(False)
         for settings in self.silent or []:
             quiet(settings.set_editor_property, "bEnableRealTimeAudio", False)
         self.silent = None

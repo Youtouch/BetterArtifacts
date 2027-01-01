@@ -532,6 +532,10 @@ class MaterialInterface(Asset):
         return m
 
 
+class MaterialFunction(Asset):
+    pass
+
+
 class Material(MaterialInterface):
     def __init__(self, path, users, domain=None):
         super().__init__(path)
@@ -1018,6 +1022,9 @@ def _from_saved(path):
         with open(file, encoding="utf-8") as f:
             said = dict(re.findall(r"\('([^']+)', '([^']*)'\)", f.read()))
         it.users = {k: type(v)(float(said[k])) if k in said and isinstance(v, (int, float)) and not isinstance(v, bool) else v for k, v in today.users.items()}
+    if hasattr(it, "logic"):
+        with open(file, encoding="utf-8") as f:
+            it.logic = bytes.fromhex((f.read().split("\nLOGIC ") + [""])[1]).decode("utf-8")
     ASSETS[path] = it
     return it
 
@@ -2270,6 +2277,8 @@ def save(asset):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("%s %s" % (asset.path, sorted((k, str(v) if isinstance(v, (int, float, bool)) else str(vars(v))) for k, v in getattr(asset, "users", asset.props).items())))
+        if getattr(asset, "logic", ""):
+            f.write("\nLOGIC " + asset.logic.encode("utf-8").hex())
     STATE["dirty"].discard(asset.path)
 
 
@@ -2502,6 +2511,8 @@ class Exporter:
     @staticmethod
     def run_asset_export_task(task):
         asset, how = task.props["object"], task.props["exporter"]
+        if asset is None:
+            os._exit(139)  # as Unreal 5.8.4 does
         if isinstance(how, (SoundExporterWAV, TextureExporterPNG)):
             if type(asset) not in (SoundWave, Texture2D) or getattr(asset, "channels", 1) > 2 or asset.props.get("compression_settings") == TextureCompressionSettings.TC_HDR:
                 return False
@@ -2510,12 +2521,16 @@ class Exporter:
             return True
         if not STATE["t3d"]:
             return False
+        if isinstance(asset, Material) and getattr(asset, "logic", ""):
+            with open(task.props["filename"], "wb") as f:
+                f.write(asset.logic.encode("utf-16"))
+            return True
         if isinstance(asset, WidgetBlueprint) or getattr(asset, "cls", None):
             held = asset.variables if isinstance(asset, WidgetBlueprint) else asset.cls.defaults.props
             names = held if isinstance(asset, WidgetBlueprint) else [n for n in getattr(asset, "own", held) if n != "character_movement"]
             pin = lambda n: 'VarType=(PinCategory="%s")' % ("mcdelegate" if isinstance(held.get(n), DelegateBase) else "real")
             with open(task.props["filename"], "wb") as f:
-                f.write("".join('NewVariables(%d)=(VarName="%s",VarGuid=00,%s)\r\n' % (i, n, pin(n)) for i, n in enumerate(names)).encode("utf-16"))
+                f.write((getattr(asset, "logic", "") + "".join('NewVariables(%d)=(VarName="%s",VarGuid=00,%s)\r\n' % (i, n, pin(n)) for i, n in enumerate(names))).encode("utf-16"))
             return True
         names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
         with open(task.props["filename"], "wb") as f:

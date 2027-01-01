@@ -4529,3 +4529,195 @@ de In diesem Review sind schon {0} Kameras. Nimm zuerst unter Einrichten welche 
 pt Já há {0} câmeras nesta revisão. Tire algumas primeiro em Configurar.
 ja このレビューにはすでに {0} 台のカメラがあります。先に「設定」でいくつか外してください。
 zh 这次评审里已有 {0} 个相机。请先在“设置”里去掉一些。
+
+What is different in its graphs
+fr Ce qui change dans ses graphes
+es Qué cambia en sus grafos
+de Was in seinen Graphen anders ist
+pt O que mudou nos grafos
+ja グラフの変更点
+zh 它的图表有哪些不同
+
+new
+fr nouveau
+es nuevo
+de neu
+pt novo
+ja 新規
+zh 新增
+
+changed
+fr modifié
+es cambiado
+de geändert
+pt alterado
+ja 変更
+zh 已更改
+
+gone
+fr supprimé
+es eliminado
+de entfernt
+pt removido
+ja 削除
+zh 已删除
+
+{0#} difference since {1}
+fr {0#} différence depuis {1}
+es {0#} diferencia desde {1}
+de {0#} Unterschied seit {1}
+pt {0#} diferença desde {1}
+ja {1}からの変更点：{0#}件
+zh 自{1}以来有 {0#} 处不同
+
+{0#} differences since {1}
+fr {0#} différences depuis {1}
+es {0#} diferencias desde {1}
+de {0#} Unterschiede seit {1}
+pt {0#} diferenças desde {1}
+ja {1}からの変更点：{0#}件
+zh 自{1}以来有 {0#} 处不同
+
+{0#} difference
+fr {0#} différence
+es {0#} diferencia
+de {0#} Unterschied
+pt {0#} diferença
+ja 変更点{0#}件
+zh {0#} 处不同
+
+{0#} differences
+fr {0#} différences
+es {0#} diferencias
+de {0#} Unterschiede
+pt {0#} diferenças
+ja 変更点{0#}件
+zh {0#} 处不同
+
+As it was in {0}
+fr Comme dans {0}
+es Igual que en {0}
+de Wie in {0}
+pt Igual a {0}
+ja {0}と同じ
+zh 与{0}相同
+
+Since
+fr Depuis
+es Desde
+de Seit
+pt Desde
+ja 比較の基準
+zh 对比起点
+
+Go to it
+fr Y aller
+es Ir ahí
+de Dorthin
+pt Ir até ele
+ja そこへ移動
+zh 前往
+
+The whole graph is new
+fr Tout le graphe est nouveau
+es Todo el grafo es nuevo
+de Der ganze Graph ist neu
+pt O grafo inteiro é novo
+ja グラフ全体が新しい
+zh 整个图表都是新的
+
+The whole graph is gone
+fr Tout le graphe a été supprimé
+es Se eliminó todo el grafo
+de Der ganze Graph ist weg
+pt O grafo inteiro foi removido
+ja グラフ全体が削除された
+zh 整个图表已删除
+
+This link is new
+fr Ce lien est nouveau
+es Este enlace es nuevo
+de Diese Verbindung ist neu
+pt Esta ligação é nova
+ja この接続は新しい
+zh 这条连线是新的
+
+This link is gone
+fr Ce lien a été supprimé
+es Este enlace se eliminó
+de Diese Verbindung ist weg
+pt Esta ligação foi removida
+ja この接続は削除された
+zh 这条连线已删除
+
+was {0}
+fr avant {0}
+es antes {0}
+de vorher {0}
+pt antes {0}
+ja 以前は{0}
+zh 之前是 {0}
+
+another comment
+fr un autre commentaire
+es otro comentario
+de ein anderer Kommentar
+pt outro comentário
+ja コメントが変わった
+zh 注释不同
+
+is switched off
+fr est désactivé
+es está desactivado
+de ist abgeschaltet
+pt está desativado
+ja 無効になった
+zh 已停用
+
+is switched on again
+fr est réactivé
+es está activado de nuevo
+de ist wieder eingeschaltet
+pt está ativado de novo
+ja 再び有効になった
+zh 已重新启用
+
+{0} is new
+fr {0} est nouveau
+es {0} es nuevo
+de {0} ist neu
+pt {0} é novo
+ja {0}は新規
+zh {0}是新的
+
+{0} is gone
+fr {0} a été supprimé
+es {0} se eliminó
+de {0} ist weg
+pt {0} foi removido
+ja {0}は削除された
+zh {0}已删除
+
+{0}: {1}, was {2}
+fr {0} : {1}, avant {2}
+es {0}: {1}, antes {2}
+de {0}: {1}, vorher {2}
+pt {0}: {1}, antes {2}
+ja {0}：{1}（以前は{2}）
+zh {0}：{1}，之前是 {2}
+
+Too much for one review: these graphs are not drawn.
+fr Trop pour une seule revue : ces graphes ne sont pas dessinés.
+es Demasiado para una sola revisión: estos grafos no se dibujan.
+de Zu viel für ein Review: Diese Graphen sind nicht gezeichnet.
+pt Demais para uma só revisão: estes grafos não são desenhados.
+ja 1回のレビューには多すぎるため、これらのグラフは描かれません。
+zh 一次评审容纳不下：这些图表未绘制。
+
+No difference
+fr Aucune différence
+es Ninguna diferencia
+de Kein Unterschied
+pt Nenhuma diferença
+ja 変更点なし
+zh 没有不同

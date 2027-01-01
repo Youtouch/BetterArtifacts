@@ -1137,7 +1137,9 @@ def effect_text(asset_path, folder):
 
 
 def object_text(asset, folder):
-    """Any asset as Unreal's own text, the form it copies and exports."""
+    """Any asset as Unreal's own text, the form it copies and exports. None: Unreal 5.8 crashes when it is asked for the text of nothing."""
+    if not asset or not quiet(unreal.SystemLibrary.is_valid, asset):
+        return ""
     os.makedirs(folder, exist_ok=True)
     file = os.path.join(folder, "effect.t3d")
     task = unreal.AssetExportTask()

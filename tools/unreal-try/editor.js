@@ -417,7 +417,7 @@
       const more = (e.ctrlKey || e.metaKey || e.shiftKey || matchMedia('(pointer:coarse)').matches) && PAIR.includes(source) && PAIR.includes(selected) && selected !== source;
       selected = more ? 'pair' : selected === source ? null : source; look(); if (at === 'home') homeState(); }; $('drawer').append(b);
   }
-  $('drawer').append(Object.assign(document.createElement('small'), { textContent: 'Click any of them to review it: an effect, an animation, a model, a paint, a sound, a screen, or a Blueprint\'s values to change while you play. Ctrl+click the second paint to compare the two. In Unreal, every other asset and the open level can be reviewed too.' }));
+  $('drawer').append(Object.assign(document.createElement('small'), { textContent: 'Click any of them to review it: an effect, an animation, a model, a paint, a sound, a screen, or a Blueprint\'s values to change while you play. Ctrl+click the second paint to compare the two. In Unreal, nearly every other asset and the open level can be reviewed too.' }));
   spoken.onchange = () => { lang = spoken.value; plain = false; $('review').click(); };
   $('review').onclick = () => { waiting = null; leave(); show('home', P.home); look(); };
   look(); idle(); show('home', P.home);

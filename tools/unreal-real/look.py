@@ -524,7 +524,7 @@ def jpg(folder, say):
             if "draw" in what:
                 return draw(t)(out)
             if "again" in what:
-                for _ in range(50):
+                for _ in range(150):
                     try:
                         return W.export_to_disk(t, out, options())
                     except Exception:
@@ -534,7 +534,7 @@ def jpg(folder, say):
             if "sync" in what:
                 do("%s %d" % (late, was))
     n = 0
-    for what in ("plain", "sync", "sync+srgb", "srgb", "sync+flush", "sync+again", "sync+draw", "srgb+draw"):
+    for what in ("plain", "again", "sync+again", "again", "sync+again", "plain"):
         got = []
         for _ in range(4):
             n += 1

@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import sys
+import time
 
 LOG, WORLDS, OBJECTS, TICKS, ASSETS = [], [], [], [], {}
 STATE = {"answers": [], "asked": [], "transactions": [], "checked_out": [], "others": {}, "selected_actors": [], "selected_assets": [], "pilot": None, "play": None, "opened": [], "dirty": set(), "t3d": True, "modified": [], "refused": [], "held": [], "no_viewport": False,
@@ -1581,7 +1582,7 @@ class ImageWriteOptions:
 class ImageWriteBlueprintLibrary:
     @staticmethod
     def export_to_disk(texture, filename, options):
-        if getattr(texture, "late", 0):
+        if time.monotonic() < getattr(texture, "late", 0):
             raise RuntimeError("ImageWriteBlueprintLibrary: Invalid texture supplied.")
         with open(filename, "wb") as f:
             f.write(picture(b"\x89PNG" if options.format == DesiredImageFormat.PNG else b"\xff\xd8\xff\xc0\x00\x0b\x08\x02\xd0\x05\x00\x01\x01\x11\x00\xff\xd9", texture.seen) + b" " * 5000)
@@ -1602,7 +1603,7 @@ class RenderingLibrary:
         with open(filename, "rb") as f:
             raw = f.read()
             t.seen = json.loads(raw[raw.index(b'{"'):].decode())
-        t.late = SystemLibrary.get_console_variable_int_value("Editor.AsyncTextureCompilation")  # it can be used some turns later
+        t.late = time.monotonic() + 0.02  # Unreal's drawing thread comes to it a moment later
         return t
 
 
@@ -1856,15 +1857,6 @@ class HitResult(StructBase):
 
 
 class SystemLibrary:
-    @staticmethod
-    def get_console_variable_int_value(variable_name):
-        return STATE.setdefault("console", {"Editor.AsyncTextureCompilation": 1}).get(variable_name, 0)
-
-    @staticmethod
-    def execute_console_command(world_context_object, command, specific_player=None):
-        name, value = command.split(" ")
-        STATE.setdefault("console", {})[name] = int(value)
-
     @staticmethod
     def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self=True, trace_color=None, trace_hit_color=None, draw_time=5.0):
         """Everything with a mesh is a ball here, as large as the longest side of it."""

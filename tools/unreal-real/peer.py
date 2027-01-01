@@ -76,8 +76,8 @@ def steps(bench, say, engine):
     say("    the first page offers: %s" % (yield from p.ask("[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>(b.id||'')+': '+b.textContent.trim().slice(0,40))")))
     yield from p.ask("rkt.press('#sel')")
     yield from p.until("the level is a review", bar, has("viewport"), 90)
-    stood = E.view()  # the review's first camera is where the person stood then, so they walk on a little
-    E.go_to(None, dict(stood, at=[stood["at"][0] - 150, stood["at"][1] + 90, stood["at"][2] + 40]))
+    stood = engine.view()  # the review's first camera is where the person stood then, so they walk on a little
+    engine.go_to(None, dict(stood, at=[stood["at"][0] - 150, stood["at"][1] + 90, stood["at"][2] + 40]))
     for _ in range(10):
         yield
     yield from p.ask("rkt.press('[data-ue=\"menu\"]')")

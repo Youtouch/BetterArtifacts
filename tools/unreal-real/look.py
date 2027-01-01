@@ -474,8 +474,10 @@ def left(bench, say, only):
     level, asset = E.subsystem("LevelEditorSubsystem"), bench.samples["effect"]["asset"]
     if "page" in only:  # as in the one that crashed: the review opens in the window, and another level comes just after its effect did
         from person import Person
-        p = Person(say)
-        for n in range(20):
+        p, began = Person(say), time.monotonic()
+        for n in range(60 if "long" in only else 20):
+            if "long" in only and time.monotonic() - began > 700:
+                return
             level.load_level(bench.samples["level"]["asset"])
             for _ in range(5):
                 yield
@@ -486,7 +488,11 @@ def left(bench, say, only):
             yield from p.ask("rkt.press('#sel')")
             there = lambda: getattr(getattr(getattr(p.window.session, "stage", None), "source", None), "actor", None)
             yield from p.wait("its effect", lambda: bool(there()), 120)
-            for _ in range(n % 4):
+            if "long" in only:  # as in the second that crashed: somebody had been on it for a while, and all its frames were counted
+                stage = p.window.session.stage
+                yield from p.wait("its picture and its counts", lambda: p.window.session.have and len(stage.counts() or {}) > 30 and not p.window.session.job, 40)
+                say("    on frame %s, which it %s; the page %s" % (stage.source.frame, "remembers" if stage.source.recalled else "came to", (yield from p.ask("rkt.t('.ue-status')"))))
+            for _ in range(n % 4 if "long" not in only else n * 7 % 31):
                 yield
             say("  page, time %d: another level now" % (n + 1))
             level.new_level("/Game/Check/L_Other%d" % n)

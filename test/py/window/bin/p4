@@ -42,7 +42,7 @@ while rest[0][0] == "-":
     assert rest[0] in ("-i", "-s", "-L", "-m"), rest
     inherit |= rest[0] == "-i"
     rest = rest[2 if rest[0] == "-m" else 1:]
-assert sum(len(x) + 3 for x in args) < 32000, "Windows starts nothing with more"
+assert sum(len(x) + 3 for x in args) < 8000, "Windows starts no script with more"
 
 
 def tell(path, all_):

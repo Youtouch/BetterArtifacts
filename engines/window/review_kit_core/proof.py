@@ -20,7 +20,7 @@ import subprocess
 
 WAIT = 20.0    # seconds for one question
 AT_ONCE = 200  # files in one question
-LETTERS = 20000  # and letters of their names: Windows starts no program with more than 32,767
+LETTERS = 6000  # and letters of their names: Windows starts no program with more than 32,767, and no script, as some studios put before p4, with more than 8,191
 USUAL = ("/usr/local/bin", "/opt/homebrew/bin")  # where a Mac has its programs, which one started from the Dock isn't told
 
 

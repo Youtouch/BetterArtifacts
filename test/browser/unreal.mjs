@@ -97,6 +97,10 @@ try {
     await until((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, 'what is selected', what); await click('#sel'); await until(live, 'the review of ' + what);
   };
   const set = (k, v) => inside((d, w, [k, v]) => { const r = d.querySelector(`select[data-k="${k}"], .rk-range[data-k="${k}"], input[data-k="${k}"], textarea[data-k="${k}"]`); r.value = v; for (const t of ['input', 'change']) r.dispatchEvent(new w.Event(t, { bubbles: true })); return true; }, [k, v]);
+  await step('a model in its texture: its parts, and how dense the texture is on them', async () => {
+    await opened('model', 'SM_AmmoCrate'); await click('[data-screenpick="texture-layout"]'); await until((d) => [...d.querySelectorAll('.ue-lside li')].filter((x) => x.offsetParent).length === 5, 'its parts'); await wait(500); await shot('layout');
+    await inside((d) => { [...d.querySelectorAll('.ue-lrow button')].find((b) => b.textContent === 'By density').click(); return true; }); await wait(300); await shot('layout-density');
+  });
   await step('an interface screen on two sizes, with another text, and its animation', async () => {
     await opened('screen', 'WBP_CombatHUD');
     const wide = (d, w, [cam, px]) => { const c = [...d.querySelectorAll(`.ue-cam[data-cam="${cam}"]`)].find((x) => x.offsetParent); return !!c && !c.classList.contains('ue-old') && c.querySelector('canvas').width === px; };

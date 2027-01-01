@@ -26,6 +26,9 @@ HINTS = {"screen": "Texts, bars and variables come from the screen by themselves
          "effect": "Values come from the effect by themselves. ", "game": "Values come from the effect by themselves. "}
 
 
+MOST_TRIANGLES = 400000  # of a model whose places in the texture are read: a heavier one would hold the editor up
+
+
 class SourceControl(engine.Control):
     def __init__(self, it):
         self.it, self.name = it, str(quiet(it.current_provider) or "source control")
@@ -256,6 +259,23 @@ class Unreal(engine.Engine):
     def control(self):
         it = getattr(unreal, "SourceControl", None)
         return SourceControl(it) if it and quiet(it.is_enabled) and quiet(it.is_available) else None
+
+    def layout(self, path, folder):
+        mesh = editor.load(path)
+        if not isinstance(mesh, unreal.StaticMesh) or not hasattr(unreal, "ProceduralMeshLibrary") or not 0 < (quiet(mesh.get_num_triangles, 0) or 0) <= MOST_TRIANGLES:
+            return None
+        lib, slots, out = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem), list(mesh.get_editor_property("static_materials")), {}
+        for n in range(mesh.get_num_sections(0)):
+            points, corners, normals, places, tangents = unreal.ProceduralMeshLibrary.get_section_from_static_mesh(mesh, 0, n)
+            at = quiet(lib.get_lod_material_slot, mesh, 0, n)
+            at = at if isinstance(at, int) and 0 <= at < len(slots) else min(n, len(slots) - 1)
+            slot = slots[at] if slots else None
+            x = out.setdefault(at, {"name": str(slot.get_editor_property("material_slot_name")) if slot else "", "points": [], "corners": [], "places": [], "texture": things.largest_texture(slot.get_editor_property("material_interface")) if slot else None})
+            first = len(x["points"])
+            x["corners"] += [first + c for c in corners]
+            x["points"] += [(v.x, v.y, v.z) for v in points]
+            x["places"] += [(v.x, v.y) for v in places]
+        return list(out.values())
 
     def measured(self, path):
         asset = editor.load(path)

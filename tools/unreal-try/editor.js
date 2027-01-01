@@ -364,6 +364,7 @@
     'data:fresh': () => {},
     graphs: () => {},
     facts: () => {},
+    layout: () => {},
     fresh: () => say({ is: 'forget' }),
     spot: () => say2('In Unreal, where you stand in the viewport becomes one more picture to note on, and whoever reads the note can go there.'),
     reference: (m) => {

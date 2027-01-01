@@ -59,7 +59,7 @@ def steps(bench, say, engine):
     yield from p.until("its review is open", bar, has("Live in the viewport"), 120)
     s = p.window.session.setup
     p.window.session.on_setup({"frames": 2, "fps": s["fps"], "path": None, "cameras": s["cameras"], "values": s["values"]})  # two pictures, not a whole turn of it
-    yield from p.until("with two frames", bar, has("Live in the viewport"), 60)
+    yield from p.until("with two frames", "window.RK_WINDOW&&RK_WINDOW.frames+' '+%s" % bar, lambda x: str(x).startswith("2 ") and "Live in the viewport" in str(x), 60)
 
     # an earlier one beside today's
     yield from p.until("Ada presses Earlier ones", "rkt.press('[data-ue=\"earlier\"]')", ok)
@@ -75,7 +75,7 @@ def steps(bench, say, engine):
     yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)
     yield from p.until("the form says where it goes", "rkt.q('.ue-submit').hidden?'hidden':rkt.t('.ue-submit')", has("Git"), 30)
     say("    it says: %s" % (yield from p.ask("rkt.t('.ue-sheet').slice(0,900)")))
-    p.told("which you changed too" not in str((yield from p.ask("rkt.t('.ue-sheet')"))), "nothing that is in Git as it is here counts as changed", control.not_submitted([paint]))
+    p.told("which you changed too" not in str((yield from p.ask("rkt.t('.ue-sheet')"))), "nothing that is in Git as it is here counts as changed", str(control.not_submitted([paint])))
     yield from p.ask("(()=>{const f=rkt.q('.ue-sheet form');rkt.form(f,{to:'Kim',note:'Bright enough?',me:'Ada'});f.elements.submit.checked=true;f.elements.along.checked=false;rkt.send(f)})()")
     yield from p.wait("the review is in the project's files", lambda: events("handed"), 120)
     yield from p.wait("and in Git", lambda: git("rev-parse", "HEAD") != was, 60)

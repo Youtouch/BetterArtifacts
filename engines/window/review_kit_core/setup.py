@@ -237,8 +237,19 @@ NAME = r"[^\W_][\w\-]{0,60}"
 ASSET = r"(?:(?:res:/|Assets|Packages)(?:/[\w\-. ]+){1,20}|(?:/[\w\-. ]+){2,20})"  # Godot, Unity, Unreal
 MOST_COMPARED = 6
 MOST_CAMERAS = 60
+MOST_MOMENTS = 60  # marks on the timeline
 MOST_ON_SHEET = 400
 ACTOR = r"/?\w[\w\-./: ]{1,300}"
+
+
+def clean_moments(raw):
+    """[{ t, label }]: what happens on its way, like a footstep or a shot, for the marks on the timeline. Wherever they come from."""
+    out = []
+    for x in (raw if isinstance(raw, list) else [])[:MOST_MOMENTS]:
+        label = " ".join(str(x.get("label") or "").split())[:40] if isinstance(x, dict) else ""
+        if label and isinstance(x.get("t"), (int, float)) and 0 <= x["t"] <= 600:
+            out.append({"t": round(float(x["t"]), 4), "label": label})
+    return sorted(out, key=lambda x: x["t"])
 
 
 def compared(s):
@@ -266,7 +277,7 @@ def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor", "screen", "stand")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
-    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist", "moment", "type")), cameras=cams, values=s["values"],
+    return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist", "moment", "moments", "type")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames", "of", "size", "round", "reference")) for x in s["shots"]])
 
 
@@ -321,6 +332,8 @@ def from_other(raw):
             s["instead"] = raw["instead"]
         if re.fullmatch(ASSET, str(raw.get("mesh") or "")) and ".." not in raw["mesh"]:
             s["mesh"] = raw["mesh"]
+        if clean_moments(raw.get("moments")):
+            s["moments"] = clean_moments(raw["moments"])
         if clean_checklist(raw.get("checklist")):
             s["checklist"] = clean_checklist(raw["checklist"])
         s["animations"] = [str(a) for a in (raw.get("animations") or [])[:24] if re.fullmatch(r"\w{1,60}", str(a))]
@@ -329,7 +342,7 @@ def from_other(raw):
             if not is_name(x.get("id")) or not re.fullmatch(ASSET, str(x.get("asset"))) or ".." in x["asset"]:
                 raise bad
             kept = {full_name(k): t for k, t in dict(x.get("values") or {}).items() if isinstance(t, (int, float, str, bool, list)) and len(str(t)) <= MOST_TEXT}
-            both.append({"id": x["id"], "label": text(x.get("label"), 40) or x["id"], "asset": x["asset"], "about": text(x.get("about"), 200), "values": kept})
+            both.append(dict({"id": x["id"], "label": text(x.get("label"), 40) or x["id"], "asset": x["asset"], "about": text(x.get("about"), 200), "values": kept}, **({"moments": clean_moments(x["moments"])} if clean_moments(x.get("moments")) else {})))
         if both:
             s["compare"] = both
         if raw.get("sheet"):
@@ -534,7 +547,7 @@ def config_of(s, options=None, media=None):
     specs, _ = tokens_of(s)
     given = bool(options)
     if not options and compared(s):
-        options = [{"id": x["id"], "label": x["label"], "summary": x.get("about") or "", "tokens": tokens_with(s, x["values"])} for x in compared(s)]
+        options = [dict({"id": x["id"], "label": x["label"], "summary": x.get("about") or "", "tokens": tokens_with(s, x["values"])}, **({"moments": x["moments"]} if x.get("moments") else {})) for x in compared(s)]
     if s["source"] in FLAT:
         return flat_config(s, specs, options if given or not options else with_kept(s, specs, options), media or {})
     if not options and s["source"] == "game" and s["shots"]:
@@ -542,7 +555,7 @@ def config_of(s, options=None, media=None):
     if not given:
         options = with_kept(s, specs, options or [{"id": "today", "label": "Today", "summary": today_words(s)}])
     question = MOMENT if s.get("moment") else ASKS.get(s["source"], ASKS["effect"])[0]
-    return {
+    return dict({"moments": s["moments"]} if s.get("moments") and not compared(s) else {}, **{
         "format": FORMAT, "review": s["review"], "round": s["round"], "title": s["name"],
         "question": s.get("question") or (WHICH[s["source"]] if compared(s) else question),
         "view": "single", "loop": round(s["frames"] / float(s["fps"]), 4) if s["frames"] > 1 else 0, "fps": s["fps"], "screens": "views",
@@ -550,7 +563,7 @@ def config_of(s, options=None, media=None):
         "theme": {"accent": "#58a6ff", "mode": "dark", "stage": "#0b0d12"},
         "controls": {"sound": False, "move": False},
         "tokens": specs, "options": [dict(o, template="view") for o in options],
-    }
+    })
 
 
 MOMENT = "Is this how the game should play here? Step through it, and say what to change."

@@ -99,8 +99,27 @@ def destroy(actor):
         quiet(subsystem("EditorActorSubsystem").destroy_actor, actor)
 
 
+_apart = [False]  # whether what comes into the level now stands in a room with a light of its own
+
+
+def lit_apart(on):
+    _apart[0] = bool(on)
+
+
+def own_light(actor):
+    """In Unreal's second lighting channel, which the lights of a level aren't in: a sun whose shadows nobody has built shines through any wall."""
+    for c in list(quiet(actor.get_components_by_class, unreal.PrimitiveComponent) or []) + list(quiet(actor.get_components_by_class, unreal.LightComponent) or []):
+        quiet(c.set_lighting_channels, False, True, False)
+    return actor
+
+
 def put_in_level(what, at, turn):
     """A copy of an asset, or an actor of a class, that is never saved with the level."""
+    actor = _put_in_level(what, at, turn)
+    return own_light(actor) if _apart[0] and actor else actor
+
+
+def _put_in_level(what, at, turn):
     if playing():
         raise Problem("Unreal puts nothing in the level while the game runs. Stop the game first")
     actors = subsystem("EditorActorSubsystem")
@@ -638,15 +657,21 @@ class Eye:
 
     def __init__(self, label):
         self.label, self.actor, self.put = label, None, None
+        self.room = self.has = None  # where it is, if that has a light of its own, and what it was set up for last
 
     def at(self, view):
         if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
             self.actor = put_in_level(unreal.CameraActor, view["at"], view["turn"])
             quiet(self.actor.set_actor_label, self.label, False)
-            quiet(at_once, self.actor.camera_component)
+            self.has = self
         self.actor.set_actor_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
         self.put = view["at"], view["turn"]
         lens = self.actor.camera_component
+        if self.has is not self.room:
+            look = unreal.PostProcessSettings()
+            lens.set_editor_property("post_process_settings", self.room.seen(look) if self.room else look)
+            quiet(at_once, lens)
+            self.has = self.room
         quiet(lens.set_constraint_aspect_ratio, False)
         lens.set_field_of_view(float(view.get("fov") or 90.0))
         return self.actor

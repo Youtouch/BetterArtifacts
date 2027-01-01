@@ -287,7 +287,7 @@ class Session(Handed, Kept, Cost):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, ways=(quiet(self.stage.ways) or []) if self.in_level and not self.remote else [], way=self.way, stands=self.setup["source"] in self.stage.STANDS and not self.remote, fps=self.setup["fps"], textures=E.textures, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, ways=(quiet(self.stage.ways) or []) if self.in_level and not self.remote else [], way=self.way, stands=self.setup["source"] in self.stage.STANDS and not self.remote, even=self.setup["source"] in self.stage.STANDS and bool(self.stage.even) and not self.remote, fps=self.setup["fps"], textures=E.textures, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
                      opens=E.opens and self.setup["source"] == "data" and not self.absent, differs=E.compares and self.setup["source"] in DIFFERS and not self.absent and not self.setup.get("sheet") and bool(quiet(E.control)))
         if self.flat:
             about["media"] = self.media(inside=False)
@@ -728,6 +728,32 @@ class Session(Handed, Kept, Cost):
         self.know()
         self.want, self.shots = None, []
         self.now = dict(self.now or {"values": {}, "frame": 0}, cameras=[new["id"]], playing=False)
+        self.reload = True
+        LIVE.changed(self)
+        self.save()
+
+    def on_even(self, m):
+        """In even light: the same thing under a few skies that are alike on every computer, each one more camera."""
+        s = self.setup
+        if self.remote or not self.in_level or s["source"] not in self.stage.STANDS or not self.stage.even:
+            return
+        if E.game()["running"]:
+            raise S.Problem("Stop the game first")
+        new = [c for c in S.cameras_on(s) if (c.get("stand") or {}).get("light")]
+        if not new:
+            plain = [c for c in S.cameras_on(s) if not (c.get("stand") or {}).get("light")]
+            cam = next((c for c in plain if c["id"] == m.get("camera")), plain[0])
+            new = self.stage.even(self.stage.view_of(cam["id"]) or cam["view"], cam.get("stand") or {"at": s["at"], "turn": s["turn"]})
+            if len(S.cameras_on(s)) + len(new) > S.MOST_CAMERAS:
+                raise S.Problem("There are %d cameras in this review already. Take some out under Set up first." % len(S.cameras_on(s)))
+            s["cameras"] = [c for c in s["cameras"] if not (c.get("stand") or {}).get("light")]  # ones that somebody took out
+            taken = {c["id"] for c in s["cameras"]}
+            new = [dict(c, id=next(x for x in [c["id"]] + ["%s-%d" % (c["id"], n) for n in range(2, 99)] if x not in taken)) for c in new]
+            s["cameras"] += [dict(c, **{"from": "even light", "on": True, "spot": True}) for c in new]
+        self.on_keep(m)
+        self.know()
+        self.want, self.shots = None, []
+        self.now = dict(self.now or {"values": {}, "frame": 0}, cameras=[new[0]["id"]], playing=False)
         self.reload = True
         LIVE.changed(self)
         self.save()

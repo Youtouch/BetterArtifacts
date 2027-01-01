@@ -190,7 +190,7 @@
       for (const v of kept_(source)) { cfg.options.push({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, ...(source === 'sound' ? {} : { template: 'view' }) }); if (v.sound) cfg.data.sounds[v.id] = v.sound; }
       return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z;
     });
-    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source], opens: source === 'data', stands: ['effect', 'model', 'animation', 'material'].includes(source), fps: setups[source]?.fps || 60 });
+    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source], opens: source === 'data', stands: ['effect', 'model', 'animation', 'material'].includes(source), even: ['effect', 'model', 'animation', 'material'].includes(source), fps: setups[source]?.fps || 60 });
   }
   // so that the drawing itself is timed too, where it doesn't wait for the page
   const drawn = async (cam, tokens, f) => { if (at === 'effect' || at === 'screen') { const cv = await moment(cam, tokens, f); return () => cv; } return () => RKThings.see(setups[at].source, cam, f, setups[at].frames, tokens); };
@@ -370,6 +370,7 @@
       doc[at] = m.doc; looks.set(at, [...kept_(at), x]); openAlone(at, m.version); if (room?.hosting) for (const k of room.mates.keys()) give(k);
       setTimeout(() => say2(`${x.label} is beside it now. Press S for side by side, W to wipe across, or L to lay one over the other.`), 900);
     },
+    even: () => say2('In Unreal, it also stands in a room of its own, under a clear, a cloudy and an overcast sky that are the same on every computer.'),
     place: () => say2('In Unreal, it also stands where you are in the viewport, in the light there, on the same frame and seen from the same side.'),
     under: () => say2('In Unreal, the viewport goes to where this note was made, and what is under it is selected.'),
     earlier: async (m) => {

@@ -113,11 +113,30 @@ def logic(now):
 
 sys.path.insert(0, sys.argv[1])
 from review_kit_core import graphs as G  # noqa: E402
-has = G.Graphs()
-has.setup, has.graphs = s, G.clean(logic(True))
-has.bases = {"submitted": ({"id": "submitted", "name": "change 48213, Kim", "words": "The soldier can jump"}, G.clean(logic(False)))}
-has.compare_graphs()
-drawn = has.graphs_for_page()
+# what is set in each of them beside the values to try, as it is now and as it was submitted: the window says what differs
+FACTS = {
+    "data": ("change 48213, Kim", "The soldier can jump", [("Blueprint", [("Jump Max Hold Time", "0.15", "0"), ("Air Control", "0.35", "0.05")])]),
+    "effect": ("change 48207, Sam", "Trails for the new rifle", [
+        ("Trail", [("Sim Target", "GPUCompute Sim", "CPUSim"), ("Fixed Bounds", "yes", "yes")]), ("Trail, Spawn Per Unit", [("Spawn Spacing", "12", "20")]), ("Trail, Initialize Ribbon", [("Ribbon Width", "3", "4.5")]),
+        ("Embers", [("Local Space", "no", "no")]), ("Embers, Spawn Rate", [("Spawn Rate", "120", "90")]), ("Embers, Drag", [("Drag", "1.5", None)]), ("Embers, Gravity Force", [("Gravity", None, "0, 0, -980")])]),
+    "material": ("change 48190, Ines", "Paint for the crane", [("Material Instance", [("Parent", "M_Painted", "M_Painted"), ("Clear Coat", "0.6", "0"), ("Use Flakes", "yes", None), ("Two Sided", "no", "yes")])]),
+}
+
+
+def set_in(source, at):
+    """[(part, [(name, value)])], now (1) or as submitted (2)."""
+    got = [(part, [(v[0], v[at]) for v in values if v[at] is not None]) for part, values in FACTS[source][2]] if source in FACTS else []
+    return G.listed([x for x in got if x[1]])
+
+
+told = {}
+for source, (change, why, _) in FACTS.items():
+    has = G.Graphs()
+    has.setup, has.tells, has.asked_for = setups[source], True, change
+    has.graphs = G.clean((logic(True) if source == "data" else []) + set_in(source, 1))
+    has.bases = {"submitted": ({"id": "submitted", "name": change, "words": why}, G.clean((logic(False) if source == "data" else []) + set_in(source, 2)))}
+    has.compare_graphs()
+    told[source] = has.graphs_for_page()
 # a text to read and mark
 TEXT = """# The bullet trail
 
@@ -150,6 +169,6 @@ text_page = S.dress(S.empty_page("The bullet trail", {"format": S.FORMAT, "revie
 home = S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1)
 join = S.file("join.html").replace("/*RK-JOIN*/", S.file("join.js"), 1)
 sys.stdout.reconfigure(encoding="utf-8")
-pages = {k: S.page(s, {"live": True, "graphs": drawn if k == "data" else None, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k in ("game", "moment") else {})}) for k, s in setups.items() if k != "text"}
+pages = {k: S.page(s, {"live": True, "graphs": told.get(k), "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k in ("game", "moment") else {})}) for k, s in setups.items() if k != "text"}
 pages["text"] = text_page
 json.dump({"home": home, "join": join, **pages, "setups": setups}, sys.stdout)

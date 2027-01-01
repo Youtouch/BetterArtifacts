@@ -831,6 +831,8 @@ class Handed:
             warn.append("A note marked High has no answer from you yet. %s" % high[0] if len(high) == 1 else "%d notes marked High have no answer from you yet." % len(high))
         self.say_to_page({"is": "hand", "me": LIVE.me(), "names": [n for n in SHELF.people() if not same(n, LIVE.me())][:12], "to": line_of_steps(item["steps"] if item else in_steps(studio.reviewers(about_what(self.setup)))), "task": item["handed"]["task"] if item else "", "tracker": bool(settings().get("tracker")), "chat": bool(studio.hook()), "checks": checks, "round": self.next_round(item), "control": provider(),
                           "shared": bool(settings().get("team")), "submit": submits(), "warn": warn, "stop": bool(dirty) and not self.can_picture(), "dirty": bool(dirty), "carry": goes, "along": bool(dirty or mine) and not (goes and goes["on"] and not self.beyond(mine)), "pictures": len(self.jobs_for([{}])) if self.can_picture() and not self.flat else 1 if self.can_picture() else 0, "kept": len(looks(self.setup)) if self.can_picture() else 0, "state": item["words"] if item else "Nothing in this folder is submitted without an approval." if rule == "must" else "", "open": bool(item) and item["state"] != "closed"})
+        if not self.tells:  # while they write, source control says what was before: whoever gets it sees at once what is different
+            quiet(self.on_facts, {})
 
     def can_carry(self, dirty, mine):
         """{ n, size, on } when the asset itself can go along: the others can't have it yet, and what it is on the disk is what is on screen."""

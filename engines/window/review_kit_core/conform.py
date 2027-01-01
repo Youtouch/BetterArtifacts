@@ -225,6 +225,12 @@ def review(engine, bench, source, x, one, add, true):
     try:
         s.update({k: v for k, v in (one(says("what there is to know about it"), lambda: plain(stage.settle(True))) or {}).items() if k != "compare"})
         stage.know(s)
+        if engine.tells:
+            def told():
+                got = graphs.listed(engine.facts(asset, bench.folder))
+                true(json.dumps(got) == json.dumps(graphs.listed(engine.facts(asset, bench.folder))), "asked twice, it is not the same")
+                return "%d values" % sum(len(n["in"]) for g in got for n in g["nodes"])
+            one(says("all that is set in it"), told, str)
         if source == "data":
             yield from data(engine, stage, bench, s, outside, one, add, says, true)
         elif source in S.FLAT:

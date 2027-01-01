@@ -97,6 +97,9 @@ earlier one, also to whoever only looks, and for gameplay values. Optional.
 `out`; a link is `[node, pin, node, pin]`. `review_kit_core/graphs.py` has the whole form. The core draws them as views of the review, cuts large ones into pages, compares them with an earlier file and with the last round, and hands
 them over, so whoever reads them needs no engine. Optional: without it there are no such views.
 
+`facts(asset, folder)`, with `tells` set, gives all that somebody set in an asset, each thing as a person knows it: `[("Sparks, Spawn Rate", [("Spawn Rate", "50")])]`. The core asks for it when somebody presses **What changed**, asks it again for the file that
+Perforce or Git had last, and says what differs: *Spawn Rate: 50, was 30*. Leave out what the engine keeps for itself, like a number that is another one with every save: whoever reads the list takes each line for something that a colleague did. Optional.
+
 ### Several at once
 
 `things()` gives everything that is selected, each in the form `selected()` has, to be handed over together with a review for each, and `things(files)` the

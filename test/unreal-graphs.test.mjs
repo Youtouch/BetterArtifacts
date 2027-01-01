@@ -37,7 +37,7 @@ test('a Blueprint: each of its graphs is a view, with its nodes, values and link
   assert.deepEqual([...hurt.querySelectorAll('.ue-gin')].map((p) => p.textContent), ['', 'Damaged Actor', 'Base Damage34.0', 'Damage Type Class']);
   assert.match(onPage(e).textContent, /Runs on the server/); assert.match(onPage(e).textContent, /Hit \(a "good" one\)/);
   assert.equal(onPage(e).querySelectorAll('.ue-gwires path').length, 5); assert.equal(onPage(e).querySelectorAll('.ue-gwires .ue-gorder').length, 3);
-  assert.equal(e.d.querySelector('[data-ue="logic"]').hidden, true, 'nothing to compare it with');
+  await e.until(() => e.d.querySelector('[data-ue="logic"]').textContent === 'What changed', 'that there is nothing to compare it with so far');
   // somebody works on it, and comes back to the page
   to(e, 'view'); await sleep(400);
   await e.py('BP.logic = logic.rifle(False)'); to(e, 'event-graph');
@@ -52,10 +52,10 @@ test('what is different since it was submitted: on the nodes and links, and as a
   await e.py(`${RIFLE}\nBP.logic = logic.rifle(False); unreal.save(BP)`); await commit('The first rifle');
   await e.py('import logic\nBP.logic = logic.rifle(); unreal.save(BP)'); await commit('Ammo is checked');
   await open(e);
-  assert.ok(e.d.querySelector('[data-ue="logic"]').hidden, 'source control is asked once somebody looks at a graph');
+  await sleep(400); assert.equal(e.d.querySelector('[data-ue="logic"]').textContent, 'What changed', 'source control is asked once somebody looks at a graph, or presses this');
   to(e, 'event-graph');
   const badge = () => { const b = e.d.querySelector('[data-ue="logic"]'); return b.hidden ? '' : b.textContent; };
-  await e.until(() => badge(), 'what is different', 20000); // today's is what was submitted last, so the one before says what that changed
+  await e.until(() => /differen/.test(badge()), 'what is different', 20000); // today's is what was submitted last, so the one before says what that changed
   assert.equal(badge(), '7 differences');
   assert.deepEqual(nodes(e).filter((n) => n[1]).sort(), [['Ammo In Clip', 'new'], ['Apply Damage', 'changed'], ['Branch', 'new'], ['Damage and feedback', 'changed'], ['Greater', 'new'], ['Play Sound 2D', 'gone']]);
   assert.match(onPage(e).querySelector('.ue-tag').textContent, /^Event Graph7 differences since [0-9a-f]{7,}, Kim$/);

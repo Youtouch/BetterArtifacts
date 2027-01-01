@@ -12,7 +12,7 @@ import unreal
 
 import review_kit_bridge as rk
 
-from .editor import M, destroy, forward, load, look_at, put_in_level, quiet, rotator, subsystem, unseen, vector
+from .editor import M, destroy, forward, load, look_at, playing, put_in_level, quiet, rotator, subsystem, unseen, vector
 from review_kit_core import extend, setup as S
 from review_kit_core.setup import FLAT, OWN, Problem
 
@@ -478,7 +478,7 @@ def blueprint_source(asset):
     """A Blueprint is reviewed for its effects, or as a model when it has none, or for its values when there is nothing to see. Only a copy in the level can tell."""
     if not quiet(lambda: isinstance(unreal.get_default_object(asset.generated_class()), unreal.Actor)):
         return "data"  # an ability, an effect on a character, an animation's logic: there is nothing to put in a level
-    actor = put_in_level(asset, (0, 0, 0), (0, 0))
+    actor = put_in_level(asset, (0, 0, 0), (0, 0)) if playing() else quiet(put_in_level, asset, (0, 0, 0), (0, 0))
     if not actor:
         return "data"
     try:

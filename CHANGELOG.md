@@ -103,6 +103,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ### Fixed
 - A review of a Blueprint or an interface screen with an event dispatcher crashed Unreal 5.8: its Python gives out a dispatcher that it has thrown away already, and ends when it is asked for the same one again. The window leaves them alone now, as they are no values.
+- A Blueprint whose construction script reports an error when it is put into the level, like one that misses another actor there, can be reviewed in Unreal. Until now the window gave up on it and left its copy in the level until the editor closed.
 - The values in a struct that was made in Unreal's editor have the names people gave them, and no longer the letters that Unreal adds inside (*Damage*, not *Damage_2_01A2CE…*).
 - Perforce is asked as its command reference says. A server that couldn't be reached was taken for one with nothing in it, so `gate.py` without a list let everything through and an answer was called *not submitted yet*. Now both say that Perforce didn't answer. Long lists of files no longer go over what Windows takes at once, a server that answers in another language than English is understood, and `p4` is found on a Mac when Unreal was started from the Dock.
 - Stepping an effect back showed the scene without the effect in Unreal 5.7. It shows the frame from before now, as in 5.8 and 5.9.

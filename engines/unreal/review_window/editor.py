@@ -105,8 +105,17 @@ def put_in_level(what, at, turn):
         raise Problem("Unreal puts nothing in the level while the game runs. Stop the game first")
     actors = subsystem("EditorActorSubsystem")
     make = actors.spawn_actor_from_class if isinstance(what, type) else actors.spawn_actor_from_object
+    kind = quiet(unreal.BlueprintEditorLibrary.generated_class, what) if isinstance(what, unreal.Blueprint) else None
+    there = lambda: {a.get_path_name(): a for a in quiet(unreal.GameplayStatics.get_all_actors_of_class, any_world(), kind) or []} if kind else {}
+    before = there()
     with unseen():
-        return make(what, vector(at), rotator(*turn), transient=True)
+        try:
+            return make(what, vector(at), rotator(*turn), transient=True)
+        except Exception as error:  # its construction script complained, as some do without the rest of their level. It may stand there all the same
+            new = [a for name, a in there().items() if name not in before]
+            if not new:
+                raise Problem("Unreal could not put %s in the level: %s" % (what.get_name() if hasattr(what, "get_name") else what, " ".join(str(error).split())[:160]))
+            return new[0]
 
 
 def place(what, at, turn=None):

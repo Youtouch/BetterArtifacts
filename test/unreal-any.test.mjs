@@ -117,3 +117,13 @@ native = Crate(unreal.EDITOR); native.parts.append(unreal.StaticMeshComponent(na
   assert.deepEqual(await got('BP = unreal.Blueprint("/Combat/BP_Door").has({"Speed": 1.0}); BP.mesh = CRATE; door = BP.cls.in_game(unreal.EDITOR); door.parts.append(unreal.StaticMeshComponent(door, CRATE)); S["selected_actors"] = [door]'), ['model', '/Combat/BP_Door', ['data']]);
   await e.end();
 });
+
+test('a Blueprint whose construction script complains when it is put into the level: it is there, and is reviewed like any other', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('grumbles');
+  await open(e, `SPLINE = unreal.Blueprint("/Combat/BP_Fence").has({"Posts": 4}); SPLINE.mesh, SPLINE.grumbles = unreal.StaticMesh("/Game/Props/SM_Post"), True
+S["selected_assets"] = [SPLINE]`, 'BP_Fence');
+  assert.equal(await e.py('out = [W.session.setup["source"], len([a for a in unreal.EDITOR.actors if getattr(a, "made", None) is SPLINE.cls])]').then(String), 'model,1');
+  await e.py('W.session.close()');
+  assert.equal(await e.py('out = len([a for a in unreal.EDITOR.actors if getattr(a, "made", None) is SPLINE.cls])'), 0, 'and it takes its actor away again');
+  await e.end();
+});

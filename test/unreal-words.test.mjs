@@ -57,3 +57,8 @@ test('the browser version of the window answers all that the window asks', () =>
   const only = ['bring', 'task', 'thing', 'way']; // it never offers these: no files come, and it has no tracker, no level and no view modes
   assert.ok(asked.size > 30); assert.deepEqual([...asked].filter((k) => !only.includes(k) && !new RegExp(`^    (?:'home:)?${k}'?: `, 'm').test(editor)), []);
 });
+
+test('no two functions of the window have one name: the later one would take the place of the other without a word', () => {
+  const names = [...readFileSync(new URL('../engines/window/review_kit_core/window.js', import.meta.url), 'utf8').matchAll(/^ {2}(?:async )?function (\w+)/gm)].map((m) => m[1]);
+  assert.ok(names.length > 30); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});

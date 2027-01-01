@@ -4,6 +4,7 @@ take, and small ones of our own test scene as text (lines that start with PIC), 
 import base64
 import json
 import os
+import re
 import time
 import zlib
 
@@ -1256,6 +1257,20 @@ def structs(folder, say):
         note("  are %s; held by %d" % (", ".join(got)[:120], word(id(struct))))
         return got
     data.fields = fields
+    own_name = data.rk._own_name
+
+    def named(obj, name):
+        got = None
+        for n in dict.fromkeys((data.rk._snake(name), name, name.replace("_", " "))):
+            try:
+                got = obj.get_editor_property(n)
+                break
+            except Exception:
+                continue
+        a = id(got)
+        note("%s of %s: %x, held by %d, of %s %s" % (n, type(obj).__name__, a, word(a), known.get(word(a + 8), "?"), repr(got)[:40] if isinstance(got, str) else ""))
+        return n
+    data.rk._own_name = named
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     registry.wait_for_completion()
     found = [str(a.package_name) for a in registry.get_all_assets() if str(a.asset_class_path.asset_name).endswith("Blueprint") and "Land" in str(a.get_tag_value("NativeParentClass") or "")]
@@ -1264,6 +1279,13 @@ def structs(folder, say):
         for path in sorted(found):
             before = count[0]
             note("--- %s" % path)
+            if not turn:  # what Unreal says each variable is
+                asset = E.load(path)
+                for b in data.family(asset):
+                    kinds = re.findall(r'VarName="?([^",]+)"?,.*?PinCategory="?(\w+)"?(?:,PinSubCategory="?(\w*)"?)?(?:,PinSubCategoryObject="?([^,"]*)"?)?', E.quiet(E.object_text, b, os.path.join(folder, "structs")) or "")
+                    odd = [k for k in kinds if k[1] not in ("bool", "int", "real", "struct", "object", "float", "class", "name")]
+                    if odd:
+                        say("    %s: %s" % (str(b.get_name()), odd[:12]))
             try:
                 got = data.values_of(path, os.path.join(folder, "structs"))
                 say("  %d %s: %d values, %d looked at" % (turn, path, len(got), count[0] - before))

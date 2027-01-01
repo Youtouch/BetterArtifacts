@@ -514,6 +514,11 @@ def left(bench, say, only):
                         c.set_visibility(False), c.set_visibility(True)
                     told.append(c.is_component_tick_enabled())
                     continue
+                if "onestep" in only or "manysteps" in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False)
+                    c.advance_simulation(*((1, max(0.0, (f - 0.25) / 60.0)) if "onestep" in only else (f, 1 / 60.0)))
+                    c.set_paused(True)
+                    continue
                 if "ticked" in only:
                     c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.TICK_DELTA_TIME)
                 elif "noseek" in only:
@@ -542,8 +547,8 @@ def left(bench, say, only):
         say("  multi: %s" % " ".join(n for k in dir(unreal) if "SimCache" in k for n in [k] + [m for m in dir(getattr(unreal, k)) if "capture" in m]))
         while time.monotonic() - began < 900:
             if gone == 0 and "torn" in only and not heard:  # Unreal says that the level is about to go: its other threads get a moment to finish what they are at
-                def changed(*args):
-                    heard.append([str(x)[:60] for x in args])
+                def changed(what):
+                    heard.append(str(what)[:60])
                     time.sleep(0.05)
                 keep.append(changed)
                 level.on_map_changed.add_callable(changed)
@@ -1118,7 +1123,24 @@ def again(bench, folder, say, shot):
 
     def off_idle(c, cache, f, n):  # without the step of our own
         c.set_component_tick_enabled(False), c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.set_visibility(False), c.set_visibility(True)
-    for how in (today, off, off_twice, off_shown, off_ticked, off_first, off_seek, off_kept, off_idle, ticked, ticked_halted, ticked_kept, zero):
+    def one_step(c, cache, f, n):  # no age to go to: its own clock is moved on to the moment in one step, and then it is still, as the one that goes forward
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, max(0.0, (f - 0.25) / 60.0)), c.set_paused(True)
+
+    def one_step_more(c, cache, f, n):
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, max(0.0, (f - 0.5) / 60.0)), c.advance_simulation(1, 0.25 / 60.0), c.set_paused(True)
+
+    def many_steps(c, cache, f, n):
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(f, 1 / 60.0), c.set_paused(True)
+
+    def full_steps(c, cache, f, n):
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, f / 60.0), c.set_paused(True)
+
+    def cache_last(c, cache, f, n):  # the clock first, then the cache without a reset
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(None, True), c.set_paused(False), c.advance_simulation(1, max(0.0, (f - 0.5) / 60.0)), c.set_sim_cache(cache, False), c.advance_simulation(1, 0.25 / 60.0), c.set_paused(True)
+
+    def no_seek_step(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE_NO_SEEK), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, max(0.0, (f - 0.25) / 60.0)), c.set_paused(True)
+    for how in (today, one_step, one_step_more, many_steps, full_steps, cache_last, no_seek_step):
         actor, parts = it.another()
         got = []
         try:

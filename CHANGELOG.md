@@ -11,6 +11,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - **What a build or a test says stands in the review**, in Unreal: a build machine writes *passed*, *failed* or *running* for the files it tried, with a link to the run. A folder can wait for it (`"results"` in `ReviewKit/settings.json`): nobody can approve while it failed, and `gate.py` wants it to have passed for the file as it is. See [the studio's guide](docs/UNREAL-STUDIO.md#what-a-build-or-a-test-says).
 - **A studio can extend the review window from its own project**, with a small Python file: its own kinds of asset, something only it can show, values from elsewhere, checks, who is asked, what an approval still needs, and what else happens. An update leaves it alone, and a mistake in one never stops the window. See [Make the review window your studio's](docs/UNREAL-EXTEND.md).
 - **Any asset can be reviewed**, in Unreal: one of a class that only the project has, a physical material, a curve, an ability. It has its values, its small picture, notes, versions, checks and an approval, and **Open it** for its own editor. Values in maps, by gameplay tags too, and in objects that were made inside an asset are found, and what is in a plugin or written in C++ counts like the rest.
+- Values that a Blueprint has from the ones it comes from, in Unreal, with the components that those added, a struct that was made in the editor, and a character without a model yet. What you apply stays this Blueprint's own.
 - **Send the asset itself along**, in Unreal: work that is saved and not submitted yet goes with the review, so a colleague sees it live, steps through it and approves it before it is in the project. Theirs stays as it is.
 - **Differences**, in Unreal: from a review, Unreal's own window with what changed between an earlier version in Perforce or Git and today's, for Blueprints, materials, tables and everything else that Unreal can
   compare. For the author and for whoever reviews.
@@ -101,6 +102,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- What changed since you last looked stayed empty in a real Unreal for a level that is loaded in parts. It is there now, with actors that were placed or moved and not saved yet.
 - Values of other assets that stand beside a sound or a texture in Unreal are tried in the project now, as in every other review. They only went in with Apply before.
 - An effect that is new, or was just synced, could stay off in a review in Unreal: since 5.6 Unreal compiles effects only when they are needed, and some don't start until their own editor was open once. The
   window sees that, opens it for a moment, closes it again, and says so meanwhile.

@@ -37,7 +37,7 @@ BEGAN = time.monotonic()
 
 class Run:
     def __init__(self):
-        self.go, self.handle, self.busy = self.steps(), None, False
+        self.go, self.handle, self.busy, self.hears = self.steps(), None, False, None
 
     def tick(self, _seconds=0.0):
         if self.busy:  # Unreal runs its own loop inside some calls: saving, another level, a question
@@ -57,6 +57,8 @@ class Run:
 
     def end(self):
         unreal.unregister_slate_post_tick_callback(self.handle)
+        if self.hears:
+            say("what it went through: %s" % (quiet(lambda: self.hears.tell(os.path.join(OUT, "heard.txt"))) or "written"))
         say("the end")
         unreal.SystemLibrary.quit_editor()
 
@@ -80,16 +82,29 @@ class Run:
         import review_window  # noqa: F401
         from review_kit_core.engine import ENGINE as E
         from review_kit_core.files import folder
+        sys.path.insert(0, os.path.dirname(OUT))
+        if "speed" not in os.environ.get("RK_LOOK", ""):  # listening takes time of its own
+            try:
+                import heard
+                heard.begin()
+                self.hears = heard
+            except ImportError as error:
+                say("nobody listens: %s" % error)
         if os.environ.get("RK_LOOK"):
-            sys.path.insert(0, os.path.dirname(OUT))
             import bench
             import look
-            if "late" in os.environ["RK_LOOK"].split(","):  # the check first, as the whole of it goes: what is made after that is new to Unreal
+            if "late" in os.environ["RK_LOOK"].replace("+", ",").split(","):  # the check first, as the whole of it goes: what is made after that is new to Unreal
                 check = E.check(folder("check"), os.path.join(OUT, "check.txt"), "", say)
                 while not check.done:
                     check.tick()
                     yield
-            yield from look.look(bench.Bench(os.path.join(OUT, "contract"), say), os.path.join(OUT, "contract"), say, os.environ["RK_LOOK"].split(","))
+            samples = bench.Bench(os.path.join(OUT, "contract"), say)
+            for only in os.environ["RK_LOOK"].split("+"):  # several after one another
+                say("--- " + only)
+                try:
+                    yield from look.look(samples, os.path.join(OUT, "contract"), say, only.split(","))
+                except Exception:
+                    say("stopped: " + traceback.format_exc().strip().splitlines()[-1][:300])
             return say("the check is done")
         report = os.path.join(OUT, "check.txt")
         check = E.check(folder("check"), report, "", say)
@@ -109,7 +124,6 @@ class Run:
     def contract(self, engine):
         """Everything the review process asks of an engine, on a small project of our own (bench.py)."""
         from review_kit_core import conform
-        sys.path.insert(0, os.path.dirname(OUT))
         try:
             import bench
         except ImportError as error:

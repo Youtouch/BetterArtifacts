@@ -2,7 +2,7 @@
 """Every name of Unreal's Python that the window uses. Made by tools/unreal-names.py: "Check this Unreal" looks for each of them."""
 
 TOP = "Actor ActorComponent AddNewSubobjectParams AnimSequenceBase AnimationLibrary AppMsgType AppReturnType Array AssetEditorSubsystem AssetExportTask AssetRegistryDependencyOptions AssetRegistryHelpers AssetToolsHelpers AudioMixerLibrary AudioRecordingExportType AutomationLibrary Blueprint BlueprintEditorLibrary CameraActor CameraComponent CharacterMovementComponent Color DataAsset DataTable DataTableFunctionLibrary DataValidationResult DataValidationUsecase DesiredImageFormat DrawDebugTrace EditorActorSubsystem EditorAssetLibrary EditorDialog EditorLevelLibrary EditorLoadingAndSavingUtils EditorUtilityLibrary EditorUtilitySubsystem EditorUtilityWidgetBlueprint EditorUtilityWidgetBlueprintFactory EditorValidatorBase EditorValidatorSubsystem EnumBase Exporter FirstPersonPrimitiveType FrameNumber FrameTime GameplayStatics Image ImageWriteBlueprintLibrary ImageWriteOptions InternationalizationLibrary LevelEditorSubsystem LevelSequence LevelSequenceEditorBlueprintLibrary LinearColor Map MaterialDomain MaterialEditingLibrary MaterialInstanceConstant MaterialInterface MeshComponent MetaSoundEditorSubsystem MetaSoundSource MetasoundFrontendLiteralBlueprintAccess MovieScenePositionType MovieSceneSequenceExtensions MovieSceneSequencePlaybackParams MultiBlockType Name NiagaraActor NiagaraAgeUpdateMode NiagaraComponent NiagaraSimCacheCreateParameters NiagaraSimCacheFunctionLibrary NiagaraSystem Object ObjectExporterT3D ObjectIterator Paths PrimitiveComponent PropertyAccessChangeNotifyMode RenderingLibrary RevisionInfo Rotator RuntimeFloatCurve SceneCaptureComponent2D SceneCaptureSource SceneComponent ScopedEditorTransaction SkeletalMesh SkeletalMeshActor SkeletalMeshComponent SlateColor SoundBase SoundCue SoundExporterWAV SoundWave SourceControl StaticMesh StaticMeshActor StaticMeshComponent StaticMeshEditorSubsystem StructBase SubobjectDataBlueprintFunctionLibrary SubobjectDataSubsystem SystemLibrary Text TextLibrary Texture2D TextureExporterPNG TextureRenderTargetFormat ToolMenuEntry ToolMenuStringCommandType ToolMenus TraceTypeQuery Transform UnrealEditorSubsystem UpdatePositionMethod Vector Vector2D VisibilityBasedAnimTickOption WebBrowser Widget WidgetAnimation WidgetBlueprint WidgetBlueprintFactory WidgetComponent World WorldPartitionBlueprintLibrary find_asset find_object get_default_object get_editor_subsystem get_engine_subsystem load_asset load_class log log_error log_warning new_object register_slate_post_tick_callback uclass ufunction unregister_slate_post_tick_callback".split()
-EXACT = "AppMsgType.OK AppMsgType.YES_NO AppReturnType.YES AssetRegistryHelpers.get_asset_registry AssetToolsHelpers.get_asset_tools AudioMixerLibrary.start_recording_output AudioMixerLibrary.stop_recording_output AudioRecordingExportType.WAV_FILE AutomationLibrary.take_high_res_screenshot BlueprintEditorLibrary.compile_blueprint BlueprintEditorLibrary.generated_class DataTableFunctionLibrary.get_data_table_row_struct DataValidationResult.INVALID DataValidationResult.NOT_VALIDATED DataValidationResult.VALID DataValidationUsecase.MANUAL DataValidationUsecase.PRE_SUBMIT DesiredImageFormat.JPG DesiredImageFormat.PNG DrawDebugTrace.NONE EditorAssetLibrary.save_asset EditorDialog.show_message EditorLevelLibrary.get_pie_worlds EditorLoadingAndSavingUtils.get_dirty_content_packages EditorUtilityLibrary.add_source_widget EditorUtilityLibrary.find_source_widget_by_name EditorUtilityLibrary.get_selected_asset_data Exporter.run_asset_export_task GameplayStatics.create_sound2d GameplayStatics.get_all_actors_of_class GameplayStatics.get_player_camera_manager GameplayStatics.get_player_controller GameplayStatics.get_time_seconds ImageWriteBlueprintLibrary.export_to_disk InternationalizationLibrary.get_current_language MaterialDomain.MD_SURFACE MovieScenePositionType.FRAME MovieSceneSequenceExtensions.get_playback_start MultiBlockType.MENU_ENTRY MultiBlockType.TOOL_BAR_BUTTON NiagaraAgeUpdateMode.DESIRED_AGE Paths.convert_relative_path_to_full Paths.get_project_file_path Paths.project_content_dir Paths.project_dir Paths.project_saved_dir PropertyAccessChangeNotifyMode.NEVER RenderingLibrary.import_file_as_texture2d RenderingLibrary.release_render_target2d SceneCaptureSource.SCS_FINAL_COLOR_LDR SystemLibrary.get_engine_version SystemLibrary.get_platform_user_name SystemLibrary.get_system_path SystemLibrary.is_unattended SystemLibrary.is_valid SystemLibrary.launch_url SystemLibrary.line_trace_single TextLibrary.text_is_culture_invariant TextureRenderTargetFormat.RTF_RGBA8 ToolMenuStringCommandType.PYTHON ToolMenus.get TraceTypeQuery.TRACE_TYPE_QUERY1 UpdatePositionMethod.SCRUB WorldPartitionBlueprintLibrary.get_actor_descs".split()
+EXACT = "AppMsgType.OK AppMsgType.YES_NO AppReturnType.YES AssetRegistryHelpers.get_asset_registry AssetToolsHelpers.get_asset_tools AudioMixerLibrary.start_recording_output AudioMixerLibrary.stop_recording_output AudioRecordingExportType.WAV_FILE AutomationLibrary.take_high_res_screenshot BlueprintEditorLibrary.compile_blueprint BlueprintEditorLibrary.generated_class DataTableFunctionLibrary.get_data_table_row_struct DataValidationResult.INVALID DataValidationResult.NOT_VALIDATED DataValidationResult.VALID DataValidationUsecase.MANUAL DataValidationUsecase.PRE_SUBMIT DesiredImageFormat.JPG DesiredImageFormat.PNG DrawDebugTrace.NONE EditorAssetLibrary.save_asset EditorDialog.show_message EditorLevelLibrary.get_pie_worlds EditorLoadingAndSavingUtils.get_dirty_content_packages EditorLoadingAndSavingUtils.get_dirty_map_packages EditorUtilityLibrary.add_source_widget EditorUtilityLibrary.find_source_widget_by_name EditorUtilityLibrary.get_selected_asset_data Exporter.run_asset_export_task GameplayStatics.create_sound2d GameplayStatics.get_all_actors_of_class GameplayStatics.get_player_camera_manager GameplayStatics.get_player_controller GameplayStatics.get_time_seconds ImageWriteBlueprintLibrary.export_to_disk InternationalizationLibrary.get_current_language MaterialDomain.MD_SURFACE MovieScenePositionType.FRAME MovieSceneSequenceExtensions.get_playback_start MultiBlockType.MENU_ENTRY MultiBlockType.TOOL_BAR_BUTTON NiagaraAgeUpdateMode.DESIRED_AGE Paths.convert_relative_path_to_full Paths.get_project_file_path Paths.project_content_dir Paths.project_dir Paths.project_saved_dir PropertyAccessChangeNotifyMode.NEVER RenderingLibrary.import_file_as_texture2d RenderingLibrary.release_render_target2d SceneCaptureSource.SCS_FINAL_COLOR_LDR SystemLibrary.get_engine_version SystemLibrary.get_platform_user_name SystemLibrary.get_system_path SystemLibrary.is_unattended SystemLibrary.is_valid SystemLibrary.launch_url SystemLibrary.line_trace_single TextLibrary.text_is_culture_invariant TextureRenderTargetFormat.RTF_RGBA8 ToolMenuStringCommandType.PYTHON ToolMenus.get TraceTypeQuery.TRACE_TYPE_QUERY1 UpdatePositionMethod.SCRUB WorldPartitionBlueprintLibrary.get_actor_descs".split()
 ANY = {
     "add_callable": "MulticastDelegateBase",
     "add_menu_entry": "ToolMenu",
@@ -85,7 +85,7 @@ ANY = {
     "get_name": "_ObjectBase",
     "get_nanite_settings": "StaticMeshEditorSubsystem",
     "get_num_bones": "SkinnedMeshComponent",
-    "get_num_frames": "AnimationLibrary",
+    "get_num_frames": "AnimationLibrary NiagaraSimCache",
     "get_num_keys": "AnimationLibrary",
     "get_num_lo_ds": "SkinnedMeshComponent",
     "get_num_materials": "PrimitiveComponent",
@@ -94,6 +94,7 @@ ANY = {
     "get_number_verts": "StaticMeshEditorSubsystem",
     "get_object_for_blueprint": "SubobjectDataBlueprintFunctionLibrary",
     "get_outer": "_ObjectBase",
+    "get_outermost": "_ObjectBase",
     "get_path_name": "SystemLibrary _ObjectBase",
     "get_pie_worlds": "EditorLevelLibrary",
     "get_pilot_level_actor": "LevelEditorSubsystem",
@@ -105,7 +106,7 @@ ANY = {
     "get_skeletal_mesh_asset": "SkeletalMeshComponent",
     "get_socket_location": "SceneComponent",
     "get_start_time": "WidgetAnimation",
-    "get_tag_value": "AssetData",
+    "get_tag_value": "AssetData AssetRegistryHelpers",
     "get_type": "MetasoundFrontendLiteralBlueprintAccess",
     "get_url": "WebBrowser",
     "get_user_widget_object": "WidgetComponent",
@@ -138,7 +139,7 @@ ANY = {
     "load_url": "WebBrowser",
     "mark_files_for_add": "SourceControl",
     "modify": "_ObjectBase",
-    "open_editor_for_assets": "AssetEditorSubsystem",
+    "open_editor_for_assets": "AssetEditorSubsystem AssetTools",
     "open_level_sequence": "LevelSequenceEditorBlueprintLibrary",
     "override_animation_data": "SkeletalMeshComponent",
     "pause": "LevelSequenceEditorBlueprintLibrary",
@@ -193,7 +194,7 @@ ANY = {
     "set_update_animation_in_editor": "SkeletalMeshComponent",
     "set_variable_position": "NiagaraComponent",
     "set_vector_parameter_value": "MaterialInstanceDynamic",
-    "set_visibility": "SceneComponent",
+    "set_visibility": "SceneComponent Widget",
     "set_widget": "WidgetComponent",
     "set_world_location_and_rotation": "SceneComponent",
     "spawn_actor_from_class": "EditorActorSubsystem EditorLevelLibrary",

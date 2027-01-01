@@ -200,16 +200,17 @@ def _holder(asset):
 
 
 def added_parts(blueprint):
-    """{ name: what every new one of it starts with } of a Blueprint's components. Those that a parent Blueprint added are
-    left out: they are the parent's, and with them every other child would change."""
-    lib, out = unreal.SubobjectDataBlueprintFunctionLibrary, {}
+    """{ name: what every new one of it starts with } of a Blueprint's components, its own first. Of one that a parent Blueprint added
+    Unreal keeps what this Blueprint starts it with here, so the parent and its other children stay as they are."""
+    lib, out, inherited = unreal.SubobjectDataBlueprintFunctionLibrary, {}, {}
     for handle in unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem).k2_gather_subobject_data_for_blueprint(blueprint):
         data = lib.get_data(handle)
-        if lib.is_component(data) and (lib.is_native_component(data) or not lib.is_inherited_component(data)):
+        if lib.is_component(data):
             part = lib.get_object_for_blueprint(data, blueprint)
             if part:
-                out.setdefault(str(lib.get_variable_name(data)), part)
-    return out
+                own = lib.is_native_component(data) or not lib.is_inherited_component(data)
+                (out if own else inherited).setdefault(str(lib.get_variable_name(data)), part)
+    return dict(out, **{n: p for n, p in inherited.items() if n not in out})
 
 
 def _starts(asset, path):

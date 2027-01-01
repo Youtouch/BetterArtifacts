@@ -111,6 +111,9 @@ class Object:
     def get_class(self):
         return self
 
+    def get_outermost(self):
+        return Package("/Game/__ExternalActors__/" + self.get_name())
+
     def get_world(self):
         o = self
         while o and not isinstance(o, World):
@@ -278,6 +281,8 @@ class AssetData:
 
     def get_tag_value(self, tag_name):
         made = getattr(self._asset, "parent_class", None)  # of a Blueprint: what it was made from
+        if made and tag_name == "ParentClass" and not str(made).startswith("/Script/"):  # another Blueprint, by its address
+            return "/Script/Engine.BlueprintGeneratedClass'%s.%s_C'" % (made, str(made).rsplit("/", 1)[-1])
         return "/Script/CoreUObject.Class'%s'" % made if made and tag_name == "ParentClass" else None
 
     def get_asset(self):
@@ -297,7 +302,8 @@ class NiagaraSystem(Asset):
 
 
 class Blueprint(Asset):
-    cls, added, no_actor = None, (), False  # no_actor: it is made from something that never stands in a level
+    cls, added, no_actor = None, (), False  # own: which of its values it adds itself, where it comes from another Blueprint
+    # no_actor: it is made from something that never stands in a level
 
     def generated_class(self):
         return self.cls or Class(self, {}, None)
@@ -1626,7 +1632,7 @@ class Box:
 class ActorDesc(Object):
     def __init__(self, name, label, native_class, low, high, actor_package):
         super().__init__(None, name)
-        self.props.update(name=name, label=label, native_class=native_class, bounds=Box(Vector(*low), Vector(*high)), actor_package=actor_package, actor_path="/Game/Maps/Big.Big:PersistentLevel." + name)
+        self.props.update(name=name, label=label, native_class=_Kind(native_class.__name__), bounds=Box(Vector(*low), Vector(*high)), actor_package=actor_package, actor_path="/Game/Maps/Big.Big:PersistentLevel." + name)
 
 
 class EditorActorSubsystem:
@@ -1917,6 +1923,10 @@ def save(asset):
 
 class EditorLoadingAndSavingUtils:
     @staticmethod
+    def get_dirty_map_packages():
+        return [Package(p) for p in STATE.get("dirty_maps", ())]
+
+    @staticmethod
     def get_dirty_content_packages():
         return [ASSETS[p] and Package(p) for p in STATE["dirty"]]
 
@@ -2143,7 +2153,7 @@ class Exporter:
         if not STATE["t3d"]:
             return False
         if isinstance(asset, WidgetBlueprint) or getattr(asset, "cls", None):
-            names = asset.variables if isinstance(asset, WidgetBlueprint) else [n for n in asset.cls.defaults.props if n != "character_movement"]
+            names = asset.variables if isinstance(asset, WidgetBlueprint) else [n for n in getattr(asset, "own", asset.cls.defaults.props) if n != "character_movement"]
             with open(task.props["filename"], "wb") as f:
                 f.write("".join('NewVariables(%d)=(VarName="%s",VarGuid=00)\r\n' % (i, n) for i, n in enumerate(names)).encode("utf-16"))
             return True

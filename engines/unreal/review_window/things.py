@@ -437,6 +437,11 @@ def mesh_of(part):
     return quiet(part.get_skeletal_mesh_asset) if isinstance(part, unreal.SkeletalMeshComponent) else quiet(part.get_editor_property, "static_mesh") if isinstance(part, unreal.StaticMeshComponent) else None
 
 
+def seen(part):
+    """Whether there is something to look at in this component. A character's is empty until a Blueprint gives it a model."""
+    return bool(mesh_of(part)) or not isinstance(part, (unreal.StaticMeshComponent, unreal.SkeletalMeshComponent))
+
+
 def of_kind(kind):
     """The source for a class of assets, or None."""
     is_ = lambda *names: issubclass(kind, names)
@@ -477,6 +482,6 @@ def blueprint_source(asset):
     if not actor:
         return "data"
     try:
-        return "effect" if actor.get_components_by_class(unreal.NiagaraComponent) else "model" if actor.get_components_by_class(unreal.MeshComponent) else "data"
+        return "effect" if actor.get_components_by_class(unreal.NiagaraComponent) else "model" if any(map(seen, actor.get_components_by_class(unreal.MeshComponent))) else "data"
     finally:
         destroy(actor)

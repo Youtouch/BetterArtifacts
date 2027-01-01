@@ -748,7 +748,14 @@ def standing():
         return {}
     parts = quiet(unreal.WorldPartitionBlueprintLibrary.get_actor_descs)
     if parts:
-        return dict(filter(None, (quiet(described, d, len(parts) < 3000) for d in parts)))
+        out = dict(filter(None, (quiet(described, d, len(parts) < 3000) for d in parts)))
+        open_ = {str(p.get_path_name()) for p in quiet(unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages) or []} | unsaved()
+        for a in subsystem("EditorActorSubsystem").get_all_level_actors():  # the list has each actor as it was last saved, and lacks the new ones
+            old = out.get(in_level(a))
+            if (not old or quiet(lambda: a.get_outermost().get_path_name()) in open_) and not str(a.get_actor_label()).startswith("Review: "):
+                middle, half = a.get_actor_bounds(False)
+                out[in_level(a)] = {"name": str(a.get_actor_label()), "what": type(a).__name__, "at": rounded(middle), "turn": None, "size": [round(2 * x, 2) for x in rounded(half)]}
+        return out
     out = {}
     for a in subsystem("EditorActorSubsystem").get_all_level_actors():
         label = str(a.get_actor_label())
@@ -780,7 +787,7 @@ def described(d, closely):
     get = lambda k: d.get_editor_property(k)
     box = get("bounds")
     low, high = rounded(box.get_editor_property("min")), rounded(box.get_editor_property("max"))
-    out = {"name": str(get("label")) or str(get("name")), "what": str(get("native_class").__name__), "at": [round((a + b) / 2, 2) for a, b in zip(low, high)], "turn": None, "size": [round(b - a, 2) for a, b in zip(low, high)]}
+    out = {"name": str(get("label")) or str(get("name")), "what": str(get("native_class").get_name()), "at": [round((a + b) / 2, 2) for a, b in zip(low, high)], "turn": None, "size": [round(b - a, 2) for a, b in zip(low, high)]}
     if closely:
         out["mark"] = (quiet(letters, str(get("actor_package"))) or b"").hex()[:12]
     return str(get("actor_path")).split(":", 1)[-1], out

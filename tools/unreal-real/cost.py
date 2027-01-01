@@ -6,9 +6,8 @@ import time
 import unreal
 
 from review_window import editor as E
-from review_window import pictures
 from review_window.stage import Stage
-from review_kit_core import setup as S
+from review_kit_core import pictures, setup as S
 
 MS = lambda took: "%.2f ms" % (1000 * took)
 

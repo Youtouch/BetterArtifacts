@@ -27,6 +27,7 @@ from .together import LIVE, mark_here
 LIVE_SIZE, PAGE_SIZE = (1280, 720), (960, 540)
 SETTLE = 2      # editor ticks between moving the effect and taking its picture
 WAIT = 8.0      # seconds for one picture before it is taken another way
+RETURNS = 4     # times that a late picture of the viewport brings it back
 KEEP_SHOTS = 400
 MOST_PICTURE = 12 * 1024 * 1024  # a larger PNG goes into the page as a JPEG
 PASSING = ("shots", "new-shot", "page", "keeping")  # pictures that are only good while a review is open
@@ -70,7 +71,8 @@ class Session(Handed, Kept, Cost):
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
         self.back = False  # whether the view goes to its camera, wherever the person is
         self.pin = False  # whether the page opens with Note in hand
-        self.beat, self.reload, self.home, self.n, self.new, self.plain = 0.0, False, False, 0, None, False
+        self.beat, self.reload, self.home, self.n, self.new = 0.0, False, False, 0, None
+        self.plain, self.late, self.returns = False, None, 0  # a camera of our own takes the pictures; the one that the viewport still owes; how often it came to that
         self.tried = {}  # the recordings for other values, for someone who joins later
         self.recorder, self.playing, self.toplay, self.note = None, None, [], None  # a sound that is being recorded, and the ones to come
         self.ended = 0.0  # when the last game ended
@@ -879,6 +881,8 @@ class Session(Handed, Kept, Cost):
                 pass
             elif self.job:
                 self.job_tick(now)
+            elif self.late and not self.run and self.viewport_again():
+                pass
             elif self.run:
                 self.run_tick(now)
             elif self.want is None and self.ended and self.now and now - self.ended > 1.0 and not E.game()["running"]:  # what had to wait for the game to end
@@ -965,11 +969,24 @@ class Session(Handed, Kept, Cost):
         if self.stage.drawn() and there:
             self.job = None
             self.took(j)
-        elif now - j["since"] > WAIT:  # no viewport open, or the editor is minimized
-            self.plain = True
+        elif now - j["since"] > WAIT:  # no viewport open, the editor is minimized, or the engine still makes what it draws with
+            self.plain, self.late = True, j["file"]
             self.take_plain(j)
 
+    def viewport_again(self):
+        """The picture that the viewport owed is there: it takes them again. One that is always late is left alone after a few times."""
+        if not (self.stage.drawn() and os.path.exists(self.late) and os.path.getsize(self.late) > 0):
+            return False
+        quiet(os.remove, self.late)
+        self.late, self.returns = None, self.returns + 1
+        if self.returns < RETURNS:
+            self.plain, self.have = False, {}  # two kinds of camera are never beside each other
+            self.say_to_page({"is": "forget"})
+        self.want = dict(self.want or self.now, again=True) if self.want or self.now else None  # it moved the viewport's camera
+        return True
+
     def take_plain(self, j):
+        j["file"] = j["file"][:-4] + "-own.png"  # the viewport may still write its own, whenever it comes to it
         if quiet(self.stage.plain_picture, j["x"]["camera"], j["file"], j["size"]) is None and not (os.path.exists(j["file"]) and os.path.getsize(j["file"]) > 0):
             raise S.Problem("%s took no picture. Is a level viewport open, and is the editor not minimized?" % E.name)
         self.job = None

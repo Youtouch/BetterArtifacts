@@ -501,14 +501,16 @@ class TextureExporterPNG:
 TextureCompressionSettings = enum("TextureCompressionSettings", "TC_DEFAULT", "TC_NORMALMAP", "TC_HDR")
 
 
-class Texture2D(Asset):
+class Texture(Asset):
+    def blueprint_get_memory_size(self):
+        return self.size[0] * self.size[1] * 4
+
+
+class Texture2D(Texture):
     def __init__(self, path, width=64, height=32, color=(200, 80, 20), compression_settings=None):
         super().__init__(path)
         self.size, self.color = (width, height), color
         self.props.update(srgb=True, compression_settings=compression_settings or TextureCompressionSettings.TC_DEFAULT)
-
-    def blueprint_get_memory_size(self):
-        return self.size[0] * self.size[1] * 4
 
     def blueprint_get_size_x(self):
         return self.size[0]

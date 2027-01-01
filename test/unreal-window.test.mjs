@@ -264,6 +264,12 @@ test('another level closes a review of an effect in the old one, and a picture n
   await e.until(() => /Live in the viewport/.test(e.bar), 'the review');
   await stopAt(e, 4);
   await e.until(() => e.shows('side') || e.shows('shooter'), 'a picture taken without the viewport', 15000);
+  assert.match((await e.py('import glob, os; out = sorted(os.path.basename(f) for f in glob.glob(os.path.join(W.session.dir, "shots", "*")))')).join(), /-own\.png/);
+  // the viewport comes to it after all, as it does when Unreal had to make its shaders first: it takes them from then on, and no two kinds are mixed
+  await e.py('S["no_viewport"] = False\nopen(W.session.late, "wb").write(b"late")'); await e.until(async () => (await e.py('out = W.session.plain')) === false, 'the viewport again');
+  await e.until(async () => (await e.py('out = [os.path.basename(f) for f in W.session.have.values()]')).some((f) => !/-own/.test(f)), 'a picture from it, without being asked');
+  await e.py('S["no_viewport"] = True\nX.RETURNS = 1'); await stopAt(e, 7); await e.until(async () => (await e.py('out = W.session.plain')) === true, 'our own camera once more');
+  await e.py('open(W.session.late, "wb").write(b"late")'); await e.until(async () => (await e.py('out = W.session.late')) === null, 'a viewport that is always late'); assert.equal(await e.py('out = W.session.plain'), true, 'is left alone');
   await e.py('unreal.open_level()');
   for (let i = 0; i < 5; i++) await e.ask({ tick: 6 }); // Unreal is still busy with the level, and the window has no browser meanwhile
   await e.py('S["lost"] = 2; unreal.tab_again()'); // and the new browser loses what it is given at first

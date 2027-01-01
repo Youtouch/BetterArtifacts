@@ -35,7 +35,7 @@ def size(node):
         return 18, 18
     ins, outs = node.get("in") or [], node.get("out") or []
     if node["k"] == "get":
-        return round(max(80, min(400, 7.9 * len(node["t"]) + 44))), 32
+        return round(max(72, min(400, 7.4 * len(node["t"]) + 38))), 32
     if node["k"] == "op":
         value = lambda pins: max([6.4 * min(22, len(p["v"])) + 18 if p.get("v") else 0 for p in pins] or [0])
         return round(min(440, max(64, 11 * len(node["t"]) + 48 + value(ins)))), 8 + ROW * max(len(ins), len(outs), 1)

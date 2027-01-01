@@ -41,7 +41,7 @@ def steps(bench, folder, say, small):
         if not mesh:
             continue
         lib, slots = getattr(unreal, "ProceduralMeshLibrary", None), list(mesh.get_editor_property("static_materials"))
-        say("  %s: %d slots, %s sections, LODs %s, UV channels %s, nanite %s" % (p.rsplit("/", 1)[-1] if p == path else "one of Unreal's", len(slots), E.quiet(mesh.get_num_sections, 0), E.quiet(mesh.get_num_lo_ds), E.quiet(E.subsystem("StaticMeshEditorSubsystem").get_num_uv_channels, mesh, 0), E.quiet(mesh.get_editor_property, "nanite_settings") is not None))
+        say("  %s: %d slots, %s sections, LODs %s, UV channels %s, nanite %s" % (p.rsplit("/", 1)[-1] if p == path else "one of Unreal's", len(slots), E.quiet(mesh.get_num_sections, 0), E.quiet(mesh.get_num_lods), E.quiet(E.subsystem("StaticMeshEditorSubsystem").get_num_uv_channels, mesh, 0), E.quiet(mesh.get_editor_property, "nanite_settings") is not None))
         for n in range(min(4, E.quiet(mesh.get_num_sections, 0) or 0)):
             got = timed("section %d" % n, lambda: lib.get_section_from_static_mesh(mesh, 0, n)) if lib else None
             if got:
@@ -50,7 +50,7 @@ def steps(bench, folder, say, small):
                 timed("      its places as numbers", lambda: [(v.x, v.y) for v in uvs])
                 timed("      its places as tuples", lambda: [v.to_tuple() for v in uvs])
             slot = slots[n].get_editor_property("material_interface") if n < len(slots) else None
-            used = timed("      the textures of its material", lambda: list(unreal.MaterialEditingLibrary.get_used_textures(slot)) if hasattr(unreal.MaterialEditingLibrary, "get_used_textures") else None) if slot else None
+            used = timed("      the textures of its material", lambda: list(unreal.MaterialEditingLibrary.get_material_used_textures(slot) if hasattr(unreal.MaterialEditingLibrary, "get_material_used_textures") else unreal.MaterialEditingLibrary.get_used_textures(slot))) if slot else None
             say("      %s" % [(type(t).__name__, E.quiet(t.blueprint_get_size_x), E.quiet(t.blueprint_get_size_y)) for t in used or []][:6])
         yield
     s = S.new_setup("model", path, "inspect")

@@ -37,6 +37,10 @@ test('an effect in two places: the same frame from the same side in each, with n
   // it goes along to somebody else, and there are so many places at most
   const sent = await e.py('from review_kit_core import setup as S\nimport json\ns = S.from_other(json.loads(json.dumps(S.for_others(W.session.setup, W.session.stage.view_of))))\nout = [c.get("stand") for c in s["cameras"]]');
   assert.deepEqual(sent.at(-1), now[1]); assert.equal(sent[0], null);
+  // in a level that hasn't these places it is in one, and each camera still looks at it from where it did
+  const [spot, cams] = await e.py('import copy\nfrom review_kit_core import team\ns = copy.deepcopy(W.session.setup)\nteam.here(s, "/Game/Maps/Elsewhere")\nout = [s["at"], [c for c in s["cameras"]]]');
+  assert.ok(cams.every((c) => !c.stand)); assert.deepEqual(cams.map((c) => c.id), (await e.py('out = [c["id"] for c in W.session.setup["cameras"]]')));
+  assert.ok(Math.hypot(...cams.at(-1).view.at.map((x, i) => x - cams[0].view.at[i])) < 0.1, 'the two that were alike are alike'); assert.ok(Math.abs(Math.hypot(...cams[0].view.at.map((x, i) => x - spot[i])) - far) < 0.01);
   for (let i = 2; i < 6; i++) { await stand(e, [5000 * i, 0, 200], 90); await again(e, () => e.click('[data-ue="place"]'), `place ${i + 1}`); }
   await stand(e, [90000, 0, 200], 90); e.click('[data-ue="place"]'); await e.until(() => e.said.some((m) => /^It stands in 6 places already\./.test(m.text || '')), 'that it is enough');
   // closing leaves nothing

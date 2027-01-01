@@ -495,7 +495,15 @@ def here(setup, level):
     cameras with it."""
     if not level or level == E.level()["asset"] or setup["source"] in S.FLAT + ("screen", "game", "level", "sequence"):
         return False
-    setup.update(E.bring_here(setup))
+    groups = {}  # a camera looks at it in the review's own place, or in another one of that level: here they are all one place
+    for c in setup["cameras"]:
+        groups.setdefault(json.dumps(c.get("stand")), []).append(c)
+    brought, new = {}, None
+    for stand, cameras in groups.items():
+        got = E.bring_here(dict(setup, **(json.loads(stand) or {}), cameras=cameras))
+        brought.update({c["id"]: {k: x for k, x in c.items() if k != "stand"} for c in got["cameras"]})
+        new = got if stand == "null" else new or got
+    setup.update(at=new["at"], turn=new["turn"], cameras=[brought[c["id"]] for c in setup["cameras"]])
     return True
 
 

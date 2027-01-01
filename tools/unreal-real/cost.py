@@ -57,15 +57,22 @@ def quality(bench, folder, say, small):
     say("  a system: %s" % " ".join(n for n in dir(unreal.NiagaraSystem) if not n.startswith("_") and ("effect" in n or "scal" in n or "emitter" in n)))
     usual = read("sg.EffectsQuality")
     systems = list(dict.fromkeys([bench.samples["effect"]["asset"]] + [str(a.get_path_name()).split(".")[0] for a in bench.others()]))
-    for path in systems[:24]:
+    for path in systems[:3] + [x for x in systems if "Shore" in x]:
         line = []
-        for how in ("sg.EffectsQuality", "fx.Niagara.QualityLevel"):
-            for level in (0, 1, 2, 3, 4):
+        for how in ("sg.EffectsQuality",):
+            for level in (3, 3, 0, 3, 0, 1, 3, 1, 2, 3, 2, 4, 3, 0):  # again and again, as the first times one may not be ready
                 lib.execute_console_command(world, "%s %d" % (how, level))
                 yield
                 it = E.Effect(path, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
                 try:
-                    for f in range(46):
+                    began = time.monotonic()
+                    it.go(0, 60, {}, {})
+                    it.go(1, 60, {}, {})
+                    while it.asleep and time.monotonic() - began < 12:
+                        yield
+                        it.go(0, 60, {}, {})
+                        it.go(1, 60, {}, {})
+                    for f in range(2, 46):
                         it.go(f, 60, {}, {})
                         if f % 6 == 0:
                             yield

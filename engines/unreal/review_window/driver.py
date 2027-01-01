@@ -171,7 +171,15 @@ class Unreal(engine.Engine):
 
         def make():
             world = editor.any_world()
-            texture = unreal.RenderingLibrary.import_file_as_texture2d(world, png)
+            lib, late = unreal.SystemLibrary, "Editor.AsyncTextureCompilation"  # while that is on, a picture can only be used some turns after it was read
+            was = quiet(lib.get_console_variable_int_value, late)
+            if was:
+                lib.execute_console_command(world, late + " 0")
+            try:
+                texture = unreal.RenderingLibrary.import_file_as_texture2d(world, png)
+            finally:
+                if was:
+                    lib.execute_console_command(world, "%s %d" % (late, was))
             options = unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=82, overwrite_file=True, async_=False)
             unreal.ImageWriteBlueprintLibrary.export_to_disk(texture, jpg, options)
         quiet(make)

@@ -60,6 +60,8 @@ def steps(bench, say, engine):
     yield from p.ask("rkt.press('[data-ue=\"menu\"]')")
     yield from p.until("Keep this look", "rkt.press('[data-ue=\"look\"]')", ok)
     yield from p.until("there are two to compare", versions, lambda v: isinstance(v, list) and len(v) == 2, 240)
+    kept = [(f, os.path.getsize(os.path.join(d, f)) // 1024) for d, _, files in os.walk(s.dir) for f in files if "kept-" in d and f.endswith((".png", ".jpg"))]
+    p.told(kept and all(f.endswith(".jpg") for f, _ in kept), "its pictures are small", "%d of them, KB each: %s" % (len(kept), kept[:3]))
     glow = unreal.MaterialEditingLibrary.get_material_instance_scalar_parameter_value(E.load(paint), "Glow")
     unreal.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(E.load(paint), "Glow", glow + 0.5)
     unreal.EditorAssetLibrary.save_asset(paint, False)

@@ -363,6 +363,7 @@
     'data:at': (m) => { tuned = m.values; if (!playing) idle(); },
     'data:fresh': () => {},
     graphs: () => {},
+    facts: () => {},
     fresh: () => say({ is: 'forget' }),
     spot: () => say2('In Unreal, where you stand in the viewport becomes one more picture to note on, and whoever reads the note can go there.'),
     reference: (m) => {

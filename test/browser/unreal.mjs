@@ -36,6 +36,11 @@ try {
   await page.goto(url, { waitUntil: 'load', timeout: 60000 });
   await step('the first page names what is selected', async () => { await until((d) => /Review NS_BulletTrail/.test(d.getElementById('sel-name')?.textContent), 'the selected effect'); await wait(1200); await shot('home'); });
   await step('the selected effect opens as a review', async () => { await click('#sel'); await until(live, 'the review'); await until((d) => d.querySelector('.rk-time'), 'its clock'); });
+  await step('what changed in it since it was submitted, in words', async () => {
+    for (let i = 0; i < 3 && await inside((d) => !!d.querySelector('.rk-coach:not([hidden]) .rk-primary')); i++) { await click('.rk-coach:not([hidden]) .rk-primary'); await wait(200); }
+    await until((d) => /difference/.test(d.querySelector('[data-ue="logic"]:not([hidden])')?.textContent), 'the button'); await click('[data-ue="logic"]');
+    await until((d) => /Spawn Rate: 120, was 90/.test(d.querySelector('.ue-sheet .ue-changed')?.textContent), 'the list'); await wait(200); await shot('facts'); await click('.ue-sheet .ue-row button');
+  });
   await step('it stops on a frame and gets a picture of it', async () => {
     for (let i = 0; i < 3 && await inside((d) => !!d.querySelector('.rk-coach:not([hidden]) .rk-primary')); i++) { await click('.rk-coach:not([hidden]) .rk-primary'); await wait(200); }
     if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');

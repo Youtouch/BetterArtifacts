@@ -45,6 +45,9 @@ game = os.path.join(top, "Game")
 assert gate.asked([game]) == (None, None), "and so the gate doesn't open for everybody"
 assert gate.short(game, "//Studio/main/Game/ReviewKit/team/ns-trail-é%%401/%s#3 - edit default change (text)" % files["handed"]) == "ReviewKit/team/" + at("handed")
 del os.environ["P4_DOWN"], os.environ["P4_NONE"]
+assert P.opened(team, "Perforce") is None, "nor one whose workspace is somewhere else"
+os.environ["P4_OPEN"] = json.dumps([["a", "1", "edit"], ["b", "1", "move/delete"]])
+assert P.opened(team, "Perforce") == [("a", "1")]
 many = [os.path.join(team, "a-review-with-a-long-name-%03d" % i, "20261231T100000000Z-somebody-handed-@@@@.json") for i in range(500)]
 assert P.look(many, team, "Perforce") == {} and sum(len(x) for x in P.in_parts(many)) == 500, "as many at once as Windows takes"
 assert P.text("Zoë".encode("utf-8")) == "Zoë" and P.text(b"Zo\xeb").startswith("Zo")

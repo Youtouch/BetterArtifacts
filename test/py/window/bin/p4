@@ -18,6 +18,9 @@ if kept is None:
     say({"code": "error", "data": "Perforce password (P4PASSWD) invalid or unset.\n", "severity": 3, "generic": 34})
     sys.exit(1)
 if "fstat" in args:
+    if "P4_OPEN" not in os.environ:
+        say({"code": "error", "data": "Path '%s' is not under client's root '/elsewhere'.\n" % args[-1], "severity": 3, "generic": 34})
+        sys.exit(1)
     assert args[args.index("fstat") + 1:-1] == ["-Ro", "-T", "clientFile,action,change"] and args[-1].replace("\\", "/").endswith("/..."), args
     for path, change, action in json.loads(os.environ["P4_OPEN"]):
         say({"code": "stat", "clientFile": path, "action": action, "change": change})

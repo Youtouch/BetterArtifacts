@@ -92,12 +92,12 @@ def answers(raw):
         yield {text(k): text(v) for k, v in got.items()} if isinstance(got, dict) else {}
 
 
-def p4(args, folder, options=(), wait=None):
+def p4(args, folder, options=(), wait=None, inside=False):
     """What a Perforce server answers, as a list, and what it refused: ([{...}], ""), or ([], why) when it says nothing that counts.
 
     options: how to reach it, as p4 takes them, where its own settings (P4CONFIG, p4 set) don't say it. By its reference, -G wants -z tag
     beside it. A file that isn't there is a warning (severity 2). One outside the workspace is not, and says as little about the rest. Whoever
-    isn't signed in gets an error, and a server that can't be reached gives no answer at all: both must not look like "nothing there"."""
+    isn't signed in gets an error, and a server that can't be reached gives no answer at all: both must not look like "nothing there". inside: a folder outside the workspace is no answer either."""
     it = program("p4")
     if not it:
         return [], "there is no p4 command on this computer"
@@ -107,7 +107,8 @@ def p4(args, folder, options=(), wait=None):
         return [], type(error).__name__
     said = list(answers(got.stdout))
     for x in said:
-        if x.get("code") == "error" and x.get("severity", "3") not in ("0", "1", "2") and not NOTHING.search(x.get("data", "")):
+        outside = NOTHING.search(x.get("data", ""))
+        if x.get("code") == "error" and (inside if outside else x.get("severity", "3") not in ("0", "1", "2")):
             return [], first_line(x.get("data")) or "an error"
     if not said and got.returncode:
         return [], first_line(text(got.stderr)) or "no answer"
@@ -153,7 +154,7 @@ def opened(folder, kind, options=()):
         return [(os.path.join(top.decode("utf-8", "replace").strip(), x[3:]), "") for x in lines if "D" not in x[:2]]
     if not kind.startswith("Perforce"):
         return None
-    said, wrong = p4(["fstat", "-Ro", "-T", "clientFile,action,change", os.path.join(plain(folder), "...")], folder, options)
+    said, wrong = p4(["fstat", "-Ro", "-T", "clientFile,action,change", os.path.join(plain(folder), "...")], folder, options, inside=True)
     return None if wrong else [(x["clientFile"], x.get("change", "")) for x in said if x.get("clientFile") and "delete" not in x.get("action", "")]
 
 

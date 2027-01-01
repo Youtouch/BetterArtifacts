@@ -92,6 +92,23 @@ except RS.Problem as p:
     out = str(p)`), /This needs your studio's extension for Muzzle flash, which isn't here/); await e.end();
 });
 
+test('a colleague who has no extension yet is told which values can\'t be tried, and can review the rest', { skip, timeout: 60000 }, async () => {
+  const a = new Editor('extend author'), b = new Editor('extend colleague'); extensions(a);
+  for (const [e, who] of [[a, 'Ada'], [b, 'Kim']]) await e.py(`from review_kit_core import team, session; team.EVERY = session.SAME_EVERY = 0.2\nfrom review_kit_core.together import LIVE; LIVE.called("${who}"); S["user"] = "${who}"`);
+  await open(a, 'S["selected_assets"] = [RIFLE]', 'WD_Rifle', () => /Live/.test(a.bar));
+  a.click('[data-ue="menu"]'); a.click('[data-ue="hand"]');
+  const form = await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form'), loads = a.loads; form.elements.to.value = 'Kim';
+  form.elements.to.dispatchEvent(new a.w.Event('input', { bubbles: true })); form.dispatchEvent(new a.w.Event('submit', { bubbles: true, cancelable: true }));
+  await a.until(() => a.loads > loads && /Waiting for Kim/.test(a.d.querySelector('.ue-team')?.textContent), 'that it is handed over');
+  cpSync(join(a.project, 'ReviewKit/team'), join(b.project, 'ReviewKit/team'), { recursive: true });
+  await b.py(`${WEAPONS}\nS["selected_assets"] = []\nreview_window.open_window()`);
+  (await b.until(() => [...b.d.querySelectorAll('#todo button')].find((x) => /WD_Rifle/.test(x.textContent)), 'the review in Kim\'s list')).click();
+  await b.until(() => /Live/.test(b.bar) && said(b, /^Price and 1 more can't be tried here\. That needs your studio's extension, which isn't here or has a mistake\./), 'what can\'t be tried');
+  slide(b, 'price', 1500); slide(b, 'damage', 30);
+  await b.until(() => b.py('out = RIFLE.props["Damage"] == 30'), 'the model\'s own number in the editor');
+  assert.ok(!said(b, /There is nothing at/)); assert.deepEqual(b.pageErrors, []); await a.end(); await b.end();
+});
+
 test('a mistake in an extension: said with its line, the window goes on, and the file is taken again once it is right', { skip, timeout: 90000 }, async () => {
   const e = new Editor('extend wrong'); e.mayFail = /review_extensions\/(broken|late)\.py/;
   extensions(e, { 'broken.py': 'from review_kit_core import extend\n\n@extend.check("Oops"\ndef oops(asset): return 1\n',

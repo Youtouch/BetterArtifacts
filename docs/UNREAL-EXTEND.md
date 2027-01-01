@@ -186,6 +186,7 @@ The window goes on. What went wrong is on its first page, with the file and the 
 
 - A file that can't be loaded is left out, and the others stay.
 - What fails three times is switched off until its file is saved again. A rule for approvals is never switched off: while it fails, nothing passes.
+- Somebody who hasn't got the extension yet can open a review that has values from it. They are told which of them can't be tried until they have the project's latest, and the rest works.
 - A check that fails is a warning on the review, so nobody takes it for passed.
 - A call that takes more than two seconds is named in the log. An endless loop can't be stopped from here: it holds up the editor as any Python would.
 - **Check this Unreal** says whether all of them load. `"off": ["extensions"]` in the [settings](UNREAL-STUDIO.md) turns all of them off, to find out whether one is to blame.

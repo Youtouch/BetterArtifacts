@@ -56,6 +56,26 @@ def modes(bench, folder, say, small):
                     with open(file, "rb") as f:
                         raw = f.read()
                     say("  %s%s: %s, active pane %s, brightness %.2f, %d bytes" % (name, note, E.quiet(lib.get_editor_active_viewport_view_mode), E.quiet(level.get_active_viewport_config_key), pictures.brightness(raw) or -1, len(raw)))
+        # and the camera of our own, which takes them where no viewport is in sight
+        from review_window.game import Lens, put
+        say("  EngineShowFlagsSetting: %s" % " ".join(n for n in dir(unreal.EngineShowFlagsSetting) if "flag" in n or "enab" in n))
+        stage.go(20, {}, None, None)
+        for flags in ({}, {"QuadOverdraw": True}, {"ShaderComplexity": True}, {"ShaderComplexity": True, "QuadOverdraw": True}, {"ShaderComplexityWithQuadOverdraw": True}, {"Wireframe": True}, {"Lighting": False}, {"Lighting": False, "PostProcessing": False}):
+            lens = Lens(E.subsystem("UnrealEditorSubsystem").get_editor_world(), small)
+            try:
+                put(lens.camera, "show_flag_settings", [unreal.EngineShowFlagsSetting(show_flag_name=n, enabled=on) for n, on in flags.items()])
+                for turn in range(2):
+                    file = os.path.join(folder, "lens-%d-%s.png" % (turn, "-".join(flags)))
+                    lens.picture(stage.view_of(cam), file)
+                    with open(file, "rb") as f:
+                        raw = f.read()
+                    say("  our own camera with %s: brightness %.2f, %d bytes" % (flags, pictures.brightness(raw) or -1, len(raw)))
+                    for _ in range(5):
+                        yield
+            except Exception as error:
+                say("  our own camera with %s: NO %s" % (flags, " ".join(str(error).split())[:200]))
+            finally:
+                E.quiet(lens.remove)
     finally:
         E.quiet(lib.set_editor_viewport_view_mode, M.VMI_LIT)
         E.quiet(stage.close)

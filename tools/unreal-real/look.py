@@ -1288,7 +1288,7 @@ def structs(folder, say):
                         say("    %s: %s" % (str(b.get_name()), odd[:12]))
             try:
                 got = data.values_of(path, os.path.join(folder, "structs"))
-                say("  %d %s: %d values, %d looked at" % (turn, path, len(got), count[0] - before))
+                say("  %d %s: %d values, %d looked at, like %s" % (turn, path, len(got), count[0] - before, [x[0].split(".", 1)[-1] for x in got if x[0].count(".") > 1][:3]))
             except Exception as error:
                 say("  %d %s: %s: %s" % (turn, path, type(error).__name__, str(error)[:160]))
             del got

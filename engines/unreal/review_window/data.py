@@ -124,28 +124,8 @@ def walk(obj, names, at, deep=0, seen=None):
 
 
 def fields(struct):
-    """The names in a struct. One that was made in the editor is only a struct to Python, so its own text is asked. Unreal adds a number
-    and an id to each name there: Damage_2_01A2CE4E51F17166A078914FC2DF9F51 is Damage."""
-    if type(struct) is not unreal.StructBase:
-        return listed(struct)
-    out = {}
-    for whole in keys(quiet(struct.export_text) or ""):
-        short = re.sub(r"_[0-9A-F]{32}$", "", whole)
-        for name in (re.sub(r"_\d+$", "", short), short, whole):
-            if name not in out and quiet(lambda: (struct.get_editor_property(name), True)):
-                out[name] = ""
-                break
-    return out
-
-
-def keys(text):
-    """The names at the first level of a struct's text: (Damage=2.0,Kick=(X=1.0),Says="a, b=c") has Damage, Kick and Says."""
-    flat, deep = "", 0
-    for piece in re.findall(r'"(?:[^"\\]|\\.)*"|[()]|[^"()]+', text):
-        deep -= piece == ")"
-        flat += piece if deep == 1 and piece not in "()" and piece[0] != '"' else ""
-        deep += piece == "("
-    return re.findall(r"(?:^|,)\s*(\w+)=", flat)
+    """The names in a struct. One that was made in the editor is only a struct to Python, so its own text is asked."""
+    return dict.fromkeys(rk.made_names(struct), "") if type(struct) is unreal.StructBase else listed(struct)
 
 
 def package_name(obj):

@@ -74,13 +74,8 @@ test('the values in a struct that was made in the editor, which Python only know
   const e = new Editor('made structs');
   await e.py(`${STUDIO}
 ID = "_01A2CE4E51F17166A078914FC2DF9F51"
-class Named(dict):  # Unreal finds such a value by its short name too
-    def full(self, name): return next((k for k in self if k == name or k.replace(ID, "").rsplit("_", 1)[0] == name), name)
-    def __getitem__(self, name): return dict.__getitem__(self, self.full(name))
-    def __contains__(self, name): return dict.__contains__(self, self.full(name))
-    def __setitem__(self, name, v): dict.__setitem__(self, self.full(name), v)
-row = unreal.StructBase(); row.props = Named({"Damage_2" + ID: 12.0, "MemberVar_0" + ID: True, "Says_7" + ID: 'a, "b"=(c'})
-unreal.StructBase.export_text = lambda s: '(Damage_2%s=12.000000,MemberVar_0%s=True,Says_7%s="a, \\"b\\"=(c",Kick_9%s=(X=1.0,Y=2.0))' % (ID, ID, ID, ID)
+row = unreal.StructBase(); row.props = {"Damage_2" + ID: 12.0, "MemberVar_0": True, "Level_2_4" + ID: 3, "Says_7" + ID: 'a, "b"=(c'}  # Unreal finds such a value by all of its name only
+unreal.StructBase.export_text = lambda s: '(Damage_2%s=12.000000,MemberVar_0=True,Level_2_4%s=3,Says_7%s="a, \\"b\\"=(c",Kick_9%s=(X=1.0,Y=2.0))' % (ID, ID, ID, ID)
 class Squad(unreal.DataAsset): pass
 SQUAD = Squad("/Combat/DA_Squad")
 Squad.__doc__ = "\\n- \`\`row\`\` (S_Row):  [Read-Write] The first one"
@@ -88,9 +83,11 @@ SQUAD.props["row"] = row
 from review_window import data
 import tempfile`);
   const values = 'out = [[a, v] for a, v, _ in data.values_of("/Combat/DA_Squad", tempfile.mkdtemp())]';
-  assert.deepEqual(await e.py(values), [['/Combat/DA_Squad.Row.Damage', 12], ['/Combat/DA_Squad.Row.MemberVar', true], ['/Combat/DA_Squad.Row.Says', 'a, "b"=(c']]);
+  assert.deepEqual(await e.py(values), [['/Combat/DA_Squad.Row.Damage', 12], ['/Combat/DA_Squad.Row.MemberVar_0', true], ['/Combat/DA_Squad.Row.Level_2', 3], ['/Combat/DA_Squad.Row.Says', 'a, "b"=(c']]);
   await e.py('import review_kit_bridge as rk; rk.apply_values({"/Combat/DA_Squad.Row.Damage": "30"})');
   assert.equal((await e.py(values))[0][1], 30);
+  await e.py('import review_kit_bridge as rk; rk.apply_values({"/Combat/DA_Squad.Row.Damage_2_01A2CE4E51F17166A078914FC2DF9F51": "40"})'); // as reviews before this had it
+  assert.equal((await e.py(values))[0][1], 40);
   await e.end();
 });
 

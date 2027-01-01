@@ -2,8 +2,7 @@
 // Each place is one more camera of the review, so notes, pictures and a hand over have it like any other.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
-import { skip, Editor, openEffect, stopAt } from './py/window/editor.mjs';
+import { skip, Editor, openEffect, slide, stopAt } from './py/window/editor.mjs';
 
 const stand = (e, at, yaw) => e.py(`unreal.UnrealEditorSubsystem.view = (unreal.Vector(*${JSON.stringify(at)}), unreal.Rotator(pitch=0, yaw=${yaw}, roll=0))`);
 const again = async (e, f, what) => { const n = e.loads; await f(); await e.until(() => e.loads > n && e.bar && !/Connecting/.test(e.bar), what, 20000); };
@@ -27,12 +26,20 @@ test('an effect in two places: the same frame from the same side in each, with n
   // back and forth, stepping on between: each place shows the frame the page is on
   pick(e, side); await e.until(async () => JSON.stringify(await shown(e)) === JSON.stringify([first]), 'the first place again');
   await stopAt(e, 25); pick(e, `${side} place 2`); await e.until(async () => JSON.stringify(await shown(e)) === JSON.stringify([[...there.slice(0, 3), 25]]), 'frame 25 in the second');
+  // all of them at once: each camera has the picture of its own place
+  pick(e, 'All'); const at = async () => e.py('import json\nout = {}\nfor k, f in W.session.have.items():\n    raw = open(f, "rb").read(); got = json.loads(raw[raw.index(b"{"):]); out[str(k)] = [round(x["at"][0]) for x in got["effects"]] + [got["effects"][0]["frame"]]');
+  await e.until(async () => { const got = Object.entries(await at()).filter(([, v]) => v.at(-1) === 25); return got.some(([, v]) => v[0] === there[0] && v.length === 2) && got.some(([, v]) => v[0] === first[0] && v.length === 2); }, 'frame 25 of both');
+  assert.ok(Object.entries(await at()).every(([k, v]) => (v[0] === there[0]) === k.includes('place-2')), JSON.stringify(await at()));
+  // a value that is tried is tried everywhere
+  pick(e, side); slide(e, Object.keys(e.w.ReviewKit.versions()[0].tokens).find((k) => /width/i.test(k)), 9);
+  const width = (x) => async () => { const s = await e.py('out = [[round(c.get_world_location().list()[0]), c.values.get("User.Width")] for c in unreal.EDITOR.effects if not c.dead and c.active and not getattr(c, "hidden", False) and not getattr(c.outer, "hidden", False)]'); return s.length === 1 && s[0][0] === x && s[0][1] === 9; };
+  await e.until(width(first[0]), 'the value in the first place'); pick(e, `${side} place 2`); await e.until(width(there[0]), 'and in the second');
   // it goes along to somebody else, and there are so many places at most
   const sent = await e.py('from review_kit_core import setup as S\nimport json\ns = S.from_other(json.loads(json.dumps(S.for_others(W.session.setup, W.session.stage.view_of))))\nout = [c.get("stand") for c in s["cameras"]]');
   assert.deepEqual(sent.at(-1), now[1]); assert.equal(sent[0], null);
   for (let i = 2; i < 6; i++) { await stand(e, [5000 * i, 0, 200], 90); await again(e, () => e.click('[data-ue="place"]'), `place ${i + 1}`); }
   await stand(e, [90000, 0, 200], 90); e.click('[data-ue="place"]'); await e.until(() => e.said.some((m) => /^It stands in 6 places already\./.test(m.text || '')), 'that it is enough');
-  // a value changes all of them; closing leaves nothing
+  // closing leaves nothing
   e.click('[data-ue="home"]'); await e.until(() => e.d.getElementById('list'), 'the first page'); assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors if str(a.label).startswith("Review")]'), []);
   assert.deepEqual(e.pageErrors, []); await e.end();
 });

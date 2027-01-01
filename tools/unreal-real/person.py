@@ -189,6 +189,30 @@ def steps(bench, say, engine, locked=False):
         alike = bool(now and lit and None not in (now[1], lit[1]) and abs(now[1] - lit[1]) < 1)
         p.told((how == usual) == alike == (name_ == "As in the game"), "the viewport and the picture go with it", "%s; the picture %s, as in the game %s; by a camera of our own: %s" % (how, now, lit, s.plain))
 
+    # the same effect in the dark: a closed room stands in the level for a moment, and she looks at it in there
+    room, middle = [], [was[0] + 6000.0, was[1], was[2] + 1000.0]
+    for axis in range(3):
+        for side in (-1, 1):
+            a = E.subsystem("EditorActorSubsystem").spawn_actor_from_object(unreal.load_asset("/Engine/BasicShapes/Cube"), unreal.Vector(*[m + (side * 1000.0 if n == axis else 0.0) for n, m in enumerate(middle)]), unreal.Rotator(), True)
+            a.set_actor_scale3d(unreal.Vector(*[0.5 if n == axis else 20.5 for n in range(3)]))
+            room.append(a)
+    yield from p.ask("rkt.press('[data-screenpick][aria-pressed=\"true\"]')")
+    yield from p.wait("the viewport looks through the camera again", lambda: not s.job and not s.want and here() and far(engine.view()["at"], here()) < 5, 60)
+    first, lit = [list(c.get_world_location().to_tuple()) for c in s.stage.source.parts][0], seen()
+    s.stage.eye.actor.set_actor_location(unreal.Vector(middle[0] - 300.0, middle[1], middle[2]), False, True)
+    yield from p.wait("she stands in the room", lambda: far(engine.view()["at"], middle) < 400, 30)
+    yield from p.ask("rkt.press('[data-ue=\"place\"]')")
+    yield from p.until("the page comes with that place, and it is the one in sight", "(document.querySelector('[data-screenpick][aria-pressed=\"true\"]')||{}).textContent", has("place 2"), 60)
+    yield from p.wait("the effect stands in the room", lambda: s.stage.place and far(s.stage.source.parts[0].get_world_location().to_tuple(), middle) < 1000 and not s.job and not s.want and s.have, 60)
+    for _ in range(30):
+        yield
+    dark = seen()
+    p.told(bool(lit and dark and None not in (lit[1], dark[1])) and dark[1] < lit[1] - 5, "it is darker there, in the picture too", "%s, and outside %s" % (dark, lit))
+    yield from p.ask("document.querySelector('[data-screenpick]').click()")
+    yield from p.wait("a press on the first camera has it outside again", lambda: not s.stage.place and far(s.stage.source.parts[0].get_world_location().to_tuple(), first) < 300 and not s.job, 60)
+    for a in room:
+        a.destroy_actor()
+
     # over to Kim
     yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)
     yield from p.until("the form opens", "!!rkt.q('.ue-sheet form')", lambda got: got is True)

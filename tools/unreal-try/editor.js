@@ -190,7 +190,7 @@
       for (const v of kept_(source)) { cfg.options.push({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, ...(source === 'sound' ? {} : { template: 'view' }) }); if (v.sound) cfg.data.sounds[v.id] = v.sound; }
       return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z;
     });
-    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source], opens: source === 'data' });
+    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source], opens: source === 'data', stands: ['effect', 'model', 'animation', 'material'].includes(source) });
   }
   // so that the drawing itself is timed too, where it doesn't wait for the page
   const drawn = async (cam, tokens, f) => { if (at === 'effect' || at === 'screen') { const cv = await moment(cam, tokens, f); return () => cv; } return () => RKThings.see(setups[at].source, cam, f, setups[at].frames, tokens); };
@@ -363,6 +363,7 @@
     'data:fresh': () => {},
     fresh: () => say({ is: 'forget' }),
     spot: () => say2('In Unreal, where you stand in the viewport becomes one more picture to note on, and whoever reads the note can go there.'),
+    place: () => say2('In Unreal, it also stands where you are in the viewport, in the light there, on the same frame and seen from the same side.'),
     under: () => say2('In Unreal, the viewport goes to where this note was made, and what is under it is selected.'),
     earlier: async (m) => {
       const all = BEFORE[at] || [], x = all.find((e) => e[0] === m.id), day = (n) => new Date(Date.now() - n * 864e5).toISOString();

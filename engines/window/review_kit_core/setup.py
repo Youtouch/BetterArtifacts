@@ -265,7 +265,7 @@ def clean_checklist(raw):
 def for_others(s, view_of):
     """What another editor needs of a review. view_of(camera) says where a camera is now, for one that is an actor in this level."""
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
-    cams = [dict(keep(c, ("id", "name", "from", "actor", "screen")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
+    cams = [dict(keep(c, ("id", "name", "from", "actor", "screen", "stand")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
     return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist", "moment", "type")), cameras=cams, values=s["values"],
                 shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames", "of", "size", "round")) for x in s["shots"]])
 
@@ -280,6 +280,8 @@ def camera_from_other(c, sized=False):
            "view": dict({"at": three(v.get("at")), "turn": three(v.get("turn"))}, **({"wide": max(1e-3, min(1e9, number(v["wide"], 1.0)))} if v.get("wide") else {"fov": max(1.0, min(170.0, number(v.get("fov"), 90)))}))}
     if re.fullmatch(ACTOR, str(c.get("actor") or "")):
         cam["actor"] = c["actor"]
+    if isinstance(c.get("stand"), dict):
+        cam["stand"] = {"at": three(c["stand"].get("at")), "turn": three(c["stand"].get("turn"))}
     if sized:
         wide, high = c["screen"]
         cam["screen"] = [max(240, min(7680, int(number(n, 1080)))) for n in (wide, high)]

@@ -39,6 +39,9 @@ plays by itself in the level, as a copy that is never saved.
   that has the most. **Play it through** counts the frames you haven't been on. Try other values, and both counts stand there, one under the other. Your studio can set [how many there may be](UNREAL-STUDIO.md#one-settings-file-for-everybody).
 - **As in the game** in the bar changes how the viewport shows it: **Overdraw**, **Shader complexity**, **Wireframe** or **Unlit**, which are Unreal's own views. The pictures go with it, so a note can
   say *here it is drawn over itself nine times*. It works for models, materials, animations and levels too. What you hand over, keep or save as a web page is always as the game shows it, and your viewport has its own view back when the review closes.
+- **See it here too** puts it in another place of the level as well, in the light there. Fly the viewport into the tunnel, out into the sun or under the street lamp, and press it: it stands three meters in front of you, or further away if it is large.
+  The page has one more camera for that place, which looks at it from the same side as the one you had, on the same frame and with the same values. Go from one to the other beside **View from**, where **All** has the places side by side.
+  A note belongs to the place it was made in, and a colleague gets the places with the review. Up to five more at a time; **Set up** takes one out. It works for models, animations and materials too, and nothing of it is saved in the level.
 
 A new value starts the effect again, so its sparks fall in other places then. On a colleague's computer they do too, and
 a note there brings along the picture it was made on. For the same sparks everywhere, tick **Determinism** in the emitter's

@@ -48,6 +48,62 @@ def modes(bench, folder, say, small):
         E.quiet(stage.close)
 
 
+def quality(bench, folder, say, small):
+    """What Unreal's quality levels do to effects: whether the editor takes them from a script, what they change, and how it comes back."""
+    lib, world = unreal.SystemLibrary, E.subsystem("UnrealEditorSubsystem").get_editor_world()
+    read = lambda n: E.quiet(lib.get_console_variable_int_value, n)
+    say("  by itself: sg.EffectsQuality %s, fx.Niagara.QualityLevel %s, sg.ShadowQuality %s" % tuple(map(read, ("sg.EffectsQuality", "fx.Niagara.QualityLevel", "sg.ShadowQuality"))))
+    say("  a component: %s" % " ".join(n for n in dir(unreal.NiagaraComponent) if "scalab" in n.lower() or "quality" in n.lower()))
+    say("  a system: %s" % " ".join(n for n in dir(unreal.NiagaraSystem) if not n.startswith("_") and ("effect" in n or "scal" in n or "emitter" in n)))
+    usual = read("sg.EffectsQuality")
+    systems = list(dict.fromkeys([bench.samples["effect"]["asset"]] + [str(a.get_path_name()).split(".")[0] for a in bench.others()]))
+    for path in systems[:3] + [x for x in systems if "Shore" in x]:
+        line = []
+        for how in ("sg.EffectsQuality",):
+            for level in (3, 3, 0, 3, 0, 1, 3, 1, 2, 3, 2, 4, 3, 0):  # again and again, as the first times one may not be ready
+                lib.execute_console_command(world, "%s %d" % (how, level))
+                yield
+                it = E.Effect(path, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+                try:
+                    began = time.monotonic()
+                    it.go(0, 60, {}, {})
+                    it.go(1, 60, {}, {})
+                    while it.asleep and time.monotonic() - began < 12:
+                        yield
+                        it.go(0, 60, {}, {})
+                        it.go(1, 60, {}, {})
+                    for f in range(2, 46):
+                        it.go(f, 60, {}, {})
+                        if f % 6 == 0:
+                            yield
+                    parts = it.counted.get("45") or {}
+                    line.append("%s%d: %s%s" % (how[:2], level, sum(parts.values()), " asleep" if it.asleep else ""))
+                except Exception as error:
+                    line.append("%d NO %s" % (level, " ".join(str(error).split())[:80]))
+                finally:
+                    E.quiet(it.remove)
+            lib.execute_console_command(world, "sg.EffectsQuality %d" % usual)
+        say("  %s: %s" % (path.rsplit("/", 1)[-1], "; ".join(line)))
+    # one that runs while the level changes
+    it = E.Effect(systems[0], [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+    try:
+        for f in range(20):
+            it.go(f, 60, {}, {})
+        yield
+        before = dict(it.counted.get("19") or {})
+        lib.execute_console_command(world, "sg.EffectsQuality 0")
+        for _ in range(5):
+            yield
+        it.go(20, 60, {}, {})
+        yield
+        it.go(10, 60, {}, {})
+        say("  while it runs: frame 19 had %s, frame 20 on Low %s, back to 10 %s; active %s" % (before, it.counted.get("20"), it.counted.get("10"), [c.is_active() for c in it.parts]))
+    finally:
+        E.quiet(it.remove)
+        lib.execute_console_command(world, "sg.EffectsQuality %d" % usual)
+    say("  at the end: sg.EffectsQuality %s, fx.Niagara.QualityLevel %s" % (read("sg.EffectsQuality"), read("fx.Niagara.QualityLevel")))
+
+
 def steps(bench, folder, say, small):
     for name, wanted in (("NiagaraSimCache", ""), ("MaterialEditingLibrary", "statist"), ("MaterialStatistics", "num"), ("Texture", "size"), ("Texture2D", "size"), ("SkeletalMeshEditorSubsystem", "num"), ("StaticMeshEditorSubsystem", "num"),
                          ("AutomationLibrary", "view"), ("NiagaraSystem", ""), ("NiagaraComponent", "partic"), ("NiagaraPythonEmitter", ""), ("ViewModeIndex", ""), ("SceneCaptureComponent2D", "show"), ("EditorStaticMeshLibrary", "num")):

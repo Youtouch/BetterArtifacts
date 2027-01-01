@@ -495,7 +495,15 @@ def here(setup, level):
     cameras with it."""
     if not level or level == E.level()["asset"] or setup["source"] in S.FLAT + ("screen", "game", "level", "sequence"):
         return False
-    setup.update(E.bring_here(setup))
+    groups = {}  # a camera looks at it in the review's own place, or in another one of that level: here they are all one place
+    for c in setup["cameras"]:
+        groups.setdefault(json.dumps(c.get("stand")), []).append(c)
+    brought, new = {}, None
+    for stand, cameras in groups.items():
+        got = E.bring_here(dict(setup, **(json.loads(stand) or {}), cameras=cameras))
+        brought.update({c["id"]: {k: x for k, x in c.items() if k != "stand"} for c in got["cameras"]})
+        new = got if stand == "null" else new or got
+    setup.update(at=new["at"], turn=new["turn"], cameras=[brought[c["id"]] for c in setup["cameras"]])
     return True
 
 
@@ -733,7 +741,7 @@ class Handed:
     def take_spots(self):
         """The places that the others noted from, as cameras of this review. Whether there are new ones."""
         item, s, new = self.item, self.setup, 0
-        if not item or self.reviewing or not self.in_level or s["source"] not in self.PLACES:
+        if not item or self.reviewing or not self.in_level or s["source"] not in self.PLACES + self.stage.STANDS:
             return False
         for e in item["events"]:
             try:
@@ -751,7 +759,7 @@ class Handed:
     def my_spots(self, doc):
         """{ ending: text } of the places this person noted from, for the files of an answer."""
         used = {m.get("screen") for o in (doc.get("options") or {}).values() if isinstance(o, dict) for m in o.get("marks") or [] if isinstance(m, dict)}
-        cams = [{k: c[k] for k in ("id", "name", "from", "view")} for c in self.setup["cameras"] if c.get("spot") and c["id"] in used]
+        cams = [{k: c[k] for k in ("id", "name", "from", "view", "stand") if c.get(k)} for c in self.setup["cameras"] if c.get("spot") and c["id"] in used]
         return {".spots.json": json.dumps({"at": self.setup["at"], "cameras": cams}, indent=1, ensure_ascii=False)} if cams else {}
 
     def bring(self, events):

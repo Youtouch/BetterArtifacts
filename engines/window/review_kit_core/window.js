@@ -286,6 +286,7 @@
       + (GAME && !HOST && !ABSENT ? (U.moment ? button('catch', 'Catch it again', 'Play, press it, and the game is caught three seconds later, with these values', 'ue-shoot ue-again') : button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot')) : '')
       + (!REMOTE && !GAME && !FLAT && !PAGE ? button('fresh', 'New picture', DATA ? 'Takes the picture again, of the game as it is now' : 'Takes the picture again, with the changes that nobody saved yet', DATA ? '' : 'ue-fresh') : '')
       + (PLACES && !REMOTE ? button('spot', 'Note from here', 'Where you stand in the viewport becomes a picture to note on, and whoever reads the note can go there') : '')
+      + (U.stands && !ABSENT ? button('place', 'See it here too', 'It also stands where you are in the viewport, in the light there: on the same frame, from the same side') : '')
       + (KEEPS && !REVIEWING ? button('look', 'Keep<span> this ' + (U.source === 'sound' ? 'sound' : 'look') + '</span>', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (BEFORE || U.differs && !REMOTE && !HOST ? button('earlier', 'Earlier ones', BEFORE ? 'What your source control has of it, beside today\'s, on the same frame and camera' : 'What your source control has of it, and what is different today') : '')
       + (U.opens && !REMOTE && !HOST ? button('openit', 'Open it', 'In its own editor in ' + ENGINE) : '')
@@ -334,6 +335,7 @@
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
       if (id === 'fresh') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) for (const k of Array.from(pics.keys())) if (k.indexOf(v.opt + '|' + v.vals + '|') === 0) pics.delete(k); still = performance.now(); if (!DATA) tell('fresh', { doc: window.ReviewKit.feedback() }); return; }
+      if (id === 'place') { const v = Array.from(views)[0]; return tell('place', { doc: window.ReviewKit.feedback(), camera: v ? v.cam : '' }); }
       if (id === 'spot') return tell('spot', { doc: window.ReviewKit.feedback() });
       if (id === 'look') return tell('look', { versions: versions().filter((v) => v.id === (shown() || {}).id), sounds: made(), doc: window.ReviewKit.feedback() });
       if (id === 'openit') return tell('openit');

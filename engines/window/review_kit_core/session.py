@@ -72,6 +72,7 @@ class Session(Handed, Kept, Cost):
         self.back = False  # whether the view goes to its camera, wherever the person is
         self.pin = False  # whether the page opens with Note in hand
         self.beat, self.reload, self.home, self.n, self.new = 0.0, False, False, 0, None
+        self.at_camera = None  # the one that says where it stands
         self.plain, self.late, self.returns = False, None, 0  # a camera of our own takes the pictures; the one that the viewport still owes; how often it came to that
         self.tried = {}  # the recordings for other values, for someone who joins later
         self.recorder, self.playing, self.toplay, self.note = None, None, [], None  # a sound that is being recorded, and the ones to come
@@ -285,7 +286,7 @@ class Session(Handed, Kept, Cost):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, ways=(quiet(self.stage.ways) or []) if self.in_level and not self.remote else [], way=self.way, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, ways=(quiet(self.stage.ways) or []) if self.in_level and not self.remote else [], way=self.way, stands=self.setup["source"] in self.stage.STANDS and not self.remote, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
                      opens=E.opens and self.setup["source"] == "data" and not self.absent, differs=E.compares and self.setup["source"] in DIFFERS and not self.absent and not self.setup.get("sheet") and bool(quiet(E.control)))
         if self.flat:
             about["media"] = self.media(inside=False)
@@ -688,12 +689,45 @@ class Session(Handed, Kept, Cost):
             while any(c["id"] == "%s-%d" % (letters, n) for c in s["cameras"]):
                 n += 1
             cam = {"id": "%s-%d" % (letters, n), "name": "%s %d" % (name, n), "from": "where %s stood" % LIVE.me()[:40], "on": True, "view": view, "spot": True}
+            if self.standing(self.at_camera):
+                cam["stand"] = self.standing(self.at_camera)
             s["cameras"].append(cam)
         self.on_keep(m)
         self.know()
         self.want, self.shots = None, []
         self.now = dict(self.now or {"values": {}, "frame": 0}, cameras=[cam["id"]], playing=False)
         self.pin, self.reload = True, True
+        LIVE.changed(self)
+        self.save()
+
+    MOST_PLACES = 5
+
+    def on_place(self, m):
+        """See it here too: the same thing where the person is, in the light there, from the same side and distance as the camera they had."""
+        s = self.setup
+        if self.remote or not self.in_level or s["source"] not in self.stage.STANDS:
+            return
+        if E.game()["running"]:
+            raise S.Problem("Stop the game first")
+        cam = next((c for c in S.cameras_on(s) if c["id"] == m.get("camera")), S.cameras_on(s)[0])
+        was = cam.get("stand") or {"at": s["at"], "turn": s["turn"]}
+        view = self.stage.view_of(cam["id"]) or cam["view"]
+        far = sum((a - b) ** 2 for a, b in zip(view["at"], was["at"])) ** 0.5
+        got = E.bring_here(dict(s, at=was["at"], turn=was["turn"], far=far, cameras=[dict(cam, view=view)]))
+        others = [c["stand"] for c in S.cameras_on(s) if c.get("stand")]
+        if len({str(x) for x in others}) >= self.MOST_PLACES or len(S.cameras_on(s)) >= S.MOST_CAMERAS:
+            raise S.Problem("It stands in %d places already. Take one out under Set up first." % (self.MOST_PLACES + 1))
+        base, n = re.sub(r"-place-\d+$", "", cam["id"]), 2
+        while any(c["id"] == "%s-place-%d" % (base[:48], n) for c in s["cameras"]):
+            n += 1
+        new = {"id": "%s-place-%d" % (base[:48], n), "name": "%s place %d" % (re.sub(r" place \d+$", "", cam["name"])[:14], n), "from": "where %s put it" % LIVE.me()[:40], "on": True,
+               "view": got["cameras"][0]["view"], "stand": {"at": got["at"], "turn": got["turn"]}, "spot": True}
+        s["cameras"].append(new)
+        self.on_keep(m)
+        self.know()
+        self.want, self.shots = None, []
+        self.now = dict(self.now or {"values": {}, "frame": 0}, cameras=[new["id"]], playing=False)
+        self.reload = True
         LIVE.changed(self)
         self.save()
 
@@ -920,7 +954,7 @@ class Session(Handed, Kept, Cost):
 
     def show(self, m):
         cams = [c for c in m.get("cameras") or [] if isinstance(c, str)]
-        self.put(m)
+        self.put(m, cams[0] if len(cams) == 1 else self.at_camera)
         self.waiting_for()
         self.tell_counts(m)
         if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
@@ -929,9 +963,15 @@ class Session(Handed, Kept, Cost):
                 self.stage.look(None)
             self.stage.look(cams[0], again=bool(m.get("again")))
 
-    def put(self, x):
+    def put(self, x, camera=None):
         values, flight = S.values_from(self.setup, x.get("values") or {})
+        if self.setup["source"] in self.stage.STANDS:  # some cameras look at it in another place of the level
+            self.at_camera = x.get("camera") or camera
+            self.stage.stand(self.standing(self.at_camera))
         self.stage.go(self.frame(x), values, flight, x.get("of"))
+
+    def standing(self, camera_id):
+        return next((c.get("stand") for c in self.setup["cameras"] if c["id"] == camera_id), None)
 
     def waiting_for(self):
         why = self.stage.waits()

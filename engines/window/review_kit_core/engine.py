@@ -62,6 +62,12 @@ class Stage:
         """Shows it in one of these ways, in the editor's own view and in the pictures. None: as it was before. close() does that too.
         Returns a sentence for the person where something is left for them to do."""
 
+    STANDS = ()  # the kinds of review whose subject stand() can put somewhere else
+
+    def stand(self, place):
+        """What is under review stands there from now on, { at, turn }, as it was never anywhere else: the next go() says at which moment. None: in
+        the review's own place. Called before each go(), so the same place again costs nothing."""
+
     def counts(self):
         """What the moments cost: { "18": { a part of it: how many particles it has } }, by frame, of the frames that were seen with the values of the
         last go(). Another set of values gives another dict. None where the engine can't tell."""

@@ -36,7 +36,7 @@ PLAIN = set("TOP EXACT ANY st_mtime st_mtime_ns st_size hexdigest digest byteswa
 MAYBE = {"build", "AudioPreviewSubsystem", "preview_sound", "is_previewing", "stop_preview", "set_preview_float_parameter", "set_preview_int_parameter", "set_preview_bool_parameter",
          "ToolsetRegistry", "is_complete", "get_value_as_json_string", "ReviewKitLibrary", "set_effect_value", "get_variable_float", "get_variable_int", "get_variable_bool",
          "get_variable_color", "get_variable_vec3", "get_variable_position", "get_variable_vec2", "get_variable_vec4"}
-PYTHON = set("contextlib os re json time math struct zlib wave array hashlib shutil glob base64 socket threading queue secrets ssl random datetime urllib hmac html sys io subprocess errno collections".split())
+PYTHON = set("contextlib os re json time math struct zlib wave array hashlib shutil glob base64 socket threading queue secrets ssl random datetime urllib hmac html sys io subprocess errno collections warnings".split())
 
 
 # ---------- Unreal's own listing ----------

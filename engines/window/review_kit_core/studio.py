@@ -22,7 +22,7 @@ from .engine import ENGINE as E
 from .files import quiet, results_folder
 from .rounds import TASK
 
-SWITCHES = ("live", "web", "agents", "extensions")
+SWITCHES = ("live", "web", "agents", "extensions", "lists")
 LIMITS = {"triangles": "triangles", "vertices": "vertices", "materials": "materials", "texture": "pixels on its longest side", "seconds": "seconds", "particles": "particles on one frame",
           "instructions": "shader instructions", "samplers": "texture samplers", "memory": "MB in memory"}
 OF_A_FOLDER = ("reviewers", "checklist", "limits", "values", "screens", "approval", "results")

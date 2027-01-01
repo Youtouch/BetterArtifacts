@@ -68,7 +68,7 @@ A game packaged like that in a real Unreal 5.8.4 had no file of ours, and everyt
 | `events` | Where your own tracker hears of it, so that its automation can move the task: see [below](#move-the-task-in-your-tracker). Also better as `env:NAME` |
 | `team` | A folder everybody can reach, for the reviews, instead of `ReviewKit/team` in the project |
 | `certificate` | For colleagues who join a live review from a browser: `{ "file": "C:/certs/{computer}.pem", "key": "C:/certs/{computer}.key", "name": "{computer}.studio.example" }`. Their link is then `https://` and that name, and nothing answers without TLS. `{computer}` is the computer's own name, and `$VARIABLES` work. The key can't have a password |
-| `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join. `"agents"`: no other program can use the editor through the plugin. `"extensions"`: your studio's [own additions](UNREAL-EXTEND.md) are not loaded |
+| `off` | `"live"`: nobody can review together over the network, and nothing ever listens. `"web"`: nobody can save a web page, or let a browser join. `"agents"`: no other program can use the editor through the plugin. `"extensions"`: your studio's [own additions](UNREAL-EXTEND.md) are not loaded. `"lists"`: no collections in the Content Browser |
 
 What a setting can't say, a small Python file in your project can: your own kinds of asset, values from a database, checks, who is asked, what an approval needs. See [Make it your studio's](UNREAL-EXTEND.md).
 

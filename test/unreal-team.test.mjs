@@ -73,6 +73,9 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   assert.ok(files.every((f) => f.startsWith('ReviewKit/team/ns-trail-')), files.join());
   assert.ok(files.some((f) => /-ada-handed\.json$/.test(f)) && files.some((f) => /-ada-handed\.setup\.json$/.test(f)));
 
+  const lists = (e) => e.py('out = {k: sorted(v[1]) for k, v in S.get("collections", {}).items()}'), NS = ['/Game/FX/NS_Trail'];
+  await a.until(async () => JSON.stringify(await lists(a)) === JSON.stringify({ 'Review_in_review': NS }), 'where it stands, in a list of the Content Browser');
+
   // the lead, later, on another computer
   await b.py(EFFECT + 'S["selected_assets"] = []\nreview_window.open_window()');
   await b.until(() => b.d.getElementById('latest') && !b.d.getElementById('latest').hidden, 'a way to get the latest');
@@ -80,6 +83,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   b.click('#latest');
   const mine = await b.until(() => row(b, 'todo', /NS_Trail/), 'what waits for Kim', 15000);
   assert.match(mine.textContent, /from Ada.*Is the tail too long up close\?.*Your turn/);
+  await b.until(async () => JSON.stringify(await lists(b)) === JSON.stringify({ 'Review_waits_for_you': NS }), 'the lead\'s own list'); assert.equal(await b.py('out = S["collections"]["Review_waits_for_you"][0]'), 1, 'which nobody else has');
   mine.click();
   await b.until(() => /Live in the viewport/.test(b.bar) && pill(b), 'the review in the lead\'s own viewport');
   assert.equal(pill(b), 'From Ada');
@@ -98,6 +102,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   await a.until(() => /Kim asks for changes/.test(pill(a)), 'what the lead said', 15000);
   await a.until(() => a.w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the lead\'s notes on the page');
   assert.ok(said(a, /Kim asks for changes, with 2 notes/));
+  await a.until(async () => JSON.stringify(await lists(a)) === JSON.stringify({ 'Review_in_review': [], 'Review_waits_for_you': NS }), 'that it is the artist\'s turn');
   slide(a, 'width', 2);
   // answers under the note, and hands over the next round
   const doc = a.w.ReviewKit.feedback();

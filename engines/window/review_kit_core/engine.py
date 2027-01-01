@@ -277,6 +277,10 @@ class Engine:
         """{ asset: a few letters } of the asset and each it uses: which of them was saved again since? What isn't saved now has other letters too."""
         return {}
 
+    def keep_lists(self, lists):
+        """{ name: [assets] }: where the team's reviews stand, as lists that the engine's own asset browser shows to this person alone. An
+        engine without such lists leaves it out."""
+
     def standing(self):
         """{ id: { name, what, at, turn, size } } of all that stands in the open level, or {} where nobody can tell. The id is the same on every
         computer and after a new start; what is the asset it shows, or its kind."""

@@ -63,6 +63,7 @@ class Unreal(engine.Engine):
     name = "Unreal"
     sources = S.SOURCES
     extensions = ("Content/Python/review_extensions", "Plugins/**/Content/Python/review_extensions")
+    patient = PATIENT
 
     # ---------- the editor ----------
     def project(self):

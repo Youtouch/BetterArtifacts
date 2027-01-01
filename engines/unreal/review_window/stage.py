@@ -12,7 +12,7 @@ from review_kit_core.files import quiet
 from review_kit_core.setup import Problem, effect_name, file_of
 
 from . import data, flats, screens, things, toolset
-from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, lit_apart, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
+from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, lit_apart, one_after_another, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
 from .game import Lens, OwnEyes
 from .room import Room, places
 
@@ -44,6 +44,7 @@ class Stage(engine.Stage):
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
         self.rooms = {}  # the ones with a light of their own
+        self.was_exact = None  # how the person had the viewport, while it is as a review needs it
         self.place, self.spots = None, {}  # where it stands, if not in the review's own place; what stands ready in the others
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
         self.looking, self.home, self.props, self.late = None, None, {}, False
@@ -372,7 +373,6 @@ class Stage(engine.Stage):
         if not view:
             if self.looking:
                 quiet(level.eject_pilot_level_actor)
-                quiet(level.set_exact_camera_view, False)
             self.looking = None
             return
         moves = self.setup["source"] == "sequence"
@@ -382,8 +382,20 @@ class Stage(engine.Stage):
         actor = self.eye.actor if flown else self.eye.at(view)
         if camera_id != self.looking or again:
             level.pilot_level_actor(actor)
-            quiet(level.set_exact_camera_view, True)
+            self.exact(True)
         self.looking = camera_id
+
+    def exact(self, on):
+        """Whether the viewport takes a camera's own settings along, for its pictures too: without them there is no even light, and a room
+        under the overcast sky is black. It stays on for a review, and then it is as the person had it."""
+        level = subsystem("LevelEditorSubsystem")
+        if on:
+            if self.was_exact is None:
+                self.was_exact = quiet(level.get_exact_camera_view) is not False
+            quiet(level.set_exact_camera_view, True)
+        elif self.was_exact is not None:
+            quiet(level.set_exact_camera_view, self.was_exact)
+            self.was_exact = None
 
     def picture(self, camera_id, file, size):
         if self.setup["source"] == "screen":
@@ -405,6 +417,7 @@ class Stage(engine.Stage):
             self.task = None
             mine = next(c for c in self.setup["cameras"] if c["id"] == camera_id).get("from") in data.SEEN
             return self.lens_picture(world, view, file, size, OwnEyes(world) if mine else None)
+        self.exact(True)
         self.task = After(self.moved or Moved(), lambda: unreal.AutomationLibrary.take_high_res_screenshot(size[0], size[1], file, self.lens.at(view), force_game_view=True))
 
     def drawn(self):
@@ -449,8 +462,10 @@ class Stage(engine.Stage):
         if left:
             unreal.log_warning("Review: " + left)
         self.look(None)
+        self.exact(False)
         for source in self.all_of_it(True):
             quiet(source.remove)
+        one_after_another(False)
         for settings in self.silent or []:
             quiet(settings.set_editor_property, "bEnableRealTimeAudio", False)
         self.silent = None

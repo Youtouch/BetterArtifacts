@@ -81,7 +81,7 @@ def look(bench, folder, say, only):
         return (yield from (graph.materials if "material" in only else graph.steps)(bench, folder, say))
     if "room" in only:
         import room
-        return (yield from room.steps(bench, folder, say))
+        return (yield from (room.first if "first" in only else room.steps)(bench, folder, say))
     if "cost" in only:
         import cost
         return (yield from (cost.modes if "modes" in only else cost.staged if "staged" in only else cost.quality if "quality" in only else cost.steps)(bench, folder, say, SMALL))
@@ -139,6 +139,8 @@ def look(bench, folder, say, only):
         return (yield from structs(folder, say))
     if "sweep" in only:
         return (yield from sweep(bench, folder, say, "events" in only))
+    if "menus" in only:
+        return (yield from menus(say))
     if "along" in only:
         return (yield from along(bench, say))
     if "guard" in only:
@@ -1415,6 +1417,24 @@ def sweep(bench, folder, say, events=False):
                 E.quiet(stage.close)
         yield
     say("%d of %d can be reviewed, unsaved after it: %s" % (len(kinds) - len(bad), len(kinds), sorted(E.unsaved())[:8]))
+
+
+def menus(say):
+    """Is Review This in the right click menu of every kind of asset? Unreal makes the menu of a kind when it is first opened, from the one of all of them."""
+    from review_window import ENTRIES
+    at = unreal.ToolMenus.get()
+    for name, section, entry, *_ in ENTRIES:
+        menu = at.find_menu(name)
+        say("%s %s: made by Unreal %s, our entry %s" % ("ok" if menu else "NO", name, bool(at.is_menu_registered(name)), bool(menu)))
+    for kind in ("StaticMesh", "AnimSequence", "Material", "SoundWave", "DataTable", "DataAsset", "Blueprint", "CurveFloat", "PhysicalMaterial", "NiagaraSystem", "World"):
+        name = "ContentBrowser.AssetContextMenu." + kind
+        menu, line = at.find_menu(name) if at.is_menu_registered(name) else None, []
+        while menu and len(line) < 9:
+            line.append(str(menu.get_editor_property("menu_name")).rsplit(".", 1)[-1])
+            up = str(menu.get_editor_property("menu_parent"))
+            menu = at.find_menu(up) if up != "None" else None
+        say("  %s: %s" % (kind, " < ".join(line) or "not made yet"))
+    yield
 
 
 def along(bench, say):

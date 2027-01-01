@@ -11,7 +11,7 @@
 //                                    "Install package from tarball"
 //   betterartifacts-unreal-python-X.Y.Z.zip  the Unreal plugin without its C++ menu: Python only, so it needs no compiler and
 //                                    fits every Unreal 5. BetterArtifacts/ at the root, to unzip into Plugins
-// Usage: node tools/engines.mjs [out=dist] [--unreal 5.6,5.7,5.8] [--no-zip]
+// Usage: node tools/engines.mjs [out=dist] [--unreal 5.6,5.7,5.8,5.9] [--no-zip]
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

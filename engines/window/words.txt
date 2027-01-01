@@ -202,13 +202,13 @@ pt Como a imagem que é: amplie e sobreponha.
 ja 画像そのものを表示します。拡大や重ね合わせができます。
 zh 按原图显示：可放大，也可互相叠加。
 
-Its numbers, switches and colors.
-fr Ses nombres, interrupteurs et couleurs.
-es Sus números, interruptores y colores.
-de Seine Zahlen, Schalter und Farben.
-pt Seus números, opções e cores.
-ja 数値・オンオフ・色を調整できます。
-zh 它的数字、开关和颜色。
+Its numbers, switches and colors to try, notes, earlier versions and an approval.
+fr Ses nombres, interrupteurs et couleurs à essayer, des notes, les versions précédentes et une approbation.
+es Sus números, interruptores y colores para probar, notas, versiones anteriores y una aprobación.
+de Seine Zahlen, Schalter und Farben zum Ausprobieren, Notizen, frühere Versionen und eine Freigabe.
+pt Seus números, opções e cores para testar, notas, versões anteriores e uma aprovação.
+ja 数値・オンオフ・色を試し、メモ、以前のバージョン、承認も使えます。
+zh 可以试改它的数字、开关和颜色，还有备注、早先版本和批准。
 
 Play while you change them: the game has them at once.
 fr Jouez pendant que vous les changez : le jeu les reçoit aussitôt.
@@ -258,13 +258,13 @@ pt Pare o jogo para o resto.
 ja それ以外はゲームを停止してください。
 zh 其他内容请先停止游戏。
 
-Effect by itself
-fr Effet seul
-es Efecto suelto
-de Effekt für sich
-pt Efeito isolado
-ja エフェクト単体
-zh 单个特效
+Effect
+fr Effet
+es Efecto
+de Effekt
+pt Efeito
+ja エフェクト
+zh 特效
 
 Level sequence
 fr Séquence de niveau
@@ -338,13 +338,13 @@ pt Nível
 ja レベル
 zh 关卡
 
-Gameplay values
-fr Valeurs de gameplay
-es Valores de juego
-de Gameplay-Werte
-pt Valores de gameplay
-ja ゲームプレイの数値
-zh 玩法数值
+Asset
+fr Asset
+es Asset
+de Asset
+pt Asset
+ja アセット
+zh 资源
 
 Review page
 fr Page de revue
@@ -354,13 +354,13 @@ pt Página de revisão
 ja レビューページ
 zh 评审页面
 
-Catch a shot from the game
-fr Capturer un tir depuis le jeu
-es Capturar un disparo del juego
-de Einen Schuss aus dem Spiel festhalten
-pt Capturar um tiro do jogo
-ja ゲーム中のショットをキャプチャ
-zh 捕捉游戏中的一次射击
+Review the running game
+fr Passer en revue le jeu en cours
+es Revisar el juego en marcha
+de Das laufende Spiel prüfen
+pt Revisar o jogo em execução
+ja 実行中のゲームをレビュー
+zh 评审正在运行的游戏
 
 Play and catch the next shot
 fr Jouer et capturer le prochain tir
@@ -442,13 +442,13 @@ pt Jogue como sempre, sozinho ou com servidor e clientes.
 ja いつも通りプレイしてください。1人でも、サーバーとクライアントでも構いません。
 zh 照常运行游戏，单人或服务器加客户端都可以。
 
-Fire once, and that shot is a review.
-fr Tirez une fois, et ce tir devient une revue.
-es Dispara una vez y ese disparo es una revisión.
-de Einmal schießen, und dieser Schuss wird ein Review.
-pt Atire uma vez, e esse tiro vira uma revisão.
-ja 1発撃つと、そのショットがレビューになります。
-zh 开一枪，这一枪就成为一个评审。
+Any moment of it can be a review, from every player's screen, or the next shot by itself.
+fr N'importe quel moment peut devenir une revue, depuis l'écran de chaque joueur, ou bien le prochain tir seul.
+es Cualquier momento puede ser una revisión, desde la pantalla de cada jugador, o solo el próximo disparo.
+de Jeder Moment kann ein Review werden, von den Bildschirmen aller Spieler, oder nur der nächste Schuss.
+pt Qualquer momento pode virar uma revisão, da tela de cada jogador, ou só o próximo tiro.
+ja どの場面でも全プレイヤーの画面からレビューにできます。次のショットだけでも構いません。
+zh 任何一刻都可以从每个玩家的屏幕成为评审，也可以只评审下一次射击。
 
 Join a colleague's review
 fr Rejoindre la revue d'un collègue
@@ -3745,6 +3745,38 @@ de Oder klick auf irgendetwas im Content Browser oder im Level.
 pt Ou clique em qualquer coisa no Content Browser ou no nível.
 ja または、Content Browser かレベルにあるものをどれでもクリックしてください。
 zh 或者点击 Content Browser 或关卡中的任何东西。
+
+{0} isn't open.
+fr {0} n'est pas ouvert.
+es {0} no está abierto.
+de {0} ist nicht geöffnet.
+pt {0} não está aberto.
+ja {0} は開いていません。
+zh {0} 没有打开。
+
+Open it to review it.
+fr Ouvre-le pour le passer en revue.
+es Ábrelo para revisarlo.
+de Zum Prüfen bitte öffnen.
+pt Abra-o para revisar.
+ja レビューするには開いてください。
+zh 打开它即可评审。
+
+{0} can't be reviewed by itself.
+fr {0} ne peut pas être passé en revue seul.
+es {0} no se puede revisar por sí solo.
+de {0} kann nicht für sich geprüft werden.
+pt {0} não pode ser revisado sozinho.
+ja {0} は単体ではレビューできません。
+zh {0} 不能单独评审。
+
+It opens as what it shows, in the level or on a screen, with its values and its graphs.
+fr Il s'ouvre comme ce qu'il montre, dans le niveau ou sur un écran, avec ses valeurs et ses graphes.
+es Se abre como lo que muestra, en el nivel o en una pantalla, con sus valores y sus grafos.
+de Es öffnet sich als das, was es zeigt, im Level oder auf einem Bildschirm, mit seinen Werten und Graphen.
+pt Abre como aquilo que mostra, no nível ou em uma tela, com seus valores e grafos.
+ja レベル内または画面上に表示されるものとして開き、値とグラフも見られます。
+zh 它会以所显示的内容打开，在关卡中或屏幕上，并带有它的值和图表。
 
 It opens the way your studio set it up: {0}.
 fr Cela s'ouvre comme ton studio l'a prévu : {0}.

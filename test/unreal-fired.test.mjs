@@ -40,12 +40,17 @@ test('an animation with a shot, a trail on a foot and a sound: each on its frame
   const turn = await e.py('import math; t = math.radians(W.session.stage.source.turn[1]); out = [math.cos(t), math.sin(t)]');
   const along = (x) => Math.round((x[3][0] * turn[0] + x[3][1] * turn[1]) * 100) / 100, high = (x) => x[3][2];
   assert.equal(along(foot), 6.67, 'on the foot, where it is on frame 20'); assert.equal(along(shot), 3, 'where the hand was on frame 9'); assert.equal(high(shot), 100);
-  // back to an earlier frame: as it was there
+  // back to an earlier frame: as it was there, and Unreal plays what it remembers on its own thread until the review closes
+  const threads = () => e.py('out = unreal.SystemLibrary.get_console_variable_int_value("fx.Niagara.SystemSimulation.AllowASyncSimCache")'); assert.equal(await threads(), 1);
   await stopAt(e, 10); await e.until(async () => (await e.py('out = W.session.stage.source.frame')) === 10, 'frame 10');
-  [foot, shot] = await effects(e); assert.deepEqual([shot[2], along(foot)], [1, 3.33]);
+  [foot, shot] = await effects(e); assert.deepEqual([shot[2], along(foot)], [1, 3.33]); assert.equal(await threads(), 0);
   await e.until(() => /particle/.test(e.d.querySelector('.ue-cost')?.textContent), 'how many particles there are');
   assert.deepEqual(e.pageErrors, []);
   await e.py('review_window.close_review()'); assert.deepEqual(await e.py('out = [a.label for a in unreal.EDITOR.actors]'), []); assert.deepEqual(await e.py('out = sorted(S["dirty"])'), []);
+  assert.equal(await threads(), 1, 'as it was');
+  await e.py('unreal.SystemLibrary.execute_console_command(None, "fx.Niagara.SystemSimulation.AllowASyncSimCache 0"); review_window.open_review()'); // a studio that has it off keeps it off
+  await e.until(() => /Live in the viewport/.test(e.bar), 'the review again'); await stopAt(e, 20); await e.until(async () => (await e.py('out = W.session.stage.source.frame')) === 20, 'frame 20'); await stopAt(e, 10);
+  await e.until(async () => (await e.py('out = W.session.stage.source.frame')) === 10, 'frame 10'); await e.py('review_window.close_review()'); assert.equal(await threads(), 0);
   await e.end();
 });
 

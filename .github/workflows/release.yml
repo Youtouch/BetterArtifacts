@@ -40,7 +40,7 @@ jobs:
           node tools/site.mjs site
           (cd site && zip -qr "../dist/betterartifacts-examples-$V.zip" .)
           zip -qr "dist/betterartifacts-schemas-$V.zip" spec schemas conformance readers LICENSE NOTICE
-          node tools/engines.mjs dist --unreal 5.6,5.7,5.8  # Fab takes one zip per engine version
+          node tools/engines.mjs dist --unreal 5.6,5.7,5.8,5.9  # Fab takes one zip per engine version
           node tools/blender-addon.mjs dist
           node tools/art-addons.mjs dist  # Krita, Aseprite, Photoshop
           rm -rf dist/engines dist/blender
@@ -54,6 +54,7 @@ jobs:
         run: |
           V="${TAG#v}"
           awk -v v="$V" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          BASE="https://github.com/$GITHUB_REPOSITORY/blob/$TAG/" perl -pi -e 's{\]\((?!https?:|#)}{]($ENV{BASE}}g' notes.md  # a link into the repository leads nowhere from the release's page
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then FROM="--target $GITHUB_SHA"; else FROM="--verify-tag"; fi
           printf '\n---\nVerify a download: `gh attestation verify <file> --repo %s` and `sha256sum -c SHA256SUMS`.\n' "$GITHUB_REPOSITORY" >> notes.md
           gh release create "$TAG" dist/* --title "BetterArtifacts $V" --notes-file notes.md $FROM

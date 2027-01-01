@@ -1,8 +1,8 @@
 # BetterArtifacts for Unreal Engine
 
-Reviews inside Unreal's editor, for [BetterArtifacts](https://github.com/Youtouch/BetterArtifacts). Step the real effect, animation or shot
-frame by frame, look at it from several cameras, try values, leave notes on the picture, and hand it to a colleague or look at it
-together, each in your own editor. What a review decides goes into your assets as one undo step, after a question.
+Reviews inside Unreal's editor, for [BetterArtifacts](https://github.com/Youtouch/BetterArtifacts). Click anything
+in the editor and press **Review**: look at it from several cameras, step it frame by frame, try values, leave notes on the picture, and hand it to a
+colleague or look at it together, each in your own editor. What a review decides goes into your assets as one undo step, after a question.
 
 Editor only: nothing in it ships in your game. No server and no account, and nothing leaves your computer unless you send it.
 
@@ -23,10 +23,10 @@ To check it: open **Review** and press **Check this Unreal** at the bottom.
 
 ## The review window
 
-The **Review** button in the toolbar opens a window beside the viewport: step an effect one frame at a time, change the camera
-and its values, or catch the next shot from the running game, with a server and clients or alone. Animations, models, materials,
-sounds, textures, interface screens, the open level, texts and the pages an agent made are reviewed there too. Python only, for Unreal 5.6
-and later, best in 5.8. [The guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/UNREAL-EFFECTS.md). Tried in a real Unreal 5.8.4 for Linux that drew in software, not on a graphics card or on Windows yet.
+The **Review** button in the toolbar opens a window beside the viewport, and **Review This** is in the right click menu of every asset and of what
+stands in the level. Models, animations, materials, effects, sounds, textures, interface screens, Blueprints, data tables and a studio's own kinds of
+asset are reviewed there, and so are the open level, the running game with a server and clients or alone, texts, and the pages an agent made. Python only, for Unreal 5.6
+and later, best in 5.8. [The guide](https://github.com/Youtouch/BetterArtifacts/blob/main/docs/UNREAL-REVIEW.md). Tried in a real Unreal 5.8.4 for Linux that drew in software, not on a graphics card or on Windows yet.
 
 ## Feedback and Pages
 

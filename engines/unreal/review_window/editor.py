@@ -106,6 +106,24 @@ def lit_apart(on):
     _apart[0] = bool(on)
 
 
+REMEMBERED = "fx.Niagara.SystemSimulation.AllowASyncSimCache"  # whether frames of an effect that Unreal remembers play on its other threads
+in_turn = None  # whether we switched that off: None before anybody asked
+
+
+def one_after_another(on):
+    """Remembered frames of effects play on Unreal's own thread while this is on. On the others a real 5.8.4 lost one when a level went in the
+    same moment, once in about 600 effects, and crashed. It didn't in 30,000 this way. What a studio set itself stays."""
+    global in_turn
+    if on and in_turn is None:
+        in_turn = quiet(unreal.SystemLibrary.get_console_variable_int_value, REMEMBERED) == 1
+        if in_turn:
+            unreal.SystemLibrary.execute_console_command(subsystem("UnrealEditorSubsystem").get_editor_world(), REMEMBERED + " 0")
+    elif not on:
+        if in_turn:
+            quiet(unreal.SystemLibrary.execute_console_command, subsystem("UnrealEditorSubsystem").get_editor_world(), REMEMBERED + " 1")
+        in_turn = None
+
+
 def own_light(actor):
     """In Unreal's second lighting channel, which the lights of a level aren't in: a sun whose shadows nobody has built shines through any wall."""
     for c in list(quiet(actor.get_components_by_class, unreal.PrimitiveComponent) or []) + list(quiet(actor.get_components_by_class, unreal.LightComponent) or []):
@@ -511,6 +529,7 @@ class Effect:
 
     def recall(self, frame, fps, values, kinds):
         """As it was on a frame that has been seen."""
+        one_after_another(True)
         if not self.twin or not quiet(unreal.SystemLibrary.is_valid, self.twin):
             self.twin, self.echo = self.another()
             self.set(self.echo, values, kinds)
@@ -950,26 +969,64 @@ def picked_actors():
     return [] if playing() else list(subsystem("EditorActorSubsystem").get_selected_level_actors())[:MOST_PICKED]
 
 
+_picked = {"was": None, "later": None}  # what was selected when somebody asked before, and which of the two changed since
+
+
+def later(which):
+    """Somebody pressed Review on one of the two: "actors" in the level, or "assets" in the Content Browser."""
+    _picked.update(later=which, was=_selected_now(picked_actors(), picked_assets()))
+
+
+def _selected_now(actors, assets):
+    return [a.get_path_name() for a in actors], [a.path for a in assets]
+
+
+def picks():
+    """(things in the level, assets). Unreal keeps both selected, so what was picked last counts. Both, where nobody can tell which that was."""
+    actors, assets = picked_actors(), picked_assets()
+    if playing():
+        return actors, assets
+    was, now = _picked["was"], _selected_now(actors, assets)
+    if was != now:
+        if was:
+            _picked["later"] = "assets" if was[0] == now[0] else "actors" if was[1] == now[1] else None
+        _picked["was"] = now
+    if actors and assets and _picked["later"]:
+        return (actors, []) if _picked["later"] == "actors" else ([], assets)
+    return actors, assets
+
+
 def _asset_path(obj):
     return obj.get_path_name().split(".")[0].split(":")[0]
 
 
 def selection():
     """{ source, asset, name, title, at, turn, more } of what the person has selected, or else of the level that is open.
-    several: how many assets that could each be a review by themselves."""
+    several: how many assets that could each be a review by themselves. opens: True where only opening it tells what it shows.
+    passed: { name, closed } of what is selected and can't be reviewed by itself, where the level is offered instead."""
     from . import things
     got = _selection()
     also = ["data"] if got[0] != "data" and data_selected() else []
+    extra = {}
+    if got[0] == "level":
+        actors, assets = picks()
+        if actors:
+            extra["passed"] = {"name": actors[0].get_actor_label(), "closed": False}
+        elif assets and assets[0].path != got[1]:
+            extra["passed"] = {"name": assets[0].name, "closed": issubclass(assets[0].kind, unreal.World)}
+    elif got[0] == "effect":
+        extra["opens"] = any(a.path == got[1] and issubclass(a.kind, unreal.Blueprint) for a in picks()[1])
     alone = sum(1 for a in picked_assets() if things.of_kind(a.kind))
-    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also, several=alone, kinds=class_names(got[1], picked_assets()))
+    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also, several=alone, kinds=class_names(got[1], picked_assets()), **extra)
 
 
 def data_selected():
     """The paths of what has gameplay values among the selected: data assets, tables, and Blueprints, also of an actor in the level."""
     from . import things
-    out = [a.path for a in picked_assets() if things.of_kind(a.kind) == "data" or issubclass(a.kind, unreal.Blueprint) and not issubclass(a.kind, unreal.WidgetBlueprint)]
+    actors, assets = picks()
+    out = [a.path for a in assets if things.of_kind(a.kind) == "data" or issubclass(a.kind, unreal.Blueprint) and not issubclass(a.kind, unreal.WidgetBlueprint)]
     if not out:
-        made_by = [a.get_class().get_path_name() for a in picked_actors()]
+        made_by = [a.get_class().get_path_name() for a in actors]
         out = [m.split(".")[0] for m in made_by if m.endswith("_C") and not m.startswith("/Engine/")]
     return list(dict.fromkeys(out))
 
@@ -981,7 +1038,7 @@ def _data():
 
 def _selection():
     from . import things
-    picked = picked_actors()
+    picked, assets = picks()
     for a in picked:
         parts = list(a.get_components_by_class(unreal.NiagaraComponent))
         if not parts:
@@ -999,7 +1056,6 @@ def _selection():
             source, asset, more = found
             p, r = a.get_actor_location(), a.get_actor_rotation()
             return source, _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], more
-    assets = picked_assets()
     for asset in assets:
         got = of_asset(asset, assets)
         if got:

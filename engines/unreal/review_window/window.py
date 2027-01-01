@@ -11,7 +11,7 @@ from review_kit_core.desk import Desk
 from review_kit_core.files import quiet
 from review_kit_core.setup import Problem
 
-from .editor import hear, load, subsystem
+from .editor import hear, later, load, subsystem
 
 OURS = "/BetterArtifacts/ReviewWindow"
 PLACE, ASSET = "/Game/ReviewKit", "BetterArtifactsReview"
@@ -187,8 +187,10 @@ def open_window():
     _open()
 
 
-def open_review():
-    """Review what is selected: an effect, animation, model, material or level sequence."""
+def open_review(which=None):
+    """Review what is selected, whatever it is. which: "actors" or "assets", where it was asked for in the level or in the Content Browser."""
+    if which:
+        later(which)
     _open(lambda home: home.got({"is": "selected"}))
 
 

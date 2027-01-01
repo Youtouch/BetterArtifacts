@@ -5,7 +5,18 @@ is the kit's (`kit/review-kit.js`), and `package.json`, the Unity package, the G
 follow it. Before 1.0.0, a minor version can change how pages look and behave; the files that go between agent and page are versioned on their
 own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1.x.
 
-## Unreleased
+## 0.45.0 (2027-01-01)
+
+**Review anything inside Unreal**, for Unreal 5.6 and later and made for 5.8 and 5.9. Click something in the editor and press **Review**: a model, an
+animation, a material, an effect, a sound, a texture, an interface screen, a Blueprint, a data table, an asset of a class that only your project has, the
+open level, or the running game. Look at it from several cameras and frame by frame, change its values live, compare versions, note on the
+picture, hand it to colleagues and get it approved, or look at it in a live review with others, with or without Unreal. Nothing is compiled.
+[The guide](docs/UNREAL-REVIEW.md), with [what has no review of its own](docs/UNREAL-REVIEW.md#what-has-no-review-of-its-own), [for a studio](docs/UNREAL-STUDIO.md),
+[try it in a browser](https://youtouch.github.io/BetterArtifacts/unreal/).
+
+It ran in a real Unreal 5.8.4 and 5.9 for Linux that drew in software. It has not run on a graphics card, with a real Unreal on Windows or a Mac,
+with a real Perforce server, a build system or a sound device, or between two computers. **Check this Unreal** at the bottom of the window tries
+it on yours in about a minute.
 
 ### Added
 - **What a build or a test says stands in the review**, in Unreal: a build machine writes *passed*, *failed* or *running* for the files it tried, with a link to the run. A folder can wait for it (`"results"` in `ReviewKit/settings.json`): nobody can approve while it failed, and `gate.py` wants it to have passed for the file as it is. See [the studio's guide](docs/UNREAL-STUDIO.md#what-a-build-or-a-test-says).
@@ -18,6 +29,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and
   `gate.py` answers a computer, a build machine or Epic's Submit Tool. An approval is for the file as it was looked at, so one that was saved again needs another.
 - **A Perforce server can refuse a submit without an approval by itself**: `trigger.py` is the question of `gate.py` for a trigger of the server, and needs no workspace. Nobody brings their own rule or approval along with the work, and an answer that its author submitted doesn't count. See [the studio's guide](docs/UNREAL-STUDIO.md#on-the-perforce-server-so-that-nobody-gets-around-it). Not tried on a real server yet.
+- **Review This** in the right click menu of every asset and of whatever stands in the level, in Unreal. Of the level and the Content Browser, which both keep their selection, the one that you picked in last counts, and what has no review of its own says so.
 - **What an effect costs**, in Unreal: how many particles it has on the frame you are on, by emitter, and on which frame there are the most, for today's values and the ones you try. A studio can set how many there may be: the limit `particles`, for a folder. The next round says what got more or less expensive since the last, for models, textures and materials too.
 - **Overdraw, shader complexity, wireframe and unlit**, in Unreal: one press in a review, and the viewport and its pictures show it that way, to step through and to note on. What others get stays as the game shows it.
 - **What an animation sets off**, in Unreal: its effects stand on the hand or the foot on every frame, going back too, its sounds are heard while it plays, and every notify is a mark on the timeline. An effect or a sound can come on
@@ -54,7 +66,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - The review window in Unreal follows the editor's language: French, Spanish, German, Portuguese, Japanese and Simplified Chinese. A machine translated it, the window says so, and a button goes back to English.
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
   the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Tried in a real Unreal 5.8.4 for Linux that drew in software, not on a graphics card or on Windows yet.
-  See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
+  See docs/UNREAL-REVIEW.md, and try it in a browser at /unreal/.
 - Hand a review over inside Unreal to someone who looks later: they find it under **Waiting for you**, see it in their own viewport from your cameras, and approve it or ask for
   changes. Rounds, answers to each note, and *Changed since Kim approved it*. It travels with the project's files (Perforce, Git, others) or through a shared folder, with no server.
 - The first page of the window in Unreal lists the reviews that were handed over: whose turn it is and for how many days, a search, and approved ones that changed since.
@@ -118,6 +130,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- **Pictures in even light were too bright, or black under the overcast sky**, in Unreal, when all cameras were in sight and the viewport had been through one of them before, in this review or in an earlier one. The viewport takes the settings of the review's camera along for as long as the review is open now, and is as you had it after that.
+- **Unreal 5.8 could crash when another level was opened while an effect was under review**, after a step back or while it looped. Unreal 5.8 plays the frames that it remembers of an effect on other threads, and could lose one while its level went: once in about 600 effects when a real 5.8.4 was made to do it again and again. The window has them played one after another now, by Unreal's own setting `fx.Niagara.SystemSimulation.AllowASyncSimCache`, and puts that back when the review closes.
 - **One slow picture no longer changes the camera for the rest of a review**, in Unreal. The first picture of an effect can take longer than eight seconds, while Unreal makes its shaders; a camera of the window's own then takes it, and went on taking all of them. The viewport has them back now as soon as it gives one.
 - A review of a Blueprint or an interface screen with an event dispatcher crashed Unreal 5.8: its Python gives out a dispatcher that it has thrown away already, and ends when it is asked for the same one again. The window leaves them alone now, as they are no values.
 - A Blueprint whose construction script reports an error when it is put into the level, like one that misses another actor there, can be reviewed in Unreal. Until now the window gave up on it and left its copy in the level until the editor closed.
@@ -168,7 +182,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Narrow screens fit the front page and app connections. Measuring handles an option moving out of view.
 - The impact effect starts its trail at the angle where the swing begins, keeping gradient stops in range.
 
-### Revision history
+## 0.31.0 (2026-12-24)
+
+### Added
 - Open earlier rounds from **History** in one review file. Switch between the original options and each
   submitted review, inspect marks and layouts, or save that person's feedback. The current draft stays in place.
 - The page maker and `review.mjs next` keep earlier media even when a file is replaced or an option is removed.

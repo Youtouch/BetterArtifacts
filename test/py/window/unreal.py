@@ -1894,7 +1894,7 @@ class AutomationLibrary:
             if STATE["no_viewport"]:
                 return
             with open(filename, "wb") as f:
-                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **camera.camera_component.props["post_process_settings"]._light(), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
+                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **(camera.camera_component.props["post_process_settings"]._light() if STATE.get("exact", True) else {}), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
         STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
         TASKS.append(Task(2, do))
         return TASKS[-1]
@@ -2155,7 +2155,10 @@ class LevelEditorSubsystem:
         STATE["pilot"] = None
 
     def set_exact_camera_view(self, exact_camera_view, viewport_config_key="None"):
-        pass
+        STATE["exact"] = exact_camera_view
+
+    def get_exact_camera_view(self, viewport_config_key="None"):
+        return STATE.get("exact", True)
 
     def editor_invalidate_viewports(self):
         pass
@@ -2236,13 +2239,14 @@ class SystemLibrary:
 
     @staticmethod
     def get_console_variable_int_value(variable_name):
-        return STATE.setdefault("console", {"sg.EffectsQuality": 3}).get(variable_name, 0)
+        return STATE.setdefault("console", {"sg.EffectsQuality": 3, "fx.Niagara.SystemSimulation.AllowASyncSimCache": 1}).get(variable_name, 0)
 
     @staticmethod
     def execute_console_command(world_context_object, command, specific_player=None):
         name, value = command.split()
         STATE.setdefault("console", {})[name] = int(value)
-        STATE["console at"] = STATE.get("turns", 0)  # effects have it from a later turn on
+        if name == "sg.EffectsQuality":
+            STATE["console at"] = STATE.get("turns", 0)  # effects have it from a later turn on
 
     @staticmethod
     def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self=True, trace_color=None, trace_hit_color=None, draw_time=5.0):

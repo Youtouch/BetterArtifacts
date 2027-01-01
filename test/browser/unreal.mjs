@@ -163,17 +163,17 @@ try {
     }), n + 1);
     let got; for (let i = 0; i < 60 && !(got = await color(640)); i++) await wait(200);
     if (!got || Math.max(...got) < 200) throw new Error('the picture is ' + got); await shot('reference');
-    // a clip: a second of red, then blue, recorded by the browser itself
+    // a clip: red for a third of a second, then blue, recorded by the browser itself. Firefox 162 plays all of what it recorded, but finds no moment in it after the first second
     const can = await inside((d, w) => !!(w.MediaRecorder && w.MediaRecorder.isTypeSupported('video/webm') && d.createElement('video').canPlayType('video/webm')));
     if (can) {
       await click('[data-ue="reference"]'); await until((d) => d.querySelector('.ue-sheet [name="file"]'), 'the form again');
       await more(() => inside(async (d, w) => {
         const cv = d.createElement('canvas'); cv.width = 320; cv.height = 180; const g = cv.getContext('2d'), rec = new w.MediaRecorder(cv.captureStream(30), { mimeType: 'video/webm' }), parts = []; rec.ondataavailable = (e) => parts.push(e.data);
-        const over = new Promise((r) => { rec.onstop = r; }); rec.start(); for (let i = 0; i < 40; i++) { g.fillStyle = i < 20 ? '#f00' : '#00f'; g.fillRect(0, 0, 320, 180); g.fillStyle = '#fff'; g.fillRect(200 + i, 100, 9, 9); await new Promise((r) => setTimeout(r, 40)); } rec.stop(); await over;
+        const over = new Promise((r) => { rec.onstop = r; }); rec.start(); const t0 = w.performance.now(); for (let i = 0; i < 40 || w.performance.now() - t0 < 2000; i++) { g.fillStyle = w.performance.now() - t0 < 350 ? '#f00' : '#00f'; /* by the clock: a slow computer draws fewer of them */ g.fillRect(0, 0, 320, 180); g.fillStyle = '#fff'; g.fillRect(200 + i % 100, 100, 9, 9); await new Promise((r) => setTimeout(r, 40)); } rec.stop(); await over;
         const files = new w.DataTransfer(); files.items.add(new w.File(parts, 'range.webm', { type: 'video/webm' })); const f = d.querySelector('.ue-sheet form'); f.elements.file.files = files.files; f.elements.file.dispatchEvent(new w.Event('change', { bubbles: true }));
-        if (f.querySelector('.ue-begins').hidden) throw new Error('a clip can begin later'); f.elements.from.value = '1.2'; f.querySelector('.ue-main').click(); return true;
+        if (f.querySelector('.ue-begins').hidden) throw new Error('a clip can begin later'); f.elements.from.value = '0.7'; f.querySelector('.ue-main').click(); return true;
       }), n + 2);
-      got = null; for (let i = 0; i < 60 && !(got = await color(320)); i++) await wait(200); if (!got || got[2] < 150 || got[0] > 100) throw new Error('from 1.2 seconds on it is blue, and the picture is ' + got); await shot('reference-clip');
+      got = null; for (let i = 0; i < 60 && !(got = await color(320)); i++) await wait(200); if (!got || got[2] < 150 || got[0] > 100) throw new Error('from 0.7 seconds on it is blue, and the picture is ' + got); await shot('reference-clip');
     } else console.log('     this browser records no .webm, so no clip was tried');
   });
   await step('an earlier one: what Perforce has of it, and one of them beside today\'s', async () => {
@@ -251,7 +251,7 @@ try {
   });
   await step('a colleague joins with a code and sees the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.querySelector('#list li button'), 'the list');
-    await inside((d) => { [...d.querySelectorAll('#list button')].find((b) => /Effect by itself/.test(b.textContent)).click(); return true; }); await until(live, 'the effect again');
+    await inside((d) => { [...d.querySelectorAll('#list button')].find((b) => /Effect/.test(b.textContent)).click(); return true; }); await until(live, 'the effect again');
     await click('[data-ue="live"]'); await inside((d, w) => { const f = d.querySelector('.ue-sheet form'); f.elements.me.value = 'Ada'; f.requestSubmit(); return true; });
     const code = await until((d) => d.querySelector('.ue-sheet textarea')?.value, 'the code'); await wait(300); await shot('invite');
     const second = await browser.newPage(); await second.setViewport({ width: 1600, height: 900 }); second.on('pageerror', (e) => errors.push('script error in the second window: ' + (e?.message || e)));

@@ -5,8 +5,8 @@ UI theme, camera, feel, balance, sound). You build one review page with **Today 
 tweaks, draws and sends feedback, and you write their pick back into the assets. By default the page is a file on
 the developer's computer (nothing hosted); on the Unreal side there is one editor Python file.
 
-**For the people in the editor** there is a review window: effects frame by frame, from every player's screen, with live
-values, and animations, models, materials, sounds, textures, interface screens, levels and texts. See [UNREAL-EFFECTS.md](UNREAL-EFFECTS.md). It needs no
+**For the people in the editor** there is a review window: they click anything in Unreal, an asset, something in the level or the running
+game, and review it there, with live values and frame by frame where it moves. See [UNREAL-REVIEW.md](UNREAL-REVIEW.md). It needs no
 agent, and it also opens the pages you make, from `ReviewKit/<name>/index.html`.
 
 Read this file and `../BetterArtifacts/docs/REVIEW-JSON.md` (the page format, one page). Nothing else is needed.

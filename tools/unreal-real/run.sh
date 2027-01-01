@@ -48,7 +48,7 @@ fi
 [ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK="${RK_THEIRS:-guest}" "$a" /work/guest/Check.uproject "$@" $theirs -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
 exec "$@" $mine -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
 END
-case "${RK_LOOK:-}" in leave*|jpg|peer|person|batch|pair|git|heavy|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
+case "${RK_LOOK:-}" in leave*|jpg|peer|person|still*|batch|pair|git|heavy|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
 case "${RK_LOOK:-}" in *git*)  # the project is kept in Git, and Unreal is told so before it starts
   git init -q "$work"; printf '/*\n!/Content\n!/Config\n!/ReviewKit\n' > "$work/.git/info/exclude"; mkdir -p "$work/Content" "$work/ReviewKit" "$work/Saved/Config/LinuxEditor"
   printf '[user]\n name = Kim\n email = kim@example.com\n[safe]\n directory = *\n' > /tmp/.gitconfig; chmod a+r /tmp/.gitconfig
@@ -94,6 +94,7 @@ if [ -d "$work/guest" ]; then echo "--- the second editor"; cat "$work/guest/out
 [ ! -f "$work/server.txt" ] || { echo "--- between them"; grep -hoE "LogConcert[A-Za-z]*: .*" "$work/server.txt" "$work/unreal.log" "$work/guest/unreal.log" 2>/dev/null | cut -c1-200 | grep -vE "(added|saved) package" | sort -u | head -70; }
 echo "--- the check"; cat "$out/check.txt" 2>/dev/null || echo "There is no report"
 grep -hE "LogEditorTransaction|LogPluginManager: (Error|Warning)" "$work/unreal.log" 2>/dev/null | cut -c1-160 | sed 's/^\[[^]]*\]\[[^]]*\]//' | sort | uniq -c | head -12 || true
+echo "--- what Unreal itself complained of (its own checks, which a studio's crash reports list)"; grep -hE "Ensure condition failed" "$work"/unreal.log "$work"/guest/unreal.log 2>/dev/null | sed -E 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240 | sort | uniq -c | head -12 || true
 echo "--- the contract"; cat "$out/contract.txt" 2>/dev/null || echo "It never came to it"
 echo "--- of our own code"; cut -c1-1500 "$out/heard.txt" 2>/dev/null || echo "Nobody listened"
 # how long each part of Unreal was heard, to see what it is busy with: its names for them and times only
@@ -101,7 +102,7 @@ echo "--- of our own code"; cut -c1-1500 "$out/heard.txt" 2>/dev/null || echo "N
 if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   echo "--- what Unreal's log says of us, or as its reason (at most 45 lines)"
   # a crash: the lines before it, and where it was
-  grep -hE -A3 "Ensure condition failed|Assertion failed" "$work/unreal.log" 2>/dev/null | cut -c1-320 | head -12 || true
+  grep -hE -A45 "Ensure condition failed|Assertion failed" "$work/unreal.log" 2>/dev/null | sed -E 's/^\[[^]]*\]\[[^]]*\]//; s/0x[0-9a-f]{12,} //; s/LogOutputDevice: Error: //' | grep -vE "^\s*$|libc.so|CommonUnixMain" | cut -c1-230 | head -90 || true
   echo "  --"
   grep -vhE "LogVulkanRHI: Display|^\s*$" "$work/unreal.log" 2>/dev/null | grep -hE -m1 -B14 -A14 "Fatal error|Unhandled Exception|Assertion failed" | cut -c1-220 || true
   grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Refusing|error while loading|LogVulkanRHI: (Error|Warning)|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -15 || true

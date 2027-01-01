@@ -47,6 +47,14 @@ def look(bench, folder, say, only):
             say("PIC %s %s" % (note.replace(" ", "-"), base64.b64encode(raw).decode()))
         return raw
 
+    if "still" in only:  # as Unreal does by itself over a remote desktop, and many a person to spare the computer
+        level.editor_set_viewport_realtime(False)
+        for _ in range(5):
+            yield
+        was = t()
+        for _ in range(20):
+            yield
+        say("the viewport is kept still: 20 turns take the level %.3f s on" % (t() - was))
     if "contract" in only:
         return (yield from some(bench, folder, say, only))
     if "late" in only:
@@ -654,7 +662,14 @@ def through(bench, say):
                 eye = E.Eye("Review: Camera")
                 level.pilot_level_actor(eye.at({"at": [-400, 0, 200], "turn": [-15, 0, 0], "fov": 60}))
                 level.set_exact_camera_view(True)
-                yield from turns("%s through our camera" % kind, 200)
+                yield from turns("%s through our camera" % kind, 60)
+                for how, exact in (("as it is", True), ("without its lens", False)):
+                    level.set_exact_camera_view(exact)
+                    for n in range(3):
+                        file = os.path.join(os.environ["RK_OUT"], "through-%s-%d-%d.png" % (kind, exact, n))
+                        task = unreal.AutomationLibrary.take_high_res_screenshot(*SMALL, file, eye.actor, force_game_view=True)
+                        yield from turns("%s, picture %d of it, the viewport %s" % (kind, n + 1, how), 20)
+                        say("    done: %s, there: %s" % (task.is_task_done(), os.path.exists(file)))
                 level.set_exact_camera_view(False)
                 level.eject_pilot_level_actor()
                 eye.remove()

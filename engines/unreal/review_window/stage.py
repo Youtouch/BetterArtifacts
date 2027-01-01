@@ -53,8 +53,6 @@ class Stage(engine.Stage):
             self.source = make(s["asset"])
             self.source.spawn()
         self.turn_to(next(iter(self.each), None))
-        if s["source"] not in S.FLAT:
-            quiet(subsystem("LevelEditorSubsystem").editor_set_viewport_realtime, True)
 
     def know(self, setup):
         self.setup = setup

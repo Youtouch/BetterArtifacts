@@ -146,6 +146,7 @@ for w in shooter: unreal.fire(w, unreal.TRAIL, (100, 0, 150), life=0.2)
   const file = await e.until(() => e.files().find((f) => f.endsWith('.html')), 'the shared page');
   const html = readFileSync(join(e.project, 'ReviewKit', file), 'utf8');
   assert.doesNotMatch(html.slice(html.indexOf('window.RK_WINDOW=')), /file:\/\/|shot-1\/|"live": true/);
+  assert.equal(await e.py('out = unreal.STATE.get("late captures", 0)'), 0, 'no camera of ours leaves a picture for later, when what it draws into is gone: Unreal 5.7 crashes');
   await e.end();
 });
 
@@ -272,6 +273,7 @@ test('another level closes a review of an effect in the old one, and a picture n
   await e.until(() => /NS_Trail/.test(e.d.getElementById('list')?.textContent), 'the list, once more');
   e.click('#list button');
   await e.until(() => /Live in the viewport/.test(e.bar), 'the review, in the other level');
+  assert.equal(await e.py('out = unreal.STATE.get("late captures", 0)'), 0, 'no camera of ours leaves a picture for later, when what it draws into is gone: Unreal 5.7 crashes');
   await e.end();
 });
 

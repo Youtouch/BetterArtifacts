@@ -21,6 +21,7 @@ from review_kit_core.setup import Problem, effect_name, slug
 
 MOST_PLAYERS = 4
 WARM = 3  # pictures thrown away before a camera's first one
+PATIENT = 10.0  # seconds for Unreal's drawing thread to come to a camera's first picture
 
 
 def worlds():
@@ -170,6 +171,12 @@ class Heard(Watch):
         return out
 
 
+def put(lens, name, value):
+    """Says nothing to the lens about it. Told of a change, Unreal takes one more picture through it at its next turn, which nobody needs, and
+    by then the lens may be gone with what it draws into: 5.7 ends with that."""
+    return quiet(lens.set_editor_property, name, value, unreal.PropertyAccessChangeNotifyMode.NEVER)
+
+
 class Lens:
     """A camera in one running game that belongs to no level: pictures of it change nothing in the game."""
 
@@ -181,7 +188,7 @@ class Lens:
         self.camera = unreal.new_object(unreal.SceneCaptureComponent2D, world.get_world_settings())
         for k, v in {"capture_every_frame": False, "capture_on_movement": False, "always_persist_rendering_state": True,
                      "capture_source": unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, "texture_target": self.target}.items():
-            quiet(self.camera.set_editor_property, k, v)
+            put(self.camera, k, v)
 
     def picture(self, view, file, eyes=None):
         """eyes: the player whose view it is, if it is one."""
@@ -204,16 +211,25 @@ class Lens:
 
     def see(self, view):
         self.camera.set_world_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
-        self.camera.set_editor_property("fov_angle", float(view["fov"]))
+        put(self.camera, "fov_angle", float(view["fov"]))
 
     def write(self, file):
         kind = unreal.DesiredImageFormat.PNG if file.endswith(".png") else unreal.DesiredImageFormat.JPG
         options = unreal.ImageWriteOptions(format=kind, compression_quality=88, overwrite_file=True, async_=False)
-        unreal.ImageWriteBlueprintLibrary.export_to_disk(self.target, file, options)
+        end = time.monotonic() + PATIENT
+        while True:
+            try:
+                unreal.ImageWriteBlueprintLibrary.export_to_disk(self.target, file, options)
+                break
+            except Exception:  # "Invalid texture supplied": Unreal's drawing thread hasn't made it yet
+                if time.monotonic() > end:
+                    raise
+                time.sleep(0.004)
         if not os.path.exists(file):
             raise Problem("Unreal could not write a picture to %s" % os.path.dirname(file))
 
     def remove(self):
+        put(self.camera, "texture_target", None)
         quiet(unreal.RenderingLibrary.release_render_target2d, self.target)
         self.camera = self.target = None
 
@@ -284,7 +300,7 @@ class OwnEyes:
             for k in ("post_process_settings", "post_process_blend_weight", "enable_first_person_field_of_view", "first_person_field_of_view", "enable_first_person_scale", "first_person_scale"):
                 value = quiet(self.camera.get_editor_property, k)
                 if value is not None:
-                    quiet(lens.set_editor_property, k, value)
+                    put(lens, k, value)
 
     def off(self, lens):
         for c in self.shown:
@@ -292,8 +308,8 @@ class OwnEyes:
         quiet(lens.clear_hidden_components)
         if self.camera:
             for k in ("enable_first_person_field_of_view", "enable_first_person_scale"):
-                quiet(lens.set_editor_property, k, False)
-            quiet(lens.set_editor_property, "post_process_blend_weight", 0.0)
+                put(lens, k, False)
+            put(lens, "post_process_blend_weight", 0.0)
 
 
 class Catch:

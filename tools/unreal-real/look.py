@@ -499,6 +499,8 @@ def left(bench, say, only):
         lib, how = unreal.NiagaraSimCacheFunctionLibrary, unreal.NiagaraSimCacheCreateParameters()
 
         def back(e, f):
+            if "own" in only:  # as the window does it
+                return e.recall(f, 60, {}, {})
             for c, cache in zip(e.echo, e.past[f]):
                 if "ticked" in only:
                     c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.TICK_DELTA_TIME)

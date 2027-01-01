@@ -19,7 +19,7 @@ from .game import Lens, OwnEyes
 WAYS = (  # of Unreal's own view modes, the ones that Epic's guide to the cost of effects looks at, and the two that a model is looked at in
     ("overdraw", "Overdraw", "How often each spot is drawn over itself", "VMI_QUAD_OVERDRAW", (("ShaderComplexity", True), ("QuadOverdraw", True))),
     ("complexity", "Shader complexity", "What each spot costs to draw: green is cheap, red and white are expensive", "VMI_SHADER_COMPLEXITY", (("ShaderComplexity", True),)),
-    ("wireframe", "Wireframe", "Its triangles", "VMI_BRUSH_WIREFRAME", (("Wireframe", True),)),
+    ("wireframe", "Wireframe", "Its triangles", "VMI_BRUSH_WIREFRAME", (("Wireframe", True), ("PostProcessing", False))),
     ("unlit", "Unlit", "Its colors without any light", "VMI_UNLIT", (("Lighting", False), ("PostProcessing", False))),
 )
 

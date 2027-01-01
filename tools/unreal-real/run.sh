@@ -31,7 +31,7 @@ fi
 if [ "$RK_LOOK" = cook ]; then  # Unreal makes the content of a finished game, for a server and for a player, as a build machine does
   for to in LinuxServer Linux; do
     echo "$to begins at $(date +%T)" >> /work/out/steps.txt
-    timeout -k 20 1500 "$1" "$2" -run=Cook -TargetPlatform=$to -cookall -unattended -nullrhi -nosplash -nosound -abslog=/work/cook-$to.log > /work/words.txt 2>&1
+    timeout -k 20 1500 "$1" "$2" -run=Cook -TargetPlatform=$to -cookall -unattended -nullrhi -nosplash -nosound -abslog=/work/cook-$to.log > /work/cook-$to.txt 2>&1
     echo "$to ended with $? at $(date +%T)" >> /work/out/steps.txt
   done
   exit 0
@@ -75,7 +75,7 @@ cp "$work"/out/*.txt "$out/" 2>/dev/null || true
 [ -f "$work/Intermediate/PythonStub/unreal.py" ] && cp "$work/Intermediate/PythonStub/unreal.py" "${RK_LISTING:-/dev/null}" || true
 echo "The editor ended with $code"
 if [ "${RK_LOOK:-}" = cook ]; then
-  cat "$out/steps.txt"
+  set +eo pipefail; cat "$out/steps.txt"
   for to in LinuxServer Linux; do
     echo "--- a game for $to"; grep -hE "LogCook: Display: (Cooked packages|Finishing|Cook by the book total)|Success - |Failure - |Warning/Error Summary" "$work/cook-$to.log" 2>/dev/null | cut -c1-200 | tail -8
     echo "  what it says of us, and its errors"; grep -hiE "BetterArtifacts|review_(kit|window)|Log[A-Za-z]+: Error" "$work/cook-$to.log" 2>/dev/null | cut -c1-260 | sort | uniq -c | head -30

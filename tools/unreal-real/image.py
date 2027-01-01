@@ -68,7 +68,7 @@ def manifest(token, tags):
 def unpack(layer, token, to):
     """One layer, from the registry through tar into the folder."""
     how = "--zstd" if "zstd" in layer["mediaType"] else "--gzip" if "gzip" in layer["mediaType"] else None
-    tar = ["tar", "--extract", "--file=-", "--directory=" + to, "--numeric-owner", "--same-permissions", "--overwrite", "--exclude-from=" + os.path.join(HERE, "leave-out.txt")] + ([how] if how else [])
+    tar = ["tar", "--extract", "--file=-", "--directory=" + to, "--numeric-owner", "--same-permissions", "--overwrite", "--exclude-from=" + os.path.join(HERE, "leave-out-of-packing.txt" if os.environ.get("RK_LOOK") == "pack" else "leave-out.txt")] + ([how] if how else [])
     tar = (["sudo"] if os.getuid() else []) + tar
     seen = hashlib.sha256()
     with ask("/v2/%s/blobs/%s" % (IMAGE, layer["digest"]), pass_for(token)) as r:

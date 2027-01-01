@@ -23,6 +23,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - **Limits for more kinds of asset**, in Unreal: `instructions` and `samplers` of a material, which its review says too, `memory` of a texture in MB, and `vertices` and `materials` of a character.
 - **Earlier ones**, in Unreal: what Perforce or Git has of an asset, with what was made of it in the Perforce stream it came from or under another name, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
 - A note from a colleague brings the picture it was made on, in Unreal: sparks that fall in other places on the author's computer, or a value that was changed since, no longer make it hard to see what was
+- **A whole game was packaged** in a real Unreal 5.8.4 with the plugin in its project, and started. Two small texts of the plugin were in it, and [one line in the `.uproject`](docs/UNREAL-STUDIO.md#keep-it-out-of-your-game-altogether) keeps those out too.
   meant. On every review page, a colleague's note shows the pictures they attached to it; those were kept in the file and not shown.
 - Notes that know their spot in the level, in Unreal: **Note from here** makes a picture of where you stand to note on, and **Show it in the level** takes whoever reads the note there and selects what it is on.
 - `ReviewKit.host.place`: a program that shows a review page can offer something of its own under each note that has a place on the picture.

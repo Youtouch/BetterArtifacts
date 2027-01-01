@@ -8,7 +8,7 @@ image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")"
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
 cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/cost.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$here/store.py" "$here/day.py" "$here/concert.py" "$here/tabs.py" "$here/made.py" "$here/lost.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
 mkdir -p "$work/out"
-case "${RK_LOOK:-}" in made|cook|crowd) export RK_DRAW=0;; esac  # nothing to draw, and an older Unreal may not draw in software
+case "${RK_LOOK:-}" in made|cook|pack|crowd) export RK_DRAW=0;; esac  # nothing to draw, and an older Unreal may not draw in software
 case "${RK_LOOK:-}" in *batch*) mkdir -p "$work/ReviewKit"; (cd "$here/../.." && node tools/review.mjs tools/unreal-real/page.json "$work/ReviewKit/trail");; esac  # a page as an agent makes one
 if [ "${RK_DRAW:-0}" = 1 ]; then
   cat "$here/software.ini" >> "$work/Config/DefaultEngine.ini"
@@ -21,10 +21,16 @@ fi
 case "${RK_LOOK:-}" in *pair*|*concert*)  # a second editor beside the first, with a copy of the project: a live review needs two
   mkdir "$work.guest"; cp -r "$work/." "$work.guest"; mv "$work.guest" "$work/guest"; mkdir -p "$work/pair" /tmp/guest; chmod a+rwX /tmp/guest;;
 esac
+if [ "${RK_LOOK:-}" = pack ]; then  # one file of everything that is in the game, that can be listed
+  printf '\n[/Script/UnrealEd.ProjectPackagingSettings]\nbUseIoStore=False\nbUseZenStore=False\nbCookAll=True\n' >> "$work/Config/DefaultGame.ini"
+  sed -i 's/^GameDefaultMap=.*/GameDefaultMap=\/Engine\/Maps\/Entry/' "$work/Config/DefaultEngine.ini"
+fi
 if [ "${RK_LOOK:-}" = cook ]; then  # files of their own, so that one can see what came into the game
   printf '\n[/Script/UnrealEd.ProjectPackagingSettings]\nbUseZenStore=False\n' >> "$work/Config/DefaultGame.ini"
   sed 's/"Name": "BetterArtifacts", "Enabled": true/&, "TargetAllowList": ["Editor"]/' "$work/Check.uproject" > "$work/Only.uproject"; grep -q TargetAllowList "$work/Only.uproject"
 fi
+case "${RK_LOOK:-}" in *person*)  # as the guide says for a studio that wants nothing of it in the game
+  sed -i 's/"Name": "BetterArtifacts", "Enabled": true/&, "TargetAllowList": ["Editor"]/' "$work/Check.uproject"; grep -q TargetAllowList "$work/Check.uproject";; esac
 cat > "$work/both.sh" <<'END'
 #!/bin/sh
 if [ -n "$RK_THEIRS" ]; then
@@ -42,13 +48,30 @@ if [ "$RK_LOOK" = cook ]; then  # Unreal makes the content of a finished game, f
   done
   exit 0
 fi
+if [ "$RK_LOOK" = pack ]; then  # a whole finished game, as somebody packages it, and then that game starts
+  engine=$(cd "$(dirname "$1")/../.." && pwd)
+  export HOME=/work/home; mkdir -p $HOME
+  for to in packed only; do  # only: with "for the editor only" beside the plugin in the project's file
+    [ $to != only ] || sed -i 's/"Name": "BetterArtifacts", "Enabled": true/&, "TargetAllowList": ["Editor"]/' "$2"
+    echo "$to begins at $(date +%T)" >> /work/out/steps.txt
+    timeout -k 20 2400 "$engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$2" -noP4 -utf8output -unattended -nocompileeditor -platform=Linux -clientconfig=Development -cook -cookall -stage -pak -package -archive -archivedirectory=/work/$to -nodebuginfo > /work/$to.txt 2>&1
+    echo "$to ended with $? at $(date +%T)" >> /work/out/steps.txt
+    game=$(find /work/$to -name "*.sh" | head -1)
+    if [ -n "$game" ]; then
+      timeout -k 10 120 "$game" -nullrhi -unattended -nosound -nosplash -abslog=/work/game-$to.log -ExecCmds="quit" > /work/game.txt 2>&1
+      echo "its game ended with $? at $(date +%T)" >> /work/out/steps.txt
+    fi
+    find /work/$to -name "*.pak" | while read -r pak; do "$(dirname "$1")/UnrealPak" "$pak" -List; done > /work/inside-$to.txt 2>&1
+  done
+  exit 0
+fi
 if [ "$RK_LOOK" = lost ]; then  # the first editor ends itself the hard way, and a second one opens the same project
   "$@" -ExecCmds="py /work/start.py" -abslog=/work/first.log; echo "the first editor ended with $?" >> /work/out/steps.txt
 fi
 [ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK="${RK_THEIRS:-guest}" "$a" /work/guest/Check.uproject "$@" $theirs -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
 exec "$@" $mine -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
 END
-case "${RK_LOOK:-}" in leave*|jpg|peer|person|still*|batch|pair|git|heavy|cost|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
+case "${RK_LOOK:-}" in leave*|jpg|peer|person|still*|batch|pair|git|heavy|cost|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook|pack) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
 case "${RK_LOOK:-}" in *git*)  # the project is kept in Git, and Unreal is told so before it starts
   git init -q "$work"; printf '/*\n!/Content\n!/Config\n!/ReviewKit\n' > "$work/.git/info/exclude"; mkdir -p "$work/Content" "$work/ReviewKit" "$work/Saved/Config/LinuxEditor"
   printf '[user]\n name = Kim\n email = kim@example.com\n[safe]\n directory = *\n' > /tmp/.gitconfig; chmod a+r /tmp/.gitconfig
@@ -64,6 +87,7 @@ chmod a+x "$work/both.sh"; chmod -R a+rwX "$work"
 case "${RK_LOOK:-}" in *locked*) find "$work/$name" -type f -exec chmod a-w {} +;; esac
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
+[ "${RK_LOOK:-}" != pack ] || sudo chown -R 1000:1000 "$(dirname "$editor")/../.."  # what packages a game writes beside the engine
 there() {
   local e="HOME=/tmp LANG=C.UTF-8 RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK}$strict"; [[ "${RK_LOOK:-}" != *concert* ]] || e="$e RK_THEIRS=colleague"
   if [ "${RK_DRAW:-0}" = 1 ]; then
@@ -89,6 +113,19 @@ if [ "${RK_LOOK:-}" = cook ]; then
     echo "--- a game for $to"; grep -hE "LogCook: Display: Cook by the book total|Success - |Failure - |Warning/Error Summary" "$work/cook-$to.log" 2>/dev/null | cut -c1-200 | tail -4
     echo "  what it says of us, and its errors"; grep -hiE "BetterArtifacts|review_?(kit|window)|Log[A-Za-z]+: (Error|Warning)" "$work/cook-$to.log" 2>/dev/null | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-260 | sort | uniq -c | head -20
     (cd "$work/made/$to" 2>/dev/null && { echo "  files: $(find . -type f | wc -l), $(du -sm . | cut -f1) MB, ours:"; find . -ipath '*BetterArtifacts*' -type f -printf '    %p %s\n'; echo "  by folder:"; find . -type f | cut -d/ -f2-5 | sed 's,/[^/]*\.[a-z]*$,,' | sort | uniq -c | sort -rn | head -14; echo "  files that name us, and how:"; grep -rlai betterartifacts . | while read -r f; do echo "    $f: $(grep -aoE "[A-Za-z0-9_./]*BetterArtifacts[A-Za-z0-9_./]*" "$f" | sort -u | head -8 | tr '\n' ' ')"; done; }) || echo "  nothing was made"
+  done
+  sudo rm -rf "$work"; exit 0
+fi
+if [ "${RK_LOOK:-}" = pack ]; then
+  set +eo pipefail; cat "$out/steps.txt"
+  for to in packed only; do
+    echo "=== $to"; [ -d "$work/$to" ] || { echo "--- how it began"; head -14 "$work/$to.txt" | cut -c1-200; }
+    echo "--- what it was made of"; grep -hoE "BUILD SUCCESSFUL|BUILD FAILED|AutomationTool exiting with ExitCode=[0-9]+ \([A-Za-z_]+\)|[A-Z]+ COMMAND COMPLETED" "$work/$to.txt" | sort | uniq -c
+    echo "--- its errors, and what it says of us"; grep -hE "ERROR:|Error:|error:|BetterArtifacts|Warning/Error Summary|Success - |Failure - " "$work/$to.txt" | cut -c1-260 | sort | uniq -c | head -30
+    echo "--- the finished game"; (cd "$work/$to" 2>/dev/null && find . -type f -size +100k -printf '  %p %s\n' | grep -v ThirdParty | head -6) || echo "  nothing was made"
+    echo "  $(grep -c "offset:" "$work/inside-$to.txt") files in it, ours:"; grep -iE "BetterArtifacts|review_?(kit|window)" "$work/inside-$to.txt" | cut -c1-200 | head -12
+    echo "  and the plugins that came along:"; grep -oE '"[^"]*\.uplugin"' "$work/inside-$to.txt" | grep -iE "python|browser|scripting|niagara|betterartifacts" | head
+    echo "  it says of us, or as an error:"; grep -hE "BetterArtifacts|Error:|Fatal" "$work/game-$to.log" 2>/dev/null | cut -c1-220 | head -12; grep -hE "LogLoad: (Game class|Took)|Bringing up level|LogExit: Exiting" "$work/game-$to.log" | cut -c1-200
   done
   sudo rm -rf "$work"; exit 0
 fi

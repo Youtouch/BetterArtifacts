@@ -15,6 +15,7 @@ the window opens and its page answers, and compares every name our code uses wit
 | `software.sh`, `software.ini` | Mesa's Vulkan, which draws without a graphics card, and the settings that make it bearable |
 | `look.py` | With **look** filled in: how far apart pictures of one moment and of others are, and how long each takes, for whoever changes how they are taken |
 | `run.sh` with **look** `cook` | Unreal makes a game's content with the plugin in the project, for a player and a server, and the job lists what of ours came into it |
+| `run.sh` with **look** `pack` | Unreal packages a whole game with the plugin in the project, as it is and with the plugin for the editor alone, starts that game, and the job lists what of ours is in it |
 | `lost.py` | With **look** `lost`: the editor is killed in the middle of a review, and a second one opens the project and looks what is left |
 
 ## What it needs

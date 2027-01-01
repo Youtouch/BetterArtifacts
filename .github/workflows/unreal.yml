@@ -44,6 +44,7 @@ jobs:
         env:
           EPIC_PACKAGES_TOKEN: ${{ secrets.EPIC_PACKAGES_TOKEN }}
           TAGS: ${{ inputs.tags }}
+          RK_LOOK: ${{ inputs.look }}
         run: |
           if [ -z "$EPIC_PACKAGES_TOKEN" ]; then echo "::notice::There is no secret EPIC_PACKAGES_TOKEN yet, so nothing was tried."; exit 0; fi
           read -ra tags <<< "$TAGS"

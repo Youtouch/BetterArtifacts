@@ -20,6 +20,18 @@ submit, and one more file if you want to set things for the whole team.
 **To upgrade,** replace the folder and submit. Reviews that are under way stay as they are. Someone who hasn't synced yet can still open them, and is told when a colleague has a later version.
 **To take it out,** delete the folder. It leaves nothing in your assets. Reviews are in `ReviewKit/` and in each person's `Saved/ReviewKit/`.
 
+### Keep it out of your game altogether
+
+Unreal copies the description of every plugin of a project into the finished game. To leave even that out, name the plugin in your `.uproject` for the editor alone:
+
+```json
+"Plugins": [
+  { "Name": "BetterArtifacts", "Enabled": true, "TargetAllowList": ["Editor"] }
+]
+```
+
+A game packaged like that in a real Unreal 5.8.4 had no file of ours, and everything in the editor works as before.
+
 ## One settings file for everybody
 
 `ReviewKit/settings.json`, beside your `.uproject`. All of it is optional, and a mistake in it is said on the window's first page.
@@ -169,7 +181,7 @@ others get it with the project. It takes the word of whoever can write there, so
 | Question | Answer |
 | --- | --- |
 | What is installed? | One Unreal plugin with Python files, one web page, and one small asset: the empty tab that the page is shown in. No compiled code, no other program, no packages. It turns on five plugins of Epic's: Python Editor Script Plugin, Web Browser, Editor Scripting Utilities, Niagara, Sequencer Scripting |
-| What ends up in our game? | Nothing of it. A real Unreal 5.8.4 made the content of a game with the plugin in the project, for a player and for a server, without an error, and none of the files it made is ours. The plugins it asks for are asked for in the editor alone, so Unreal's web browser doesn't come into your game through it. What was not tried is Unreal's whole packaging, with the game's program built too |
+| What ends up in our game? | Nothing that runs. A real Unreal 5.8.4 packaged a whole game with the plugin in the project and everything cooked, without an error, and that game started. Of its 2,759 files two are ours: the plugin's description and a note for packaging, 669 bytes of text. With [this line in the `.uproject`](#keep-it-out-of-your-game-altogether) there is none. The plugins it asks for are asked for in the editor alone, so Unreal's web browser doesn't come into your game through it. Tried for Linux, as no other system can be packaged for there |
 | What does it do on a build machine? | Nothing starts by itself where Unreal runs a command and no editor, like `-run=Cook`: no menu, no inbox, no question. The scripts that your build calls itself, like `gate.py`, work as before |
 | Does it need Python's remote execution? | No. Leave it off |
 | What does it cost the editor? | Its first page takes about 2 % of its time with 500 reviews of the team, and an open review 0.3 % while nothing changes, plus the pictures you ask for, one at a time. One step of an effect takes about 1 ms, and of twenty large ones at once 85 ms; ten seconds of it need up to 80 MB while the review is open. After 56 reviews one after another, the editor had no more objects than after the first, and about 110 MB more in use. Handing over a level of 16,000 things, or listing what changed in it, holds the editor up for about a second, once. That is from a real Unreal 5.8.4 on a machine with 4 cores and no graphics card, where the longest turn on the first page was 23 ms. A drive that takes 3 ms for each answer was only tried in our stand-in for the editor, with the same 2 %. The shared folder is read beside the editor, so a server that is slow or away never holds it up. |

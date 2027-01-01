@@ -1,0 +1,12 @@
+*/Engine/Documentation
+*/Engine/Extras
+*/Engine/Binaries/Win64
+*/Engine/Binaries/Mac
+*/Engine/Binaries/Android
+*/Engine/Binaries/LinuxArm64
+*/Templates
+*/Samples
+*/FeaturePacks
+*.debug
+*.sym
+*.psym

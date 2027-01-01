@@ -279,6 +279,19 @@ def steps(bench, say, engine, locked=False):
     yield from p.ask("rkt.press('#sel')")
     yield from p.until("it is live in the viewport", bar, has("Live in the viewport"), 120)
     s = p.window.session
+    first, bright = s.setup["cameras"][0]["id"], {}
+    yield from p.ask("rkt.press('[data-ue=\"even\"]')")
+    tab = "(document.querySelector('[data-screenpick][aria-pressed=\"true\"]')||{}).textContent"
+    yield from p.until("it stands in even light, under a clear sky", tab, has("Clear sky"), 60)
+    for id_, name_ in (("clear-sky", "Clear sky"), ("cloudy", "Cloudy"), ("overcast", "Overcast")):
+        yield from p.ask("[...document.querySelectorAll('[data-screenpick]')].find(b=>b.textContent=='%s').click()" % name_)
+        file = yield from p.wait("a picture of it: %s" % name_, lambda i=id_: next((f for k, f in s.have.items() if '"%s"' % i in str(k) and os.path.exists(f)), None) if not s.job else None, 90)
+        if file:
+            with open(file, "rb") as f:
+                bright[id_] = round(pictures.brightness(f.read()) or -1, 1)
+    p.told(len(bright) == 3 and min(bright.values()) > 20 and s.stage.place and s.stage.place[0][2] < -100000, "each is lit, far below the level", str(bright))
+    yield from p.ask("document.querySelector('[data-screenpick]').click()")
+    yield from p.wait("and back in the level's own light", lambda: not s.stage.place and not s.job and s.stage.looking == first, 60)
     yield from p.ask("rkt.press('[data-panel=\"tweak\"]')")
     range_ = yield from p.ask("(()=>{const r=rkt.q('.rk-range[data-k]');return r&&[r.dataset.k,+r.min,+r.max,+r.value]})()")
     if p.told(isinstance(range_, list), "there is a value to move", str(range_)):

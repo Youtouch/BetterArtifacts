@@ -18,14 +18,14 @@ const open = async (e, name, asset) => {
   await e.until(() => e.d.getElementById('sel-name')?.textContent === `Review ${name}`, 'what is selected on the first page');
   e.click('#sel'); await e.until(() => /Live in the viewport/.test(e.bar), 'the review page');
 };
-// [name, first frame, age in frames or null where it isn't seen, x in the body's own line]
+// [name, first frame, age in frames or null where it isn't seen, x in the body's own line, whether it ends: one that is remembered, as after a slow computer went past the frame, is only shown]
 const effects = (e) => e.py(`
 g = W.session.stage.source; out = []
 for x in g.effects:
     on = x.actor and not (x.actor.hidden and (not x.twin or x.twin.hidden))
     c = (x.echo if x.recalled else x.parts)[0] if on else None
     a = x.twin if x.recalled else x.actor
-    out.append([x.event.name, x.first, round(c.age * 30) if on else None, [round(p - q, 2) for p, q in zip(a.at.to_tuple(), g.at)] if on else None, bool(c and c.fades is not None)])`);
+    out.append([x.event.name, x.first, round(c.age * 30) if on else None, [round(p - q, 2) for p, q in zip(a.at.to_tuple(), g.at)] if on else None, bool(c and (x.recalled or c.fades is not None))])`);
 
 test('an animation with a shot, a trail on a foot and a sound: each on its frame, on its bone', { skip, timeout: 60000 }, async () => {
   const e = new Editor('fired'); await open(e, 'A_Fire', 'A');

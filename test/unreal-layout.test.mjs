@@ -27,7 +27,7 @@ test('a model: its parts in the texture, and how many points of it there are on 
   assert.deepEqual([...e.d.querySelectorAll('.rk-screens [data-screenpick]')].map((b) => b.textContent), ['Front', 'Side', 'Above', 'Close', 'Texture layout', 'All']);
   e.click('[data-screenpick="texture-layout"]');
   await e.until(() => side(e).length === 2, 'its parts');
-  assert.match(side(e)[0], /^Body5\.12 px\/cmT_Wood, 1024 × 10246 triangles$/); assert.match(side(e)[1], /^HandlesNo texture2 triangles$/);
+  assert.match(side(e)[0], /^Body5\.12 px\/cm6 trianglesT_Wood, 1024 × 1024$/); assert.match(side(e)[1], /^HandlesNo texture2 triangles$/);
   await e.until(async () => await e.py('out = W.session.on_graph') === 'texture-layout', 'that the editor knows where they are');
   const b = [...e.d.querySelectorAll('.ue-lrow button')]; b[1].click(); assert.equal(e.d.querySelector('.ue-lrow .ue-lon').textContent, 'By density');
   const off = () => [...e.d.querySelectorAll('.ue-lside li')].map((x) => x.classList.contains('ue-loff')); assert.deepEqual(off(), [false, true], 'the handles are on no texture of the body');
@@ -64,6 +64,6 @@ test('handed over: a colleague whose project has another one sees the layout tha
   cpSync(a.project + '/ReviewKit/team', b.project + '/ReviewKit/team', { recursive: true }); await b.py('S["selected_assets"] = []\nreview_window.open_window()');
   const row = () => [...b.d.querySelectorAll('#todo button')].find((x) => /SM_Crate/.test(x.textContent));
   (await b.until(row, 'it in the list', 15000)).click(); await b.until(() => pill(b) === 'From Ada' && b.d.querySelector('[data-screenpick="texture-layout"]'), 'the review');
-  b.click('[data-screenpick="texture-layout"]'); await b.until(() => side(b).length === 2, 'its parts'); assert.match(side(b)[0], /^Body5\.12 px\/cmT_Wood, 1024/); assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  b.click('[data-screenpick="texture-layout"]'); await b.until(() => side(b).length === 2, 'its parts'); assert.match(side(b)[0], /^Body5\.12 px\/cm6 trianglesT_Wood, 1024/); assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
   await a.end(); await b.end();
 });

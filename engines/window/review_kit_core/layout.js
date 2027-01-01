@@ -55,8 +55,8 @@
       dot.style.background = dense ? (d && middle ? heat(d[0]) : '#8a93a3') : p.color; name.dataset.verbatim = '';
       b.type = 'button'; b.title = p.group === group ? 'Show or hide it' : 'Show the texture that it lies on'; b.setAttribute('aria-pressed', seen(p)); b.onclick = () => { if (p.group === group) p.on = !p.on; else { group = p.group; p.on = true; } all(); }; b.append(dot, name);
       if (d) { const x = el('strong', '', shown(d[0]) + ' px/cm'); x.dataset.verbatim = ''; w.append(x); if (d[2] > d[1] * 1.3) w.append(el('small', '', 'from ' + shown(d[1]) + ' to ' + shown(d[2]))); } else w.append(el('small', '', 'No texture'));
-      if (p.about.texture) { const t = el('small', '', (p.about.texture[2] ? p.about.texture[2] + ', ' : '') + p.about.texture[0] + ' × ' + p.about.texture[1]); t.dataset.verbatim = ''; w.append(t); }
       w.append(el('small', '', p.about.triangles.toLocaleString() + ' triangles'));
+      if (p.about.texture) { const t = el('small', '', (p.about.texture[2] ? p.about.texture[2] + ', ' : '') + p.about.texture[0] + ' × ' + p.about.texture[1]); t.dataset.verbatim = ''; w.append(t); }
       li.append(b, w); ul.append(li);
     }
     if (pieces.length > 12) side.append(el('p', '', 'and ' + (pieces.length - 12) + ' more'));

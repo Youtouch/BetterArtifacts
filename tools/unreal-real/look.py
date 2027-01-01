@@ -512,7 +512,23 @@ def left(bench, say, only):
             level.load_level(bench.samples["level"]["asset"])
             yield
             all_ = [E.Effect(asset, [x * 200.0, y * 200.0, 120.0], [0.0, 0.0, 0.0]) for x in range(8) for y in range(5)]
-            for f in (0, 1, 2, 3, 4, 5, 6, 2):
+            if "unreal" in only:  # nothing of ours: forty effects dropped into a level, as anybody does
+                all_, spawn = [], E.subsystem("EditorActorSubsystem").spawn_actor_from_object
+                for x in range(40):
+                    actor = spawn(E.load(asset), E.vector((x % 8 * 200.0, x // 8 * 200.0, 120.0)), E.rotator(0, 0), True)
+                    if "solo" in only:
+                        for c in actor.get_components_by_class(unreal.NiagaraComponent):
+                            c.set_force_solo(True)
+                            c.reinitialize_system()
+                for _ in range(8):
+                    yield
+                gone += 1
+                if gone % 5 == 1:
+                    say("  forty, %s, time %d: another level now" % (" ".join(sorted(only)), gone))
+                level.new_level("/Game/Check/L_Recall%d" % gone)
+                yield
+                continue
+            for f in (0, 1, 2, 3, 4, 5, 6) + (() if "forward" in only else (2,)):
                 for e in all_:
                     e.go(f, 60, {}, {})
                 yield
@@ -520,11 +536,11 @@ def left(bench, say, only):
                 for e in all_:
                     for c in e.echo:
                         c.set_force_solo(False)
-            for f in (3, 4, 1):
+            for f in () if "forward" in only else (3, 4, 1):
                 for e in all_:
                     back(e, f)
                 yield
-            for e in all_:
+            for e in all_ if "forward" not in only else []:
                 back(e, 5)
             for _ in range(next((int(x[5:]) for x in only if x.startswith("turns")), 1 if "later" in only else 0)):
                 yield

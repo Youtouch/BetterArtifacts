@@ -201,7 +201,7 @@ def steps(bench, say, engine, locked=False):
         low = name_ == "As on Low"
         yield from p.ask("(rkt.press('[data-ue=\"ways\"]'),[...document.querySelectorAll('.ue-ways button')].find(b=>b.textContent.includes('%s')).click(),1)" % name_)
         yield from p.until("the page shows it %s" % name_, "rkt.t('[data-ue=\"ways\"]')", lambda got, w=name_: got == w)
-        yield from p.wait("the same frame of it stands there", lambda: not s.job and not s.want and not s.stage.again() and s.stage.source.frame == frame and s.have and many(), 60)
+        yield from p.wait("the same frame of it stands there", lambda: not s.job and not s.want and not s.stage.again() and s.stage.source.frame == frame and s.have and str(frame) in (s.stage.counts() or {}), 60)
         p.told((many() < full) == low and (level() == 0 if low else level() == had if name_ == "As in the game" else level() == 2), "it has the particles of that quality", "%d up to frame %d, and %d as it was; the editor's quality is %s, and was %s" % (many(), frame, full, level(), had))
 
     # the same effect in the dark: a closed room stands in the level for a moment, and she looks at it in there

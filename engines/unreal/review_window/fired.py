@@ -139,6 +139,7 @@ def transform_of(event, pose, body):
     return unreal.Transform(at.translation, at.rotation.rotator(), size)
 
 
+SPARE = "Review window"  # a track that is there for a moment
 SAME = ("notify_trigger_chance", "trigger_weight_threshold", "montage_tick_type", "notify_filter_type", "notify_filter_lod", "trigger_on_dedicated_server", "trigger_on_follower", "can_be_filtered_via_request")
 
 
@@ -151,10 +152,17 @@ def move(asset, when):
     path = lambda e: str(does(e).get_path_name()) if does(e) else ""
     beside = lambda e: [str(_get(e, k)) for k in SAME]
     usual = beside(unreal.AnimNotifyEvent())
+    found = set()
     to = {str(x.does.get_path_name()): (x.name, t) for x, t in when.items() if x.does}
-    for track in [str(n) for n in quiet(lib.get_animation_notify_track_names, asset) or []]:
+    tracks = lambda: [str(n) for n in quiet(lib.get_animation_notify_track_names, asset) or []]
+    if to and not any(quiet(lib.get_animation_notify_events_for_track, asset, t) for t in tracks()):  # after an undo Unreal knows them by time and not by track, until a track changes
+        quiet(asset.modify)
+        quiet(lib.add_animation_notify_track, asset, SPARE)
+        quiet(lib.remove_animation_notify_track, asset, SPARE)
+    for track in tracks():
         there = [(e, float(lib.get_anim_notify_event_trigger_time(e)), float(lib.get_anim_notify_event_duration(e))) for e in quiet(lib.get_animation_notify_events_for_track, asset, track) or []]
         mine = [to[path(e)][0] for e, _, _ in there if path(e) in to]
+        found.update(mine)
         if not mine:
             continue
         if any(not does(e) or _get(e, "notify_state_class") and beside(e) != usual for e, _, _ in there):
@@ -168,4 +176,4 @@ def move(asset, when):
                 lib.add_animation_notify_state_event_object(asset, at, long, does(e), track)
             else:
                 lib.add_animation_notify_event_from_source(asset, at, e, track)
-    return left
+    return left + [name for name, _ in to.values() if name not in found]

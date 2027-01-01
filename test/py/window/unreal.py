@@ -443,11 +443,23 @@ class AnimationLibrary:
 
     @staticmethod
     def get_animation_notify_events_for_track(animation_sequence_base, notify_track_name):
+        if animation_sequence_base.path in STATE.get("undone", ()):  # as in 5.8.4, until a track changes
+            return Array([])
         return Array([AnimNotifyEvent(e.does, e.at, e.long, e.chance) for e in animation_sequence_base.tracks[str(notify_track_name)]])
 
     @staticmethod
     def get_animation_notify_events(animation_sequence_base):
-        return Array(sorted((e for n in animation_sequence_base.tracks for e in AnimationLibrary.get_animation_notify_events_for_track(animation_sequence_base, n)), key=lambda e: e.at))
+        return Array(sorted((AnimNotifyEvent(e.does, e.at, e.long, e.chance) for there in animation_sequence_base.tracks.values() for e in there), key=lambda e: e.at))
+
+    @staticmethod
+    def add_animation_notify_track(animation_sequence_base, notify_track_name, track_color=None):
+        assert str(notify_track_name) not in animation_sequence_base.tracks
+        animation_sequence_base.tracks[str(notify_track_name)] = []
+        STATE["undone"] = ()
+
+    @staticmethod
+    def remove_animation_notify_track(animation_sequence_base, notify_track_name):
+        del animation_sequence_base.tracks[str(notify_track_name)]
 
     @staticmethod
     def get_anim_notify_event_trigger_time(notify_event):

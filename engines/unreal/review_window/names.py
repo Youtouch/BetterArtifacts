@@ -6,6 +6,7 @@ EXACT = "AnimPoseExtensions.get_anim_pose_at_time AnimPoseExtensions.get_bone_po
 ANY = {
     "add_animation_notify_event_from_source": "AnimationLibrary",
     "add_animation_notify_state_event_object": "AnimationLibrary",
+    "add_animation_notify_track": "AnimationLibrary",
     "add_callable": "MulticastDelegateBase",
     "add_menu_entry": "ToolMenu",
     "add_new_subobject": "SubobjectDataSubsystem",
@@ -173,6 +174,7 @@ ANY = {
     "refresh_all_widgets": "ToolMenus",
     "reinitialize_system": "NiagaraComponent",
     "remove_animation_notify_events_by_track": "AnimationLibrary",
+    "remove_animation_notify_track": "AnimationLibrary",
     "remove_callable": "MulticastDelegateBase",
     "request_render_update": "WidgetComponent",
     "set_actor_label": "Actor",

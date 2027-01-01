@@ -106,6 +106,13 @@ def notifies(bench, folder, say, small):
                 undo("UNDO")
                 yield
                 seen("  after an undo")
+                say("    by time it knows: %s" % [(x.label, round(x.at, 3)) for x in fired.events_of(asset)])
+                x = next(x for x in fired.events_of(asset) if x.effect and not x.long)
+                with E.step("Review: once more"):
+                    say("    left: %s" % fired.move(asset, {x: 1.1}))
+                seen("  moved after the undo")
+                undo("UNDO")
+                yield
                 with E.step("Review: only told"):
                     asset.modify()
                     lib.add_animation_notify_event(asset, "Review", 1.2, unreal.AnimNotify_PlaySound)

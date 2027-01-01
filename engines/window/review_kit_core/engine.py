@@ -141,8 +141,11 @@ class Stage:
         """After "saved": the person wants them in the project, so that is what the project has from now on."""
 
     def again(self):
-        """Whether the engine wasn't ready to show what go() asked for, and go() has to be called again: every second, until this is False."""
+        """Whether the engine wasn't ready to show what go() asked for, and go() has to be called again: every second, until this is False.
+        soon: True where it will be ready in the editor's next turns, so that nobody waits a second for it."""
         return False
+
+    soon = False
 
     def waits(self):
         """Why the running game doesn't have the values of the last go() yet, and what to do for it, or why again() is True. Else ""."""

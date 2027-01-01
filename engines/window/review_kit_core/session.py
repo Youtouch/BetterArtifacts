@@ -925,7 +925,7 @@ class Session(Handed, Kept, Cost):
                 m, self.want = self.want, None
                 self.now = m
                 self.show(m)
-            elif self.now and now - self.put_on > 1.0 and self.stage.again():
+            elif self.now and now - self.put_on > (0.05 if self.stage.soon else 1.0) and self.stage.again():
                 self.put_on, self.want = now, self.now
             elif self.counting:
                 self.count_tick()
@@ -990,7 +990,7 @@ class Session(Handed, Kept, Cost):
     def job_tick(self, now):
         j = self.job
         if self.stage.again():
-            if now - self.put_on > 1.0:
+            if now - self.put_on > (0.05 if self.stage.soon else 1.0):
                 self.put_on = now
                 self.put(j["x"])
                 self.waiting_for()

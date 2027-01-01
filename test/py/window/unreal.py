@@ -1307,6 +1307,8 @@ class NiagaraComponent(Component):
         self.asset, self.values, self.age, self.paused, self.active, self.trail, self.life = asset, dict(asset.users), 0.0, False, True, [], 0.4
         self.cache, self.dice = None, _roll()
         now = SystemLibrary.get_console_variable_int_value("sg.EffectsQuality")  # as in 5.8.4: after the quality got better, the first one still has the old one
+        if STATE.get("turns", 0) <= STATE.get("console at", -1):
+            now = STATE.get("quality of the last", now)
         self.level = min(now, STATE.get("quality of the last", now))
         STATE["quality of the last"] = now
         world.effects.append(self)
@@ -1940,6 +1942,10 @@ class HitResult(StructBase):
 
 class SystemLibrary:
     @staticmethod
+    def get_frame_count():
+        return STATE.get("turns", 0)
+
+    @staticmethod
     def get_console_variable_int_value(variable_name):
         return STATE.setdefault("console", {"sg.EffectsQuality": 3}).get(variable_name, 0)
 
@@ -1947,6 +1953,7 @@ class SystemLibrary:
     def execute_console_command(world_context_object, command, specific_player=None):
         name, value = command.split()
         STATE.setdefault("console", {})[name] = int(value)
+        STATE["console at"] = STATE.get("turns", 0)  # effects have it from a later turn on
 
     @staticmethod
     def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self=True, trace_color=None, trace_hit_color=None, draw_time=5.0):
@@ -2508,6 +2515,7 @@ def engine_tick(real=1 / 30.0):
     for t in TASKS:
         t.tick()
     TASKS[:] = [t for t in TASKS if not t.over]
+    STATE["turns"] = STATE.get("turns", 0) + 1
     for f in list(TICKS):
         f(real)
 

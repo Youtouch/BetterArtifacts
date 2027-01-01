@@ -1153,6 +1153,22 @@ def object_text(asset, folder):
     return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace")
 
 
+def set_in(asset):
+    """[(name, value)] of all that can be read of an asset, without its text."""
+    out = []
+    for name in dir(type(asset)):
+        if name.startswith("_") or callable(getattr(type(asset), name, None)) or re.search("guid|hash|thumbnail|source_data|import_data|lighting", name):
+            continue
+        value = quiet(asset.get_editor_property, name)
+        if value is None or type(value).__name__ in ("Array", "Map", "Set", "FixedArray", "list", "dict"):
+            continue
+        text = str(value.get_name()) if isinstance(value, unreal.Object) else str(value.name) if isinstance(value, unreal.EnumBase) else ("yes" if value else "no") if isinstance(value, bool) else \
+            "%.6g" % value if isinstance(value, float) else str(value) if isinstance(value, (int, str, unreal.Name, unreal.Text)) else re.sub(r"^<Struct '\w+' \(0x[0-9A-F]+\) (.*)>$", r"\1", str(value))
+        if "0x" not in text:
+            out.append((name.replace("_", " ").capitalize(), text[:200]))
+    return out
+
+
 def made_variables(text):
     """The variables that a Blueprint or a screen adds, from Unreal's own text of it. Its event dispatchers are none to look at, and must not
     be read: Unreal 5.8 throws the thing away that it gave to Python for one, and crashes when it is asked for it again."""

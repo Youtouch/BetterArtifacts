@@ -35,6 +35,21 @@ def words(v):
     return unquote('"%s"' % (m.group(1) if m.group(1) is not None else m.group(2))) if m else unquote(v)
 
 
+known = {}   # { an enum made in the editor: { its name for a value: what a person reads there } }
+ask = [None]  # how to get the text of another asset: such an enum calls its values NewEnumerator0 and so on
+
+
+def chosen(value, enum):
+    """What a person reads for one of an enum's values."""
+    if not value.startswith("NewEnumerator") or not ask[0]:
+        return value
+    path = unquote(re.sub(r"^.*?'|'\"?$", "", enum.strip())).strip('"').split(".")[0]
+    if path not in known:
+        text = ask[0](path) or ""
+        known[path] = {m.group(1): words(m.group(2)) for m in re.finditer(r'"?(NewEnumerator\d+)"?\s*,\s*((?:NS)?LOCTEXT\((?:"(?:[^"\\]|\\.)*"[,\s]*)+\)|INVTEXT\("(?:[^"\\]|\\.)*"\)|"(?:[^"\\]|\\.)*")', text)}
+    return known[path].get(value) or value
+
+
 def parts(text):
     """{ name: value } of Name=value,Name=value, where a value may have brackets and quotes of its own."""
     out, name, at, deep, n, end = {}, None, 0, 0, 0, len(text)
@@ -277,6 +292,7 @@ def pin_of(p, linked):
         thing = p.get("DefaultObject", "")
         value = last(unquote(thing)) if thing and thing != "None" else words(p["DefaultTextValue"]) if p.get("DefaultTextValue") else unquote(p.get("DefaultValue", ""))
         value = re.sub(r"(\.\d*?[1-9])0+\b|\.0+\b", lambda m: m.group(1) or ".0", value) if kind in ("float", "double") or "," in value else value
+        value = chosen(value, p.get("PinType.PinSubCategoryObject", ""))
         if value or kind == "string":
             out["v"] = value if value else '""'
     return out

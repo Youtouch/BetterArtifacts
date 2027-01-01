@@ -4,6 +4,7 @@
 An engine gives them as plain data, see Engine.graphs(). Here they are laid out on pages, compared, and handed over with a review:
 whoever reads them needs neither the asset nor the engine.
 """
+import hashlib
 import json
 import os
 import time
@@ -13,7 +14,8 @@ from . import setup as S
 from .engine import ENGINE as E
 from .files import quiet
 
-NOT = ("page", "text", "level", "game", "sequence") + S.FLAT  # what has no asset with logic of its own
+NEVER = ("page", "text", "level", "game")  # what is no asset
+NOT = NEVER + ("sequence",) + S.FLAT       # what has no logic of its own
 HEAD, ROW = 30, 24         # how the page draws a node: its title, and each line of pins
 PAGE = (3400, 1900)        # what still reads well when it is all in sight: more of it goes on another page
 MOST_PAGES, MOST_NODES, MOST_BYTES = 40, 4000, 3 << 20
@@ -80,7 +82,7 @@ def pages(graphs, taken=()):
     """[{ id, name, graph, nodes: [their ids] }]: a graph that reads well at once has one, a larger one is cut where nothing holds it together."""
     out, used = [], set(taken) | {"all"}
     for at, g in enumerate(graphs):
-        if not g["nodes"]:
+        if not g["nodes"] or g.get("list"):
             continue
         whole, groups = _box(g["nodes"]), [g["nodes"]]
         if whole[2] - whole[0] > PAGE[0] or whole[3] - whole[1] > PAGE[1]:
@@ -127,9 +129,18 @@ def _through(graph):
     return out
 
 
-def _words(now, was):
-    """What is different in one node, as a person reads it: [[words, what goes into them, …]]."""
+def _words(now, was, set_=False):
+    """What is different in one node, as a person reads it: [[words, what goes into them, …]]. set_: it is a part with what is set in it,
+    where a value that isn't there is as it comes with the engine."""
     out = []
+    if set_:
+        new, old = ({p["id"]: p for p in n.get("in") or []} for n in (now, was))
+        for k, p in new.items():
+            if k not in old:
+                out.append(["{0}: {1}, was as it comes", p["n"], p.get("v") or "nothing"])
+            elif p.get("v") != old[k].get("v"):
+                out.append(["{0}: {1}, was {2}", p["n"], p.get("v") or "nothing", old[k].get("v") or "nothing"])
+        return out + [["{0}: as it comes, was {1}", o["n"], o.get("v") or "nothing"] for k, o in old.items() if k not in new]
     if (now["t"], now.get("s")) != (was["t"], was.get("s")) and now["k"] != "comment":
         out.append(["was {0}", was["t"] if now["t"] != was["t"] else was.get("s") or was["t"]])
     if now["k"] == "comment" and now["t"] != was["t"]:
@@ -154,7 +165,8 @@ def _words(now, was):
 
 def compare(now, was):
     """What is different in now: { new: [ids], changed: { id: words }, gone: [[graph, node]], cut: [[graph, link]], fresh: [[graph, link]], graphs: [[name, "new" or "gone"]] }."""
-    old = {g["name"]: g for g in was}
+    old, lists = {g["name"]: g for g in was}, all(any(g.get("list") for g in x) for x in (now, was))
+    now, was = ([g for g in x if lists or not g.get("list")] for x in (now, was))  # one from before, or from an older window, may have no list
     out = {"new": [], "changed": {}, "gone": [], "cut": [], "fresh": [], "graphs": [[g["name"], "gone"] for g in was if g["nodes"] and g["name"] not in {x["name"] for x in now}]}
     for at, g in enumerate(now):
         o = old.get(g["name"])
@@ -168,8 +180,8 @@ def compare(now, was):
                 continue
             if id_ not in b:
                 out["new"].append(id_)
-            elif _words(n, b[id_]):
-                out["changed"][id_] = _words(n, b[id_])
+            elif _words(n, b[id_], g.get("list")):
+                out["changed"][id_] = _words(n, b[id_], g.get("list"))
         gone = [n for id_, n in b.items() if id_ not in a and n["k"] != "knot"]
         out["gone"] += [[at, n] for n in gone]
         new, before = _through(g), _through(o)
@@ -197,8 +209,27 @@ def clean_node(n):
         out["off"] = True
     if isinstance(n.get("color"), str) and len(n["color"]) == 7 and n["color"][0] == "#" and not set(n["color"][1:].lower()) - set("0123456789abcdef"):
         out["color"] = n["color"]
-    out.update({side: [pin(p) for p in n[side][:120]] for side in ("in", "out") if n.get(side)})
+    out.update({side: [pin(p) for p in n[side][:400]] for side in ("in", "out") if n.get(side)})
     return out
+
+
+def listed(facts):
+    """What is set in an asset, as one more graph that is never drawn: [(part, [(name, value)])] -> a node for each part, with its values as
+    what goes in. So it is compared, handed over and told like the others."""
+    nodes, used = [], set()
+    for part, values in facts or []:
+        id_ = next(x for x in [part] + ["%s %d" % (part, n) for n in range(2, len(used) + 3)] if x not in used)
+        used.add(id_)
+        seen, pins = {}, []
+        for name, value in values:
+            if name in seen and value not in seen[name]:  # the same name twice, as where an effect starts and where it goes on
+                seen[name].append(value)
+                name = "%s %d" % (name, len(seen[name]))
+            if name not in seen and len(pins) < 400:
+                seen[name] = [value]
+                pins.append({"id": name, "n": name, "v": value})
+        nodes.append({"id": hashlib.md5(id_.encode("utf-8")).hexdigest()[:16], "t": id_, "k": "other", "x": 0, "y": 0, "in": pins})
+    return [{"name": "", "list": True, "nodes": nodes, "links": []}] if nodes else []
 
 
 def clean_link(x):
@@ -212,7 +243,7 @@ def clean(raw):
         nodes = [clean_node(n) for n in g.get("nodes") or []][:left]
         left -= len(nodes)
         ids = {n["id"] for n in nodes}
-        out.append({"name": _text(g.get("name"), 80) or "Graph", "nodes": nodes, "links": [x for x in map(clean_link, (g.get("links") or [])[:4 * MOST_NODES]) if x[0] in ids and x[2] in ids]})
+        out.append({"name": _text(g.get("name"), 80) or ("" if g.get("list") else "Graph"), **({"list": True} if g.get("list") else {}), "nodes": nodes, "links": [x for x in map(clean_link, (g.get("links") or [])[:4 * MOST_NODES]) if x[0] in ids and x[2] in ids]})
     return out
 
 
@@ -239,11 +270,21 @@ class Graphs:
     graphs, since_, showing, wanted, on_graph = None, (), None, True, None  # the graphs; [{ id, name, words, marks }], what they are compared with; which one of those is shown; whether source control was not asked yet; the page that the person is on
 
     rest_graphs = 0.0  # until when they are not read again
+    tells, asked_for = False, ""  # whether somebody asked what changed in it, so that all that is set in it is read too; and how far that is: "asking", "nothing" before it, or what it is the same as
+
+    def can_tell(self):
+        s = self.setup
+        return bool(E.tells and not self.host and not (self.absent and not self.graphs) and s["source"] not in NEVER and not S.compared(s) and not s.get("sheet") and not s.get("type"))
+
+    def logic_of(self, asset):
+        folder = os.path.join(self.dir, "graphs")
+        drawn = (quiet(E.graphs, asset, folder) or []) if self.setup["source"] not in NOT else []
+        return clean(drawn + (listed(quiet(E.facts, asset, folder)) if self.tells else []))
 
     def read_graphs(self):
         """Its graphs as they are now, or as they were handed over. Whether they are others than before."""
         s, had = self.setup, self.graphs
-        if s["source"] in NOT or S.compared(s) or s.get("sheet") or s.get("type") or self.host:
+        if s["source"] in (NEVER if self.tells or self.item else NOT) or S.compared(s) or s.get("sheet") or s.get("type") or self.host:
             return False
         theirs = given(self.handed_graphs(self.item["round"]) or "") if self.item and self.reviewing else None
         if theirs:
@@ -252,7 +293,7 @@ class Graphs:
             began = time.monotonic()
             if had and began < self.rest_graphs:  # a very large one takes seconds to read: not with every press on a view
                 return False
-            self.graphs = clean(quiet(E.graphs, self.carried.get(s["asset"], s["asset"]), os.path.join(self.dir, "graphs")) or [])
+            self.graphs = self.logic_of(self.carried.get(s["asset"], s["asset"]))
             took = time.monotonic() - began
             self.rest_graphs = began + 60 * took if took > 0.3 else 0.0
         if not any(g["nodes"] for g in self.graphs or []):
@@ -285,18 +326,37 @@ class Graphs:
 
     def give_graphs(self):
         """{ ending: text } for the files of a hand over."""
-        self.rest_graphs = 0.0
-        self.read_graphs()
-        text = json.dumps({"v": 1, "graphs": self.graphs, "since": [x for x in self.since_ if not x["id"].startswith("round-")]}, ensure_ascii=False, separators=(",", ":")) if self.graphs else ""
-        return {".graphs.json": text} if 0 < len(text.encode("utf-8")) <= MOST_BYTES else {}
+        for self.tells in (bool(E.tells), False) if E.tells else (False,):  # with all that is set in it, for who wants to know what changed by the next round. Without, where that is too much
+            self.rest_graphs = 0.0
+            self.read_graphs()
+            text = json.dumps({"v": 1, "graphs": self.graphs, "since": [x for x in self.since_ if not x["id"].startswith("round-")]}, ensure_ascii=False, separators=(",", ":")) if self.graphs else ""
+            if len(text.encode("utf-8")) <= MOST_BYTES:
+                return {".graphs.json": text} if text else {}
+        return {}
 
-    def graphs_for_page(self):
-        """What the page draws: { pages, graphs, since, left }. None without any."""
+    def graphs_for_page(self, here=True):
+        """What the page draws, and whether it can ask for more, which only the one in the editor can: { pages, graphs, since, left }. None without any."""
         if not self.graphs:
-            return None
+            return {"stage": list(S.STAGE), "pages": [], "graphs": [], "since": [], "left": [], "asks": not self.tells, "told": self.asked_for} if here and self.can_tell() else None
+        told = {id_ for x in self.since_ for id_ in list(x["marks"]["new"]) + list(x["marks"]["changed"])}
         all_ = pages(self.graphs, [c["id"] for c in S.cameras_on(self.setup)])
-        return {"stage": list(S.STAGE), "pages": all_[:MOST_PAGES], "left": [p["name"] for p in all_[MOST_PAGES:]], "since": list(self.since_), "graphs": [
-            dict(g, nodes=[dict(n, w=size(n)[0], h=size(n)[1]) for n in g["nodes"]]) for g in self.graphs]}
+        return {"stage": list(S.STAGE), "pages": all_[:MOST_PAGES], "left": [p["name"] for p in all_[MOST_PAGES:]], "since": list(self.since_), "asks": here and not self.tells and self.can_tell(), "told": self.asked_for, "graphs": [
+            dict(g, nodes=[dict({k: n[k] for k in ("id", "t", "k")}, has=["%s: %s" % (p["n"], p["v"]) for p in n["in"][:8]]) for n in g["nodes"] if n["id"] in told]) if g.get("list") else dict(g, nodes=[dict(n, w=size(n)[0], h=size(n)[1]) for n in g["nodes"]]) for g in self.graphs]}
+
+    def on_facts(self, m):
+        """Somebody asks what changed in it: all that is set in it is read too, and source control is asked what it was."""
+        if not self.tells and self.can_tell():
+            self.tells, self.rest_graphs = True, 0.0
+            self.read_graphs()
+            self.compare_graphs(self.since_ if self.reviewing else ())
+            if not self.absent and not self.asking:
+                self.wanted = False
+                self.asked_for = "asking" if quiet(self.ask_graphs) else "nothing"
+            elif not self.since_:
+                self.asked_for = "nothing"
+            else:
+                self.asked_for = "asking" if self.asking else ""
+        self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page()})
 
     def on_graphs(self, m):
         """The page shows one of them. Somebody may have worked on it since, and the first time source control is asked what it was."""
@@ -315,7 +375,10 @@ class Graphs:
 
     def graphs_since(self, asset, was):
         """An earlier one that somebody chose is there: the graphs are compared with it too, and the page shows that. was: { name, by }"""
-        old = clean(quiet(E.graphs, asset, os.path.join(self.dir, "graphs")) or []) if self.graphs else None
+        if not self.tells and self.can_tell():
+            self.tells, self.rest_graphs = True, 0.0
+            self.read_graphs()
+        old = self.logic_of(asset) if self.graphs else None
         if old is None:
             return
         id_, name = "earlier-%s" % (was.get("name") or "")[:40], ", ".join(v for v in (was.get("name"), was.get("by")) if v)
@@ -325,31 +388,35 @@ class Graphs:
         self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page(), "show": id_})
 
     def ask_graphs(self):
-        """What was submitted last, to say what is different since."""
+        """What was submitted last, to say what is different since. True: it is being asked."""
         it, asset, folder = quiet(E.control), self.setup["asset"], E.project()["folder"]
         file = quiet(E.file_of, asset)
         if not it or not E.compares or not file or not os.path.exists(file) or self.carried.get(asset):
             return
         reach = quiet(it.reach) or []
-        self.asking = earlier.Asked(lambda: earlier.history(file, folder, it.name, reach), {"then": lambda got: self.next_graphs(got or [], file, folder, it.name, reach)})
+        self.asking = earlier.Asked(lambda: earlier.history(file, folder, it.name, reach), {"aside": True, "then": lambda got: self.next_graphs(got or [], file, folder, it.name, reach)})
+        return True
 
     def next_graphs(self, list_, file, folder, name, reach):
         """The newest one that is different: what was submitted last, or, where nothing changed since, the one before."""
-        if not list_ or not self.graphs:
-            return
-        x, rest = list_[0], list_[1:3]
-        there = E.earlier(*earlier.place(self.setup["asset"], x["id"]))
+        x, rest = (list_ or [None])[0], list_[1:3]
+        there = E.earlier(*earlier.place(self.setup["asset"], x["id"])) if x and self.graphs else None
+
+        def nothing():
+            self.asked_for = "nothing"
+            self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page()})
         if not there:
-            return
+            return nothing()
 
         def then(wrong):
-            was = None if wrong or wrong is None else clean(quiet(E.graphs, there[1], os.path.join(self.dir, "graphs")) or [])
+            was = None if wrong or wrong is None else self.logic_of(there[1])
             if was is None:
-                return
+                return nothing()
             if not differs(compare(self.graphs, was)) and rest:
                 return self.next_graphs(rest, file, folder, name, reach)
             about = ", ".join(str(v) for v in (x.get("name"), x.get("by")) if v)
+            self.asked_for = about or name
             self.bases["submitted"] = ({"id": "submitted", "name": about or name, "words": str(x.get("words") or "")[:200]}, was)
             self.compare_graphs([y for y in self.since_ if y["id"] not in self.bases])
             self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page()})
-        self.asking = earlier.Asked(lambda: "" if os.path.exists(there[0]) else earlier.fetch(file, x["id"], there[0], folder, name, reach), {"then": then})
+        self.asking = earlier.Asked(lambda: "" if os.path.exists(there[0]) else earlier.fetch(file, x["id"], there[0], folder, name, reach), {"aside": True, "then": then})

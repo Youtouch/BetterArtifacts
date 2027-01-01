@@ -61,6 +61,12 @@ def steps(bench, say, engine):
     p.window.session.on_setup({"frames": 2, "fps": s["fps"], "path": None, "cameras": s["cameras"], "values": s["values"]})  # two pictures, not a whole turn of it
     yield from p.until("with two frames", "window.RK_WINDOW&&RK_WINDOW.frames+' '+%s" % bar, lambda x: str(x).startswith("2 ") and "Live in the viewport" in str(x), 60)
 
+    # what changed in it, in words
+    yield from p.until("Ada presses What changed", "rkt.press('[data-ue=\"logic\"]')", ok)
+    yield from p.until("it says what is different since the last commit", "rkt.t('.ue-sheet .ue-changed')", lambda t: isinstance(t, str) and "Glow: 0.3, was 0.9" in t, 60)
+    say("    it says: %s" % (yield from p.ask("rkt.t('.ue-sheet').slice(0,500)")))
+    yield from p.ask("rkt.press('.ue-sheet .ue-row button')")
+
     # an earlier one beside today's
     yield from p.until("Ada presses Earlier ones", "rkt.press('[data-ue=\"earlier\"]')", ok)
     yield from p.until("what Git has of it", "rkt.t('.ue-sheet')", has("Brighter paint"), 60)
@@ -94,6 +100,10 @@ def steps(bench, say, engine):
     yield from p.until("Kim finds it", "rkt.t('#todo')", has(name), 90)
     yield from p.ask("rkt.row('todo',%s)" % json.dumps(name))
     yield from p.until("it is open for Kim", pill, has("From Ada"), 180)
+    yield from p.until("Kim sees that something changed", "rkt.t('[data-ue=\"logic\"]')", has("1 difference"), 30)
+    yield from p.ask("rkt.press('[data-ue=\"logic\"]')")
+    yield from p.until("and what, without asking for it", "rkt.t('.ue-sheet .ue-changed')", lambda t: isinstance(t, str) and "Glow: 0.3, was 0.9" in t, 30)
+    yield from p.ask("rkt.press('.ue-sheet .ue-row button')")
     yield from p.until("Kim presses Answer", "rkt.press('[data-ue=\"answer\"]')", ok)
     yield from p.until("Kim approves", "(()=>{const f=rkt.q('.ue-sheet form'),i=f&&f.querySelector('input[value=\"approved\"]');if(!i||i.disabled)return 'no';i.click();rkt.send(f);return 'ok'})()", ok)
     yield from p.wait("the answer is in the files", lambda: events("answer"), 90)

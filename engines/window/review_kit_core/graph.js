@@ -51,6 +51,8 @@
     const p = spot(a, pa, true), q = spot(b, pb, false), d = Math.max(30, Math.min(220, Math.abs(q[0] - p[0]) / 2 + (q[0] < p[0] ? 60 : 0)));
     return '<path class="' + cls + '" d="M' + p[0] + ' ' + p[1] + 'C' + (p[0] + d) + ' ' + p[1] + ' ' + (q[0] - d) + ' ' + q[1] + ' ' + q[0] + ' ' + q[1] + '"' + (color ? ' stroke="' + color + '"' : '') + '/>';
   }
+  let flash = null; // the node that somebody just went to: it blinks, also where the page is drawn anew meanwhile
+  function blink(e) { e.classList.add('ue-gflash'); setTimeout(() => e.classList.remove('ue-gflash'), Math.max(0, flash.until - Date.now())); }
   function drawNode(n, state) {
     const e = el('div', 'ue-gnode ue-g-' + n.k + (state ? ' ue-g' + state : '') + (n.off ? ' ue-goff' : '') + (n.s && n.k !== 'get' && n.k !== 'op' ? ' ue-gtwo' : ''));
     e.style.cssText = 'left:' + n.x + 'px;top:' + n.y + 'px;width:' + n.w + 'px;height:' + n.h + 'px';
@@ -71,6 +73,7 @@
     }
     if (n.c) e.append(el('s', '', n.c));
     if (state) e.append(el('strong', '', said(state)));
+    if (flash && flash.id === n.id && Date.now() < flash.until) blink(e);
     return e;
   }
   function draw(h) {
@@ -102,7 +105,7 @@
     h.host.append(sheet, tag);
     h.scale = k;
   }
-  window.ReviewKit.mount('graph', (host, tokens, ctx) => {
+  if (G.pages.length) window.ReviewKit.mount('graph', (host, tokens, ctx) => {
     const h = { host, ctx, cam: host.dataset.cam }; hosts.add(h); draw(h);
     return { update() {}, destroy() { hosts.delete(h); } };
   });
@@ -119,7 +122,7 @@
     for (const x of m.graphs) out.push({ kind: x[1], name: x[0], words: [x[1] === 'new' ? 'The whole graph is new' : 'The whole graph is gone'], page: x[1] === 'new' ? G.pages.find((p) => G.graphs[p.graph].name === x[0]) : null });
     const whole = new Set(m.graphs.filter((x) => x[1] === 'new').map((x) => x[0]));
     for (const id of Object.keys(m.changed)) if (all.has(id)) out.push({ kind: 'changed', name: name(id), words: m.changed[id].map(fill), id, page: page_of(all.get(id).graph, id) });
-    for (const id of m.new) if (all.has(id) && !whole.has(G.graphs[all.get(id).graph].name)) out.push({ kind: 'new', name: name(id), words: [], id, page: page_of(all.get(id).graph, id) });
+    for (const id of m.new) if (all.has(id) && !whole.has(G.graphs[all.get(id).graph].name)) out.push({ kind: 'new', name: name(id), words: all.get(id).n.has || [], own: true, id, page: page_of(all.get(id).graph, id) });
     for (const x of m.gone) out.push({ kind: 'gone', name: name(x[1].id), words: [], id: x[1].id, page: page_of(x[0], x[1].id, true) });
     const fixed = (id) => all.has(id) && !all.get(id).gone && m.new.indexOf(id) < 0; // what hangs on a new node, or on one that is gone, is said by that
     for (const k of ['fresh', 'cut']) for (const x of m[k]) if (fixed(x[1][0]) && fixed(x[1][2])) out.push({ kind: k === 'cut' ? 'gone' : 'new', link: true, name: name(x[1][0]) + ' → ' + name(x[1][2]), words: [k === 'cut' ? 'This link is gone' : 'This link is new'], id: x[1][0], page: page_of(x[0], x[1][0]) });
@@ -130,13 +133,22 @@
     if (!x.page) return;
     const all = window.ReviewKit.versions(), v = all.find((o) => o.shown) || all[0];
     window.ReviewKit.show(v.id, { screen: x.page.id });
-    setTimeout(() => { for (const h of hosts) if (h.cam === x.page.id) { const n = x.id && h.host.querySelector('[data-part="' + parts.of.get(x.id) + '"]'); if (n) { n.classList.add('ue-gflash'); setTimeout(() => n.classList.remove('ue-gflash'), 1800); } } }, 60);
+    flash = { id: x.id, until: Date.now() + 1900 }; setTimeout(() => { for (const h of hosts) if (h.cam === x.page.id) { const n = x.id && h.host.querySelector('[data-part="' + partOf({ id: x.id, t: '' }) + '"]'); if (n) blink(n); } }, 60);
   }
+  let open_ = null;
   window.RKGraphs = {
     count: () => changes().length,
-    set(g, show) { G = U.graphs = g || { stage: G.stage, pages: [], graphs: [], since: [], left: [] }; const at = G.since.findIndex((x) => x.id === show); if (at >= 0) which = at; again(); },
+    asks: () => !!G.asks,
+    set(g, show) { G = U.graphs = g || { stage: G.stage, pages: [], graphs: [], since: [], left: [] }; const at = G.since.findIndex((x) => x.id === show); if (at >= 0) which = at; again(); if (open_ && open_.body.isConnected) open_.body.replaceWith(window.RKGraphs.list(open_.close)); },
     list(close) {
-      const body = el('div'), p = el('p'), s = since(); body.append(p);
+      const body = el('div'), p = el('p'), s = since(); body.append(p); open_ = { body, close };
+      const row = el('p', 'ue-row'), b = el('button', '', 'Close'); b.type = 'button'; b.onclick = close; row.append(b);
+      if (!s) {
+        if (!G.told || G.told === 'asking') p.textContent = 'Asking what was submitted before…';
+        else if (G.told === 'nothing') p.textContent = 'There is nothing before it to compare with.';
+        else { p.dataset.verbatim = ''; p.textContent = said('As it was in ' + G.told); }
+        body.append(row); return body;
+      }
       if (G.since.length > 1) {
         const pick = el('select'); G.since.forEach((x, i) => { const o = el('option', '', x.name); o.value = i; o.selected = x === s; pick.append(o); });
         pick.onchange = () => { which = +pick.value; again(); const next = window.RKGraphs.list(close); body.replaceWith(next); };
@@ -145,13 +157,13 @@
       p.textContent = s.words ? s.name + ': ' + s.words : s.name; p.dataset.verbatim = '';
       const ul = el('ul', 'ue-changed'); body.append(ul);
       for (const x of changes().slice(0, 300)) {
-        const li = el('li'), kind = el('b', 'ue-gword ue-gw-' + x.kind, x.kind), name = el('button', 'ue-kind', x.name), w = el('span'); name.type = 'button'; name.dataset.verbatim = '';
-        x.words.forEach((t) => w.append(el('div', '', t)));
-        if (x.page) { name.title = 'Go to it'; name.onclick = () => { close(); go(x); }; } else name.disabled = true;
+        const li = el('li'), kind = el('b', 'ue-gword ue-gw-' + x.kind, x.kind), name = el(x.page ? 'button' : 'b', x.page ? 'ue-kind' : 'ue-gpart', x.name), w = el('span'); name.dataset.verbatim = '';
+        if (x.own) w.dataset.verbatim = ''; x.words.forEach((t) => w.append(el('div', '', t)));
+        if (x.page) { name.type = 'button'; name.title = 'Go to it'; name.onclick = () => { close(); go(x); }; }
         li.append(kind, name, w); if (x.page) { const g = el('small', '', x.page.name); g.dataset.verbatim = ''; li.append(g); } ul.append(li);
       }
       if (G.left.length) { const more = el('p', 'ue-hint', 'Too much for one review: these graphs are not drawn.'); body.append(more); const names = el('p', 'ue-hint', G.left.join(', ')); names.dataset.verbatim = ''; body.append(names); }
-      const row = el('p', 'ue-row'), b = el('button', '', 'Close'); b.type = 'button'; b.onclick = close; row.append(b); body.append(row);
+      body.append(row);
       return body;
     },
   };
@@ -160,8 +172,8 @@
     let told = null;
     setInterval(() => { // the editor hears which one is in sight: somebody may have worked on it since
       let now = ''; for (const h of hosts) if (h.ctx.active() && h.host.offsetParent) now = h.cam;
-      const b = document.querySelector('[data-ue="logic"]'), n = G.since.length ? changes().length : -1;
-      if (b && n !== told) { told = n; b.hidden = n < 0; b.textContent = n < 1 ? 'No difference' : n + (n === 1 ? ' difference' : ' differences'); }
+      const b = document.querySelector('[data-ue="logic"]'), n = G.since.length ? changes().length : G.asks || G.told ? -2 : -1;
+      if (b && n !== told) { told = n; b.hidden = n === -1; b.textContent = n === -2 ? 'What changed' : n < 1 ? 'No difference' : n + (n === 1 ? ' difference' : ' differences'); }
       if (now !== on) { on = now; window.RKLink.tell('graphs', { id: on }); }
     }, 250);
   }

@@ -335,6 +335,8 @@ class TopLevelAssetPath:
 
 
 class NiagaraSystem(Asset):
+    logic = ""  # its text, where a test needs more of it than its values
+
     def __init__(self, path, users):
         super().__init__(path)
         self.users = users  # { "User.Width": 3.0 }
@@ -2521,7 +2523,7 @@ class Exporter:
             return True
         if not STATE["t3d"]:
             return False
-        if isinstance(asset, Material) and getattr(asset, "logic", ""):
+        if isinstance(asset, (Material, NiagaraSystem)) and getattr(asset, "logic", ""):
             with open(task.props["filename"], "wb") as f:
                 f.write(asset.logic.encode("utf-16"))
             return True
@@ -2531,6 +2533,11 @@ class Exporter:
             pin = lambda n: 'VarType=(PinCategory="%s")' % ("mcdelegate" if isinstance(held.get(n), DelegateBase) else "real")
             with open(task.props["filename"], "wb") as f:
                 f.write((getattr(asset, "logic", "") + "".join('NewVariables(%d)=(VarName="%s",VarGuid=00,%s)\r\n' % (i, n, pin(n)) for i, n in enumerate(names))).encode("utf-16"))
+            return True
+        if not hasattr(asset, "users"):  # anything else: its plain numbers and words
+            own = {"".join(x.capitalize() for x in k.split("_")): v for k, v in sorted((getattr(asset, "props", None) or {}).items()) if isinstance(v, (bool, int, float, str))}
+            with open(task.props["filename"], "wb") as f:
+                f.write(("Begin Object Class=/Script/Engine.%s Name=\"%s\"\r\n%sEnd Object\r\n" % (type(asset).__name__, asset.get_name(), "".join("   %s=%s\r\n" % (k, '"%s"' % v if isinstance(v, str) else v) for k, v in own.items()))).encode("utf-16"))
             return True
         names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
         with open(task.props["filename"], "wb") as f:

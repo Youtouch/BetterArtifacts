@@ -55,6 +55,7 @@ class Kept:
         self.keep_looks(versions, "Kept %s" % time.strftime("%H:%M"), m.get("sounds") or {}, KEPT_SIZE, lambda new: self.said_kept(new))
 
     # ---------- the one that source control has ----------
+    then_ask = None             # what somebody wants to know from source control as soon as it has answered
     guest, asking = None, None  # an earlier file that stands where today's did, and what source control was asked
 
     def on_openit(self, m):
@@ -68,6 +69,9 @@ class Kept:
             raise S.Problem("Nothing can be kept of this one now.")
         if self.setup["source"] not in DIFFERS or self.absent:
             raise S.Problem("There is no earlier one of this.")
+        if self.asking and "aside" in self.asking.more:  # a question that the window asked by itself: this one is next
+            self.then_ask = m
+            return
         if self.asking:
             raise S.Problem("Your source control is still busy with the last question.")
         version = str(m.get("version") or "")
@@ -110,6 +114,9 @@ class Kept:
         if self.asking and self.asking.done:
             it, self.asking = self.asking, None
             it.more["then"](it.answer)
+            if self.then_ask and not self.asking:
+                m, self.then_ask = self.then_ask, None
+                self.on_earlier(m)
         if self.guest and not self.run:
             self.guest_leaves()
 

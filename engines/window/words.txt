@@ -4530,13 +4530,53 @@ pt Já há {0} câmeras nesta revisão. Tire algumas primeiro em Configurar.
 ja このレビューにはすでに {0} 台のカメラがあります。先に「設定」でいくつか外してください。
 zh 这次评审里已有 {0} 个相机。请先在“设置”里去掉一些。
 
-What is different in its graphs
-fr Ce qui change dans ses graphes
-es Qué cambia en sus grafos
-de Was in seinen Graphen anders ist
-pt O que mudou nos grafos
-ja グラフの変更点
-zh 它的图表有哪些不同
+What is different in it
+fr Ce qui a changé
+es Qué ha cambiado
+de Was daran anders ist
+pt O que mudou
+ja 変更点
+zh 有哪些不同
+
+What changed
+fr Ce qui a changé
+es Qué ha cambiado
+de Was ist neu?
+pt O que mudou
+ja 変更点
+zh 有何变化
+
+Asking what was submitted before…
+fr Recherche de ce qui a été soumis avant…
+es Preguntando qué se envió antes…
+de Frage nach, was vorher eingereicht wurde …
+pt A perguntar o que foi submetido antes…
+ja 以前にサブミットされた内容を確認中…
+zh 正在查询之前提交的内容…
+
+There is nothing before it to compare with.
+fr Il n'y a rien d'antérieur à quoi le comparer.
+es No hay nada anterior con qué compararlo.
+de Es gibt nichts Früheres zum Vergleichen.
+pt Não há nada anterior com que comparar.
+ja 比較できる以前のものがありません。
+zh 没有更早的版本可供比较。
+
+{0}: {1}, was as it comes
+fr {0} : {1}, avant la valeur d'origine
+es {0}: {1}, antes el valor de origen
+de {0}: {1}, vorher die Vorgabe
+pt {0}: {1}, antes o valor de origem
+ja {0}：{1}（以前は初期値）
+zh {0}：{1}，之前是默认值
+
+{0}: as it comes, was {1}
+fr {0} : valeur d'origine, avant {1}
+es {0}: valor de origen, antes {1}
+de {0}: Vorgabe, vorher {1}
+pt {0}: valor de origem, antes {1}
+ja {0}：初期値（以前は{1}）
+zh {0}：默认值，之前是 {1}
 
 new
 fr nouveau

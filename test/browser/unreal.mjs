@@ -36,6 +36,11 @@ try {
   await page.goto(url, { waitUntil: 'load', timeout: 60000 });
   await step('the first page names what is selected', async () => { await until((d) => /Review NS_BulletTrail/.test(d.getElementById('sel-name')?.textContent), 'the selected effect'); await wait(1200); await shot('home'); });
   await step('the selected effect opens as a review', async () => { await click('#sel'); await until(live, 'the review'); await until((d) => d.querySelector('.rk-time'), 'its clock'); });
+  await step('what changed in it since it was submitted, in words', async () => {
+    for (let i = 0; i < 3 && await inside((d) => !!d.querySelector('.rk-coach:not([hidden]) .rk-primary')); i++) { await click('.rk-coach:not([hidden]) .rk-primary'); await wait(200); }
+    await until((d) => /difference/.test(d.querySelector('[data-ue="logic"]:not([hidden])')?.textContent), 'the button'); await click('[data-ue="logic"]');
+    await until((d) => /Spawn Rate: 120, was 90/.test(d.querySelector('.ue-sheet .ue-changed')?.textContent), 'the list'); await wait(200); await shot('facts'); await click('.ue-sheet .ue-row button');
+  });
   await step('it stops on a frame and gets a picture of it', async () => {
     for (let i = 0; i < 3 && await inside((d) => !!d.querySelector('.rk-coach:not([hidden]) .rk-primary')); i++) { await click('.rk-coach:not([hidden]) .rk-primary'); await wait(200); }
     if (await inside((d, w) => w.ReviewKit.playing())) await click('[data-act="play"]');
@@ -142,7 +147,7 @@ try {
   });
   await step('a reference: three pictures as one clip, and a clip that the browser recorded', async () => {
     const more = async (f, n) => { await inside((d, w) => { w.OLD = 1; return true; }); await f(); await until((d, w, n) => !w.OLD && !!d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit.versions().length === n, 'the version with it', n, 90000); };
-    const color = (at) => inside((d, w, at) => { const all = w.ReviewKit.versions(), id = all[all.length - 1].id; w.ReviewKit.show(id); const c = [...d.querySelectorAll(`.rk-frame[data-opt="${id}"] .ue-cam canvas`)].find((x) => x.offsetParent && !x.parentNode.classList.contains('ue-old')); if (!c || c.width !== at) return null; const p = c.getContext('2d').getImageData(20, 20, 1, 1).data; return [...p].slice(0, 3); }, at);
+    const color = (at) => inside((d, w, at) => { const all = w.ReviewKit.versions(), id = all[all.length - 1].id; if (!all[all.length - 1].shown) w.ReviewKit.show(id); const c = [...d.querySelectorAll(`.rk-frame[data-opt="${id}"] .ue-cam canvas`)].find((x) => x.offsetParent && !x.parentNode.classList.contains('ue-old')); if (!c || c.width !== at) return null; const p = c.getContext('2d').getImageData(20, 20, 1, 1).data; return [...p].slice(0, 3); }, at);
     const n = await inside((d, w) => w.ReviewKit.versions().length);
     await click('[data-ue="compare"]'); await until((d) => d.querySelector('[data-ue="compare"] + .ue-menu:not([hidden])'), 'the menu'); await wait(200); await shot('compare');
     await click('[data-ue="reference"]'); await until((d) => d.querySelector('.ue-sheet [name="file"]'), 'the form'); await wait(200); await shot('reference-form');

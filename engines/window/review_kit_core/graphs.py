@@ -220,10 +220,13 @@ def listed(facts):
     for part, values in facts or []:
         id_ = next(x for x in [part] + ["%s %d" % (part, n) for n in range(2, len(used) + 3)] if x not in used)
         used.add(id_)
-        seen, pins = set(), []
+        seen, pins = {}, []
         for name, value in values:
+            if name in seen and value not in seen[name]:  # the same name twice, as where an effect starts and where it goes on
+                seen[name].append(value)
+                name = "%s %d" % (name, len(seen[name]))
             if name not in seen and len(pins) < 400:
-                seen.add(name)
+                seen[name] = [value]
                 pins.append({"id": name, "n": name, "v": value})
         nodes.append({"id": hashlib.md5(id_.encode("utf-8")).hexdigest()[:16], "t": id_, "k": "other", "x": 0, "y": 0, "in": pins})
     return [{"name": "", "list": True, "nodes": nodes, "links": []}] if nodes else []
@@ -338,7 +341,7 @@ class Graphs:
         told = {id_ for x in self.since_ for id_ in list(x["marks"]["new"]) + list(x["marks"]["changed"])}
         all_ = pages(self.graphs, [c["id"] for c in S.cameras_on(self.setup)])
         return {"stage": list(S.STAGE), "pages": all_[:MOST_PAGES], "left": [p["name"] for p in all_[MOST_PAGES:]], "since": list(self.since_), "asks": here and not self.tells and self.can_tell(), "told": self.asked_for, "graphs": [
-            dict(g, nodes=[{k: n[k] for k in ("id", "t", "k")} for n in g["nodes"] if n["id"] in told]) if g.get("list") else dict(g, nodes=[dict(n, w=size(n)[0], h=size(n)[1]) for n in g["nodes"]]) for g in self.graphs]}
+            dict(g, nodes=[dict({k: n[k] for k in ("id", "t", "k")}, has=["%s: %s" % (p["n"], p["v"]) for p in n["in"][:8]]) for n in g["nodes"] if n["id"] in told]) if g.get("list") else dict(g, nodes=[dict(n, w=size(n)[0], h=size(n)[1]) for n in g["nodes"]]) for g in self.graphs]}
 
     def on_facts(self, m):
         """Somebody asks what changed in it: all that is set in it is read too, and source control is asked what it was."""

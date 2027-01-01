@@ -117,7 +117,7 @@ from review_kit_core import graphs as G  # noqa: E402
 FACTS = {
     "data": ("change 48213, Kim", "The soldier can jump", [("Blueprint", [("Jump Max Hold Time", "0.15", "0"), ("Air Control", "0.35", "0.05")])]),
     "effect": ("change 48207, Sam", "Trails for the new rifle", [
-        ("Trail", [("Sim Target", "GPUCompute Sim", "CPUSim"), ("Fixed Bounds", "yes", "yes")]), ("Trail, Spawn Per Unit", [("Spawn Spacing", "12", "20")]), ("Trail, Initialize Ribbon", [("Ribbon Width", "3", "4.5")]),
+        ("Trail", [("Sim Target", "GPU", "CPU"), ("Fixed Bounds", "yes", "yes")]), ("Trail, Spawn Per Unit", [("Spawn Spacing", "12", "20")]), ("Trail, Initialize Ribbon", [("Ribbon Width", "3", "4.5")]),
         ("Embers", [("Local Space", "no", "no")]), ("Embers, Spawn Rate", [("Spawn Rate", "120", "90")]), ("Embers, Drag", [("Drag", "1.5", None)]), ("Embers, Gravity Force", [("Gravity", None, "0, 0, -980")])]),
     "material": ("change 48190, Ines", "Paint for the crane", [("Material Instance", [("Parent", "M_Painted", "M_Painted"), ("Clear Coat", "0.6", "0"), ("Use Flakes", "yes", None), ("Two Sided", "no", "yes")])]),
 }

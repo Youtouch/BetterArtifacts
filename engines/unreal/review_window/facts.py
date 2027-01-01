@@ -14,7 +14,7 @@ OURS_NOT = re.compile(
     r"EditorParameters$|MergeId|^Signature|ShaderLUT|^UniqueEmitterName$|^NodeGraph$|^GraphSource$|^Source$|NodeComment|bCommentBubble|^MetaData|MetaDataObjects|^Generated|^SkeletonGenerated|^ParentClass$|^Ubergraph|^FunctionGraphs|^MacroGraphs|"
     r"^EventGraphs|^DelegateSignatureGraphs|^IntermediateGenerated|^BlueprintSystemVersion|^CategorySorting|^SimpleConstructionScript$|^RootNodes\(|^AllNodes\(|^DefaultSceneRootNode$|^ComponentTemplate$|^VariableGuid|^bLegacy|^OriginalSection|"
     r"^AssetViewportSettings|^BakerSettings|^UserParameterHierarchy|^RootFolder|^SystemOverviewGraph|^SummaryViewRoot|^ScratchPad|^EditorParameters|^SummaryRoot|^ParameterHierarchy|^CustomProperties|^Usage(Id)?$|^SystemSpawnScript$|"
-    r"^SystemUpdateScript$|^VersionData\(\d+\), (GraphSource|Script|Version|Spawn|Update|Event|Simulation|GPU|Emitter)|^RapidIteration|^OuterEmitterVersion|^LibraryVisibility|^bIsInheritable|^NewVariables\(|BulkData|GUID$|^LUT|BindingExists|CacheMesh|UVVersion|^IsControlActive|CompressCommandlet|^WidgetVariableNameToGuid|^WidgetTree$|^NodeGroupCollection$|^bPopulated|^Created$|^Author$|MeshDescription")
+    r"^SystemUpdateScript$|^VersionData\(\d+\), (GraphSource|Script|Version|Spawn|Update|Event|Simulation|GPU|Emitter)|^RapidIteration|^OuterEmitterVersion|^LibraryVisibility|^bIsInheritable|^NewVariables\(|BulkData|GUID$|^LUT|BindingExists|CacheMesh|UVVersion|^IsControlActive|CompressCommandlet|^WidgetVariableNameToGuid|^WidgetTree$|^NodeGroupCollection$|^bPopulated|^Created$|^Author$|MeshDescription|DataSetName|^RootName$|^ResolvedParameter|IsCachedParticleValue|^TickResolution$|^UsageFlags$|^bHasDefaultValue$|CanCallInitialized|^NumChannels$|^ImportedSampleRate$")
 NOT_OURS = re.compile(
     r"^(EdGraph|K2Node|AnimGraph|AnimState|AnimationGraph|AnimationState|NiagaraGraph|NiagaraNode|NiagaraOverview|NiagaraScriptSource|NiagaraStack|NiagaraEditorParam|NiagaraBaker|NiagaraScriptRuntime|HierarchyRoot|Hierarchy|MaterialGraph|"
     r"MaterialExpression|ControlRigGraph|RigVM|RigVMEd|MetaData|SCS_Node|SimpleConstructionScript|WidgetGraph|PCGEditorGraph|ThumbnailInfo)|Graph$|GraphNode|GraphSchema|EditorData$|ThumbnailInfo|EditorFolder$|GeneratedClass$|BakerOutput")
@@ -32,8 +32,10 @@ def much(text):
 
 
 def name_of(key):
-    """SourceModels(0) -> Source Models 1. VersionData(0) is only where Unreal keeps an emitter's own settings."""
+    """AuthoredKeys(0) -> Authored Keys 1. VersionData(0) is only where Unreal keeps an emitter's own settings."""
     m = re.match(r"^(.*?)\((\d+)\)$", key)
+    if m and m.group(1) == "SourceModels":
+        return "LOD %s" % m.group(2)
     return ("%s %d" % (split_name(m.group(1)), int(m.group(2)) + 1)) if m else split_name(key)
 
 
@@ -98,7 +100,7 @@ def leaves(key, value, deep=0, name=None):
     out = []
     for k, v in inner.items():
         if not re.search(OURS_NOT, k):
-            out += leaves(k, v, deep + 1, "%s, %s" % (name, name_of(k)))
+            out += leaves(k, v, deep + 1, name if k == "Numerator" else "%s, %s" % (name, name_of(k)))  # a rate of 30/1 is 30
     return out if len(out) < 40 else [(name, much(value))]
 
 

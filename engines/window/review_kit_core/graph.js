@@ -122,7 +122,7 @@
     for (const x of m.graphs) out.push({ kind: x[1], name: x[0], words: [x[1] === 'new' ? 'The whole graph is new' : 'The whole graph is gone'], page: x[1] === 'new' ? G.pages.find((p) => G.graphs[p.graph].name === x[0]) : null });
     const whole = new Set(m.graphs.filter((x) => x[1] === 'new').map((x) => x[0]));
     for (const id of Object.keys(m.changed)) if (all.has(id)) out.push({ kind: 'changed', name: name(id), words: m.changed[id].map(fill), id, page: page_of(all.get(id).graph, id) });
-    for (const id of m.new) if (all.has(id) && !whole.has(G.graphs[all.get(id).graph].name)) out.push({ kind: 'new', name: name(id), words: [], id, page: page_of(all.get(id).graph, id) });
+    for (const id of m.new) if (all.has(id) && !whole.has(G.graphs[all.get(id).graph].name)) out.push({ kind: 'new', name: name(id), words: all.get(id).n.has || [], own: true, id, page: page_of(all.get(id).graph, id) });
     for (const x of m.gone) out.push({ kind: 'gone', name: name(x[1].id), words: [], id: x[1].id, page: page_of(x[0], x[1].id, true) });
     const fixed = (id) => all.has(id) && !all.get(id).gone && m.new.indexOf(id) < 0; // what hangs on a new node, or on one that is gone, is said by that
     for (const k of ['fresh', 'cut']) for (const x of m[k]) if (fixed(x[1][0]) && fixed(x[1][2])) out.push({ kind: k === 'cut' ? 'gone' : 'new', link: true, name: name(x[1][0]) + ' → ' + name(x[1][2]), words: [k === 'cut' ? 'This link is gone' : 'This link is new'], id: x[1][0], page: page_of(x[0], x[1][0]) });
@@ -157,9 +157,9 @@
       p.textContent = s.words ? s.name + ': ' + s.words : s.name; p.dataset.verbatim = '';
       const ul = el('ul', 'ue-changed'); body.append(ul);
       for (const x of changes().slice(0, 300)) {
-        const li = el('li'), kind = el('b', 'ue-gword ue-gw-' + x.kind, x.kind), name = el('button', 'ue-kind', x.name), w = el('span'); name.type = 'button'; name.dataset.verbatim = '';
-        x.words.forEach((t) => w.append(el('div', '', t)));
-        if (x.page) { name.title = 'Go to it'; name.onclick = () => { close(); go(x); }; } else { name.disabled = true; name.className += ' ue-gpart'; }
+        const li = el('li'), kind = el('b', 'ue-gword ue-gw-' + x.kind, x.kind), name = el(x.page ? 'button' : 'b', x.page ? 'ue-kind' : 'ue-gpart', x.name), w = el('span'); name.dataset.verbatim = '';
+        if (x.own) w.dataset.verbatim = ''; x.words.forEach((t) => w.append(el('div', '', t)));
+        if (x.page) { name.type = 'button'; name.title = 'Go to it'; name.onclick = () => { close(); go(x); }; }
         li.append(kind, name, w); if (x.page) { const g = el('small', '', x.page.name); g.dataset.verbatim = ''; li.append(g); } ul.append(li);
       }
       if (G.left.length) { const more = el('p', 'ue-hint', 'Too much for one review: these graphs are not drawn.'); body.append(more); const names = el('p', 'ue-hint', G.left.join(', ')); names.dataset.verbatim = ''; body.append(names); }

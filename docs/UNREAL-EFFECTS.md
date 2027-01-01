@@ -22,7 +22,7 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 2. Restart the editor. It turns on the plugins it uses: Python Editor Script Plugin, Web Browser, Editor Scripting Utilities, Niagara and Sequencer Scripting.
 
 There is nothing to compile, no server and no account. With the folder in source control, everyone has it after their next
-sync. Made for Unreal 5.8. From 5.6 on it should open too, but it was only tried in 5.8 and 5.9, and before 5.8 Unreal can't say what an effect's values are today.
+sync. Made for Unreal 5.8. From 5.6 on it opens too, but reviews were only tried in 5.8 and 5.9: a real 5.6 showed an effect in the window and then ended while it drew in software, without a graphics card. Before 5.8 Unreal can't say what an effect's values are today.
 
 ## Review an effect by itself
 

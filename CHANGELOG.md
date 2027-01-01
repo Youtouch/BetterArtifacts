@@ -102,6 +102,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- An effect that Unreal was still making programs for, as it does for sparks that are computed on the graphics chip, ran too late for the frames the window counted the first time it was opened, and stepping back from there took seconds. The window starts it again until it is ready, and says so.
 - Whoever flew around an effect, a model or a level under review in Unreal was thrown back to the review's camera with every new picture, so with every step. They stay where they are now, and a press on the camera takes them back. **Note from here** could not be used from another place for the same reason.
 - In a project that Git keeps, handing over said of every asset under it that you changed it too: Unreal calls all files checked out that Git has. It names only the ones you did change now.
 - A hand over or an earlier version that is asked for while pictures are still being taken says so, instead of "Nothing can be kept of this one now".

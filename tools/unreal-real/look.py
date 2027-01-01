@@ -412,9 +412,19 @@ def leave(bench, say, only):
     """Another level is opened while an effect is there, again and again: does the editor live through it? It did not once. control: an
     effect as anybody puts one in a level. solo: the same, with what we ask of ours. ahead: a review that only goes on. back: one that goes back. fresh: none to
     three turns after it came. twin: none to three turns after it went back for the first time. busy: in the very turn of a
-    step, which the page asks for all the time while it plays."""
+    step, which the page asks for all the time while it plays. load: forty times, on a machine that is busy with something else."""
+    import subprocess
+    others = [subprocess.Popen(["sh", "-c", "while :; do :; done"]) for _ in range(2 * (os.cpu_count() or 4) if "load" in only else 0)]
+    try:
+        yield from left(bench, say, only)
+    finally:
+        for p in others:
+            p.kill()
+
+
+def left(bench, say, only):
     level, asset = E.subsystem("LevelEditorSubsystem"), bench.samples["effect"]["asset"]
-    for n in range(24 if "busy" in only else 16 if "fresh" in only or "twin" in only else 8):
+    for n in range(40 if "load" in only else 24 if "busy" in only else 16 if "fresh" in only or "twin" in only else 8):
         level.load_level(bench.samples["level"]["asset"])
         for _ in range(5):
             yield
@@ -434,11 +444,11 @@ def leave(bench, say, only):
             stage.open()
             s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
             stage.know(s)
-            for f in range(1 if "fresh" in only else 12 + n):
+            for f in range(1 if "fresh" in only else 12 + n % 9):
                 stage.go(f, {}, {}, None)
                 yield
             if "busy" in only:  # in the very turn in which it was asked for another frame
-                stage.go([0, 1, 13 + n, 14 + n, 20, 5, 3, 0][n % 8], {}, {}, None) if n < 16 else (stage.source.spawn(), stage.go(n % 3, {}, {}, None))
+                stage.go([0, 1, 13 + n % 9, 14 + n % 9, 20, 5, 3, 0][n % 8], {}, {}, None) if n % 24 < 16 else (stage.source.spawn(), stage.go(n % 3, {}, {}, None))
             if "twin" in only:
                 stage.go(4, {}, {}, None)
             for _ in range(n % 4 if "fresh" in only or "twin" in only else 0):

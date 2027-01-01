@@ -1,4 +1,4 @@
-# The review window's Python and pages on Windows and on a Mac, where studios work: the same suites as in "Tests", on a stand-in for
+# The review window's Python and pages on Windows and on a Mac, where studios work: the same suites as in "Tests", with a stand-in for
 # Unreal. A real Unreal can't run there. Not a required check.
 name: Windows and Mac
 on:
@@ -11,13 +11,13 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  window:
+  desk:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,12 +28,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: npm ci
-      - name: Everything but the review window
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: node --test --test-concurrency=3 --test-reporter=tap $(ls test/*.test.mjs | grep -v /unreal-) > rest.txt 2>&1 || { grep -hA 30 "^ *not ok" rest.txt | cut -c1-300; exit 1; }
-        continue-on-error: true
-      - name: The review window
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: node --test --test-concurrency=3 test/unreal-*.test.mjs
+      - run: npm test

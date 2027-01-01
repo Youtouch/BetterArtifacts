@@ -507,6 +507,10 @@ def left(bench, say, only):
                     c.set_paused(False)
                 if "noadvance" not in only:
                     c.advance_simulation(1, 1.0 / 60.0)
+                if "halted" in only:  # nothing of it is left to the turns of the level
+                    c.set_paused(True)
+                if "unticked" in only:
+                    c.set_component_tick_enabled(False)
                 if "captured" in only:
                     lib.capture_niagara_sim_cache_immediate(lib.create_niagara_sim_cache(c), how, c, False, 0.0)
         began, gone = time.monotonic(), 0

@@ -29,11 +29,11 @@ jobs:
           python-version: '3.11'
       - run: npm ci
       - name: Everything but the review window
-        if: always()
+        if: ${{ !cancelled() }}
         shell: bash
         run: node --test --test-concurrency=3 $(ls test/*.test.mjs | grep -v /unreal-) 2>&1 | tail -n 400 | grep -vE "^# (Subtest|tests|suites)" | cut -c1-400
         continue-on-error: true
       - name: The review window
-        if: always()
+        if: ${{ !cancelled() }}
         shell: bash
         run: node --test --test-concurrency=3 test/unreal-*.test.mjs

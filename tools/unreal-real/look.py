@@ -427,26 +427,51 @@ def jpg(folder, say):
             return "%s bytes, %.2f s" % (os.path.getsize(out) if os.path.exists(out) else None, time.monotonic() - at)
         except Exception as error:
             return "NO %s" % " ".join(str(error).split())[:160]
-    t = R.import_file_as_texture2d(world, png)
-    say("  imported: %s, %s by %s" % (t, t and E.quiet(t.blueprint_get_size_x), t and E.quiet(t.blueprint_get_size_y)))
-    for n in range(12):
-        got = tried("later-%d" % n, lambda out: W.export_to_disk(t, out, options()))
-        say("  %d turns later: %s" % (n, got))
-        if not got.startswith("NO"):
-            break
-        yield
+    import zlib as z
+    from review_kit_core import pictures as P
 
-    def drawn(out):
-        target = R.create_render_target2d(world, 1280, 720, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
-        canvas, size, context = R.begin_draw_canvas_to_render_target(world, target)
-        canvas.draw_texture(t, unreal.Vector2D(0, 0), size, unreal.Vector2D(0, 0), unreal.Vector2D(1, 1), unreal.LinearColor(1, 1, 1, 1), unreal.BlendMode.BLEND_OPAQUE)
-        R.end_draw_canvas_to_render_target(world, context)
-        W.export_to_disk(target, out, options())
-        R.release_render_target2d(target)
-    say("  drawn into another: %s" % tried("drawn", drawn))
-    say("  exported by its exporter: %s" % tried("exporter", lambda out: R.export_texture2d(world, t, folder, "exporter.jpg")))
+    def like(name):
+        """How far that one is from the picture, seen through Unreal's own eyes: the JPEG read again and written as a PNG."""
+        out = os.path.join(folder, name + ".jpg")
+        return "%08x" % z.crc32(open(out, "rb").read()) if os.path.exists(out) else None
+
+    def draw(t):
+        def go(out):
+            target = R.create_render_target2d(world, 1280, 720, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+            canvas, size, context = R.begin_draw_canvas_to_render_target(world, target)
+            canvas.draw_texture(t, unreal.Vector2D(0, 0), size, unreal.Vector2D(0, 0), unreal.Vector2D(1, 1), unreal.LinearColor(1, 1, 1, 1), unreal.BlendMode.BLEND_OPAQUE)
+            R.end_draw_canvas_to_render_target(world, context)
+            W.export_to_disk(target, out, options())
+            R.release_render_target2d(target)
+        return go
     fresh = R.import_file_as_texture2d(world, png)
-    say("  a fresh one, drawn at once: %s" % tried("fresh", lambda out: drawn.__call__(out) if fresh else None))
+    say("  drawn at once: %s, %s" % (tried("fresh", draw(fresh)), like("fresh")))
+    for _ in range(5):
+        yield
+    say("  drawn 5 turns later: %s, %s" % (tried("old", draw(fresh)), like("old")))
+    say("  the same, straight: %s, %s" % (tried("straight", lambda out: W.export_to_disk(fresh, out, options())), like("straight")))
+    for cvar in ("Editor.AsyncTextureCompilation", "Editor.AsyncAssetCompilation"):
+        was = E.quiet(unreal.SystemLibrary.get_console_variable_int_value, cvar)
+        unreal.SystemLibrary.execute_console_command(world, cvar + " 0")
+        t = R.import_file_as_texture2d(world, png)
+        say("  with %s 0 (it was %s): %s, %s" % (cvar, was, tried("sync", lambda out: W.export_to_disk(t, out, options())), like("sync")))
+        unreal.SystemLibrary.execute_console_command(world, "%s %s" % (cvar, was))
+    for what in ("finish", "flush"):
+        t = R.import_file_as_texture2d(world, png)
+        if what == "finish":
+            E.quiet(t.modify)
+            E.quiet(t.set_editor_property, "srgb", True)
+        else:
+            unreal.SystemLibrary.execute_console_command(world, "FlushRenderingCommands")
+        say("  after %s: %s" % (what, tried(what, lambda out: W.export_to_disk(t, out, options()))))
+    jpg_ = os.path.join(folder, "shot.jpg")
+    E.quiet(unreal.AutomationLibrary.take_high_res_screenshot, 1280, 720, jpg_)
+    end = time.monotonic() + 40
+    while time.monotonic() < end and not any(f.startswith("shot") for f in os.listdir(folder)):
+        yield
+    for _ in range(5):
+        yield
+    say("  a screenshot called .jpg: %s" % [(f, os.path.getsize(os.path.join(folder, f)), open(os.path.join(folder, f), "rb").read(4).hex()) for f in os.listdir(folder) if f.startswith("shot")])
     yield
 
 

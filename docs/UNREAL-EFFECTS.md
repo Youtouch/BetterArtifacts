@@ -76,6 +76,16 @@ difference shows. Each has its own values, and **Apply** writes into the asset o
 Four cameras are placed around it. The level's own cameras wait under **Set up**. Notes, **Share**, **Send** and
 **Look at it together** work as they do for an effect.
 
+### How a model is made
+
+- **Texture layout**, beside the cameras of a static mesh, shows how each of its parts lies in its texture, and how dense the texture is there, like *10.2 px/cm*. Where parts lie over each other it is brighter. **By density** colors a part green where it has as much
+  as most, blue where it has less and red where it has more. Press a part's name to hide it, or to go to the texture that it lies on, if that is another one. Notes and drawing work as on any picture, and a colleague has the layout that you meant, without Unreal too.
+- Your studio can say [how dense it should be](UNREAL-STUDIO.md#one-settings-file-for-everybody): `"limits": { "density": [5, 12] }`. Outside of that the review says which part it is before somebody approves it.
+- **As in the game** in the bar has more ways for what has a surface: **Form only** is gray with its normal maps, **Surface by part** has its color, roughness, metal and normals beside each other, and **Collision for shots** and **Collision for characters** show what
+  Unreal tests against.
+- The density counts the largest texture of a part's material, on the first level of detail, at the size the model was made. What a material does to the places by itself, like repeating them ten times, isn't in it. A mesh with Nanite gives the triangles of its fallback.
+  Characters and models above 400,000 triangles have no such view.
+
 ## Review a sound or a texture
 
 These are not in the level, so the page has the sound or the picture itself.

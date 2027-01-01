@@ -112,7 +112,42 @@ def logic(now):
 
 
 sys.path.insert(0, sys.argv[1])
-from review_kit_core import graphs as G  # noqa: E402
+from review_kit_core import graphs as G, layout  # noqa: E402
+
+
+def sheet(wide, high, u, v, k, n=1, turned=False):
+    """A flat part of a model, in centimetres, and where it lies in the texture: from u, v with k of the texture for each centimetre. Cut into n by n."""
+    points, places, corners = [], [], []
+    for i in range(n + 1):
+        for j in range(n + 1):
+            x, y = wide * i / n, high * j / n
+            points.append((x, y, 0.0))
+            places.append((u + (y if turned else x) * k, v + (x if turned else y) * k))
+    for i in range(n):
+        for j in range(n):
+            a = i * (n + 1) + j
+            corners += [a, a + n + 1, a + n + 2, a, a + n + 2, a + 1]
+    return points, corners, places
+
+
+def part(name, texture, sheets):
+    out = {"name": name, "texture": [texture, texture, "T_AmmoCrate" if texture == 2048 else "T_Stencils"], "points": [], "corners": [], "places": []}
+    for points, corners, places in sheets:
+        first = len(out["points"])
+        out["points"] += points
+        out["places"] += places
+        out["corners"] += [first + c for c in corners]
+    return out
+
+
+# the ammo crate: its walls and the lid, the hinges, two handles on the same place of the texture, and a stencil that has far more of it than the rest
+CRATE = layout.for_page([
+    part("Walls", 2048, [sheet(90, 45, 0.02, 0.02, 0.0052, 6), sheet(90, 45, 0.02, 0.27, 0.0052, 6), sheet(50, 45, 0.5, 0.02, 0.0052, 5), sheet(50, 45, 0.5, 0.27, 0.0052, 5), sheet(90, 50, 0.02, 0.52, 0.0052, 6)]),
+    part("Lid", 2048, [sheet(92, 52, 0.5, 0.52, 0.0051, 8), sheet(92, 5, 0.02, 0.8, 0.0051, 4), sheet(92, 5, 0.02, 0.84, 0.0051, 4), sheet(52, 5, 0.02, 0.88, 0.0051, 3), sheet(52, 5, 0.3, 0.88, 0.0051, 3)]),
+    part("Handles", 2048, [sheet(14, 4, 0.8, 0.02, 0.011, 5), sheet(14, 4, 0.8, 0.02, 0.011, 5), sheet(4, 4, 0.8, 0.08, 0.011, 2), sheet(4, 4, 0.8, 0.08, 0.011, 2)]),
+    part("Hinges", 2048, [sheet(8, 6, 0.8, 0.15, 0.0026, 3), sheet(8, 6, 0.83, 0.15, 0.0026, 3), sheet(8, 6, 0.86, 0.15, 0.0026, 3)]),
+    part("Stencil", 1024, [sheet(30, 12, 0.02, 0.02, 0.032, 2)])])
+
 # what is set in each of them beside the values to try, as it is now and as it was submitted: the window says what differs
 FACTS = {
     "data": ("change 48213, Kim", "The soldier can jump", [("Blueprint", [("Jump Max Hold Time", "0.15", "0"), ("Air Control", "0.35", "0.05")])]),
@@ -169,6 +204,6 @@ text_page = S.dress(S.empty_page("The bullet trail", {"format": S.FORMAT, "revie
 home = S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1)
 join = S.file("join.html").replace("/*RK-JOIN*/", S.file("join.js"), 1)
 sys.stdout.reconfigure(encoding="utf-8")
-pages = {k: S.page(s, {"live": True, "graphs": told.get(k), "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k in ("game", "moment") else {})}) for k, s in setups.items() if k != "text"}
+pages = {k: S.page(s, {"live": True, "graphs": told.get(k), "layout": CRATE if k == "model" else None, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k in ("game", "moment") else {})}) for k, s in setups.items() if k != "text"}
 pages["text"] = text_page
 json.dump({"home": home, "join": join, **pages, "setups": setups}, sys.stdout)

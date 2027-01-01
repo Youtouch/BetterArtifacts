@@ -108,9 +108,10 @@ def clean(raw):
             if k not in OF_A_FOLDER:
                 bad.append("%s: %s is not a setting" % (name, json.dumps(k)))
             elif k == "limits":
-                kept[k] = {n: v[n] for n in v if n in LIMITS and isinstance(v[n], (int, float)) and not isinstance(v[n], bool) and v[n] > 0} if isinstance(v, dict) else {}
+                fine = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0
+                kept[k] = {n: v[n] for n in v if n in LIMITS and fine(v[n]) or n == "density" and isinstance(v[n], list) and len(v[n]) == 2 and all(map(fine, v[n])) and v[n][0] <= v[n][1]} if isinstance(v, dict) else {}
                 if not isinstance(v, dict) or len(kept[k]) < len(v):
-                    bad.append("%s: limits can have %s, each a number" % (name, ", ".join(LIMITS)))
+                    bad.append("%s: limits can have %s, each a number, and density, like [5, 12]" % (name, ", ".join(LIMITS)))
             elif k == "approval":
                 if v in ("must", "warn", False):
                     kept[k] = v
@@ -202,6 +203,11 @@ def look_over(assets, counted=None):
             has = {k: v for k, v in dict(quiet(E.measured, path_) or {}, **(counted or {}).get(path_, {})).items() if isinstance(v, (int, float)) and 0 < v < 1e9}
             count += any(k in has for k in limits)
             bad += ["%s has %s %s. The limit is %s." % (name, number(has[k]), LIMITS[k], number(limits[k])) for k in LIMITS if k in limits and has.get(k, 0) > limits[k]]
+            if "density" in limits:
+                from .layout import too_few
+                out = too_few(path_, limits, results_folder())
+                count += out is not None
+                bad += ["%s: %s" % (name, x) for x in out or []]
     own = extend.look_over(assets[:S.MOST_ON_SHEET])
     return {"bad": (own["bad"] + bad)[:40], "warn": (own["warn"] + warn)[:40], "count": int(count + own["count"])}
 

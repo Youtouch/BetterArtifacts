@@ -20,7 +20,7 @@ const url = `http://127.0.0.1:${web.address().port}/`;
 const browser = await (await import('puppeteer-core')).default.launch({ browser: name === 'firefox' ? 'firefox' : 'chrome', executablePath: exe, headless: true, protocolTimeout: 120000, args: name === 'firefox' ? [] : ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader' /* WebGL with no graphics card */], extraPrefsFirefox: { 'webgl.force-enabled': true } });
 const page = await browser.newPage(), errors = [], done = [];
 await page.setViewport({ width: 1600, height: 900 });
-page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e)));
+page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e) + ' ' + String(e?.stack || '').split('\n').slice(1, 4).map((l) => l.trim()).join(' ')));
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon/i.test(m.text())) errors.push('console: ' + m.text()); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shot = (n) => cur.screenshot({ path: join(out, `unreal-${n}.jpg`), type: 'jpeg', quality: 82 });
 // The window is a page inside the page: its document, asked from outside
@@ -93,10 +93,15 @@ try {
     }
   });
   const opened = async (source, what) => {
-    await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); await page.click(`.asset[data-source=${source}]`);
+    await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); // a click on what is selected already would take it out of the selection
+    if (!await inside((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, what)) await page.click(`.asset[data-source=${source}]`);
     await until((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, 'what is selected', what); await click('#sel'); await until(live, 'the review of ' + what);
   };
   const set = (k, v) => inside((d, w, [k, v]) => { const r = d.querySelector(`select[data-k="${k}"], .rk-range[data-k="${k}"], input[data-k="${k}"], textarea[data-k="${k}"]`); r.value = v; for (const t of ['input', 'change']) r.dispatchEvent(new w.Event(t, { bubbles: true })); return true; }, [k, v]);
+  await step('a model in its texture: its parts, and how dense the texture is on them', async () => {
+    await opened('model', 'SM_AmmoCrate'); await click('[data-screenpick="texture-layout"]'); await until((d) => [...d.querySelectorAll('.ue-lside li')].filter((x) => x.offsetParent).length === 5, 'its parts'); await wait(500); await shot('layout');
+    await inside((d) => { [...d.querySelectorAll('.ue-lrow button')].find((b) => b.textContent === 'By density').click(); return true; }); await wait(300); await shot('layout-density');
+  });
   await step('an interface screen on two sizes, with another text, and its animation', async () => {
     await opened('screen', 'WBP_CombatHUD');
     const wide = (d, w, [cam, px]) => { const c = [...d.querySelectorAll(`.ue-cam[data-cam="${cam}"]`)].find((x) => x.offsetParent); return !!c && !c.classList.contains('ue-old') && c.querySelector('canvas').width === px; };

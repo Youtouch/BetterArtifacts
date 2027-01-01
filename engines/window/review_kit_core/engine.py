@@ -321,6 +321,12 @@ class Engine:
         What graphs() tells is left out. folder: room for files on the way. None or []: nothing is known."""
         return None
 
+    def layout(self, asset, folder):
+        """How a model lies in its texture, where the engine can tell, as it is now: [{ name: of a part with a material of its own, points: [(x, y, z)], corners: [an
+        index into points and places for each corner of each triangle, three by three], places: [(u, v)], 0 to 1 across the texture and down, texture: (wide, high, name) of the
+        largest texture on it, or None }]. The points in centimeters. folder: room for files on the way. None: it can't be told."""
+        return None
+
     opens = False  # whether open_it() does something
 
     def open_it(self, asset):

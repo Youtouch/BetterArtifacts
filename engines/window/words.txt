@@ -4761,3 +4761,155 @@ de Kein Unterschied
 pt Nenhuma diferença
 ja 変更点なし
 zh 没有不同
+
+Form only
+fr Forme seule
+es Solo la forma
+de Nur die Form
+pt Só a forma
+ja 形状のみ
+zh 仅形体
+
+Gray in the level's light, with its normal maps
+fr En gris dans la lumière du niveau, avec ses normal maps
+es En gris con la luz del nivel, con sus mapas de normales
+de Grau im Licht des Levels, mit seinen Normal Maps
+pt Em cinza na luz do nível, com seus normal maps
+ja レベルの光の中で灰色表示、法線マップあり
+zh 在关卡光照下显示为灰色，保留法线贴图
+
+Surface by part
+fr Surface par composante
+es Superficie por partes
+de Oberfläche nach Anteilen
+pt Superfície por partes
+ja 表面の要素別表示
+zh 表面分项
+
+Its color, roughness, metal, normals and more, beside each other
+fr Sa couleur, sa rugosité, son métal, ses normales et plus, côte à côte
+es Su color, rugosidad, metal, normales y más, lado a lado
+de Farbe, Rauheit, Metall, Normalen und mehr nebeneinander
+pt Cor, rugosidade, metal, normais e mais, lado a lado
+ja 色、ラフネス、メタル、法線などを並べて表示
+zh 颜色、粗糙度、金属度、法线等并排显示
+
+Collision for shots
+fr Collision pour les tirs
+es Colisión para disparos
+de Kollision für Schüsse
+pt Colisão para tiros
+ja 弾の当たり判定
+zh 射击碰撞
+
+What shots and sight hit
+fr Ce que touchent les tirs et le regard
+es Lo que alcanzan los disparos y la vista
+de Was Schüsse und Blicke treffen
+pt O que tiros e visão atingem
+ja 弾や視線が当たるもの
+zh 射击和视线会命中的部分
+
+Collision for characters
+fr Collision pour les personnages
+es Colisión para personajes
+de Kollision für Figuren
+pt Colisão para personagens
+ja キャラクターの当たり判定
+zh 角色碰撞
+
+What characters bump into and stand on
+fr Ce que heurtent les personnages et ce sur quoi ils marchent
+es Con lo que chocan los personajes y sobre lo que están
+de Woran Figuren stoßen und worauf sie stehen
+pt No que os personagens esbarram e onde ficam de pé
+ja キャラクターがぶつかる、または立つもの
+zh 角色会撞上和站立的部分
+
+Texture layout
+fr Disposition dans la texture
+es Distribución en la textura
+de Lage in der Textur
+pt Disposição na textura
+ja テクスチャの配置
+zh 纹理布局
+
+By part
+fr Par partie
+es Por parte
+de Nach Teil
+pt Por parte
+ja パーツ別
+zh 按部分
+
+By density
+fr Par densité
+es Por densidad
+de Nach Dichte
+pt Por densidade
+ja 密度別
+zh 按密度
+
+No texture
+fr Sans texture
+es Sin textura
+de Keine Textur
+pt Sem textura
+ja テクスチャなし
+zh 无纹理
+
+Show or hide it
+fr L’afficher ou le masquer
+es Mostrarlo u ocultarlo
+de Zeigen oder ausblenden
+pt Mostrar ou ocultar
+ja 表示または非表示
+zh 显示或隐藏
+
+{0#} triangles
+fr {0#} triangles
+es {0#} triángulos
+de {0#} Dreiecke
+pt {0#} triângulos
+ja 三角形 {0#} 個
+zh {0#} 个三角形
+
+from {0#} to {1#}
+fr de {0#} à {1#}
+es de {0#} a {1#}
+de von {0#} bis {1#}
+pt de {0#} a {1#}
+ja {0#}～{1#}
+zh {0#} 到 {1#}
+
+and {0#} more
+fr et {0#} de plus
+es y {0#} más
+de und {0#} weitere
+pt e mais {0#}
+ja ほか {0#} 件
+zh 以及另外 {0#} 个
+
+One of {0#} triangles is drawn
+fr Un triangle sur {0#} est dessiné
+es Se dibuja uno de cada {0#} triángulos
+de Eines von {0#} Dreiecken wird gezeichnet
+pt Um de cada {0#} triângulos é desenhado
+ja {0#} 個に 1 個の三角形を描画
+zh 每 {0#} 个三角形绘制一个
+
+The texture repeats further than this shows
+fr La texture se répète au-delà de ce qui est montré
+es La textura se repite más allá de lo que se ve
+de Die Textur wiederholt sich weiter, als hier zu sehen ist
+pt A textura se repete além do que aparece aqui
+ja テクスチャはここに表示されている範囲を超えて繰り返されます
+zh 纹理的重复范围超出此处显示
+
+Show the texture that it lies on
+fr Afficher la texture sur laquelle elle se trouve
+es Mostrar la textura en la que está
+de Die Textur zeigen, auf der es liegt
+pt Mostrar a textura em que está
+ja これが載っているテクスチャを表示
+zh 显示它所在的纹理

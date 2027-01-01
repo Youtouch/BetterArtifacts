@@ -19,6 +19,7 @@ from .cost import Cost
 from .engine import ENGINE as E
 from .files import file_url, folder, free_name, hash_of, put, quiet, read_json, results_folder, safe_name, write
 from .graphs import Graphs
+from .layout import Layout
 from .kept import DIFFERS, EARLIER, MOST_PICTURES, Kept, looks
 from .moment import Moment
 from .speak import into
@@ -39,7 +40,7 @@ def review_folder(source, asset, name):
     return folder("%s-%08x%s" % (S.slug(name), hash_of(asset), "-" + source if source in ("game", "data") else ""))
 
 
-class Session(Handed, Kept, Cost, Graphs):
+class Session(Handed, Kept, Cost, Graphs, Layout):
     """source: "effect", "animation", "model" or "material" (by itself in the level), "screen" (drawn far away from it), "level" (the one that is open, as it is), "sequence", or "game" (shots caught
     while someone played)."""
 
@@ -138,6 +139,7 @@ class Session(Handed, Kept, Cost, Graphs):
         self.know()
         shutil.rmtree(os.path.join(self.dir, "shots"), ignore_errors=True)
         quiet(self.read_graphs)
+        quiet(self.read_layout)
         self.save()
 
     # ---------- a sound or textures ----------
@@ -297,6 +299,8 @@ class Session(Handed, Kept, Cost, Graphs):
         logic = self.graphs_for_page()
         if logic:
             about["graphs"] = logic
+        if self.laid:
+            about["layout"] = self.laid
         if self.host:
             about.update(host=self.host, remote=self.remote, store="%s-with-%s" % (self.setup["review"], S.slug(self.host, 24)))
         write(self.page_file(), into(S.page(self.setup, about)))
@@ -333,7 +337,7 @@ class Session(Handed, Kept, Cost, Graphs):
 
     def page_for(self, guest, host):
         """This review for a guest in a web browser, who has only the pictures."""
-        return S.page(self.setup, dict(self.pictures(), media=self.media() if self.flat else None, graphs=self.graphs_for_page(False), live=True, web=True, remote=True, host=host, me=guest, store="%s-with-%s" % (self.setup["review"], S.slug(host, 24))))
+        return S.page(self.setup, dict(self.pictures(), media=self.media() if self.flat else None, graphs=self.graphs_for_page(False), layout=self.laid, live=True, web=True, remote=True, host=host, me=guest, store="%s-with-%s" % (self.setup["review"], S.slug(host, 24))))
 
     @staticmethod
     def found_values(found):
@@ -916,7 +920,7 @@ class Session(Handed, Kept, Cost, Graphs):
         specs, _ = S.tokens_of(s)
         pick = lambda v: v.get("base" if self.game else "tokens") or {}
         options = [{"id": v["id"], "label": v.get("label") or v["id"], "summary": v.get("summary") or "", "tokens": {k: t for k, t in pick(v).items() if k in specs}} for v in r["versions"]]
-        html = S.page(s, {"live": False, "graphs": self.graphs_for_page(False), "shots": shots, "pictures": pictures, "versions": [x for x in self.pictures()["versions"] if any(x["id"] == v["id"] for v in r["versions"])] + [{"id": v["id"]} for v in r["versions"] if v["id"] not in {x["id"] for x in s["shots"]}]}, options)
+        html = S.page(s, {"live": False, "graphs": self.graphs_for_page(False), "layout": self.laid, "shots": shots, "pictures": pictures, "versions": [x for x in self.pictures()["versions"] if any(x["id"] == v["id"] for v in r["versions"])] + [{"id": v["id"]} for v in r["versions"] if v["id"] not in {x["id"] for x in s["shots"]}]}, options)
         if r["room"]:
             shutil.rmtree(r["room"], ignore_errors=True)
         self.write_out(html)

@@ -313,10 +313,10 @@ class Graphs:
         out = [dict(x, marks=compare(self.graphs, was)) for x, was in self.bases.values()] if self.graphs else []
         self.since_ = [x for x in out if differs(x["marks"]) or x["id"].startswith("earlier-")] + [x for x in more if x["id"] not in self.bases]
 
-    def handed_graphs(self, round_):
+    def handed_graphs(self, round_, ending=".graphs.json"):
         from .team import SHELF
         e = next((e for e in reversed(self.item["all"]) if e.get("round") == round_), None)
-        return SHELF.beside(self.item["id"], e, ".graphs.json") if e else None  # round 1 has nothing before it, and is no reason to ask
+        return SHELF.beside(self.item["id"], e, ending) if e else None  # round 1 has nothing before it, and is no reason to ask
 
     def last_round(self):
         """The round that this person saw last, or the last one that went out."""
@@ -367,7 +367,9 @@ class Graphs:
         if not self.reviewing and self.read_graphs():
             now = self.graphs_for_page() or {"pages": []}
             if [p["id"] for p in now["pages"]] != before:
-                return self.again()
+                self.again()
+                self.reload = True
+                return
             self.say_to_page({"is": "graphs", "graphs": now})
         if self.wanted and not self.asking and not self.absent:
             self.wanted = False

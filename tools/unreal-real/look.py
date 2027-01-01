@@ -67,6 +67,9 @@ def look(bench, folder, say, only):
         return (yield from chips(bench, folder, say))
     if "heavy" in only:
         return (yield from heavy(bench, say))
+    if "day" in only:
+        import day
+        return (yield from day.steps(bench, say, the_engine()))
     if "git" in only:
         import store
         return (yield from store.steps(bench, say, the_engine()))

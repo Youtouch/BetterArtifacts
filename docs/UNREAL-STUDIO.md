@@ -129,7 +129,23 @@ It ends with 1 when something needs an approval and has none, with 0 otherwise. 
 `--files=` in `FileListArgument`, and `bOnlyLookAtExitCode` on. We know those names from Epic's reference and have not run it there.
 
 It looks at the reviews in this workspace, so get the latest of `ReviewKit/team` first, or use a shared folder. Whoever has the rights can still submit around it: where that
-must not happen, let the build machine ask, or a trigger of your Perforce server that has a workspace. Actors that a level keeps in files of their own are not asked about, because an approval of the level can't name them.
+must not happen, let [the Perforce server ask](#on-the-perforce-server-so-that-nobody-gets-around-it). Actors that a level keeps in files of their own are not asked about, because an approval of the level can't name them.
+
+### On the Perforce server, so that nobody gets around it
+
+`trigger.py` is the same question for a trigger of your server. It needs no workspace: it reads what the submit brings, the rules and the reviews from the server. Copy the folder
+`review_kit_core` to where your triggers are, with Python 3.11 or later and `p4`, and add one line with `p4 triggers`:
+
+```
+review change-content //depot/main/Game/... "python3 /opt/review_kit_core/trigger.py //depot/main/Game %changelist% %user% -- -p %serverport% -u reviews"
+```
+
+- **Nobody brings their own rule or approval along.** The rules and the answers count as they are in the depot before this submit.
+- **Nobody answers in somebody else's name.** An answer that was submitted by the account that submits the work now doesn't count, whatever name stands in it. That needs the reviews in the depot: a shared folder can't tell who wrote a file.
+- **When it gets no answer, nothing goes in,** and the submit says why. So give it an account of its own (`reviews` above) that can read the project and has a ticket that doesn't run out.
+- It is done after one or two short questions when no rule is about the files. Your own rules in `review_extensions` are not asked there, because they are programs from the depot and would run on your server.
+
+A build machine can ask it about a shelved changelist in the same way, with no workspace. It follows Perforce's guide to triggers and has not run on a real server yet, so try it on a test server or for one small folder first.
 
 ## What a build or a test says
 

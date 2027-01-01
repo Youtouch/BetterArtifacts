@@ -68,7 +68,11 @@ NOTHING = re.compile(r"not in client view|not under client")
 
 def plain(path):
     """A path as p4 takes it, with its own signs written out."""
-    return os.path.abspath(path).replace("%", "%25").replace("@", "%40").replace("#", "%23").replace("*", "%2A")
+    return escaped(os.path.abspath(path))
+
+
+def escaped(path):
+    return path.replace("%", "%25").replace("@", "%40").replace("#", "%23").replace("*", "%2A")
 
 
 def text(value):
@@ -119,9 +123,21 @@ def first_line(words):
     return next((" ".join(x.split())[:100] for x in str(words or "").splitlines() if x.strip()), "")
 
 
+def submitted(paths, folder, options=()):
+    """Who submitted these files of a Perforce server, as look() says it. paths: as people write them, //depot/main/…"""
+    out = {}
+    for part in in_parts(paths):
+        got = perforce([escaped(p) for p in part], folder, options)
+        if got is None:
+            return None
+        out.update(got)
+    return out
+
+
 def perforce(files, folder, options=()):
+    """files: as p4 takes them."""
     # -i: a file that came from another stream was written there, and only merged here
-    said, wrong = p4(["filelog", "-i"] + [plain(f) for f in files], folder, options)
+    said, wrong = p4(["filelog", "-i"] + list(files), folder, options)
     if wrong:
         return None  # not signed in, or no server: that says nothing about the files
     out, wrote = {}, {}
@@ -200,7 +216,7 @@ def look(files, folder, kind="", options=()):
     if not kind.startswith(("Git", "Perforce")):
         return None
     for part in in_parts(files):
-        got = git(part, folder) if kind.startswith("Git") else perforce(part, folder, options)
+        got = git(part, folder) if kind.startswith("Git") else perforce([plain(f) for f in part], folder, options)
         if got is None:
             return None
         out.update(got)

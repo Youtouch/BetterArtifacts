@@ -2,18 +2,52 @@
 """A stand-in for `p4 -G … filelog`: what was submitted is in the file that P4_KEPT names, {"review/file": [[change, user, action], …]}, newest first.
 With -i also what "from" has for it: [[a path of the server, the same list], …], for other streams and other names.
 P4_DOWN: the server can't be reached. Then the real one says so beside its answers and has none.
-For `p4 -G … print -o file path#n`: a file with that name in it, for the numbers that are there. And for `p4 -G … fstat -Ro`: what this person has open is in P4_OPEN, as [[path, change, action], …]."""
+For `p4 -G … print -o file path#n`: a file with that name in it, for the numbers that are there. And for `p4 -G … fstat -Ro`: what this person has open is in P4_OPEN, as [[path, change, action], …].
+P4_DEPOT: a folder that plays the server for a trigger: head/ has what is in the depot, and =12/ what changelist 12 is about to add. A file
+there that ends in .gone is one to be deleted.
+"""
 import json
 import marshal
 import os
+import re
+import shutil
 import sys
 
 args, kept = sys.argv[1:], json.load(open(os.environ["P4_KEPT"], encoding="utf-8")) if os.path.exists(os.environ.get("P4_KEPT", "")) else None
 if os.environ.get("P4_DOWN"):
     sys.stderr.write("Perforce client error:\n\tConnect to server failed; check $P4PORT.\n")
     sys.exit(1)
-assert args[:3] == ["-G", "-z", "tag"] and ("filelog" in args or "fstat" in args or "print" in args), args
+assert args[:3] == ["-G", "-z", "tag"] and {"filelog", "fstat", "print", "files"} & set(args), args
 say = lambda d: marshal.dump({k.encode(): v.encode() if isinstance(v, str) else v for k, v in d.items()}, sys.stdout.buffer, 0)
+depot = os.environ.get("P4_DEPOT")
+
+
+def found(what):
+    """[(the path on the server, the file)] of a question with … and * in it, as the server takes one."""
+    what, _, change = what.partition("@=")
+    top, like = os.path.join(depot, "=" + change if change else "head"), re.escape(what.replace("%40", "@")).replace(r"\.\.\.", ".*").replace(r"\*", "[^/]*")
+    every = ["//" + os.path.relpath(os.path.join(at, f), top).replace(os.sep, "/") for at, _, files in os.walk(top) for f in files]
+    return [(p, os.path.join(top, *p[2:].split("/"))) for p in sorted(every) if re.fullmatch(like, p)]
+
+
+if depot and "files" in args:
+    for path, file in found(args[-1]):
+        say({"code": "stat", "depotFile": re.sub(r"\.gone$", "", path).replace("@", "%40"), "rev": "2", "change": "12", "action": "delete" if path.endswith(".gone") else "edit", "type": "binary"})
+    sys.exit(0)
+if depot and "print" in args:
+    _, to, what = args[args.index("print") + 1:]
+    assert ("..." in to) == ("..." in what) and ("*" in to) == ("*" in what), "the signs in both have to be the same"
+    all_ = found(what)
+    if not all_:
+        say({"code": "error", "data": "%s - no such file(s).\n" % what, "severity": 2, "generic": 17})
+    for path, file in all_:
+        sign = "..." if "..." in to else "*"
+        part = path[len(what.split(sign)[0]):len(path) - len(what.partition("@=")[0].split(sign, 1)[1])] if sign in to else ""
+        there = to.replace(sign, part, 1)
+        os.makedirs(os.path.dirname(there), exist_ok=True)
+        shutil.copyfile(file, there)
+        say({"code": "stat", "depotFile": path})
+    sys.exit(0)
 if kept is None:
     say({"code": "error", "data": "Perforce password (P4PASSWD) invalid or unset.\n", "severity": 3, "generic": 34})
     sys.exit(1)

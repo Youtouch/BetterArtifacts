@@ -733,7 +733,7 @@ class Handed:
     def take_spots(self):
         """The places that the others noted from, as cameras of this review. Whether there are new ones."""
         item, s, new = self.item, self.setup, 0
-        if not item or self.reviewing or not self.in_level or s["source"] not in self.PLACES:
+        if not item or self.reviewing or not self.in_level or s["source"] not in self.PLACES + self.stage.STANDS:
             return False
         for e in item["events"]:
             try:
@@ -751,7 +751,7 @@ class Handed:
     def my_spots(self, doc):
         """{ ending: text } of the places this person noted from, for the files of an answer."""
         used = {m.get("screen") for o in (doc.get("options") or {}).values() if isinstance(o, dict) for m in o.get("marks") or [] if isinstance(m, dict)}
-        cams = [{k: c[k] for k in ("id", "name", "from", "view")} for c in self.setup["cameras"] if c.get("spot") and c["id"] in used]
+        cams = [{k: c[k] for k in ("id", "name", "from", "view", "stand") if c.get(k)} for c in self.setup["cameras"] if c.get("spot") and c["id"] in used]
         return {".spots.json": json.dumps({"at": self.setup["at"], "cameras": cams}, indent=1, ensure_ascii=False)} if cams else {}
 
     def bring(self, events):

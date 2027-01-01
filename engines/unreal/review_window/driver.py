@@ -115,7 +115,7 @@ class Unreal(engine.Engine):
         v, was, turn = viewport_view(), setup["at"], setup["turn"]
         d = forward(rotator(*v["turn"]))
         by = v["turn"][1] - turn[1] if setup["source"] == "effect" else 0.0
-        at, cameras = [v["at"][i] + d[i] * 3 * M for i in range(3)], []
+        at, cameras = [v["at"][i] + d[i] * max(3 * M, setup.get("far") or 0) for i in range(3)], []
         for c in setup["cameras"]:
             x, y, z = (c["view"]["at"][i] - was[i] for i in range(3))
             a, t = math.radians(by), c["view"]["turn"]  # what was ahead is now there

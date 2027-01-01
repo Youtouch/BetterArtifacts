@@ -3355,6 +3355,30 @@ pt O gerenciador de tarefas do seu estúdio não aceitou ({0}).
 ja スタジオのトラッカーが受け付けませんでした（{0}）。
 zh 你工作室的任务系统没有接受（{0}）。
 
+See it here too
+fr Le voir ici aussi
+es Verlo aquí también
+de Auch hier ansehen
+pt Ver aqui também
+ja ここでも見る
+zh 在这里也看
+
+It also stands where you are in the viewport, in the light there: on the same frame, from the same side
+fr Il se trouve aussi là où vous êtes dans la vue, dans la lumière de cet endroit : à la même image, vu du même côté
+es También está donde te encuentras en la vista, con la luz de ese lugar: en el mismo fotograma, visto desde el mismo lado
+de Es steht auch dort, wo du im Viewport bist, im Licht dort: im selben Bild, von derselben Seite gesehen
+pt Também fica onde você está na viewport, na luz desse lugar: no mesmo quadro, visto do mesmo lado
+ja ビューポートで今いる場所にも、そこの光の中に置きます。同じフレームを、同じ側から見ます
+zh 它也会放在你在视口中所在的位置，处于那里的光照中：同一帧，从同一侧观看
+
+It stands in {0} places already. Take one out under Set up first.
+fr Il se trouve déjà à {0} endroits. Retirez-en d'abord un dans Configurer.
+es Ya está en {0} lugares. Quita primero uno en Configurar.
+de Es steht schon an {0} Orten. Nimm zuerst unter Einrichten einen heraus.
+pt Já está em {0} lugares. Primeiro tire um em Configurar.
+ja すでに {0} か所に置かれています。まず「設定」で 1 つ外してください。
+zh 它已经放在 {0} 个位置。请先在“设置”中去掉一个。
+
 Note from here
 fr Noter d'ici
 es Anotar desde aquí

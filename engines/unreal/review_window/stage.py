@@ -32,28 +32,33 @@ class Stage(engine.Stage):
         self.moved, self.way = None, None  # since the last go(); how it is shown, where that isn't as the game shows it
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
+        self.place, self.spots = None, {}  # where it stands, if not in the review's own place; what stands ready in the others
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
         self.looking, self.home, self.props, self.late = None, None, {}, False
         self.usually = None  # the pane, and the view mode that the person had in it before see()
         self.files = {}  # asset -> (whether it has changes nobody saved, when its file was written)
         self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
 
+    STANDS = ("effect", "model", "animation", "material")
+
     def open(self):
         self.home = quiet(viewport_view) if self.setup["source"] not in ("screen", "data") else None  # a screen is drawn elsewhere, and while data is tuned the person moves about
-        s = self.setup
+        self.put_up(self.setup["at"], self.setup["turn"])
 
+    def put_up(self, at, turn):
+        s, self.source, self.each = self.setup, None, {}
         own = extend.builder(s)
 
         def make(asset):
             if own:
-                return things.Own(own, asset, s["at"], s["turn"], s)
+                return things.Own(own, asset, at, turn, s)
             if s["source"] == "sequence":
                 return Sequence(asset)
             if s["source"] == "level":
                 return Level(asset)
             if s["source"] == "data":
                 return data.Data(asset, s)
-            return things.KINDS[s["source"]](asset, s["at"], s["turn"], s) if s["source"] in things.KINDS else Effect(asset, s["at"], s["turn"], s.get("seed", 1))
+            return things.KINDS[s["source"]](asset, at, turn, s) if s["source"] in things.KINDS else Effect(asset, at, turn, s.get("seed", 1))
         for x in S.compared(s):  # all of them in one place, and all but one out of sight
             self.each[x["id"]] = self.source = make(x["asset"])
             self.source.spawn()
@@ -63,14 +68,37 @@ class Stage(engine.Stage):
             self.source.spawn()
         self.turn_to(next(iter(self.each), None))
 
+    def stand(self, place):
+        """Each place has a copy of its own, and one of them is in sight: an effect keeps the moments it was stepped through."""
+        place = place and (tuple(place["at"]), tuple(place["turn"]))
+        if place == self.place or not self.source:
+            return
+        here = self.source, self.each
+        self.source.show(False)
+        try:
+            if place in self.spots:
+                self.source, self.each = self.spots.pop(place)
+                self.source.show(True)
+            else:
+                self.put_up(list(place[0]), list(place[1]))
+        except Exception:
+            self.source, self.each = here
+            self.source.show(True)
+            raise
+        self.spots[self.place], self.place = here, place
+
+    def all_of_it(self, spots=False):
+        """Every copy in this place, or in all of them."""
+        return [x for source, each in [(self.source, self.each)] + (list(self.spots.values()) if spots else []) for x in (each.values() or [source])]
+
     def know(self, setup):
         self.setup = setup
         self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
-        for thing in list(self.each.values()) + [self.source]:
+        for thing in self.all_of_it(True):
             if isinstance(thing, things.Thing):
                 thing.more = setup
-        if hasattr(self.source, "applied"):
-            self.source.applied = None
+            if hasattr(thing, "applied"):
+                thing.applied = None
         self.looking = None if self.looking is None else ""  # its place may be another now
 
     def settle(self, fresh):
@@ -226,7 +254,7 @@ class Stage(engine.Stage):
     def go(self, frame, values, flight, version=None):
         self.turn_to(version)
         if self.try_values(values) and not isinstance(self.source, (Sequence, Level, data.Data)):
-            for other in self.each.values():
+            for other in self.all_of_it(True):
                 other.remove()  # they are made again when it is their turn
             self.source.spawn()  # a Blueprint reads its assets when it is made
         self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
@@ -354,14 +382,14 @@ class Stage(engine.Stage):
         if left:
             unreal.log_warning("Review: " + left)
         self.look(None)
-        for source in list(self.each.values()) or [self.source]:
+        for source in self.all_of_it(True):
             quiet(source.remove)
         self.eye.remove()
         self.lens.remove()
         quiet(self.restore)
         if self.home:
             quiet(subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info, vector(self.home["at"]), rotator(*self.home["turn"]))
-        self.source, self.each = None, {}
+        self.source, self.each, self.place, self.spots = None, {}, None, {}
 
     # ---------- a sound or textures ----------
     def pieces(self):

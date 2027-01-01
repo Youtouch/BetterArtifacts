@@ -23,6 +23,7 @@ case "${RK_LOOK:-}" in *pair*|*concert*)  # a second editor beside the first, wi
 esac
 if [ "${RK_LOOK:-}" = pack ]; then  # one file of everything that is in the game, that can be listed
   printf '\n[/Script/UnrealEd.ProjectPackagingSettings]\nbUseIoStore=False\nbUseZenStore=False\nbCookAll=True\n' >> "$work/Config/DefaultGame.ini"
+  sed -i 's/^GameDefaultMap=.*/GameDefaultMap=\/Engine\/Maps\/Entry/' "$work/Config/DefaultEngine.ini"
 fi
 if [ "${RK_LOOK:-}" = cook ]; then  # files of their own, so that one can see what came into the game
   printf '\n[/Script/UnrealEd.ProjectPackagingSettings]\nbUseZenStore=False\n' >> "$work/Config/DefaultGame.ini"
@@ -47,16 +48,19 @@ if [ "$RK_LOOK" = cook ]; then  # Unreal makes the content of a finished game, f
 fi
 if [ "$RK_LOOK" = pack ]; then  # a whole finished game, as somebody packages it, and then that game starts
   engine=$(cd "$(dirname "$1")/../.." && pwd)
-  echo "packaging begins at $(date +%T)" >> /work/out/steps.txt
   export HOME=/work/home; mkdir -p $HOME
-  timeout -k 20 2400 "$engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$2" -noP4 -utf8output -unattended -nocompileeditor -platform=Linux -clientconfig=Development -cook -cookall -stage -pak -package -archive -archivedirectory=/work/packed -nodebuginfo > /work/pack.txt 2>&1
-  echo "packaging ended with $? at $(date +%T)" >> /work/out/steps.txt
-  game=$(find /work/packed -name "*.sh" | head -1)
-  if [ -n "$game" ]; then
-    timeout -k 10 120 "$game" -nullrhi -unattended -nosound -nosplash -abslog=/work/game.log -ExecCmds="quit" > /work/game.txt 2>&1
-    echo "the game ended with $? at $(date +%T)" >> /work/out/steps.txt
-  fi
-  find /work/packed -name "*.pak" | while read -r pak; do "$(dirname "$1")/UnrealPak" "$pak" -List; done > /work/inside.txt 2>&1
+  for to in packed only; do  # only: with "for the editor only" beside the plugin in the project's file
+    [ $to != only ] || sed -i 's/"Name": "BetterArtifacts", "Enabled": true/&, "TargetAllowList": ["Editor"]/' "$2"
+    echo "$to begins at $(date +%T)" >> /work/out/steps.txt
+    timeout -k 20 2400 "$engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$2" -noP4 -utf8output -unattended -nocompileeditor -platform=Linux -clientconfig=Development -cook -cookall -stage -pak -package -archive -archivedirectory=/work/$to -nodebuginfo > /work/$to.txt 2>&1
+    echo "$to ended with $? at $(date +%T)" >> /work/out/steps.txt
+    game=$(find /work/$to -name "*.sh" | head -1)
+    if [ -n "$game" ]; then
+      timeout -k 10 120 "$game" -nullrhi -unattended -nosound -nosplash -abslog=/work/game-$to.log -ExecCmds="quit" > /work/game.txt 2>&1
+      echo "its game ended with $? at $(date +%T)" >> /work/out/steps.txt
+    fi
+    find /work/$to -name "*.pak" | while read -r pak; do "$(dirname "$1")/UnrealPak" "$pak" -List; done > /work/inside-$to.txt 2>&1
+  done
   exit 0
 fi
 if [ "$RK_LOOK" = lost ]; then  # the first editor ends itself the hard way, and a second one opens the same project
@@ -112,12 +116,15 @@ if [ "${RK_LOOK:-}" = cook ]; then
 fi
 if [ "${RK_LOOK:-}" = pack ]; then
   set +eo pipefail; cat "$out/steps.txt"
-  [ -d "$work/packed" ] || { echo "--- how it began"; head -14 "$work/pack.txt" | cut -c1-200; }
-  echo "--- what it was made of"; grep -hoE "(Building|Using|Running) [A-Za-z ]{0,40}(target|UnrealGame|UnrealBuildTool|Turnkey|UnrealEditor)[^/]{0,40}|BUILD SUCCESSFUL|BUILD FAILED|AutomationTool exiting with ExitCode=[0-9]+ \([A-Za-z_]+\)|[A-Z]+ COMMAND (STARTED|COMPLETED)" "$work/pack.txt" | sort | uniq -c | head -24
-  echo "--- its errors, and what it says of us"; grep -hE "ERROR:|Error:|error:|BetterArtifacts|Warning/Error Summary|Success - |Failure - " "$work/pack.txt" | cut -c1-260 | sort | uniq -c | head -30
-  echo "--- the finished game"; (cd "$work/packed" 2>/dev/null && find . -type f -size +100k -printf '  %p %s\n' | head -12) || echo "  nothing was made"
-  echo "  $(grep -c "offset:" "$work/inside.txt") files in it, ours:"; grep -iE "BetterArtifacts|review_?(kit|window)" "$work/inside.txt" | cut -c1-200 | head -12
-  echo "  it says of us, or as an error:"; grep -hE "BetterArtifacts|Error:|Fatal" "$work/game.log" 2>/dev/null | cut -c1-220 | head -12; grep -hcE "LogExit|LogInit" "$work/game.log"
+  for to in packed only; do
+    echo "=== $to"; [ -d "$work/$to" ] || { echo "--- how it began"; head -14 "$work/$to.txt" | cut -c1-200; }
+    echo "--- what it was made of"; grep -hoE "BUILD SUCCESSFUL|BUILD FAILED|AutomationTool exiting with ExitCode=[0-9]+ \([A-Za-z_]+\)|[A-Z]+ COMMAND COMPLETED" "$work/$to.txt" | sort | uniq -c
+    echo "--- its errors, and what it says of us"; grep -hE "ERROR:|Error:|error:|BetterArtifacts|Warning/Error Summary|Success - |Failure - " "$work/$to.txt" | cut -c1-260 | sort | uniq -c | head -30
+    echo "--- the finished game"; (cd "$work/$to" 2>/dev/null && find . -type f -size +100k -printf '  %p %s\n' | grep -v ThirdParty | head -6) || echo "  nothing was made"
+    echo "  $(grep -c "offset:" "$work/inside-$to.txt") files in it, ours:"; grep -iE "BetterArtifacts|review_?(kit|window)" "$work/inside-$to.txt" | cut -c1-200 | head -12
+    echo "  and the plugins that came along:"; grep -oE '"[^"]*\.uplugin"' "$work/inside-$to.txt" | grep -iE "python|browser|scripting|niagara|betterartifacts" | head
+    echo "  it says of us, or as an error:"; grep -hE "BetterArtifacts|Error:|Fatal" "$work/game-$to.log" 2>/dev/null | cut -c1-220 | head -12; grep -hE "LogLoad: (Game class|Took)|Bringing up level|LogExit: Exiting" "$work/game-$to.log" | cut -c1-200
+  done
   sudo rm -rf "$work"; exit 0
 fi
 echo "--- how far it came"; cat "$out/steps.txt" 2>/dev/null || echo "It never came to our own code"

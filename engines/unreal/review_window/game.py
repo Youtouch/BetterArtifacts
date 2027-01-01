@@ -193,6 +193,10 @@ class Lens:
                      "capture_source": unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, "texture_target": self.target}.items():
             put(self.camera, k, v)
 
+    def within(self, room):
+        put(self.camera, "post_process_settings", room.seen(unreal.PostProcessSettings()))
+        put(self.camera, "post_process_blend_weight", 1.0)
+
     def picture(self, view, file, eyes=None):
         """eyes: the player whose view it is, if it is one."""
         try:

@@ -165,7 +165,8 @@ class Unreal(engine.Engine):
 
     def graphs(self, asset, folder):
         it = editor.load(asset)
-        return graph.graphs(editor.object_text(it, folder)) if isinstance(it, unreal.Blueprint) else None
+        read = graph.graphs if isinstance(it, unreal.Blueprint) else graph.material if isinstance(it, (unreal.Material, unreal.MaterialFunction)) else None
+        return read(editor.object_text(it, folder)) if read else None
 
     opens = True
 

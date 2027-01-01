@@ -16,19 +16,20 @@
 
   /* ---------- which node is where ---------- */
   let parts = null; // a node's id -> its name as a part of the page
+  const nameOf = (n) => (n.k === 'op' ? n.s || n.t : n.t), headOf = (n) => (n.k === 'op' ? 4 : HEAD + (n.s ? 14 : 0));
   function partOf(n) {
     if (!parts) parts = { used: new Set(), of: new Map() };
     if (!parts.of.has(n.id)) {
-      const base = ((n.t || n.k).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'node') + '-' + n.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 4);
+      const base = ((nameOf(n) || n.k).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'node') + '-' + n.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 4);
       let id = base, k = 2; while (parts.used.has(id)) id = base + '-' + k++;
       parts.used.add(id); parts.of.set(n.id, id);
     }
     return parts.of.get(n.id);
   }
   const rowOf = (n, id) => { for (const side of ['in', 'out']) { const i = (n[side] || []).findIndex((p) => p.id === id); if (i >= 0) return i; } return 0; };
-  const spot = (n, id, out) => (n.k === 'knot' ? [n.x + 9, n.y + 9] : [n.x + (out ? n.w : 0), n.y + (n.k === 'get' ? 16 : HEAD + (n.s ? 14 : 0) + rowOf(n, id) * ROW + ROW / 2)]);
+  const spot = (n, id, out) => (n.k === 'knot' ? [n.x + 9, n.y + 9] : [n.x + (out ? n.w : 0), n.y + (n.k === 'get' ? 16 : headOf(n) + rowOf(n, id) * ROW + ROW / 2)]);
   const boxOf = (nodes) => nodes.reduce((b, n) => [Math.min(b[0], n.x), Math.min(b[1], n.y), Math.max(b[2], n.x + n.w), Math.max(b[3], n.y + n.h)], [1e9, 1e9, -1e9, -1e9]);
-  const sized = (n) => { const ins = (n.in || []).length, outs = (n.out || []).length; return Object.assign({ w: Math.min(440, Math.max(150, 7.2 * n.t.length + 40)), h: n.k === 'get' ? 32 : HEAD + (n.s ? 14 : 0) + ROW * Math.max(ins, outs, 1) + 6 }, n); };
+  const sized = (n) => { const ins = (n.in || []).length, outs = (n.out || []).length; return Object.assign({ w: Math.min(440, Math.max(150, 7.2 * n.t.length + 40)), h: n.k === 'get' ? 32 : headOf(n) + ROW * Math.max(ins, outs, 1) + (n.k === 'op' ? 4 : 6) }, n); };
 
   /** What one page shows: its nodes, the ones that are gone and stood there, and the links between them. */
   function content(page) {
@@ -51,18 +52,18 @@
     return '<path class="' + cls + '" d="M' + p[0] + ' ' + p[1] + 'C' + (p[0] + d) + ' ' + p[1] + ' ' + (q[0] - d) + ' ' + q[1] + ' ' + q[0] + ' ' + q[1] + '"' + (color ? ' stroke="' + color + '"' : '') + '/>';
   }
   function drawNode(n, state) {
-    const e = el('div', 'ue-gnode ue-g-' + n.k + (state ? ' ue-g' + state : '') + (n.off ? ' ue-goff' : '') + (n.s && n.k !== 'get' ? ' ue-gtwo' : ''));
+    const e = el('div', 'ue-gnode ue-g-' + n.k + (state ? ' ue-g' + state : '') + (n.off ? ' ue-goff' : '') + (n.s && n.k !== 'get' && n.k !== 'op' ? ' ue-gtwo' : ''));
     e.style.cssText = 'left:' + n.x + 'px;top:' + n.y + 'px;width:' + n.w + 'px;height:' + n.h + 'px';
-    if (n.k !== 'knot') { e.dataset.part = partOf(n); e.dataset.label = n.t; }
+    if (n.k !== 'knot') { e.dataset.part = partOf(n); e.dataset.label = nameOf(n); }
     if (n.k === 'knot') return e;
     if (n.k === 'comment') { if (n.color) { e.style.background = n.color + '2e'; e.style.borderColor = n.color; } const t = el('b', '', n.t); if (n.color) t.style.background = n.color + 'aa'; e.append(t); }
     else {
-      const t = el('b', '', n.t); e.append(t); if (n.s) t.append(el('i', '', n.s));
+      const t = el('b', '', n.t); e.append(t); if (n.k === 'op') t.title = n.s || ''; else if (n.s) t.append(el('i', '', n.s));
       if (n.k !== 'get') {
-        const top = HEAD + (n.s ? 14 : 0);
+        const top = headOf(n);
         for (const side of ['in', 'out']) (n[side] || []).forEach((p, i) => {
           const r = el('span', 'ue-gpin ue-g' + side); r.style.top = top + i * ROW + 'px';
-          const dot = el('u', p.g === 'exec' ? 'ue-gexec' : ''); dot.style.color = colorOf(p); const name = el('em', '', p.n || ''); if (p.t && p.t !== 'exec') r.title = p.t;
+          const dot = el('u', p.g === 'exec' ? 'ue-gexec' : ''); dot.style.color = colorOf(p); const name = el('em', '', n.k === 'op' ? '' : p.n || ''); if (p.t && p.t !== 'exec') r.title = p.t;
           if (side === 'in') { r.append(dot, name); if (p.v) r.append(el('q', '', p.v)); } else r.append(name, dot);
           e.append(r);
         });
@@ -76,7 +77,8 @@
     const page = G.pages.find((p) => p.id === h.cam); h.host.textContent = '';
     if (!page) return;
     const c = content(page), b = boxOf(c.nodes.concat(c.ghosts)), wide = b[2] - b[0] + 2 * PAD, high = b[3] - b[1] + 2 * PAD + 30, k = Math.min(G.stage[0] / wide, G.stage[1] / high, 1.5);
-    const sheet = el('div', 'ue-gsheet'), x = (G.stage[0] - wide * k) / 2 - (b[0] - PAD) * k, y = (G.stage[1] - high * k) / 2 - (b[1] - PAD - 30) * k;
+    const sheet = el('div', 'ue-gsheet'); sheet.dataset.verbatim = '';
+    const x = (G.stage[0] - wide * k) / 2 - (b[0] - PAD) * k, y = (G.stage[1] - high * k) / 2 - (b[1] - PAD - 30) * k;
     sheet.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
     const fresh = new Set(), starts = new Set(), ends = new Set(), marks = c.marks;
     if (marks) for (const m of marks.fresh) if (m[0] === page.graph) { const l = m[1]; fresh.add(l.join('|')); starts.add(l[0] + '|' + l[1]); ends.add(l[2] + '|' + l[3]); }
@@ -112,7 +114,7 @@
   const changes = () => list_ || (list_ = count());
   function count() {
     const s = since(), out = []; if (!s) return out;
-    const m = s.marks, all = new Map(), name = (id) => { const x = all.get(id); return x ? x.n.t || x.n.k : '?'; };
+    const m = s.marks, all = new Map(), name = (id) => { const x = all.get(id); return x ? nameOf(x.n) || x.n.k : '?'; };
     G.graphs.forEach((g, i) => g.nodes.forEach((n) => all.set(n.id, { n, graph: i }))); m.gone.forEach((x) => all.set(x[1].id, { n: x[1], graph: x[0], gone: true }));
     for (const x of m.graphs) out.push({ kind: x[1], name: x[0], words: [x[1] === 'new' ? 'The whole graph is new' : 'The whole graph is gone'], page: x[1] === 'new' ? G.pages.find((p) => G.graphs[p.graph].name === x[0]) : null });
     const whole = new Set(m.graphs.filter((x) => x[1] === 'new').map((x) => x[0]));
@@ -132,7 +134,7 @@
   }
   window.RKGraphs = {
     count: () => changes().length,
-    set(g) { G = U.graphs = g || { stage: G.stage, pages: [], graphs: [], since: [], left: [] }; again(); },
+    set(g, show) { G = U.graphs = g || { stage: G.stage, pages: [], graphs: [], since: [], left: [] }; const at = G.since.findIndex((x) => x.id === show); if (at >= 0) which = at; again(); },
     list(close) {
       const body = el('div'), p = el('p'), s = since(); body.append(p);
       if (G.since.length > 1) {
@@ -155,11 +157,11 @@
   };
   if (LIVE) {
     let on = '';
-    let told = -1;
+    let told = null;
     setInterval(() => { // the editor hears which one is in sight: somebody may have worked on it since
       let now = ''; for (const h of hosts) if (h.ctx.active() && h.host.offsetParent) now = h.cam;
-      const b = document.querySelector('[data-ue="logic"]'), n = changes().length;
-      if (b && n !== told) { told = n; b.hidden = !n; b.textContent = n + (n === 1 ? ' difference' : ' differences'); }
+      const b = document.querySelector('[data-ue="logic"]'), n = G.since.length ? changes().length : -1;
+      if (b && n !== told) { told = n; b.hidden = n < 0; b.textContent = n < 1 ? 'No difference' : n + (n === 1 ? ' difference' : ' differences'); }
       if (now !== on) { on = now; window.RKLink.tell('graphs', { id: on }); }
     }, 250);
   }

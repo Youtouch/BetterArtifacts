@@ -6,6 +6,7 @@ whoever reads them needs neither the asset nor the engine.
 """
 import json
 import os
+import time
 
 from . import earlier
 from . import setup as S
@@ -17,7 +18,7 @@ HEAD, ROW = 30, 24         # how the page draws a node: its title, and each line
 PAGE = (3400, 1900)        # what still reads well when it is all in sight: more of it goes on another page
 MOST_PAGES, MOST_NODES, MOST_BYTES = 40, 4000, 3 << 20
 FLOWS = ("exec", "bool", "int", "float", "string", "text", "name", "object", "struct", "enum", "delegate")  # what goes through a pin, in general: its color
-KINDS = ("event", "call", "pure", "flow", "get", "set", "macro", "cast", "comment", "knot", "ends", "other")
+KINDS = ("event", "call", "pure", "flow", "get", "set", "macro", "cast", "comment", "knot", "ends", "op", "other")  # an op is a small one with a sign on it and no title, like +
 
 
 # ---------- how large, and on which page ----------
@@ -34,8 +35,11 @@ def size(node):
         return 18, 18
     ins, outs = node.get("in") or [], node.get("out") or []
     if node["k"] == "get":
-        return round(max(80, min(380, 7.0 * len(node["t"]) + 44))), 32
-    wide = max(7.2 * len(node["t"]) + 30, 6.0 * len(node.get("s") or "") + 30, max([_long(p) for p in ins] or [0]) + max([_long(p) for p in outs] or [0]) + 62, 96)
+        return round(max(80, min(400, 7.9 * len(node["t"]) + 44))), 32
+    if node["k"] == "op":
+        value = lambda pins: max([6.4 * min(22, len(p["v"])) + 18 if p.get("v") else 0 for p in pins] or [0])
+        return round(min(440, max(64, 11 * len(node["t"]) + 48 + value(ins)))), 8 + ROW * max(len(ins), len(outs), 1)
+    wide = max(8.0 * len(node["t"]) + 30, 6.0 * len(node.get("s") or "") + 30, max([_long(p) for p in ins] or [0]) + max([_long(p) for p in outs] or [0]) + 62, 96)
     return round(min(440, wide)), HEAD + (14 if node.get("s") else 0) + ROW * max(len(ins), len(outs)) + 6
 
 
@@ -234,6 +238,8 @@ class Graphs:
 
     graphs, since_, showing, wanted, on_graph = None, (), None, True, None  # the graphs; [{ id, name, words, marks }], what they are compared with; which one of those is shown; whether source control was not asked yet; the page that the person is on
 
+    rest_graphs = 0.0  # until when they are not read again
+
     def read_graphs(self):
         """Its graphs as they are now, or as they were handed over. Whether they are others than before."""
         s, had = self.setup, self.graphs
@@ -243,7 +249,12 @@ class Graphs:
         if theirs:
             self.graphs, self.since_ = theirs
         elif not self.absent:
+            began = time.monotonic()
+            if had and began < self.rest_graphs:  # a very large one takes seconds to read: not with every press on a view
+                return False
             self.graphs = clean(quiet(E.graphs, self.carried.get(s["asset"], s["asset"]), os.path.join(self.dir, "graphs")) or [])
+            took = time.monotonic() - began
+            self.rest_graphs = began + 60 * took if took > 0.3 else 0.0
         if not any(g["nodes"] for g in self.graphs or []):
             self.graphs = None
         if self.graphs == had:
@@ -259,7 +270,7 @@ class Graphs:
     def compare_graphs(self, more=()):
         """more: what came compared already."""
         out = [dict(x, marks=compare(self.graphs, was)) for x, was in self.bases.values()] if self.graphs else []
-        self.since_ = [x for x in out if differs(x["marks"])] + [x for x in more if x["id"] not in self.bases]
+        self.since_ = [x for x in out if differs(x["marks"]) or x["id"].startswith("earlier-")] + [x for x in more if x["id"] not in self.bases]
 
     def handed_graphs(self, round_):
         from .team import SHELF
@@ -274,6 +285,7 @@ class Graphs:
 
     def give_graphs(self):
         """{ ending: text } for the files of a hand over."""
+        self.rest_graphs = 0.0
         self.read_graphs()
         text = json.dumps({"v": 1, "graphs": self.graphs, "since": [x for x in self.since_ if not x["id"].startswith("round-")]}, ensure_ascii=False, separators=(",", ":")) if self.graphs else ""
         return {".graphs.json": text} if 0 < len(text.encode("utf-8")) <= MOST_BYTES else {}
@@ -300,6 +312,17 @@ class Graphs:
         if self.wanted and not self.asking and not self.absent:
             self.wanted = False
             quiet(self.ask_graphs)
+
+    def graphs_since(self, asset, was):
+        """An earlier one that somebody chose is there: the graphs are compared with it too, and the page shows that. was: { name, by }"""
+        old = clean(quiet(E.graphs, asset, os.path.join(self.dir, "graphs")) or []) if self.graphs else None
+        if old is None:
+            return
+        id_, name = "earlier-%s" % (was.get("name") or "")[:40], ", ".join(v for v in (was.get("name"), was.get("by")) if v)
+        self.wanted = False
+        self.bases[id_] = ({"id": id_, "name": name, "words": str(was.get("words") or "")[:200]}, old)
+        self.compare_graphs([x for x in self.since_ if x["id"] not in self.bases])
+        self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page(), "show": id_})
 
     def ask_graphs(self):
         """What was submitted last, to say what is different since."""

@@ -2,7 +2,7 @@
 // with the last round, and a note on a node (engines/window/review_kit_core/graphs.py and graph.js, engines/unreal/review_window/graph.py).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { skip, Editor } from './py/window/editor.mjs';
 
 const RIFLE = `
@@ -66,6 +66,10 @@ test('what is different since it was submitted: on the nodes and links, and as a
   to(e, 'reload'); [...e.d.querySelectorAll('.ue-changed .ue-kind')].find((b) => b.textContent === 'Branch').click();
   assert.equal(e.d.querySelector('.rk-screens [aria-pressed="true"]').dataset.screenpick, 'event-graph'); assert.equal(e.d.querySelector('.ue-sheet'), null);
   await e.until(() => onPage(e).querySelector('.ue-gflash')?.dataset.label === 'Branch', 'the node itself');
+  // and any earlier one: Unreal's own window opens, and the graph is compared with it here too
+  e.click('[data-ue="earlier"]'); await e.until(() => e.d.querySelector('.ue-sheet .ue-file'), 'what there is'); e.d.querySelectorAll('.ue-sheet .ue-file')[0].click();
+  await e.until(() => /^Event GraphAs it was in [0-9a-f]{7,}, Kim$/.test(onPage(e)?.querySelector('.ue-tag').textContent), 'the last one, which is today\'s');
+  await e.until(() => badge() === 'No difference', 'that nothing is');
   // with work that nobody submitted, it is today's against the last one
   to(e, 'view'); await sleep(400); await e.py('BP.logic = BP.logic.replace("34.000000", "40.000000")'); to(e, 'event-graph');
   await e.until(() => e.pageErrors.length || [...onPage(e).querySelectorAll('q')].some((q) => q.textContent === '40.0'), 'the value of now');
@@ -96,4 +100,52 @@ test('handed over: a colleague sees the graph that was meant, with what is diffe
   assert.match(onPage(b).querySelector('.ue-tag').textContent, /1 difference since round 1$/);
   assert.deepEqual(nodes(b).filter((n) => n[1]), [['Apply Damage', 'changed']]);
   for (const e of [a, b]) { assert.deepEqual(e.pageErrors, []); await e.end(); }
+});
+
+test('a material: its expressions, with what hangs on which input, in the page for others too', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('graphs-material');
+  await e.py(`import logic\nM = unreal.Material("/Game/M/M_Paint", {"Roughness": 0.4})\nM.logic = logic.paint()\nS["selected_assets"] = [M]\nreview_window.open_window()`);
+  await e.until(() => e.d.getElementById('sel-name')?.textContent === 'Review M_Paint', 'the first page'); e.click('#sel');
+  await e.until(() => /Live in the viewport/.test(e.bar), 'the review');
+  assert.ok(views(e).includes('Material graph'), views(e).join()); to(e, 'material-graph');
+  assert.deepEqual(nodes(e).map((n) => n[0]).sort(), ['Glow', 'M_Paint', 'Multiply', 'Roughness', 'Roughness', 'Texture Sample', 'Tint']);
+  assert.equal(onPage(e).querySelectorAll('.ue-gwires path').length, 6);
+  assert.match(onPage(e).querySelector('[data-label="M_Paint"]').textContent, /Base Color.*Roughness.*Emissive Color.*Blend Mode/);
+  const html = await e.py('out = W.session.page_for("Sam", "Ada")'); assert.match(html, /"Material graph"/);
+  assert.deepEqual(e.pageErrors, []); await e.end();
+});
+
+test('the parts of Unreal\'s text that only some graphs have: folded up nodes, signs, control rigs, two nodes with one number', () => {
+  const py = `
+import sys, json
+sys.path[:0] = ['engines/window', 'engines/unreal', 'test/py/window']
+from review_window import graph
+from review_kit_core import graphs as G
+def ob(cls, name, *more): return 'Begin Object Class=/Script/Engine.%s Name="%s"\\n%s\\nEnd Object\\n' % (cls, name, '\\n'.join(more))
+hang = lambda to, n=0: "(Expression=\\"/Script/Engine.X'M:%s'\\",OutputIndex=%d)" % (to, n)
+E = 'MaterialExpression'
+m = graph.material('Begin Object Class=/Script/Engine.Material Name="M"\\n'
+  + ob(E + 'Constant', 'A', 'R=0.5') + ob(E + 'Composite', 'C', 'SubgraphName="Dirt"') + ob(E + 'Composite', 'D', 'SubgraphName="Dirt"')
+  + ob(E + 'OneMinus', 'I', 'Input=' + hang('A'), 'SubgraphExpression="/Script/Engine.X\\'M:C\\'"') + ob(E + 'Abs', 'J', 'Input=' + hang('I'), 'SubgraphExpression="/Script/Engine.X\\'M:C\\'"')
+  + ob(E + 'Saturate', 'K', 'Input=' + hang('J'), 'SubgraphExpression="/Script/Engine.X\\'M:D\\'"') + ob(E + 'Multiply', 'B', 'A=' + hang('J'), 'B=' + hang('K')) + 'End Object\\n')
+pin = lambda id, name, out=0, to='', more='', cat='real': 'CustomProperties Pin (PinId=%s,PinName="%s"%s,PinType.PinCategory="%s"%s%s)' % (id, name, ',Direction="EGPD_Output"' if out else '', cat, ',LinkedTo=(%s,)' % to if to else '', more)
+fn = lambda f, lib='KismetMathLibrary': "FunctionReference=(MemberParent=\\"/Script/CoreUObject.Class'/Script/Engine.%s'\\",MemberName=\\"%s\\")" % (lib, f)
+exe = ',PinType.PinSubCategoryObject="/Script/CoreUObject.ScriptStruct\\'/Script/ControlRig.ControlRigExecuteContext\\'"'
+b = graph.graphs('Begin Object Class=/Script/Engine.Blueprint Name="BP"\\n' + ''.join(ob('EdGraph', g,
+    ob('K2Node_CallFunction', 'N1', 'NodeGuid=AAAA', fn('Multiply_DoubleDouble'), pin('P1', 'ReturnValue', 1, 'N2 P2')),
+    ob('K2Node_CallArrayFunction', 'N2', 'NodeGuid=BBBB', fn('Array_Length', 'KismetArrayLibrary'), pin('P2', 'TargetArray')),
+    ob('ControlRigGraphNode', 'R', 'NodeGuid=CCCC', 'ModelNodePath="Spine|SetTransform_1_2"', pin('E', 'SetTransform_1_2.ExecuteContext', more=exe, cat='struct'), pin('V', 'SetTransform_1_2.Value', cat='struct'), pin('X', 'SetTransform_1_2.Value.X', more=',ParentPin=R V')))
+    for g in ('First', 'Second')) + 'End Object\\n')
+print(json.dumps({'m': [[g['name'], [n['t'] for n in g['nodes']], len(g['links']), [[p['n'] for p in n.get('in', []) + n.get('out', [])] for n in g['nodes'] if n['t'] == 'Dirt']] for g in m], 'lost': sum(len(g['links']) for g in m),
+  'b': [[g['name'], [[n['t'], n['s'], n['k'], [[p['n'], p['g']] for p in n.get('in', [])]] for n in g['nodes']], len(g['links'])] for g in b], 'ids': len({n['id'] for g in b for n in g['nodes']}),
+  'same': [G.differs(G.compare(G.clean(x), G.clean(x))) for x in (m, b)]}))`;
+  const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', py], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const got = JSON.parse(r.stdout);
+  assert.deepEqual(got.m.map((g) => g[0]), ['Material graph', 'Dirt', 'Dirt 2'], 'each folded up node has a page of its own');
+  assert.deepEqual(got.m[0], ['Material graph', ['0.5', 'Dirt', 'Dirt', 'Multiply', 'M'], 4, [['One Minus', 'Abs'], ['Saturate', 'Saturate']]], 'and the links that go into it end at it');
+  assert.deepEqual(got.m[1].slice(1, 3), [['One Minus', 'Abs'], 1]);
+  assert.deepEqual(got.b[0], ['First', [['×', 'Multiply', 'op', []], ['LENGTH', 'Length', 'op', [['Target Array', 'float']]], ['Set Transform', '', 'call', [['Execute Context', 'exec'], ['Value', 'struct']]]], 1]);
+  assert.equal(got.ids, 6, 'every node has a number of its own, also where somebody copied a graph');
+  assert.deepEqual(got.same, [false, false]);
 });

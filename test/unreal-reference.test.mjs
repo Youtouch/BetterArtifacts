@@ -11,7 +11,7 @@ const tabs = (e) => [...e.w.ReviewKit.versions()].map((v) => v.label);
 
 test('a clip beside an effect: a version of its own, on the same frame for every camera, and it goes along to others', { skip, timeout: 90000 }, async () => {
   const e = new Editor('reference'); await openEffect(e); await stopAt(e, 20);
-  assert.deepEqual([...e.d.querySelectorAll('[data-ue="compare"] + .ue-menu b')].map((b) => b.textContent), ['Keep this look', 'Earlier ones', 'A reference', 'See it here too']);
+  assert.deepEqual([...e.d.querySelectorAll('[data-ue="compare"] + .ue-menu b')].map((b) => b.textContent), ['Keep this look', 'Earlier ones', 'A reference', 'See it here too', 'In even light']);
   e.click('[data-ue="compare"]'); assert.equal(e.d.querySelector('[data-ue="compare"] + .ue-menu').hidden, false); e.click('[data-ue="menu"]'); assert.equal(e.d.querySelector('[data-ue="compare"] + .ue-menu').hidden, true, 'one menu at a time'); e.click('[data-ue="menu"]');
   e.click('[data-ue="compare"]'); e.click('[data-ue="reference"]'); const form = e.d.querySelector('.ue-sheet form'); assert.ok(form.elements.file && form.querySelector('.ue-selected')); assert.equal(form.querySelector('.ue-begins').hidden, true);
   form.dispatchEvent(new e.w.Event('submit', { bubbles: true, cancelable: true })); assert.match(form.textContent, /Choose a picture or a clip first/); e.click('.ue-cancel');

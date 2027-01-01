@@ -279,6 +279,19 @@ def steps(bench, say, engine, locked=False):
     yield from p.ask("rkt.press('#sel')")
     yield from p.until("it is live in the viewport", bar, has("Live in the viewport"), 120)
     s = p.window.session
+    first, bright = s.setup["cameras"][0]["id"], {}
+    yield from p.ask("rkt.press('[data-ue=\"even\"]')")
+    tab = "(document.querySelector('[data-screenpick][aria-pressed=\"true\"]')||{}).textContent"
+    yield from p.until("it stands in even light, under a clear sky", tab, has("Clear sky"), 60)
+    for id_, name_ in (("clear-sky", "Clear sky"), ("cloudy", "Cloudy"), ("overcast", "Overcast")):
+        yield from p.ask("[...document.querySelectorAll('[data-screenpick]')].find(b=>b.textContent=='%s').click()" % name_)
+        file = yield from p.wait("a picture of it: %s" % name_, lambda i=id_: next((f for k, f in s.have.items() if '"%s"' % i in str(k) and os.path.exists(f)), None) if not s.job else None, 90)
+        if file:
+            with open(file, "rb") as f:
+                bright[id_] = round(pictures.brightness(f.read()) or -1, 1)
+    p.told(len(bright) == 3 and min(bright.values()) > 20 and s.stage.place and s.stage.place[0][2] < -100000, "each is lit, far below the level", str(bright))
+    yield from p.ask("document.querySelector('[data-screenpick]').click()")
+    yield from p.wait("and back in the level's own light", lambda: not s.stage.place and not s.job and s.stage.looking == first, 60)
     yield from p.ask("rkt.press('[data-panel=\"tweak\"]')")
     range_ = yield from p.ask("(()=>{const r=rkt.q('.rk-range[data-k]');return r&&[r.dataset.k,+r.min,+r.max,+r.value]})()")
     if p.told(isinstance(range_, list), "there is a value to move", str(range_)):
@@ -292,6 +305,25 @@ def steps(bench, say, engine, locked=False):
         say("    the window said: %s" % p.told_[-3:])
         unreal.EditorAssetLibrary.save_asset(paint, False)
 
+        yield from p.ask("rkt.press('[data-ue=\"home\"]')")
+        yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
+
+    # the graphs of a Blueprint: a copy of one that comes with Unreal
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    theirs = next((str(a.package_name) for a in registry.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Engine", "Blueprint"), False) or [] if str(a.asset_name) == "BP_SkeletalMeshPreview"), None)
+    logic = "/Game/Person/BP_Logic"
+    if p.told(theirs and unreal.EditorAssetLibrary.duplicate_asset(theirs, logic), "there is a Blueprint with graphs", str(theirs)):
+        unreal.EditorAssetLibrary.sync_browser_to_objects([logic])
+        yield from p.until("the Blueprint is selected", "rkt.t('#sel-name')", has("BP_Logic"), 30)
+        yield from p.ask("rkt.press(rkt.q('#also')&&!rkt.q('#also').hidden?'#also':'#sel')")
+        yield from p.until("it opens", "[...document.querySelectorAll('[data-screenpick]')].map(b=>b.textContent)", lambda got: isinstance(got, list) and len(got) > 1, 120)
+        s = p.window.session
+        drawn = [x["id"] for x in s.graphs_for_page()["pages"]]
+        most = max(s.graphs_for_page()["pages"], key=lambda x: len(x["nodes"]))
+        yield from p.ask("document.querySelector('[data-screenpick=\"%s\"]').click()" % most["id"])
+        yield from p.until("its nodes are on the page", "document.querySelectorAll('.ue-graph[data-cam=\"%s\"] .ue-gnode').length" % most["id"], lambda got: got == len(most["nodes"]), 30)
+        say("    %d views of it: %s" % (len(drawn), (yield from p.ask("(()=>{const all=[...document.querySelectorAll('.ue-graph[data-cam=\"%s\"] .ue-gnode')].filter(n=>!n.classList.contains('ue-g-comment')),r=all.map(n=>n.getBoundingClientRect());let over=0;r.forEach((a,i)=>r.forEach((b,j)=>{if(j>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)over++}));return all.length+' nodes, '+document.querySelectorAll('.ue-graph[data-cam=\"%s\"] path').length+' wires, '+over+' pairs that touch'})()" % (most["id"], most["id"])))))
+        yield from p.wait("the editor heard which graph is in sight", lambda: s.on_graph == most["id"], 20)
         yield from p.ask("rkt.press('[data-ue=\"home\"]')")
         yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
 

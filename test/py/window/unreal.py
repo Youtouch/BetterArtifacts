@@ -532,6 +532,10 @@ class MaterialInterface(Asset):
         return m
 
 
+class MaterialFunction(Asset):
+    pass
+
+
 class Material(MaterialInterface):
     def __init__(self, path, users, domain=None):
         super().__init__(path)
@@ -672,6 +676,10 @@ TextureCompressionSettings = enum("TextureCompressionSettings", "TC_DEFAULT", "T
 class Texture(Asset):
     def blueprint_get_memory_size(self):
         return self.size[0] * self.size[1] * 4
+
+
+class TextureCube(Asset):
+    pass
 
 
 class Texture2D(Texture):
@@ -1327,6 +1335,9 @@ class SceneComponent(ActorComponent):
     def set_world_location_and_rotation(self, new_location, new_rotation, sweep, teleport):
         self.at, self.turn = new_location, new_rotation
 
+    def set_mobility(self, new_mobility):
+        self.mobility = new_mobility
+
     def get_socket_location(self, socket_name):
         return self.get_world_location()
 
@@ -1334,8 +1345,29 @@ class SceneComponent(ActorComponent):
 Component = SceneComponent
 
 
+class ComponentMobility:
+    STATIC, STATIONARY, MOVABLE = 0, 1, 2
+
+
+class LightUnits:
+    UNITLESS, CANDELAS = 0, 1
+
+
+class AutoExposureMethod:
+    AEM_HISTOGRAM, AEM_BASIC, AEM_MANUAL = 0, 1, 2
+
+
 class PostProcessSettings(StructBase):
-    pass
+    HAS = {"auto_exposure_speed_up": 3.0, "auto_exposure_speed_down": 1.0, "auto_exposure_method": AutoExposureMethod.AEM_HISTOGRAM, "auto_exposure_apply_physical_camera_exposure": True, "auto_exposure_bias": 1.0,
+           "bloom_intensity": 0.675, "vignette_intensity": 0.4, "ambient_occlusion_intensity": 0.5, "ambient_cubemap": None, "ambient_cubemap_intensity": 1.0, "ambient_cubemap_tint": None}
+
+    def __init__(self, **props):
+        super().__init__(**{**{"override_" + k: False for k in self.HAS}, **self.HAS, **props})
+
+    def _light(self):
+        """What a picture tells of it: nothing, unless the exposure is fixed."""
+        p = self.props
+        return {"even": round(p["ambient_cubemap_intensity"], 2)} if p["override_auto_exposure_method"] and p["auto_exposure_method"] == AutoExposureMethod.AEM_MANUAL and p["ambient_cubemap"] else {}
 
 
 class CameraComponent(Component):
@@ -1344,7 +1376,7 @@ class CameraComponent(Component):
 
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
-        self.props = {**(self.props or {}), "post_process_settings": PostProcessSettings(**{"override_auto_exposure_speed_up": False, "override_auto_exposure_speed_down": False, "auto_exposure_speed_up": 3.0, "auto_exposure_speed_down": 1.0})}
+        self.props = {**(self.props or {}), "post_process_settings": PostProcessSettings()}
 
     def set_field_of_view(self, field_of_view):
         self.field_of_view = field_of_view
@@ -1357,6 +1389,9 @@ class PrimitiveComponent(Component):
     def __init__(self, outer=None, name=None, **props):
         super().__init__(outer, name)
         self.props = {"only_owner_see": False, "owner_no_see": False, "first_person_primitive_type": 0, **props}
+
+    def set_lighting_channels(self, channel0, channel1, channel2):
+        self.channels = [channel0, channel1, channel2]
 
     def set_only_owner_see(self, new_only_owner_see):
         self.props["only_owner_see"] = new_only_owner_see
@@ -1729,6 +1764,21 @@ class CameraActor(Actor):
         self.parts.append(self.camera_component)
 
 
+class LightComponent(Component):
+    def set_lighting_channels(self, channel0, channel1, channel2):
+        self.channels = [channel0, channel1, channel2]
+
+
+class SpotLightComponent(LightComponent):
+    can = ("intensity_units", "intensity", "attenuation_radius", "cast_shadows", "indirect_lighting_intensity", "use_inverse_squared_falloff", "light_falloff_exponent", "outer_cone_angle", "inner_cone_angle", "use_temperature")
+
+
+class SpotLight(Actor):
+    def __init__(self, world, label=""):
+        super().__init__(world, label)
+        self.parts.append(SpotLightComponent(self))
+
+
 class PlayerCameraManager(Actor):
     def __init__(self, world):
         Object.__init__(self, world)
@@ -1815,7 +1865,7 @@ class AutomationLibrary:
             if STATE["no_viewport"]:
                 return
             with open(filename, "wb") as f:
-                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
+                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **camera.camera_component.props["post_process_settings"]._light(), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
         STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
         TASKS.append(Task(2, do))
         return TASKS[-1]
@@ -1849,6 +1899,8 @@ class SceneCaptureComponent2D(Component):
 
     def capture_scene(self):
         self.props["texture_target"].seen = see(self.get_world(), self.at, self.props["fov_angle"], "capture", self.props.get("hidden") or ())
+        if self.props.get("post_process_settings"):
+            self.props["texture_target"].seen.update(self.props["post_process_settings"]._light())
         if getattr(self, "flags", None):
             self.props["texture_target"].seen["flags"] = self.flags
 
@@ -2459,6 +2511,8 @@ class Exporter:
     @staticmethod
     def run_asset_export_task(task):
         asset, how = task.props["object"], task.props["exporter"]
+        if asset is None:
+            os._exit(139)  # as Unreal 5.8.4 does
         if isinstance(how, (SoundExporterWAV, TextureExporterPNG)):
             if type(asset) not in (SoundWave, Texture2D) or getattr(asset, "channels", 1) > 2 or asset.props.get("compression_settings") == TextureCompressionSettings.TC_HDR:
                 return False
@@ -2467,6 +2521,10 @@ class Exporter:
             return True
         if not STATE["t3d"]:
             return False
+        if isinstance(asset, Material) and getattr(asset, "logic", ""):
+            with open(task.props["filename"], "wb") as f:
+                f.write(asset.logic.encode("utf-16"))
+            return True
         if isinstance(asset, WidgetBlueprint) or getattr(asset, "cls", None):
             held = asset.variables if isinstance(asset, WidgetBlueprint) else asset.cls.defaults.props
             names = held if isinstance(asset, WidgetBlueprint) else [n for n in getattr(asset, "own", held) if n != "character_movement"]
@@ -2814,6 +2872,7 @@ class Toolset:
 
 for shape in ("Sphere", "Cube", "Plane"):
     StaticMesh("/Engine/BasicShapes/" + shape, middle=(0, 0, 0))
+TextureCube("/Engine/EditorMaterials/AssetViewer/EpicQuadPanorama_CC+EV1")
 Material("/Engine/BasicShapes/BasicShapeMaterial", {"Color": LinearColor(1, 1, 1, 1)})
 AnimSequence("/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd", SkeletalMesh("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP"), 32, 1.0667)
 Texture2D("/Engine/EngineResources/DefaultTexture")

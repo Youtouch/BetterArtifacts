@@ -76,7 +76,7 @@ person. All three are optional.
 bar, the table and the limit from it. `Stage.ways()` names the engine's own views of what costs, like overdraw, and `see(way)` switches to one and back.
 A way with `quality: True` is the thing as players with other settings have it. It has other counts, so the table keeps them apart and shows them beside each other.
 `Stage.stand(place)` puts the thing somewhere else in the level, for the kinds named in `Stage.STANDS`; each place is a camera of the review with a
-`stand`, so nothing else changes. All of them are optional: without one, the window leaves its button out.
+`stand`, so nothing else changes. `Stage.even(view, was)` gives such places with a light that is the same on every computer, for an engine that can make one. All of them are optional: without one, the window leaves its button out.
 
 ### When the engine isn't ready
 
@@ -90,6 +90,12 @@ gets the file from Perforce or Git, takes its pictures on the same frames and ca
 
 An engine with a window of its own for what is different between two assets, like the nodes of two graphs, sets `compares` and opens it in `differences(old, new, was)`. The page then offers it for each
 earlier one, also to whoever only looks, and for gameplay values. Optional.
+
+### The logic of an asset
+
+`graphs(asset, folder)` gives the graphs of an asset that has some, as it is at this moment, saved or not: a list of `{ name, nodes, links }`. A node has an `id` that stays the same, a title `t`, a kind `k`, a place `x`, `y` and its pins `in` and
+`out`; a link is `[node, pin, node, pin]`. `review_kit_core/graphs.py` has the whole form. The core draws them as views of the review, cuts large ones into pages, compares them with an earlier file and with the last round, and hands
+them over, so whoever reads them needs no engine. Optional: without it there are no such views.
 
 ### Several at once
 

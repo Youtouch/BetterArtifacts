@@ -522,6 +522,16 @@ def left(bench, say, only):
                 yield
             for e in all_:
                 back(e, 5)
+            if "later" in only:
+                yield
+            if "paused" in only:
+                for e in all_:
+                    for c in e.echo:
+                        c.set_paused(True)
+            if "cleared" in only:
+                for e in all_:
+                    for c in e.echo:
+                        c.deactivate_immediate()
             gone += 1
             if gone % 5 == 1:
                 say("  forty, %s, time %d, %s: another level now" % (" ".join(sorted(only)), gone, "remembered" if all_[0].recalled else "come to"))

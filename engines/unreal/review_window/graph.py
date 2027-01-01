@@ -305,7 +305,7 @@ def graphs(text):
 
 # ---------- materials: every expression is an object of its own, and says itself what its inputs hang on ----------
 
-NOISE = re.compile(r"^(MaterialExpression|Material$|Function$|GraphNode|SubgraphExpression|b(Collapsed|CommentBubble|RealtimePreview|NeedToUpdatePreview|IsParameterExpression|ShowOutputNameOnPin|ShowMaskColorsOnPin|HidePreviewWindow|ShaderInputData|Show\w*)|MenuCategories|Outputs|FunctionInputs|FunctionOutputs|AttributeSetTypes|Desc$|Text$|ExpressionGUID|Group$|SortPriority|ParameterName$|Code$|Description$|NodeColor|NodeGuid|VariableGuid|DeclarationGuid|Id$|InputsAre|SliderM)")
+NOISE = re.compile(r"^(MaterialExpression|Material$|Function$|GraphNode|SubgraphExpression|b(Collapsed|CommentBubble|RealtimePreview|NeedToUpdatePreview|IsParameterExpression|ShowOutputNameOnPin|ShowMaskColorsOnPin|HidePreviewWindow|ShaderInputData|Show\w*)|MenuCategories|Outputs|FunctionInputs|FunctionOutputs|AttributeSetTypes|Desc$|Text$|ExpressionGUID|Group$|SortPriority|ParameterName$|ParameterId$|InputName$|OutputName$|MaterialFunction$|Declaration$|LastPreviewed$|ShowCode$|NodeName$|Name$|Preview$|InputExpressions$|OutputExpressions$|PinDirection$|SubgraphName$|ReroutePins|bUsePreviewValueAsDefault$|Code$|Description$|NodeColor|NodeGuid|VariableGuid|DeclarationGuid|Id$|InputsAre|SliderM)")
 ROOT = ("MaterialDomain", "BlendMode", "ShadingModel", "TwoSided", "OpacityMaskClipValue")
 OUTS = {"TextureSample": ("RGB", "R", "G", "B", "A", "RGBA"), "TextureSampleParameter2D": ("RGB", "R", "G", "B", "A", "RGBA"), "VectorParameter": ("RGB", "R", "G", "B", "A", "RGBA"), "VertexColor": ("RGB", "R", "G", "B", "A"), "ParticleColor": ("RGB", "R", "G", "B", "A")}
 
@@ -337,6 +337,14 @@ def expression_title(x):
         return unquote(x.get("Name")) or "Named Reroute", "Named Reroute", "get"
     if name and name != "None":
         return name, split_name(c), "set"
+    if c.startswith("Constant") and c != "ConstantBiasScale":  # as Unreal's editor names them: by what they are
+        return ", ".join(short_value(x.get(k)) or "0" for k in {"Constant": "R", "Constant2Vector": "RG"}.get(c, "")) or short_value(x.get("Constant")) or "0", "", "pure"
+    if c == "ComponentMask":
+        return "Mask ( %s )" % " ".join(k for k in "RGBA" if x.get(k) == "True"), "", "pure"
+    if c == "TextureCoordinate":
+        return "TexCoord[%s]" % (x.get("CoordinateIndex") or "0"), "", "event"
+    if c == "Composite":
+        return unquote(x.get("SubgraphName")) or "Composite", "Collapsed Graph", "macro"
     if c == "MaterialFunctionCall":
         return last(x.get("MaterialFunction")) or "Material Function", "Material Function", "call"
     if c in ("FunctionInput", "FunctionOutput"):
@@ -375,11 +383,12 @@ def material(text):
     def listed(x):  # FunctionInputs(0)=(…,Input=(Expression=…,InputName="UV")) and a Custom's Inputs(0)=(InputName="UV",Input=(Expression=…))
         out = {}
         for k, v in x.more.items():
-            if k.startswith(("FunctionInputs(", "Inputs(")) and v.startswith("("):
+            if "(" in k and not k.startswith("FunctionOutputs(") and v.startswith("("):
                 inner = parts(v[1:-1])
-                here = parts(inner.get("Input", "")[1:-1]) if inner.get("Input", "").startswith("(") else {}
-                name = unquote(inner.get("InputName") or here.get("InputName") or "") or k
-                out[name] = inner.get("Input", v)
+                hung = next((w for w in inner.values() if hangs_on(w)), v)
+                here = parts(hung[1:-1])
+                name = unquote(inner.get("InputName") or here.get("InputName") or inner.get("Name") or "") or k
+                out[name if name not in out else k] = hung
         return out
     for name, x in found.items():
         text_, second, kind = expression_title(x)
@@ -392,13 +401,18 @@ def material(text):
             continue
         if x.get("Desc"):
             node["c"] = unquote(x.get("Desc"))
-        node["in"] = inputs(name, dict({k: v for k, v in x.more.items() if not k.startswith(("FunctionInputs(", "Inputs(", "FunctionOutputs("))}, **listed(x)))
+        node["in"] = inputs(name, dict({k: v for k, v in x.more.items() if "(" not in k}, **listed(x)))
+        if x.cls.endswith("NamedRerouteUsage") and last(x.get("Declaration")) in found:  # no wire in Unreal either: it has the name of the other one
+            node["t"] = expression_title(found[last(x.get("Declaration"))])[0]
         if x.get("Code"):
             code = unquote(x.get("Code"))
             node["in"].append({"id": "= Code", "n": "Code", "t": "", "g": "", "v": "%d lines, %s" % (code.count("\n") + 1, letters(code)[:4])})
+        shown = {"Constant": "R", "Constant2Vector": ("R", "G"), "ComponentMask": "RGBA", "TextureCoordinate": ("CoordinateIndex",)}.get(x.cls.replace("MaterialExpression", ""), ())  # in its title already
         for k, v in x.more.items():
+            if k in shown or k == "Constant" or k.startswith("Const") and any(p["id"] == "i " + k[5:] for p in node["in"]):
+                continue  # what is typed in counts only where nothing hangs on the input
             if "Expression=" not in v and not re.match(NOISE, k) and "(" not in k and short_value(v) and len(node["in"]) < 12:
-                node["in"].append({"id": "= " + k, "n": split_name(k), "t": "", "g": "", "v": short_value(v)[:200]})
+                node["in"].append({"id": "= " + k, "n": split_name(re.sub(r"^Const(?=[A-Z])", "", k)), "t": "", "g": "", "v": short_value(v)[:200]})
     top = next((x for x in it.inside.values() if x.cls.endswith("EditorOnlyData")), None)
     if it.cls.startswith("Material") and not it.cls.startswith("MaterialFunction"):
         root = nodes[""] = {"id": letters("the material itself"), "t": it.name, "s": "Material", "k": "ends", "x": num(it, "EditorX"), "y": num(it, "EditorY")}
@@ -411,4 +425,10 @@ def material(text):
     for a, outs in used.items():
         nodes[a]["out"] = [{"id": "o %d" % n, "n": name, "t": "", "g": ""} for n, name in sorted(outs.items())]
     lines = sorted({(nodes[a]["id"], "o %d" % n, nodes[b]["id"], into) for (a, n), b, into in links})
-    return [{"name": "Material graph", "nodes": list(nodes.values()), "links": [list(x) for x in lines]}]
+    within = {nodes[k]["id"]: last(x.get("SubgraphExpression")) for k, x in found.items()}  # what is folded up into one node has places of its own
+    out = []
+    for group in [""] + sorted({g for g in within.values() if g in found}):
+        mine = [n for n in nodes.values() if (within.get(n["id"], "") if within.get(n["id"], "") in found else "") == group]
+        ids = {n["id"] for n in mine}
+        out.append({"name": "Material graph" if not group else expression_title(found[group])[0], "nodes": mine, "links": [list(x) for x in lines if x[0] in ids and x[2] in ids]})
+    return out

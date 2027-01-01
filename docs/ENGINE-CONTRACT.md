@@ -63,9 +63,9 @@ complete add-on is [`paper.py`](../engines/window/example/paper.py): a folder of
 address, and `try_values()` puts them where the game reads them. Where a game can't have them yet, `waits()` says why and what to do. `selected()` is asked while a game
 runs too, and `also: ["data"]` offers the values of something that can be looked at as well.
 
-### What changed since
-
 `keep_lists({ name: [assets] })` is told where the team's reviews stand whenever that changes, for an engine whose asset browser can show lists of its own.
+
+### What changed since
 
 With every hand over goes a list of how it is: the values, `marks()` with a few letters for each file behind the asset, and for a level `standing()`, with a name, a
 place and a look for everything in it. Two of them side by side say what changed, so no engine has to open an older version for that. `under()` says which of them a spot of a picture shows, and `go_to()` puts one of them in front of the

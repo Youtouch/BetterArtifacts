@@ -170,7 +170,7 @@ try {
     await click('[data-ue="answer"]'); await inside((d) => { const f = d.querySelector('.ue-sheet form'); f.querySelector('input[value="approved"]').click(); f.requestSubmit(); return true; }); await until((d) => /You approved it/.test(d.querySelector('.ue-team').textContent), 'the answer');
   });
   await step('one is handed over, and the answer comes back with a note', async () => {
-    await opened('model', 'SM_AmmoCrate'); await click('[data-ue="menu"]'); await until((d) => !d.querySelector('.ue-menu').hidden, 'the ways to share'); await wait(200); await shot('team-menu');
+    await opened('model', 'SM_AmmoCrate'); await click('[data-ue="menu"]'); await until((d) => !d.querySelector('.ue-drop .ue-menu').hidden, 'the ways to share'); await wait(200); await shot('team-menu');
     await click('[data-ue="hand"]'); await until((d) => d.querySelector('.ue-sheet [name="to"]'), 'the form'); await click('.ue-names button'); await inside((d) => { d.querySelector('.ue-sheet [name="note"]').value = 'Are the straps too clean?'; return true; }); await wait(200); await shot('team-hand');
     await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; }); await until((d) => /Waiting for Kim/.test(d.querySelector('.ue-team')?.textContent), 'that it waits');
     await until((d, w) => /Kim asks for changes/.test(d.querySelector('.ue-team').textContent) && w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the answer'); await wait(500); await shot('team-answered');
@@ -186,6 +186,13 @@ try {
     await inside((d) => { [...d.querySelectorAll('#todo .batch ul button, #todo .batch button')].find((b) => /to change|asks for/.test(b.textContent)).click(); return true; }); await until((d) => /Kim/.test(d.querySelector('.ue-team:not([hidden])')?.textContent) && /MI_PaintedMetal/.test(d.body.textContent), 'the review of it'); await wait(1200);
     const changed = (d) => /changed/.test(d.querySelector('.ue-since:not([hidden])')?.textContent); // the step before went on with it already, or it is done now
     if (!await inside(changed)) await page.click('#rework'); await until(changed, 'how much changed'); await click('[data-ue="since"]'); await until((d) => d.querySelectorAll('.ue-changed li').length > 2, 'the list'); await shot('since'); await click('.ue-sheet .ue-cancel');
+  });
+  await step('what an effect costs: by part, and a press goes to the frame with the most', async () => {
+    await opened('effect', 'NS_BulletTrail'); await click('[data-act="step+"]'); await until((d) => /particle/.test(d.querySelector('.ue-cost:not([hidden])')?.textContent), 'how many there are');
+    await click('[data-ue="cost"]'); await until((d) => d.querySelectorAll('.ue-costs tbody tr').length === 4, 'its parts'); await inside((d) => { const b = d.querySelector('.ue-all'); if (!b.hidden) b.click(); return true; });
+    await until((d) => /Counted on every frame/.test(d.querySelector('.ue-sheet .ue-hint')?.textContent), 'every frame'); await wait(200); await shot('cost');
+    const most = await inside((d) => { const r = d.querySelector('.ue-costs .ue-sum'), t = r.children[2].textContent; r.querySelector('button').click(); return t; });
+    await until((d, w, t) => d.querySelector('.ue-cost').textContent.startsWith(t + ' '), 'the frame with the most', most); await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page');
   });
   await step('the window in the editor\'s language, with nothing cut off', async () => {
     for (const [lang, title] of [['de', 'Reviews'], ['ja', 'レビュー']]) {

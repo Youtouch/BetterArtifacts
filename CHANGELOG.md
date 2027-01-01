@@ -102,6 +102,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- A review of a Blueprint or an interface screen with an event dispatcher crashed Unreal 5.8: its Python gives out a dispatcher that it has thrown away already, and ends when it is asked for the same one again. The window leaves them alone now, as they are no values.
 - Stepping an effect back showed the scene without the effect in Unreal 5.7. It shows the frame from before now, as in 5.8 and 5.9.
 - What changed in a very large level, in Unreal: beyond 20,000 things the list left some out and could call others new or gone that were neither. It counts all of them now, and what a hand over writes down for a large level takes a sixth of the room.
 - A review with values from a studio's extension, opened by a colleague who hasn't got that extension yet, says which of them can't be tried there and why. It named an address that means nothing to anybody.

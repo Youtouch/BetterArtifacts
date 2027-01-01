@@ -125,7 +125,7 @@ class Object:
         if name not in self.props:
             raise Exception("%s: no property %s" % (type(self).__name__, name))
         if isinstance(self.props[name], DelegateBase):
-            self.props[name].given()
+            self.props[name]._given()
         return self.props[name]
 
     def set_editor_property(self, name, value, notify_mode=None):
@@ -2215,7 +2215,7 @@ class DelegateBase:
     """An event dispatcher of a Blueprint. Unreal 5.8.4 crashes when its Python is given the same one a second time."""
     times = 0
 
-    def given(self):
+    def _given(self):
         self.times += 1
         if self.times > 1:
             os._exit(139)

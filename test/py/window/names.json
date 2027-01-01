@@ -42,6 +42,7 @@
   "DataTableFunctionLibrary": {"b": ["BlueprintFunctionLibrary"], "m": {"export_data_table_to_json_string": [["data_table"], 0, "Optional[str]"], "fill_data_table_from_json_string": [["data_table", "json_string", "import_row_struct"], 1, "bool"], "get_data_table_column_as_string": [["data_table", "property_name"], 0, "Array[str]"], "get_data_table_column_export_names": [["table"], 0, "Array[str]"], "get_data_table_column_name_from_export_name": [["table", "column_export_name"], 0, "Optional[Name]"], "get_data_table_row_names": [["table"], 0, "Array[Name]"], "get_data_table_row_struct": [["table"], 0, "ScriptStruct"]}, "p": []},
   "DataValidationResult": {"b": ["EnumBase"], "m": {}, "p": ["INVALID", "NOT_VALIDATED", "VALID"]},
   "DataValidationUsecase": {"b": ["EnumBase"], "m": {}, "p": ["MANUAL", "NONE", "PRE_SUBMIT"]},
+  "DelegateBase": {"b": [], "m": {}, "p": []},
   "DesiredImageFormat": {"b": ["EnumBase"], "m": {}, "p": ["JPG", "PNG"]},
   "DrawDebugTrace": {"b": ["EnumBase"], "m": {}, "p": ["NONE"]},
   "DynamicSubsystem": {"b": ["Subsystem"], "m": {}, "p": []},

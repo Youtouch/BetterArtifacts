@@ -43,11 +43,13 @@ def before(bench, say, engine):
     # a note on an effect
     yield from opened(p, effect)
     yield from p.ask("ReviewKit.playing()&&rkt.press('[data-act=\"play\"]')")
+    yield from p.ask("(()=>{const t=RKLink.tell;RKLink.tell=(k,m)=>{if(k==='keep')console.log('RKT kept '+Date.now());return t(k,m)};window.typed=0;document.addEventListener('input',()=>{window.typed=Date.now()},true);return 1})()")
     yield from p.until("a note is written", "(()=>{const t=rkt.q('.rk-pbody textarea');if(!t){rkt.press('[data-panel=\"feedback\"]');return 'no place for it yet'}rkt.type(t,%s);return 'ok'})()" % json.dumps(NOTE), ok, 30)
     yield from p.until("the note is in the review", "JSON.stringify(ReviewKit.feedback())", has(NOTE))
     said = time.monotonic()
     yield from p.wait("the editor has it on disk", lambda: NOTE in open(os.path.join(p.window.session.dir, "kept.feedback.json"), encoding="utf-8").read())
     say("    %.1f s after it was written" % (time.monotonic() - said))
+    say("    the page is %s; it said so %s ms after the typing" % ((yield from p.ask("document.visibilityState+(document.hasFocus()?', in use':', not in use')")), p.heard.get("kept", 0) - (yield from p.ask("window.typed"))))
     yield from p.ask("rkt.press('[data-ue=\"home\"]')")
     yield from p.until("back on the first page", "!!rkt.q('#list')", lambda got: got is True)
     # a value tried on a material that is open when it happens, and not applied

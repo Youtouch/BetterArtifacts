@@ -69,9 +69,10 @@ def steps(bench, say, engine):
     # the level, and a note from where the person stands
     yield from p.ask("rkt.press('[data-ue=\"home\"]')")
     yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda x: x is True)
-    unreal.EditorAssetLibrary.sync_browser_to_objects([])
+    E.quiet(unreal.EditorUtilityLibrary.sync_browser_to_folders, ["/Game/Check"])
+    yield from p.until("with no asset selected it offers the level", "rkt.t('#sel-name')", lambda x: isinstance(x, str) and x and paint.rsplit("/", 1)[-1] not in x, 30)
     say("    the first page offers: %s" % (yield from p.ask("[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>(b.id||'')+': '+b.textContent.trim().slice(0,40))")))
-    yield from p.ask("rkt.press('#level')")
+    yield from p.ask("rkt.press('#sel')")
     yield from p.until("the level is a review", bar, has("viewport"), 90)
     yield from p.ask("rkt.press('[data-ue=\"menu\"]')")
     yield from p.until("Note from here", "rkt.press('[data-ue=\"spot\"]')", ok)

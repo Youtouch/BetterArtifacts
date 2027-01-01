@@ -17,11 +17,16 @@ from .game import Lens, OwnEyes
 from .room import Room, places
 
 
+SURFACES = ("model", "material", "animation", "level")
 WAYS = (  # of Unreal's own view modes, the ones that Epic's guide to the cost of effects looks at, and the two that a model is looked at in
     ("overdraw", "Overdraw", "How often each spot is drawn over itself", "VMI_QUAD_OVERDRAW", (("ShaderComplexity", True), ("QuadOverdraw", True))),
     ("complexity", "Shader complexity", "What each spot costs to draw: green is cheap, red and white are expensive", "VMI_SHADER_COMPLEXITY", (("ShaderComplexity", True),)),
     ("wireframe", "Wireframe", "Its triangles", "VMI_BRUSH_WIREFRAME", (("Wireframe", True), ("PostProcessing", False))),
     ("unlit", "Unlit", "Its colors without any light", "VMI_UNLIT", (("Lighting", False), ("PostProcessing", False))),
+    ("form", "Form only", "Gray in the level's light, with its normal maps", "VMI_LIT_DETAIL_LIGHTING", (("OverrideDiffuseAndSpecular", True),), SURFACES),
+    ("surface", "Surface by part", "Its color, roughness, metal, normals and more, beside each other", "VMI_VISUALIZE_BUFFER", (("VisualizeBuffer", True),), SURFACES),
+    ("shots", "Collision for shots", "What shots and sight hit", "VMI_COLLISION_VISIBILITY", (("CollisionVisibility", True), ("PostProcessing", False)), ("model", "level")),
+    ("steps", "Collision for characters", "What characters bump into and stand on", "VMI_COLLISION_PAWN", (("CollisionPawn", True), ("PostProcessing", False)), ("model", "level")),
 )
 
 QUALITY = "sg.EffectsQuality"  # Unreal's setting for it, 0 to 4. Each emitter can say what it leaves out on which
@@ -295,7 +300,7 @@ class Stage(engine.Stage):
         if self.setup["source"] in S.FLAT or self.setup["source"] in ("screen", "data"):  # not drawn by the viewport, or by the game
             return []
         now = self.quality() if self.level is None else self.level
-        return [{"id": id_, "name": name, "hint": hint} for id_, name, hint, mode, flags in WAYS if hasattr(unreal.ViewModeIndex, mode)] + \
+        return [{"id": x[0], "name": x[1], "hint": x[2]} for x in WAYS if hasattr(unreal.ViewModeIndex, x[3]) and (len(x) < 6 or self.setup["source"] in x[5])] + \
             [{"id": id_, "name": "As on %s" % name, "hint": "What it is for players whose effects quality is %s" % name, "quality": True} for id_, name, level in LEVELS if self.setup["source"] == "effect" and now is not None and level != now]
 
     @staticmethod

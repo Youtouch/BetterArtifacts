@@ -361,8 +361,31 @@ class _Mesh(Asset):
 
 
 class StaticMesh(_Mesh):
+    laid = ()  # [(slot, material, [(four points, four places)])]: its parts, made of four-cornered faces
+
     def get_num_triangles(self, lod_index):
         return self.verts // 2
+
+    def get_num_sections(self, lod):
+        return len(self.laid)
+
+    def get_editor_property(self, name):
+        if name == "static_materials" and self.laid:
+            out = []
+            for slot, material, _ in self.laid:
+                o = Object()
+                o.props.update(material_slot_name=Name(slot), material_interface=material)
+                out.append(o)
+            return out
+        return super().get_editor_property(name)
+
+
+class ProceduralMeshLibrary:
+    @staticmethod
+    def get_section_from_static_mesh(mesh, lod_index, section_index):
+        faces = mesh.laid[section_index][2]
+        points, places = [Vector(*p) for f in faces for p in f[0]], [Vector2D(*uv) for f in faces for uv in f[1]]
+        return points, [4 * n + i for n in range(len(faces)) for i in (0, 1, 2, 0, 2, 3)], [Vector(0, 0, 1)] * len(points), places, []
 
 
 class SkeletalMesh(_Mesh):
@@ -583,6 +606,10 @@ class MaterialStatistics:
 
 
 class MaterialEditingLibrary:
+    @staticmethod
+    def get_material_used_textures(material):
+        return list(getattr(material, "textures", ()))
+
     @staticmethod
     def get_statistics(material):
         return MaterialStatistics(len(MaterialEditingLibrary._all(material)))
@@ -1849,7 +1876,7 @@ def picture(start, seen):
 
 
 class ViewModeIndex(EnumBase):
-    VMI_BRUSH_WIREFRAME, VMI_UNLIT, VMI_LIT, VMI_SHADER_COMPLEXITY, VMI_QUAD_OVERDRAW = 0, 2, 3, 8, 9
+    VMI_BRUSH_WIREFRAME, VMI_UNLIT, VMI_LIT, VMI_LIT_DETAIL_LIGHTING, VMI_SHADER_COMPLEXITY, VMI_QUAD_OVERDRAW, VMI_VISUALIZE_BUFFER, VMI_COLLISION_PAWN, VMI_COLLISION_VISIBILITY = 0, 2, 3, 4, 8, 9, 14, 20, 21
 
 
 class AutomationLibrary:
@@ -2099,6 +2126,9 @@ class SkeletalMeshEditorSubsystem:
 
 
 class StaticMeshEditorSubsystem:
+    def get_lod_material_slot(self, mesh, lod_index, section_index):
+        return section_index
+
     def get_number_materials(self, static_mesh):
         return 2
 

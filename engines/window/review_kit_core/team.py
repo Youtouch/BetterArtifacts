@@ -913,7 +913,7 @@ class Handed:
                 if not self.item or not os.path.exists(os.path.join(place(), self.item["id"], *there.split("/"))):
                     with open(os.path.join(self.dir, x["id"], name), "rb") as f:
                         out[there] = f.read()
-        return dict(out, **(quiet(self.give_graphs) or {}))
+        return dict(out, **(quiet(self.give_graphs) or {}), **(quiet(self.give_layout) or {}))
 
     def on_closed(self, m):
         item = self.item

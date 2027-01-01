@@ -102,7 +102,7 @@ def logic(now):
     links = [link("e5", ".Jump Speed", "d4", ".Z"), link("d4", "vReturn Value", "c3", "vLaunch Velocity"), link("f6", "!", "a7", "!")]
     if now:
         jump += [node("b8", "flow", 520, 0, "Branch", "", ("!", "?Condition"), ("!true", "!false")), node("c9", "pure", 250, 150, "Can Jump Again", "Target is Soldier Movement", ("oTarget",), ("?Yes",)),
-                 node("da", "set", 1210, 0, "Set Jumps Left", "", ("!", "#Jumps Left"), ("!", "#")), node("eb", "pure", 980, 300, "Subtract", "", ("#A", "#B|1"), ("#",)), node("fc", "get", 800, 310, "Jumps Left", outs=("#Jumps Left",))]
+                 node("da", "set", 1210, 0, "Set Jumps Left", "", ("!", "#Jumps Left"), ("!", "#")), node("eb", "op", 980, 300, "-", "Subtract", ("#A", "#B|1"), ("#",)), node("fc", "get", 800, 310, "Jumps Left", outs=("#Jumps Left",))]
         links += [link("b2", "!Started", "b8", "!"), link("c9", "?Yes", "b8", "?Condition"), link("b8", "!true", "c3", "!"), link("c3", "!", "da", "!"), link("eb", "#", "da", "#Jumps Left"), link("fc", "#Jumps Left", "eb", "#A")]
     else:
         jump += [node("ad", "call", 1210, 0, "Play Sound at Location", "Target is Gameplay Statics", ("!", "oSound|S_Jump", "vLocation"), ("!",))]

@@ -196,7 +196,7 @@ try {
     await click('[data-ue="answer"]'); await inside((d) => { const f = d.querySelector('.ue-sheet form'); f.querySelector('input[value="approved"]').click(); f.requestSubmit(); return true; }); await until((d) => /You approved it/.test(d.querySelector('.ue-team').textContent), 'the answer');
   });
   await step('one is handed over, and the answer comes back with a note', async () => {
-    await opened('model', 'SM_AmmoCrate'); await click('[data-ue="menu"]'); await until((d) => !d.querySelector('.ue-drop .ue-menu').hidden, 'the ways to share'); await wait(200); await shot('team-menu');
+    await opened('model', 'SM_AmmoCrate'); await click('[data-ue="menu"]'); await until((d) => !d.querySelector('[data-ue="menu"] + .ue-menu').hidden, 'the ways to share'); await wait(200); await shot('team-menu');
     await click('[data-ue="hand"]'); await until((d) => d.querySelector('.ue-sheet [name="to"]'), 'the form'); await click('.ue-names button'); await inside((d) => { d.querySelector('.ue-sheet [name="note"]').value = 'Are the straps too clean?'; return true; }); await wait(200); await shot('team-hand');
     await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; }); await until((d) => /Waiting for Kim/.test(d.querySelector('.ue-team')?.textContent), 'that it waits');
     await until((d, w) => /Kim asks for changes/.test(d.querySelector('.ue-team').textContent) && w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the answer'); await wait(500); await shot('team-answered');

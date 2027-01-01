@@ -142,7 +142,7 @@ def steps(bench, say, engine, locked=False):
     # Ada flies to where the sparks come at her, and steps on
     far = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
     here = lambda: s.stage.view_of(s.stage.looking)["at"] if s.stage.looking else None
-    yield from p.wait("the viewport looks through the camera", lambda: not s.job and here() and far(engine.view()["at"], here()) < 5, 60)
+    yield from p.wait("the viewport looks through the camera", lambda: not s.job and s.stage.looking == (cams[:3][-1] if isinstance(cams, list) and cams else s.stage.looking) and here() and far(engine.view()["at"], here()) < 5, 60)
     eye, was = s.stage.eye.actor, here()
     there = [was[0] + 120, was[1] - 60, was[2] + 30]
     eye.set_actor_location(unreal.Vector(*there), False, True)
@@ -214,7 +214,7 @@ def steps(bench, say, engine, locked=False):
     for _ in range(20):
         yield
     p.review.open_window()
-    say("    the lists: %s" % (yield from p.ask("rkt.t('#which')")))
+    say("    the lists: %s" % (yield from p.until("Ada's lists are there", "rkt.t('#which')", has("Approved"), 60)))
     yield from p.ask("(()=>{const b=[...document.querySelectorAll('#which button')].find(x=>/Approved/.test(x.textContent));b&&b.click();return 'ok'})()")
     yield from p.until("Ada finds it among the approved ones", "rkt.t('#handed')", has(name), 30)
     yield from p.ask("rkt.row('handed',%s)" % json.dumps(name))

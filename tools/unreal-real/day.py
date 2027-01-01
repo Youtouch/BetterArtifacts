@@ -50,7 +50,7 @@ def steps(bench, say, engine):
         asset = bench.samples[kind]["asset"]
         unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
         name, end = asset.rsplit("/", 1)[-1], time.monotonic() + 90
-        for script, ok in (("rkt.t('#sel-name')", lambda g: name in str(g)), ("rkt.press('#sel')", lambda g: g == "ok"), (bar, lambda g: "Live in the viewport" in str(g) or "today" in str(g).lower())):
+        for script, ok in (("rkt.t('#sel-name')", lambda g: name in str(g)), ("rkt.press('#sel')", lambda g: g == "ok"), (bar, lambda g: "Nothing in your project has changed" in str(g) or "has changed" in str(g))):
             while True:
                 got = yield from p.ask(script, 5)
                 if ok(got):

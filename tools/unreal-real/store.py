@@ -81,7 +81,7 @@ def steps(bench, say, engine):
     yield from p.wait("and in Git", lambda: git("rev-parse", "HEAD") != was, 60)
     say("    the window said: %s" % p.told_[-2:])
     say("    the commit: %s" % git("show", "--stat", "--format=%an: %s", "HEAD").replace("\n", " | ")[:600])
-    p.told(name not in git("show", "--name-only", "--format=", "HEAD") or ".uasset" not in git("show", "--name-only", "--format=", "HEAD"), "only the review's own files")
+    p.told(all(f.startswith("ReviewKit/team/") for f in git("show", "--name-only", "--format=", "HEAD").splitlines()), "only the review's own files")
     yield from p.ask("rkt.press('[data-ue=\"home\"]')")
     yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda x: x is True)
 

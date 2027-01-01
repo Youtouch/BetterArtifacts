@@ -10,6 +10,44 @@ from review_kit_core import pictures, setup as S
 from review_window import editor as E, room as R
 from review_window.stage import Stage
 
+def first(bench, folder, say):
+    """The first pictures under each sky, as the contract takes them, one after the other: is the sky there from the first on?"""
+    n = 0
+    for kind in ("model", "animation", "material"):
+        for order in ((0, 2), (2, 0), (1, 2)):
+            s = S.new_setup(kind, bench.samples[kind]["asset"], "first")
+            s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+            stage = Stage(s)
+            try:
+                stage.open()
+                s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+                stage.know(s)
+                s["cameras"] = stage.cameras()
+                eye = s["cameras"][0]
+                lit = [dict(c, on=True, **{"from": "even light"}) for c in stage.even(eye["view"], {"at": s["at"], "turn": s["turn"]})]
+                s["cameras"] += lit
+                stage.know(s)
+                for place in order:
+                    c, got = lit[place], []
+                    stage.stand(c["stand"])
+                    for turn in range(5):
+                        stage.go(0, {}, None, None)
+                        for _ in range(3):
+                            yield
+                        n += 1
+                        file, began = os.path.join(folder, "first-%d.png" % n), time.monotonic()
+                        stage.picture(c["id"], file, (320, 180))
+                        while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file)) and time.monotonic() - began < 60:
+                            yield
+                        with open(file, "rb") as f:
+                            rgb = pictures.pixels(f.read())[2:]
+                        got.append([round(sum(x) / float(len(x)), 1) for x in rgb])
+                    say("  a %s, %s: %s" % (kind, c["name"], got))
+                    stage.stand(None)
+            finally:
+                E.quiet(stage.close)
+
+
 def steps(bench, folder, say):
     world, n = E.any_world(), [0]
     say("  the sky: %s" % E.quiet(E.load, R.SKY))

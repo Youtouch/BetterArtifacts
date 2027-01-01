@@ -34,10 +34,10 @@ chmod a+x "$work/both.sh"; chmod -R a+rwX "$work"
 case "${RK_LOOK:-}" in *locked*) find "$work/$name" -type f -exec chmod a-w {} +;; esac
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
-case "${RK_LOOK:-}" in *concert*) echo "--- for Multi-User Editing there is:"; sudo find "$image" \( -iname '*MultiUser*' -o -iname 'Concert*' \) \( -name '*.uplugin' -o -perm -100 -type f \) -printf '%f %s\n' | sort | head -40
+case "${RK_LOOK:-}" in *concert*) echo "--- for Multi-User Editing there is:"; sudo python3 "$here/needs.py" "$image" MultiUserClient
   python3 - "$work/Check.uproject" <<'PY'
 import json, sys
-p = json.load(open(sys.argv[1])); p["Plugins"].append({"Name": "MultiUserClient", "Enabled": True, "Optional": True}); json.dump(p, open(sys.argv[1], "w"))
+p = json.load(open(sys.argv[1])); p["Plugins"].append({"Name": "MultiUserClient", "Enabled": True}); json.dump(p, open(sys.argv[1], "w"))
 PY
   ;; esac
 there() {

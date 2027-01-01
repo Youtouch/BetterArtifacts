@@ -1,5 +1,6 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""What Unreal's own text of a Blueprint or a material says of its graphs: counts of it, and the kinds of its lines, never the text."""
+"""Every Blueprint that Unreal brings along, read the way a review reads its graphs: how many nodes and links come through, what has no title
+of its own, and how long it takes. Only counts and the names of Unreal's classes, never what is in them."""
 import collections
 import os
 import re
@@ -7,45 +8,56 @@ import time
 
 import unreal
 
-from review_window import editor as E
-
-
-def text_of(path, file):
-    asset, kind = E.load(path), None
-    for name in ("ObjectExporterT3D",):
-        task = unreal.AssetExportTask()
-        for k, v in {"object": asset, "exporter": getattr(unreal, name)(), "filename": file, "automated": True, "prompt": False, "replace_identical": True}.items():
-            task.set_editor_property(k, v)
-        ok = unreal.Exporter.run_asset_export_task(task)
-        kind = name if ok else None
-    if not os.path.exists(file):
-        return None, kind
-    with open(file, "rb") as f:
-        raw = f.read()
-    return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace"), kind
+from review_kit_core import graphs as G
+from review_window import editor as E, graph
 
 
 def steps(bench, folder, say):
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
-    picks = [("ours", x["asset"]) for k, x in bench.samples.items() if k in ("material", "blueprint", "data", "screen")]
-    for cls in (("/Script/Engine", "Blueprint"), ("/Script/UMGEditor", "WidgetBlueprint"), ("/Script/Engine", "AnimBlueprint"), ("/Script/Engine", "Material"), ("/Script/Engine", "MaterialFunction"), ("/Script/Niagara", "NiagaraSystem")):
-        found = E.quiet(registry.get_assets_by_class, unreal.TopLevelAssetPath(*cls), False) or []
-        picks += [(cls[1], str(a.package_name)) for a in list(found)[:6]]
+    picks = []
+    for cls in (("/Script/Engine", "Blueprint"), ("/Script/UMGEditor", "WidgetBlueprint"), ("/Script/Engine", "AnimBlueprint")):
+        picks += [(cls[1], str(a.package_name)) for a in E.quiet(registry.get_assets_by_class, unreal.TopLevelAssetPath(*cls), True) or []]
+    picks = sorted(set(picks))
+    say("  %d to read" % len(picks))
+    all_, kinds, plain, wrong, slow, largest = collections.Counter(), collections.Counter(), collections.Counter(), [], [], []
     for n, (kind, path) in enumerate(picks):
         began = time.monotonic()
         try:
-            text, how = text_of(path, os.path.join(folder, "graph-%d.t3d" % n))
+            asset = E.load(path)
+            if not isinstance(asset, unreal.Blueprint):
+                all_["not a Blueprint"] += 1
+                continue
+            at = time.monotonic()
+            text = E.object_text(asset, folder)
+            read = time.monotonic()
+            got = G.clean(graph.graphs(text))
+            done = time.monotonic()
+            pages, twice = G.pages(got), G.compare(got, G.clean(graph.graphs(text)))
+            if G.differs(twice):
+                wrong.append("%s: differs from itself" % path.rsplit("/", 1)[-1])
+            top = graph.read(text)
+            pins = {}
+            for g, _ in graph.all_graphs(top):
+                for x in g.inside.values():
+                    plain.update([x.cls] if x.cls and not graph.title(x, "")[0] and x.cls != "K2Node_Knot" else [])
+                    kinds[x.cls] += 1
+                    for p in x.pins:
+                        pins[p.get("PinId")] = len([w for w in p.get("LinkedTo", "").strip("()").split(",") if w.strip()]) if p.get("Direction") == '"EGPD_Output"' else 0
+            links, there = sum(len(g["links"]) for g in got), sum(pins.values())
+            if links != there:
+                wrong.append("%s: %d links of %d" % (path.rsplit("/", 1)[-1], links, there))
+            all_.update({"read": 1, "graphs": len(got), "nodes": sum(len(g["nodes"]) for g in got), "links": links, "pages": len(pages), "with none": not got})
+            slow.append((round(done - read, 2), round(read - at, 2), len(text) // 1024, path.rsplit("/", 1)[-1]))
+            largest.append((len(pages), sum(len(g["nodes"]) for g in got), path.rsplit("/", 1)[-1]))
         except Exception as error:
-            say("  %s %s: %s" % (kind, path, str(error)[:200]))
-            continue
-        if not text:
-            say("  %s %s: nothing, %s" % (kind, path, how))
-            continue
-        classes = collections.Counter(m.rsplit(".", 1)[-1] for m in re.findall(r"Begin Object Class=([^ \r\n]+)", text))
-        at = lambda word: len(re.findall(word, text))
-        say("  %s %s: %d KB in %.2f s; begins %s, graphs %s, nodes with a place %d, pins %d, links %d, guids %d, comments %d, titles %d; kinds %s" % (kind, path.rsplit("/", 1)[-1], len(text) // 1024, time.monotonic() - began, at(r"Begin Object"),
-            at(r"Begin Object Class=[^ ]*EdGraph "), at(r"NodePosX="), at(r"CustomProperties Pin"), at(r"LinkedTo=\("), at(r"NodeGuid="), at(r"NodeComment="), at(r"PinFriendlyName="), classes.most_common(8)))
-        if kind == "ours":
-            for line in [x.strip()[:260] for x in text.splitlines() if re.search(r"NodePos|CustomProperties Pin|EdGraph|MaterialExpressionEditor", x)][:14]:
-                say("    " + line)
-        yield
+            wrong.append("%s: %s: %s" % (path.rsplit("/", 1)[-1], type(error).__name__, str(error)[:160]))
+        if time.monotonic() - began > 0.05 or n % 10 == 0:
+            yield
+    say("  %s" % dict(all_))
+    say("  kinds: %s" % dict(kinds.most_common(90)))
+    say("  without a title: %s" % dict(plain))
+    say("  wrong: %d %s" % (len(wrong), wrong[:30]))
+    say("  slowest, in seconds (ours, Unreal's, KB): %s" % sorted(slow, reverse=True)[:6])
+    say("  largest (pages, nodes): %s" % sorted(largest, reverse=True)[:6])
+    # and the titles that our own words for a class give, for a person to read through: only for classes, never for an asset
+    say("  words: %s" % sorted({(c, graph.split_name(re.sub(r"^\w*?Node_", "", c))) for c in kinds if c and c.replace("K2Node_", "") not in graph.TITLES}))

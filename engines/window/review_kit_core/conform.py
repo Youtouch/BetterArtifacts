@@ -348,6 +348,21 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
                 break
         good = min(far) <= noise[0]
         add(good, says("back to a frame from a later one"), ("on try %d" % (turn + 1) if turn else "") if good else "it is not the same picture as before, %.2f of 255 apart in its colors and %.2f in its shapes" % far)
+    if source in stage.STANDS:  # in another place, and back
+        view, was = stage.view_of(looks[0]) or cams[0]["view"], {"at": s["at"], "turn": s["turn"]}
+        lit = one(says("places with even light"), lambda: true([c for c in plain(stage.even(view, was)) if c["id"] and c["name"] and view_is(c["view"]) and c["stand"]["light"]["id"]], "none"), len) or [] if stage.even else []
+        s["cameras"] = cams + [dict(c, on=True, **{"from": "even light"}) for c in lit]
+        stage.know(s)
+
+        def there_and_back(camera, place):
+            one(says("it goes to another place"), lambda: stage.stand(place))
+            got = yield from quietly(shot(camera, late, today))
+            one(says("and back to its own"), lambda: stage.stand(None))
+            return got
+        for c in lit[:1] + lit[-1:] if len(lit) > 1 else lit:
+            seen = yield from there_and_back(c["id"], c["stand"])
+            add(bool(seen) and not pictures.black(seen), says("a picture there: %s" % c["name"]), "")
+        yield from pair("and in its own place the picture from before", (looks[0], late, today), (looks[0], late, today), True, "it is another one")
     def counted():
         got = plain(stage.counts())
         true(got is None or isinstance(got, dict) and all(f.isdigit() and isinstance(x, dict) and all(isinstance(c, int) and c >= 0 for c in x.values()) for f, x in got.items()), "counts() gives { frame: { a part of it: how many } }, or None")

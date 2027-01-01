@@ -4506,6 +4506,30 @@ pt O quadro em que vem
 ja 発生するフレーム
 zh 出现的帧
 
+In even light
+fr Sous une lumière neutre
+es Con luz uniforme
+de In gleichmäßigem Licht
+pt Com luz uniforme
+ja 均一な光の下で見る
+zh 在均匀光照下看
+
+In a room of its own, lit the same on every computer: as under a clear, a cloudy and an overcast sky
+fr Dans une pièce à part, éclairée de la même façon sur chaque ordinateur : comme sous un ciel dégagé, nuageux et couvert
+es En una sala aparte, iluminada igual en cada ordenador: como bajo un cielo despejado, nuboso y cubierto
+de In einem eigenen Raum, der auf jedem Computer gleich beleuchtet ist: wie unter klarem, bewölktem und bedecktem Himmel
+pt Numa sala própria, iluminada da mesma forma em cada computador: como sob céu limpo, nublado e encoberto
+ja どのコンピューターでも同じ光になる専用の部屋で見ます。快晴、曇り、本曇りの空の光です
+zh 放在单独的房间里,每台电脑上的光照都一样:如同晴天、多云和阴天
+
+There are {0} cameras in this review already. Take some out under Set up first.
+fr Il y a déjà {0} caméras dans cette revue. Retirez-en d'abord dans Configurer.
+es Ya hay {0} cámaras en esta revisión. Quita alguna primero en Configurar.
+de In diesem Review sind schon {0} Kameras. Nimm zuerst unter Einrichten welche heraus.
+pt Já há {0} câmeras nesta revisão. Tire algumas primeiro em Configurar.
+ja このレビューにはすでに {0} 台のカメラがあります。先に「設定」でいくつか外してください。
+zh 这次评审里已有 {0} 个相机。请先在“设置”里去掉一些。
+
 What is different in its graphs
 fr Ce qui change dans ses graphes
 es Qué cambia en sus grafos

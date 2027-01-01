@@ -363,10 +363,15 @@ def _text_names(text):
 def made_names(struct):
     """{ a name as people gave it: as Unreal has it inside } of a struct that was made in the editor, which Python knows only as a struct.
     Unreal adds a number and an id to each: Damage is Damage_2_01A2CE4E51F17166A078914FC2DF9F51, and it is only found by that."""
+    out = {}
     try:
-        return {re.sub(r"_\d+_[0-9A-F]{32}$", "", whole): whole for whole in _text_names(struct.export_text() or "")}
+        for whole in _text_names(struct.export_text() or ""):
+            made = re.fullmatch(r"(MemberVar_\d+|.+(?=_\d+_))(?:_\d+)?_[0-9A-F]{32}", whole)  # MemberVar_0 is one that nobody has named yet
+            short = made.group(1) if made else whole
+            out[whole if short in out else short] = whole
     except Exception:
-        return {}
+        pass
+    return out
 
 
 def _own_name(obj, name):

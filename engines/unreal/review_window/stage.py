@@ -12,7 +12,7 @@ from review_kit_core.files import quiet
 from review_kit_core.setup import Problem, effect_name, file_of
 
 from . import data, flats, screens, things, toolset
-from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
+from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, lit_apart, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
 from .game import Lens, OwnEyes
 from .room import Room, places
 
@@ -83,6 +83,7 @@ class Stage(engine.Stage):
             return
         here = self.source, self.each
         self.source.show(False)
+        lit_apart(light)
         try:
             if place in self.spots:
                 self.source, self.each = self.spots.pop(place)
@@ -94,6 +95,7 @@ class Stage(engine.Stage):
         except Exception:
             self.source, self.each = here
             self.source.show(True)
+            lit_apart(self.rooms.get(self.place))
             raise
         self.spots[self.place], self.place = here, place
         self.eye.room = self.lens.room = self.rooms.get(place)
@@ -452,6 +454,7 @@ class Stage(engine.Stage):
         for room in self.rooms.values():
             room.remove()
         self.rooms = {}
+        lit_apart(False)
         quiet(self.restore)
         if self.home:
             quiet(subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info, vector(self.home["at"]), rotator(*self.home["turn"]))

@@ -10,7 +10,7 @@ import math
 
 import unreal
 
-from .editor import destroy, load, put_in_level, quiet, vector
+from .editor import destroy, load, own_light, put_in_level, quiet, vector
 
 DEEP, APART = -200000.0, 100000.0  # cm
 SKY = "/Engine/EditorMaterials/AssetViewer/EpicQuadPanorama_CC+EV1"
@@ -60,7 +60,7 @@ class Room:
             raise
 
     def put(self, what, at, turn):
-        actor = put_in_level(what, [a + b for a, b in zip(self.at, at)], turn)
+        actor = own_light(put_in_level(what, [a + b for a, b in zip(self.at, at)], turn))
         self.actors.append(actor)
         quiet(actor.set_actor_label, "Review: even light", False)
         for c in actor.get_components_by_class(unreal.SceneComponent):

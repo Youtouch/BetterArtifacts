@@ -99,8 +99,27 @@ def destroy(actor):
         quiet(subsystem("EditorActorSubsystem").destroy_actor, actor)
 
 
+_apart = [False]  # whether what comes into the level now stands in a room with a light of its own
+
+
+def lit_apart(on):
+    _apart[0] = bool(on)
+
+
+def own_light(actor):
+    """In Unreal's second lighting channel, which the lights of a level aren't in: a sun whose shadows nobody has built shines through any wall."""
+    for c in list(quiet(actor.get_components_by_class, unreal.PrimitiveComponent) or []) + list(quiet(actor.get_components_by_class, unreal.LightComponent) or []):
+        quiet(c.set_lighting_channels, False, True, False)
+    return actor
+
+
 def put_in_level(what, at, turn):
     """A copy of an asset, or an actor of a class, that is never saved with the level."""
+    actor = _put_in_level(what, at, turn)
+    return own_light(actor) if _apart[0] and actor else actor
+
+
+def _put_in_level(what, at, turn):
     if playing():
         raise Problem("Unreal puts nothing in the level while the game runs. Stop the game first")
     actors = subsystem("EditorActorSubsystem")

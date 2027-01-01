@@ -1383,6 +1383,9 @@ class PrimitiveComponent(Component):
         super().__init__(outer, name)
         self.props = {"only_owner_see": False, "owner_no_see": False, "first_person_primitive_type": 0, **props}
 
+    def set_lighting_channels(self, channel0, channel1, channel2):
+        self.channels = [channel0, channel1, channel2]
+
     def set_only_owner_see(self, new_only_owner_see):
         self.props["only_owner_see"] = new_only_owner_see
 
@@ -1754,7 +1757,12 @@ class CameraActor(Actor):
         self.parts.append(self.camera_component)
 
 
-class SpotLightComponent(Component):
+class LightComponent(Component):
+    def set_lighting_channels(self, channel0, channel1, channel2):
+        self.channels = [channel0, channel1, channel2]
+
+
+class SpotLightComponent(LightComponent):
     can = ("intensity_units", "intensity", "attenuation_radius", "cast_shadows", "indirect_lighting_intensity", "use_inverse_squared_falloff", "light_falloff_exponent", "outer_cone_angle", "inner_cone_angle", "use_temperature")
 
 

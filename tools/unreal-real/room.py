@@ -16,7 +16,7 @@ def steps(bench, folder, say):
     view, was = {"at": [-260.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "fov": 50.0}, {"at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0]}
     places, eye = R.places(view, was), E.Eye("Review: eye")
     at = places[0]["stand"]["at"]
-    room, ball = R.Room(at, places[0]["stand"]["light"]), E.put_in_level(E.load("/Engine/BasicShapes/Sphere"), at, [0.0, 0.0, 0.0])
+    room, ball = R.Room(at, places[0]["stand"]["light"]), E.own_light(E.put_in_level(E.load("/Engine/BasicShapes/Sphere"), at, [0.0, 0.0, 0.0]))
 
     def shot(note, actor, size=(320, 180), show=False):
         for _ in range(6):

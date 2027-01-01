@@ -20,6 +20,7 @@ test('a model in even light: three skies from the same side, nowhere near the le
   const cams = await e.py('out = W.session.setup["cameras"][-3:]');
   for (const c of cams) { assert.ok(c.stand.at[2] < -100000, 'far below the level'); assert.ok(Math.abs(c.view.turn[1]) < 0.01, 'the camera looks north'); const far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), round = (x) => Math.round(((x % 360) + 360) % 360);
     assert.ok(Math.abs(far(c.view.at, c.stand.at) - far(cam.at, was.at)) < 0.01, 'from as far away'); assert.equal(round(c.view.turn[1] - c.stand.turn[1]), round(cam.turn[1] - was.turn[1]), 'and from the same side'); }
+  assert.deepEqual(await e.py('out = [sorted({str(getattr(c, "channels", None)) for a in unreal.EDITOR.actors if str(a.label).startswith("Review") and a.at.z < -100000 for c in a.parts if isinstance(c, (unreal.PrimitiveComponent, unreal.LightComponent))}), sorted({str(getattr(c, "channels", None)) for a in unreal.EDITOR.actors if a.at.z > -100000 for c in a.parts if isinstance(c, unreal.PrimitiveComponent)})]'), [['[False, True, False]'], ['None']], 'the lights of the level are not its');
   tab(e, 'Overcast').click(); await e.until(() => e.shows('overcast')?.even === 2.4, 'and under the overcast one');
   const sky = (e) => e.py('p = W.session.stage.eye.actor.camera_component.props["post_process_settings"].props; out = p["ambient_cubemap_intensity"] if p["override_auto_exposure_method"] else None');
   tab(e, 'Clear sky').click(); await e.until(async () => await sky(e) === 0.27, 'back');

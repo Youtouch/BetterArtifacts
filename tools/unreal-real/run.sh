@@ -21,6 +21,10 @@ fi
 case "${RK_LOOK:-}" in *pair*|*concert*)  # a second editor beside the first, with a copy of the project: a live review needs two
   mkdir "$work.guest"; cp -r "$work/." "$work.guest"; mv "$work.guest" "$work/guest"; mkdir -p "$work/pair" /tmp/guest; chmod a+rwX /tmp/guest;;
 esac
+if [ "${RK_LOOK:-}" = cook ]; then  # files of their own, so that one can see what came into the game
+  printf '\n[/Script/UnrealEd.ProjectPackagingSettings]\nbUseZenStore=False\n' >> "$work/Config/DefaultGame.ini"
+  sed 's/"Name": "BetterArtifacts", "Enabled": true/&, "TargetAllowList": ["Editor"]/' "$work/Check.uproject" > "$work/Only.uproject"; grep -q TargetAllowList "$work/Only.uproject"
+fi
 cat > "$work/both.sh" <<'END'
 #!/bin/sh
 if [ -n "$RK_THEIRS" ]; then
@@ -29,10 +33,12 @@ if [ -n "$RK_THEIRS" ]; then
   theirs="$join -UDPMESSAGING_TRANSPORT_UNICAST=127.0.0.1:7003 -CONCERTDISPLAYNAME=Kim"; mine="$join -UDPMESSAGING_TRANSPORT_UNICAST=127.0.0.1:7002 -CONCERTDISPLAYNAME=Ada"
 fi
 if [ "$RK_LOOK" = cook ]; then  # Unreal makes the content of a finished game, for a server and for a player, as a build machine does
-  for to in LinuxServer Linux; do
+  for to in LinuxServer Linux Only; do  # Only: with "for the editor only" beside the plugin in the project's file
+    at=$to project=$2; [ $to != Only ] || { at=Linux; project=/work/Only.uproject; rm -rf /work/Saved/Cooked/Linux; }
     echo "$to begins at $(date +%T)" >> /work/out/steps.txt
-    timeout -k 20 1500 "$1" "$2" -run=Cook -TargetPlatform=$to -cookall -unattended -nullrhi -nosplash -nosound -abslog=/work/cook-$to.log > /work/cook-$to.txt 2>&1
+    timeout -k 20 900 "$1" "$project" -run=Cook -TargetPlatform=$at -cookall -unattended -nullrhi -nosplash -nosound -abslog=/work/cook-$to.log > /work/cook-$to.txt 2>&1
     echo "$to ended with $? at $(date +%T)" >> /work/out/steps.txt
+    mkdir -p /work/made; cp -r "/work/Saved/Cooked/$at" /work/made/$to
   done
   exit 0
 fi
@@ -76,10 +82,10 @@ cp "$work"/out/*.txt "$out/" 2>/dev/null || true
 echo "The editor ended with $code"
 if [ "${RK_LOOK:-}" = cook ]; then
   set +eo pipefail; cat "$out/steps.txt"
-  for to in LinuxServer Linux; do
-    echo "--- a game for $to"; grep -hE "LogCook: Display: (Cooked packages|Finishing|Cook by the book total)|Success - |Failure - |Warning/Error Summary" "$work/cook-$to.log" 2>/dev/null | cut -c1-200 | tail -8
-    echo "  what it says of us, and its errors"; grep -hiE "BetterArtifacts|review_(kit|window)|Log[A-Za-z]+: Error" "$work/cook-$to.log" 2>/dev/null | cut -c1-260 | sort | uniq -c | head -30
-    (cd "$work/Saved/Cooked/$to" 2>/dev/null && { echo "  files: $(find . -type f | wc -l), ours:"; find . -ipath '*BetterArtifacts*' -printf '    %p %s\n'; echo "  by folder:"; find . -type f | cut -d/ -f2-6 | sed 's,/[^/]*\.[a-z]*$,,' | sort | uniq -c | sort -rn | head -25; grep -rlai betterartifacts . | head; }) || echo "  nothing was made"
+  for to in LinuxServer Linux Only; do
+    echo "--- a game for $to"; grep -hE "LogCook: Display: Cook by the book total|Success - |Failure - |Warning/Error Summary" "$work/cook-$to.log" 2>/dev/null | cut -c1-200 | tail -4
+    echo "  what it says of us, and its errors"; grep -hiE "BetterArtifacts|review_?(kit|window)|Log[A-Za-z]+: (Error|Warning)" "$work/cook-$to.log" 2>/dev/null | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-260 | sort | uniq -c | head -20
+    (cd "$work/made/$to" 2>/dev/null && { echo "  files: $(find . -type f | wc -l), $(du -sm . | cut -f1) MB, ours:"; find . -ipath '*BetterArtifacts*' -type f -printf '    %p %s\n'; echo "  by folder:"; find . -type f | cut -d/ -f2-5 | sed 's,/[^/]*\.[a-z]*$,,' | sort | uniq -c | sort -rn | head -14; echo "  files that name us, and how:"; grep -rlai betterartifacts . | while read -r f; do echo "    $f: $(grep -aoE "[A-Za-z0-9_./]*BetterArtifacts[A-Za-z0-9_./]*" "$f" | sort -u | head -8 | tr '\n' ' ')"; done; }) || echo "  nothing was made"
   done
   sudo rm -rf "$work"; exit 0
 fi

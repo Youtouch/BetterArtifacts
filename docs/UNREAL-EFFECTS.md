@@ -39,7 +39,7 @@ plays by itself in the level, as a copy that is never saved.
   that has the most. **Play it through** counts the frames you haven't been on. Try other values, and both counts stand there, one under the other. Your studio can set [how many there may be](UNREAL-STUDIO.md#one-settings-file-for-everybody).
 - **As in the game** in the bar changes how the viewport shows it: **Overdraw**, **Shader complexity**, **Wireframe** or **Unlit**, which are Unreal's own views. The pictures go with it, so a note can
   say *here it is drawn over itself nine times*. It works for models, materials, animations and levels too. What you hand over, keep or save as a web page is always as the game shows it, and your viewport has its own view back when the review closes.
-- **See it here too** puts it in another place of the level as well, in the light there. Fly the viewport into the tunnel, out into the sun or under the street lamp, and press it: it stands three meters in front of you, or further away if it is large.
+- **Compare**, then **See it here too**, puts it in another place of the level as well, in the light there. Fly the viewport into the tunnel, out into the sun or under the street lamp, and press it: it stands three meters in front of you, or further away if it is large.
   The page has one more camera for that place, which looks at it from the same side as the one you had, on the same frame and with the same values. Go from one to the other beside **View from**, where **All** has the places side by side.
   A note belongs to the place it was made in, and a colleague gets the places with the review. Up to five more at a time; **Set up** takes one out. It works for models, animations and materials too, and nothing of it is saved in the level.
 
@@ -160,7 +160,7 @@ Both work with **Review together**: give your colleague the link, which opens in
 
 ## Before and after
 
-Press **Keep this look**, and go on working. How it is now stays in the review as a version of its own: pictures of every frame
+Everything that can stand beside your work is under **Compare**. Press **Keep this look**, and go on working. How it is now stays in the review as a version of its own: pictures of every frame
 from every camera, or the file itself for a sound or a texture.
 
 - **Save the asset** and the review shows the new one, with its new values. The tabs and the number keys go from one to the other, on the same frame and camera.
@@ -171,7 +171,7 @@ from every camera, or the file itself for a sound or a texture.
 
 ### An earlier one from Perforce or Git
 
-You don't have to have kept it. Press **Earlier ones**: the window lists what was submitted of this asset, by whom, when and with which words. Press one, and it comes beside
+You don't have to have kept it. Press **Compare**, then **Earlier ones**: the window lists what was submitted of this asset, by whom, when and with which words. Press one, and it comes beside
 today's as a version of its own, with its values and pictures of every frame from every camera. Now you see what a colleague changed since last week, or what to go back to.
 
 The file in your project stays as it is and nothing is checked out: the earlier one is put into the project's `Saved` folder and opened from there. What the asset uses, like a material or a texture, is the one of today.
@@ -184,6 +184,16 @@ rest. Whoever reviews has the button too, and it is what **Earlier ones** does f
 sees which nodes changed, and writes what they think in the same review.
 
 Not for shots from the game, which are pictures already.
+
+### A reference: a concept, a photo or filmed footage
+
+Press **Compare**, then **A reference**, and choose a picture or a clip, or take the texture that is selected in the Content Browser. It is a version like a kept look, the same from every camera: side by side (**S**), wiped
+across (**W**) or one over the other (**L**), and with notes of its own.
+
+- **A clip** goes along by the frame. For a muzzle flash filmed at the range, say where in the clip it begins, and frame 12 of your effect stands beside frame 12 of the real one.
+- **Which files:** pictures, and the clips that the window's browser can read. That is `.webm` everywhere. Unreal's browser may not read an `.mp4`; then choose the frames of it as pictures, all at once.
+- **How many:** as many frames as the review has, at its frames per second. A large picture is made 1,920 pixels wide.
+- It goes with the review to a colleague, into a live review and into a saved web page, and nothing of it becomes an asset in your project.
 
 ## Catch a shot from the game
 

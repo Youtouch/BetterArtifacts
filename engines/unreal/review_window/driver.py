@@ -139,6 +139,7 @@ class Unreal(engine.Engine):
         return editor.earlier(asset, id)
 
     compares = True
+    textures = True
 
     def differences(self, old, new, was):
         editor.differences(old, new, was)

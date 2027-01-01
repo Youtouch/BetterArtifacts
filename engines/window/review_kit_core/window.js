@@ -41,7 +41,7 @@
     return keyed.get(of(v.opt) + v.vals);
   }
   function pictureFor(v, cam, f) {
-    const same = taken(v), name = same && (U.shots || {})[cam + '-' + same.id + '-' + two(same.frames ? Math.min(f, same.frames - 1) : f)];
+    const same = taken(v), name = same && (U.shots || {})[(same.reference ? 'reference' : cam) + '-' + same.id + '-' + two(same.frames ? Math.min(f, same.frames - 1) : f)];
     if (name && WEB && !(U.pictures || {})[name]) return { _bad: true }; // on its way
     const src = name ? (U.pictures || {})[name] || name : pics.get(shotKey(v.opt, v.vals, cam, f));
     return src ? load(src) : null;
@@ -79,7 +79,7 @@
         g.drawImage(im, 0, 0);
       }
       host.classList.toggle('ue-old', !ready); host.classList.toggle('ue-mid', !ready && (v.ctx.playing || !had)); had = had || ready;
-      const name = camName(cam);
+      const name = (KEPT.get(v.opt) || {}).reference ? 'Reference' : camName(cam);
       tag.textContent = said(ready ? name : KEPT.has(v.opt) && !(im && !im._bad) && !(WEB && im) ? name + (taken(v) ? ' · not kept from here' : ' · kept as it was: try values on another version') : !LIVE ? name + ' · no picture for these values' : lost ? name + ' · ' + ENGINE + ' is not answering'
         : REMOTE && !connected ? name + ' · pictures came from ' + HOST + '\'s ' + ENGINE : SCREEN && !REMOTE ? name + ' · being drawn' : REMOTE ? name + (v.ctx.playing ? ' · playing in ' + HOST + '\'s ' + ENGINE : ' · picture on its way from ' + HOST)
           : GAME && im && !im._bad ? name + ' · loading' : GAME && im ? name + ' · on its way from ' + HOST
@@ -130,7 +130,7 @@
     let on = Array.from(views).filter((v) => v.ctx.active() && v.host.offsetParent);
     if (!on.length) return;
     const kept = on.every((x) => KEPT.has(x.opt)) && !GAME;
-    if (kept !== onKept) { onKept = kept; document.documentElement.classList.toggle('ue-look', kept || SCREEN); status(kept ? 'Kept as it was: only pictures' : fine, kept ? '' : 'on'); }
+    if (kept !== onKept) { onKept = kept; document.documentElement.classList.toggle('ue-look', kept || SCREEN); status(kept ? (on.every((x) => KEPT.get(x.opt).reference) ? 'A reference: only pictures' : 'Kept as it was: only pictures') : fine, kept ? '' : 'on'); }
     if (kept) { const beside = Array.from(views).filter((x) => x.host.offsetParent && !KEPT.has(x.opt)); on = beside.filter((x) => x.opt === beside[0].opt); } // the viewport goes with the one beside it
     if (!on.length) { wantKey = ''; return; }
     const v = on[0];
@@ -280,15 +280,21 @@
   let bar = null, statusEl = null;
   let fine = FLAT ? 'From the project' : DATA ? 'The game has these values at once' : SCREEN ? 'Drawn by ' + ENGINE : 'In the viewport'; // what the bar says when all is well
   function status(text, kind) { if (statusEl) { statusEl.textContent = text; statusEl.dataset.kind = kind || ''; } }
+  // what can stand beside it, in one menu
+  function besides(button) {
+    const line = (id, name, words) => button(id, '<b>' + name + '</b><small>' + words + '</small>', ''), lines = (KEEPS && !REVIEWING ? line('look', U.source === 'sound' ? 'Keep this sound' : 'Keep this look', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
+      + (BEFORE || U.differs && !REMOTE && !HOST ? line('earlier', 'Earlier ones', BEFORE ? 'What your source control has of it, beside today\'s, on the same frame and camera' : 'What your source control has of it, and what is different today') : '')
+      + (KEEPS && !FLAT && !REVIEWING ? line('reference', 'A reference', 'A picture or a clip from elsewhere, like a concept, a photo or filmed footage, beside it on the same frame') : '')
+      + (U.stands && !ABSENT ? line('place', 'See it here too', 'It also stands where you are in the viewport, in the light there: on the same frame, from the same side') : '');
+    return lines && '<span class="ue-drop ue-left">' + button('compare', 'Compare', 'Before and after, an earlier one, a reference, or another place') + '<span class="ue-menu" hidden>' + lines + '</span></span>';
+  }
   function buildBar() {
     const button = (id, text, title, cls) => '<button type="button" data-ue="' + id + '" title="' + title + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>';
     bar = el('div', 'ue-bar', (WEB ? '' : button('home', '‹ Reviews', 'All reviews. This one is kept')) + '<span class="ue-status" role="status"></span>'
       + (GAME && !HOST && !ABSENT ? (U.moment ? button('catch', 'Catch it again', 'Play, press it, and the game is caught three seconds later, with these values', 'ue-shoot ue-again') : button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot')) : '')
       + (!REMOTE && !GAME && !FLAT && !PAGE ? button('fresh', 'New picture', DATA ? 'Takes the picture again, of the game as it is now' : 'Takes the picture again, with the changes that nobody saved yet', DATA ? '' : 'ue-fresh') : '')
       + (PLACES && !REMOTE ? button('spot', 'Note from here', 'Where you stand in the viewport becomes a picture to note on, and whoever reads the note can go there') : '')
-      + (U.stands && !ABSENT ? button('place', 'See it here too', 'It also stands where you are in the viewport, in the light there: on the same frame, from the same side') : '')
-      + (KEEPS && !REVIEWING ? button('look', 'Keep<span> this ' + (U.source === 'sound' ? 'sound' : 'look') + '</span>', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
-      + (BEFORE || U.differs && !REMOTE && !HOST ? button('earlier', 'Earlier ones', BEFORE ? 'What your source control has of it, beside today\'s, on the same frame and camera' : 'What your source control has of it, and what is different today') : '')
+      + besides(button)
       + (U.opens && !REMOTE && !HOST ? button('openit', 'Open it', 'In its own editor in ' + ENGINE) : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
       + ((U.ways || []).length ? '<span class="ue-way">' + button('ways', 'As in the game', 'How the viewport shows it, and the pictures: overdraw, shader complexity and more') + '<span class="ue-menu ue-ways" hidden></span></span>' : '')
@@ -319,8 +325,9 @@
     bar.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ue]'); if (!b) return;
       const id = b.dataset.ue;
-      if (id === 'menu') return drop(menu().hidden);
+      if (id === 'menu' || id === 'compare') return drop(b.nextElementSibling.hidden && b);
       drop(false);
+      if (id === 'reference') return referenceForm();
       if (id === 'hand') return tell('hand', { doc: window.ReviewKit.feedback() });
       if (id === 'answer') return answerForm();
       if (id === 'before' || id === 'after') return team && team.batch && team.batch[id] && beside(team.batch[id]);
@@ -359,11 +366,15 @@
     U.way = id; b.textContent = on.name; b.dataset.on = on.id ? '1' : ''; box.textContent = '';
     for (const x of all) { const o = el('button', '', '<b></b><small></small>'); o.type = 'button'; o.children[0].textContent = x.name; o.children[1].textContent = x.hint; o.setAttribute('aria-pressed', String(x === on)); o.onclick = () => { box.hidden = true; b.focus(); tell('way', { id: x.id }); }; box.append(o); }
   }
-  const menu = () => bar.querySelector('.ue-drop .ue-menu');
-  function drop(on) { const m = menu(); if (!m || m.hidden === !on) return; m.hidden = !on; bar.querySelector('[data-ue="menu"]').setAttribute('aria-expanded', String(on)); if (on) (Array.from(m.children).find((x) => !x.hidden) || m).focus(); }
+  const opened = () => bar && bar.querySelector('.ue-drop .ue-menu:not([hidden])');
+  function drop(of) { // the menu of this button, and none beside it
+    const now = opened(); if (now) { now.hidden = true; now.previousElementSibling.setAttribute('aria-expanded', 'false'); }
+    if (!of) return;
+    const m = of.nextElementSibling; m.hidden = false; of.setAttribute('aria-expanded', 'true'); (Array.from(m.children).find((x) => !x.hidden) || m).focus();
+  }
   addEventListener('pointerdown', (e) => { if (bar && !(e.target.closest && e.target.closest('.ue-drop'))) drop(false); const w = bar && bar.querySelector('.ue-ways'); if (w && !(e.target.closest && e.target.closest('.ue-way'))) w.hidden = true; }, true);
   addEventListener('keydown', (e) => { const w = bar && bar.querySelector('.ue-ways'); if (e.key === 'Escape' && w && !w.hidden) { w.hidden = true; bar.querySelector('[data-ue="ways"]').focus(); e.stopPropagation(); } }, true);
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar && menu() && !menu().hidden) { drop(false); bar.querySelector('[data-ue="menu"]').focus(); e.stopPropagation(); } }, true);
+  addEventListener('keydown', (e) => { const m = opened(); if (e.key === 'Escape' && m) { drop(false); m.previousElementSibling.focus(); e.stopPropagation(); } }, true);
   const made = () => (U.source === 'sound' ? versions().reduce((o, v) => { const n = !asRecorded(v.tokens) && recs.get(recKey(v.tokens)); if (n) o[v.id] = n; return o; }, {}) : {}); // the recordings with other values
   const versions = () => (window.ReviewKit.versions ? window.ReviewKit.versions() : []); // a page from before it had them
   let sheet = null;
@@ -381,6 +392,50 @@
     return sheet.querySelector('form');
   }
 
+  /* ---------- a reference: pictures from elsewhere, beside the frame that the review is on ---------- */
+  const WIDEST = 1920;
+  function referenceForm() {
+    const v = shown(), box = el('div', '', '<p>A concept, a photo, or a clip of the real thing: it becomes a version, so you go side by side, wipe across or lay one over the other.</p>'
+      + '<label>Picture or clip<input name="file" type="file" accept="image/*,video/*" multiple></label><p class="ue-hint">Several pictures at once are the frames of one clip, in the order of their names.</p>'
+      + '<label class="ue-begins" hidden>It begins at, in seconds<input name="from" type="number" min="0" step="any" value="0"></label><label>Name<input name="label" maxlength="60" placeholder="Reference"></label>'
+      + '<p class="ue-hint ue-wrong" role="alert"></p><div class="ue-row">' + (U.textures ? '<button type="button" class="ue-selected">Use the selected texture</button>' : '') + '<button type="button" class="ue-cancel">Cancel</button><button class="ue-main">Put it beside</button></div>');
+    const f = open('A reference beside it', box), wrong = (t) => { f.querySelector('.ue-wrong').textContent = t; }, go = f.querySelector('.ue-main');
+    const put = (m) => tell('reference', Object.assign({ version: (v || {}).id, tokens: (v || {}).tokens, label: f.elements.label.value, doc: window.ReviewKit.feedback() }, m));
+    f.querySelector('.ue-cancel').onclick = close;
+    f.elements.file.onchange = () => { const x = f.elements.file.files[0]; wrong(''); f.querySelector('.ue-begins').hidden = !x || x.type.indexOf('video') !== 0; if (x && !f.elements.label.value) f.elements.label.value = x.name.replace(/\.[^.]*$/, '').slice(0, 60); };
+    if (U.textures) f.querySelector('.ue-selected').onclick = () => { put({ selected: true }); close(); };
+    f.onsubmit = (e) => {
+      e.preventDefault(); const files = Array.from(f.elements.file.files).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+      if (!files.length) return wrong('Choose a picture or a clip first.');
+      go.disabled = true;
+      (files[0].type.indexOf('video') === 0 ? clipFrames(files[0], Math.max(0, +f.elements.from.value || 0), put, () => !f.isConnected) : pictureFrames(files.slice(0, FRAMES), put, () => !f.isConnected))
+        .then(close, (x) => { go.disabled = false; wrong(x.message || String(x)); });
+    };
+  }
+  function flatten(from, w, h) { // as large as it is needed here, and small enough to go along with a review
+    const c = el('canvas'), k = Math.min(1, WIDEST / w); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(from, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.9);
+  }
+  async function pictureFrames(files, put, stop) {
+    for (let i = 0; i < files.length && !stop(); i++) {
+      const url = URL.createObjectURL(files[i]), im = new Image();
+      await new Promise((yes, no) => { im.onload = yes; im.onerror = () => no(new Error('This can\'t be read as a picture: ' + files[i].name)); im.src = url; });
+      put({ at: i, of: files.length, data: flatten(im, im.naturalWidth, im.naturalHeight) }); URL.revokeObjectURL(url);
+    }
+  }
+  async function clipFrames(file, from, put, stop) {
+    const url = URL.createObjectURL(file), x = el('video'); x.muted = true; x.preload = 'auto';
+    const event = (name, ms) => new Promise((yes, no) => { const t = setTimeout(() => no(new Error(CANT)), ms); x['on' + name] = () => { clearTimeout(t); yes(); }; x.onerror = () => { clearTimeout(t); no(new Error(CANT)); }; });
+    const CANT = 'This window can\'t read that clip. A .webm works, or its frames as pictures, all chosen at once.';
+    try {
+      const ready = event('loadeddata', 20000); x.src = url; await ready;
+      if (!isFinite(x.duration)) { const end = event('seeked', 20000); x.currentTime = 1e7; await end; } // a recorded .webm says how long it is only once it was at its end
+      const long = isFinite(x.duration) ? x.duration : x.currentTime, n = Math.min(FRAMES, Math.max(1, Math.floor((long - from) * U.fps + 0.01)));
+      if (from >= long) throw new Error('The clip ends before that.');
+      for (let i = 0; i < n && !stop(); i++) { const there = event('seeked', 20000); x.currentTime = Math.min(long - 0.001, from + (i + 0.5) / U.fps); await there; put({ at: i, of: n, data: flatten(x, x.videoWidth, x.videoHeight) }); status('Frame ' + (i + 1) + ' of ' + n, ''); }
+    } finally { x.removeAttribute('src'); URL.revokeObjectURL(url); }
+  }
+
   /* ---------- together: a colleague in another editor sees the same frame, notes and pointer ---------- */
   const links = new Map(), current = new Map();
   let turns = 0;
@@ -392,8 +447,8 @@
     const b = bar && bar.querySelector('[data-ue="live"]');
     if (!b) return;
     b.hidden = (!!HOST && !connected) || !window.ReviewKit.liveOver || OFF.indexOf('live') >= 0;
-    const inMenu = !HOST && !connected && !open_, m = menu(); // while it is on, it has its place in the bar
-    if (m && inMenu !== (b.parentNode === m)) { if (inMenu) m.insertBefore(b, m.querySelector('[data-ue="share"]')); else bar.insertBefore(b, bar.querySelector('.ue-drop')); }
+    const inMenu = !HOST && !connected && !open_, m = bar.querySelector('[data-ue="menu"] + .ue-menu'); // while it is on, it has its place in the bar
+    if (m && inMenu !== (b.parentNode === m)) { if (inMenu) m.insertBefore(b, m.querySelector('[data-ue="share"]')); else bar.insertBefore(b, bar.querySelector('[data-ue="menu"]').parentNode); }
     if (inMenu) b.innerHTML = '<b>Review together</b><small>Now, on the same frame, in their ' + ENGINE + ' or in a web browser</small>';
     else b.textContent = connected ? 'Live · ' + (people.length + 1) : open_ ? 'Waiting for others' : 'Review together';
     b.title = connected ? 'Live with ' + people.join(', ') : 'A colleague sees the same frame, your notes and your pointer, in their own ' + ENGINE + ' or in a browser';

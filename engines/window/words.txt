@@ -1,6 +1,5 @@
 # The words of the review window in other languages, in the same form as kit/words.txt, which has the ones of the review itself.
 # RK-ENGINE is the engine's name. What is missing here shows in English. The window takes the language that the editor is in.
-# In a narrow window the button "Keep this look" shows its first word alone, so that comes first in every language.
 # A machine made these, and nobody who speaks the languages has checked them yet: a better line is very welcome.
 
 Reviews
@@ -4210,3 +4209,211 @@ de Ein anderes Ihrer Ansichtsfenster zeigt es noch so. Wählen Sie dort im eigen
 pt Outra das suas viewports ainda o mostra assim. Escolha Lit no menu dela.
 ja ほかのビューポートはまだその表示のままです。そのビューポートのメニューで「ライティングあり」を選んでください。
 zh 另一个视口仍以这种方式显示。请在该视口自己的菜单中选择“带光照”。
+
+Compare
+fr Comparer
+es Comparar
+de Vergleichen
+pt Comparar
+ja 比較
+zh 对比
+
+Before and after, an earlier one, a reference, or another place
+fr Avant et après, une version plus ancienne, une référence ou un autre endroit
+es Antes y después, una versión anterior, una referencia u otro lugar
+de Vorher und nachher, ein früherer Stand, eine Referenz oder ein anderer Ort
+pt Antes e depois, uma versão anterior, uma referência ou outro lugar
+ja 前と後、以前のバージョン、リファレンス、または別の場所
+zh 前后对比、更早的版本、参考，或另一个位置
+
+Keep this look
+fr Garder ce rendu
+es Conservar este aspecto
+de Diesen Stand behalten
+pt Guardar este visual
+ja この見た目を残す
+zh 保留这个外观
+
+Keep this sound
+fr Garder ce son
+es Conservar este sonido
+de Diesen Klang behalten
+pt Guardar este som
+ja この音を残す
+zh 保留这个声音
+
+A reference
+fr Une référence
+es Una referencia
+de Eine Referenz
+pt Uma referência
+ja リファレンス
+zh 参考
+
+Reference
+fr Référence
+es Referencia
+de Referenz
+pt Referência
+ja リファレンス
+zh 参考
+
+A picture or a clip from elsewhere, like a concept, a photo or filmed footage, beside it on the same frame
+fr Une image ou un clip venu d'ailleurs, comme un concept, une photo ou des images filmées, à côté, à la même image
+es Una imagen o un clip de otra parte, como un concept, una foto o material filmado, al lado en el mismo fotograma
+de Ein Bild oder Clip von anderswo, etwa ein Konzept, ein Foto oder gefilmtes Material, daneben im selben Bild
+pt Uma imagem ou um clipe de outro lugar, como um concept, uma foto ou uma filmagem, ao lado no mesmo quadro
+ja コンセプト、写真、実写などの外部の画像やクリップを、同じフレームで並べます
+zh 来自别处的图片或片段，例如概念图、照片或实拍素材，在同一帧旁边对照
+
+A reference beside it
+fr Une référence à côté
+es Una referencia al lado
+de Eine Referenz daneben
+pt Uma referência ao lado
+ja リファレンスを並べる
+zh 在旁边放参考
+
+A concept, a photo, or a clip of the real thing: it becomes a version, so you go side by side, wipe across or lay one over the other.
+fr Un concept, une photo ou un clip du réel : il devient une version, à voir côte à côte, en balayage ou superposée.
+es Un concept, una foto o un clip de la realidad: se convierte en una versión, para verla lado a lado, con cortinilla o superpuesta.
+de Ein Konzept, ein Foto oder ein Clip aus der Wirklichkeit: Es wird eine Version, die du nebeneinander, mit Wischer oder übereinander siehst.
+pt Um concept, uma foto ou um clipe do real: vira uma versão, para ver lado a lado, com cortina ou sobreposta.
+ja コンセプト、写真、または実物のクリップ。バージョンになるので、並べる、ワイプする、重ねることができます。
+zh 概念图、照片或实物片段：它会成为一个版本，可以并排、滑动对比或叠加查看。
+
+Picture or clip
+fr Image ou clip
+es Imagen o clip
+de Bild oder Clip
+pt Imagem ou clipe
+ja 画像またはクリップ
+zh 图片或片段
+
+Several pictures at once are the frames of one clip, in the order of their names.
+fr Plusieurs images à la fois sont les images d'un même clip, dans l'ordre de leurs noms.
+es Varias imágenes a la vez son los fotogramas de un clip, en el orden de sus nombres.
+de Mehrere Bilder auf einmal sind die Einzelbilder eines Clips, in der Reihenfolge ihrer Namen.
+pt Várias imagens de uma vez são os quadros de um clipe, na ordem dos nomes.
+ja 複数の画像をまとめて選ぶと、名前順に 1 つのクリップのフレームになります。
+zh 一次选择多张图片时，它们按名称顺序作为同一片段的各帧。
+
+It begins at, in seconds
+fr Il commence à, en secondes
+es Empieza en, en segundos
+de Beginnt bei, in Sekunden
+pt Começa em, em segundos
+ja 開始位置（秒）
+zh 开始位置（秒）
+
+Use the selected texture
+fr Utiliser la texture sélectionnée
+es Usar la textura seleccionada
+de Die ausgewählte Textur nehmen
+pt Usar a textura selecionada
+ja 選択中のテクスチャを使う
+zh 使用选中的纹理
+
+Put it beside
+fr Mettre à côté
+es Ponerlo al lado
+de Daneben stellen
+pt Colocar ao lado
+ja 並べる
+zh 放在旁边
+
+Choose a picture or a clip first.
+fr Choisissez d'abord une image ou un clip.
+es Elige primero una imagen o un clip.
+de Wähle zuerst ein Bild oder einen Clip.
+pt Escolha primeiro uma imagem ou um clipe.
+ja まず画像かクリップを選んでください。
+zh 请先选择图片或片段。
+
+This can't be read as a picture: {0}
+fr Ceci ne peut pas être lu comme une image : {0}
+es Esto no se puede leer como imagen: {0}
+de Das lässt sich nicht als Bild lesen: {0}
+pt Isto não pode ser lido como imagem: {0}
+ja 画像として読み込めません：{0}
+zh 无法作为图片读取：{0}
+
+This window can't read that clip. A .webm works, or its frames as pictures, all chosen at once.
+fr Cette fenêtre ne peut pas lire ce clip. Un .webm fonctionne, ou ses images une par une, toutes choisies à la fois.
+es Esta ventana no puede leer ese clip. Funciona un .webm, o sus fotogramas como imágenes, elegidas todas a la vez.
+de Dieses Fenster kann den Clip nicht lesen. Ein .webm geht, oder seine Einzelbilder, alle auf einmal gewählt.
+pt Esta janela não consegue ler esse clipe. Um .webm funciona, ou os quadros como imagens, escolhidas todas de uma vez.
+ja このウィンドウではそのクリップを読み込めません。.webm か、フレームの画像をまとめて選べば使えます。
+zh 此窗口无法读取该片段。可以使用 .webm，或一次选中其所有帧的图片。
+
+The clip ends before that.
+fr Le clip se termine avant.
+es El clip termina antes.
+de Der Clip endet vorher.
+pt O clipe termina antes disso.
+ja クリップはそれより前に終わります。
+zh 片段在那之前就结束了。
+
+Frame {0} of {1}
+fr Image {0} sur {1}
+es Fotograma {0} de {1}
+de Bild {0} von {1}
+pt Quadro {0} de {1}
+ja フレーム {0} / {1}
+zh 第 {0} 帧，共 {1} 帧
+
+A reference: only pictures
+fr Une référence : seulement des images
+es Una referencia: solo imágenes
+de Eine Referenz: nur Bilder
+pt Uma referência: só imagens
+ja リファレンス：画像のみ
+zh 参考：仅图片
+
+{0} is beside it now. Press S for side by side, W to wipe across, or L to lay one over the other.
+fr {0} est maintenant à côté. Appuyez sur S pour voir côte à côte, W pour balayer ou L pour superposer.
+es {0} está ahora al lado. Pulsa S para ver lado a lado, W para la cortinilla o L para superponer.
+de {0} steht jetzt daneben. Drücke S für nebeneinander, W zum Wischen oder L zum Übereinanderlegen.
+pt {0} está ao lado agora. Pressione S para lado a lado, W para a cortina ou L para sobrepor.
+ja {0} を並べました。S で並べて表示、W でワイプ、L で重ねて表示します。
+zh {0} 现在就在旁边。按 S 并排，按 W 滑动对比，按 L 叠加。
+
+Select one texture in the Content Browser first.
+fr Sélectionnez d'abord une texture dans le Content Browser.
+es Selecciona primero una textura en el Content Browser.
+de Wähle zuerst eine Textur im Content Browser aus.
+pt Selecione primeiro uma textura no Content Browser.
+ja まずコンテンツブラウザでテクスチャを 1 つ選択してください。
+zh 请先在内容浏览器中选择一个纹理。
+
+That texture has no picture to show.
+fr Cette texture n'a pas d'image à montrer.
+es Esa textura no tiene imagen que mostrar.
+de Diese Textur hat kein Bild zum Zeigen.
+pt Essa textura não tem imagem para mostrar.
+ja そのテクスチャには表示できる画像がありません。
+zh 该纹理没有可显示的图片。
+
+That is no picture.
+fr Ce n'est pas une image.
+es Eso no es una imagen.
+de Das ist kein Bild.
+pt Isso não é uma imagem.
+ja それは画像ではありません。
+zh 那不是图片。
+
+The reference didn't come whole. Try it again.
+fr La référence n'est pas arrivée entière. Réessayez.
+es La referencia no llegó completa. Inténtalo de nuevo.
+de Die Referenz kam nicht vollständig an. Versuche es noch einmal.
+pt A referência não chegou inteira. Tente de novo.
+ja リファレンスが最後まで届きませんでした。もう一度お試しください。
+zh 参考没有完整传到。请重试。
+
+Name
+fr Nom
+es Nombre
+de Name
+pt Nome
+ja 名前
+zh 名称

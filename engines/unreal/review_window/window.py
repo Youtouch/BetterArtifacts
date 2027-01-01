@@ -1,7 +1,9 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
 """The window itself: a tab of the editor with Unreal's own web browser in it, showing the review page.
 
-The tab is an Editor Utility Widget made here, so there is no file to add to the project and nothing to compile.
+The tab is an Editor Utility Widget with nothing in it but that browser. It comes with the plugin (Content/ReviewWindow.uasset, made by
+tools/unreal-real/made.py), so the project never has an unsaved asset of ours that somebody saves, submits or shares in a Multi-User
+session. An Unreal that is older than the file can't read it: there it is made in the project.
 """
 import unreal
 
@@ -9,10 +11,10 @@ from review_kit_core.desk import Desk
 from review_kit_core.files import quiet
 from review_kit_core.setup import Problem
 
-from .editor import hear, subsystem
+from .editor import hear, load, subsystem
 
-PLACES = ("/Temp/ReviewKit", "/Game/ReviewKit")  # /Temp is the editor's own scratch folder: never saved with the project
-ASSET = "BetterArtifactsReview"
+OURS = "/BetterArtifacts/ReviewWindow"
+PLACE, ASSET = "/Game/ReviewKit", "BetterArtifactsReview"
 
 
 def tell(text):
@@ -32,12 +34,11 @@ class Window(Desk):
             raise Problem("The review window needs Unreal's Web Browser plugin. Turn on Web Browser under Edit > Plugins, restart the editor, and open the review again.")
         if self.blueprint and quiet(unreal.SystemLibrary.is_valid, self.blueprint):
             return
+        self.blueprint = quiet(load, OURS)
+        if self.blueprint:
+            return
         tools = unreal.AssetToolsHelpers.get_asset_tools()
-        for place in PLACES:
-            path = "%s/%s" % (place, ASSET)
-            self.blueprint = quiet(unreal.find_asset, path) or quiet(tools.create_asset, ASSET, place, unreal.EditorUtilityWidgetBlueprint, unreal.EditorUtilityWidgetBlueprintFactory())
-            if self.blueprint:
-                break
+        self.blueprint = quiet(unreal.find_asset, "%s/%s" % (PLACE, ASSET)) or quiet(tools.create_asset, ASSET, PLACE, unreal.EditorUtilityWidgetBlueprint, unreal.EditorUtilityWidgetBlueprintFactory())
         if not self.blueprint:
             raise Problem("Unreal could not make the review window. The Output Log says why.")
         lib = unreal.EditorUtilityLibrary

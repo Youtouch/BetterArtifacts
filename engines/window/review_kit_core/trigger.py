@@ -54,11 +54,16 @@ def changed(root, change, folder, options):
     return out
 
 
+def theirs(it, user):
+    """Did this user submit the file, or change it later?"""
+    return bool(it) and any(R.same(n, user) for n in [it["by"]] + it["later"])
+
+
 def without(items, user, known):
     """The reviews without what this user submitted in somebody's name, and what to say about that."""
     said = []
     for i in items:
-        mine = {e["file"] for e in i["events"] if e["kind"] == "answer" and user and R.same((known.get((i["id"], e["file"])) or {}).get("by"), user)}
+        mine = {e["file"] for e in i["events"] if e["kind"] == "answer" and user and theirs(known.get((i["id"], e["file"])), user)}
         said += ["%s's answer to %s doesn't count, because %s submitted it" % (e["who"], i["name"], user) for e in i["events"] if e["file"] in mine]
         i = R.state_of(i["id"], [e for e in i["events"] if e["file"] not in mine]) if mine else i
         if i:
@@ -80,6 +85,8 @@ def look(root, change, user, folder, options):
     ask(["print", "-o", os.path.join(folder, "*.uproject"), root + "/*.uproject"], folder, options)  # a shared folder has a place for each project, by its name
     for p in about:
         to = os.path.join(folder, *p.split("/"))
+        if ".." in p.split("/"):
+            raise Silent("%s is no path of a project" % p)
         os.makedirs(os.path.dirname(to), exist_ok=True)
         ask(["print", "-o", to, "%s@=%s" % (files[p], change)], folder, options)
         if not os.path.isfile(to):

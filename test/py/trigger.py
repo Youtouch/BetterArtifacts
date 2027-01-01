@@ -31,7 +31,7 @@ def ask(change="12", user="ada.b", more=(), **env):
 
 def who(**by):
     with open(os.path.join(top, "who.json"), "w") as f:
-        json.dump({TEAM.split("/")[-2] + "/" + {"handed": HANDED, "answer": ANSWER}[k]: [[7, v, "add"]] for k, v in by.items()}, f)
+        json.dump({TEAM.split("/")[-2] + "/" + {"handed": HANDED, "answer": ANSWER}[k]: [[9 - n, name, "add" if n + 1 == len(v.split()) else "edit"] for n, name in enumerate(v.split())] for k, v in by.items()}, f)
 
 
 who(handed="ada.b")
@@ -57,6 +57,8 @@ who(handed="ada.b", answer="kim.lee")
 assert ask(more=["--", "-p", "ssl:1666"]) == (0, ["ok   Content/FX/NS_Trail.uasset: approved by Kim", "Nothing here lacks an approval."])
 who(handed="ada.b", answer="Ada.B")
 assert ask() == (1, ["NO   Content/FX/NS_Trail.uasset: waiting for Kim", "     Kim's answer to NS_Trail doesn't count, because ada.b submitted it.", "1 of 1 files needs an approval and doesn't have it."])
+who(handed="ada.b", answer="ada.b kim.lee")
+assert ask()[1][1] == "     Kim's answer to NS_Trail doesn't count, because ada.b submitted it.", "nor one that they changed later"
 assert ask(user="")[0] == 0, "without a name only what stands in the files counts"
 with open(trail, "ab") as f:
     f.write(b" and more")

@@ -288,7 +288,8 @@
     const line = (id, name, words) => button(id, '<b>' + name + '</b><small>' + words + '</small>', ''), lines = (KEEPS && !REVIEWING ? line('look', U.source === 'sound' ? 'Keep this sound' : 'Keep this look', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (BEFORE || U.differs && !REMOTE && !HOST ? line('earlier', 'Earlier ones', BEFORE ? 'What your source control has of it, beside today\'s, on the same frame and camera' : 'What your source control has of it, and what is different today') : '')
       + (KEEPS && !FLAT && !REVIEWING ? line('reference', 'A reference', 'A picture or a clip from elsewhere, like a concept, a photo or filmed footage, beside it on the same frame') : '')
-      + (U.stands && !ABSENT ? line('place', 'See it here too', 'It also stands where you are in the viewport, in the light there: on the same frame, from the same side') : '');
+      + (U.stands && !ABSENT ? line('place', 'See it here too', 'It also stands where you are in the viewport, in the light there: on the same frame, from the same side') : '')
+      + (U.even && !ABSENT ? line('even', 'In even light', 'In a room of its own, lit the same on every computer: as under a clear, a cloudy and an overcast sky') : '');
     return lines && '<span class="ue-drop ue-left">' + button('compare', 'Compare', 'Before and after, an earlier one, a reference, or another place') + '<span class="ue-menu" hidden>' + lines + '</span></span>';
   }
   function buildBar() {
@@ -345,6 +346,7 @@
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
       if (id === 'fresh') { const v = Array.from(views).find((x) => x.ctx.active()); if (v) for (const k of Array.from(pics.keys())) if (k.indexOf(v.opt + '|' + v.vals + '|') === 0) pics.delete(k); still = performance.now(); if (!DATA) tell('fresh', { doc: window.ReviewKit.feedback() }); return; }
+      if (id === 'even') { const v = Array.from(views)[0]; return tell('even', { doc: window.ReviewKit.feedback(), camera: v ? v.cam : '' }); }
       if (id === 'place') { const v = Array.from(views)[0]; return tell('place', { doc: window.ReviewKit.feedback(), camera: v ? v.cam : '' }); }
       if (id === 'spot') return tell('spot', { doc: window.ReviewKit.feedback() });
       if (id === 'look') return tell('look', { versions: versions().filter((v) => v.id === (shown() || {}).id), sounds: made(), doc: window.ReviewKit.feedback() });

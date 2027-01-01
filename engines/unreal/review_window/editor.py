@@ -638,15 +638,21 @@ class Eye:
 
     def __init__(self, label):
         self.label, self.actor, self.put = label, None, None
+        self.room = self.has = None  # where it is, if that has a light of its own, and what it was set up for last
 
     def at(self, view):
         if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
             self.actor = put_in_level(unreal.CameraActor, view["at"], view["turn"])
             quiet(self.actor.set_actor_label, self.label, False)
-            quiet(at_once, self.actor.camera_component)
+            self.has = self
         self.actor.set_actor_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
         self.put = view["at"], view["turn"]
         lens = self.actor.camera_component
+        if self.has is not self.room:
+            look = unreal.PostProcessSettings()
+            lens.set_editor_property("post_process_settings", self.room.seen(look) if self.room else look)
+            quiet(at_once, lens)
+            self.has = self.room
         quiet(lens.set_constraint_aspect_ratio, False)
         lens.set_field_of_view(float(view.get("fov") or 90.0))
         return self.actor

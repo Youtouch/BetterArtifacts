@@ -14,6 +14,7 @@ from review_kit_core.setup import Problem, effect_name, file_of
 from . import data, flats, screens, things, toolset
 from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view, as_text, file_of_package, kind_of, level_cameras, playing, property_value, rotator, set_quietly, step, subsystem, unsaved, usual_cameras, vector, viewport_view
 from .game import Lens, OwnEyes
+from .room import Room, places
 
 
 WAYS = (  # of Unreal's own view modes, the ones that Epic's guide to the cost of effects looks at, and the two that a model is looked at in
@@ -37,6 +38,7 @@ class Stage(engine.Stage):
         self.moved, self.way = None, None  # since the last go(); how it is shown, where that isn't as the game shows it
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
+        self.rooms = {}  # the ones with a light of their own
         self.place, self.spots = None, {}  # where it stands, if not in the review's own place; what stands ready in the others
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
         self.looking, self.home, self.props, self.late = None, None, {}, False
@@ -75,7 +77,8 @@ class Stage(engine.Stage):
 
     def stand(self, place):
         """Each place has a copy of its own, and one of them is in sight: an effect keeps the moments it was stepped through."""
-        place = place and (tuple(place["at"]), tuple(place["turn"]))
+        light = place and place.get("light")
+        place = place and (tuple(place["at"]), tuple(place["turn"])) + ((tuple(sorted(light.items())),) if light else ())
         if place == self.place or not self.source:
             return
         here = self.source, self.each
@@ -85,12 +88,19 @@ class Stage(engine.Stage):
                 self.source, self.each = self.spots.pop(place)
                 self.source.show(True)
             else:
+                if light and place not in self.rooms:
+                    self.rooms[place] = Room(list(place[0]), light)
                 self.put_up(list(place[0]), list(place[1]))
         except Exception:
             self.source, self.each = here
             self.source.show(True)
             raise
         self.spots[self.place], self.place = here, place
+        self.eye.room = self.lens.room = self.rooms.get(place)
+
+    def even(self, view, was):
+        """[{ id, name, view, stand }]: places with a light that is the same on every computer, from where a camera with this view would see it."""
+        return places(view, was)
 
     def all_of_it(self, spots=False):
         """Every copy in this place, or in all of them."""
@@ -412,12 +422,14 @@ class Stage(engine.Stage):
         view = self.view_of(camera_id)
         if not view:
             raise Problem("That camera is not in the level any more")
-        self.lens_picture(subsystem("UnrealEditorSubsystem").get_editor_world(), view, file, size, flags=next((x[4] for x in WAYS if x[0] == self.way), ()))
+        self.lens_picture(subsystem("UnrealEditorSubsystem").get_editor_world(), view, file, size, flags=next((x[4] for x in WAYS if x[0] == self.way), ()), room=self.rooms.get(self.place))
 
     @staticmethod
-    def lens_picture(world, view, file, size, eyes=None, flags=()):
+    def lens_picture(world, view, file, size, eyes=None, flags=(), room=None):
         lens = Lens(world, size, flags)
         try:
+            if room:
+                lens.within(room)
             lens.picture(view, file, eyes)
         finally:
             lens.remove()
@@ -437,6 +449,9 @@ class Stage(engine.Stage):
         self.silent = None
         self.eye.remove()
         self.lens.remove()
+        for room in self.rooms.values():
+            room.remove()
+        self.rooms = {}
         quiet(self.restore)
         if self.home:
             quiet(subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info, vector(self.home["at"]), rotator(*self.home["turn"]))

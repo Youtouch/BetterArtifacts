@@ -674,6 +674,10 @@ class Texture(Asset):
         return self.size[0] * self.size[1] * 4
 
 
+class TextureCube(Asset):
+    pass
+
+
 class Texture2D(Texture):
     def __init__(self, path, width=64, height=32, color=(200, 80, 20), compression_settings=None):
         super().__init__(path)
@@ -1331,8 +1335,29 @@ class SceneComponent(ActorComponent):
 Component = SceneComponent
 
 
+class ComponentMobility:
+    STATIC, STATIONARY, MOVABLE = 0, 1, 2
+
+
+class LightUnits:
+    UNITLESS, CANDELAS = 0, 1
+
+
+class AutoExposureMethod:
+    AEM_HISTOGRAM, AEM_BASIC, AEM_MANUAL = 0, 1, 2
+
+
 class PostProcessSettings(StructBase):
-    pass
+    HAS = {"auto_exposure_speed_up": 3.0, "auto_exposure_speed_down": 1.0, "auto_exposure_method": AutoExposureMethod.AEM_HISTOGRAM, "auto_exposure_apply_physical_camera_exposure": True, "auto_exposure_bias": 1.0,
+           "bloom_intensity": 0.675, "vignette_intensity": 0.4, "ambient_occlusion_intensity": 0.5, "ambient_cubemap": None, "ambient_cubemap_intensity": 1.0, "ambient_cubemap_tint": None}
+
+    def __init__(self, **props):
+        super().__init__(**{**{"override_" + k: False for k in self.HAS}, **self.HAS, **props})
+
+    def _light(self):
+        """What a picture tells of it: nothing, unless the exposure is fixed."""
+        p = self.props
+        return {"even": round(p["ambient_cubemap_intensity"], 2)} if p["override_auto_exposure_method"] and p["auto_exposure_method"] == AutoExposureMethod.AEM_MANUAL and p["ambient_cubemap"] else {}
 
 
 class CameraComponent(Component):
@@ -1341,7 +1366,7 @@ class CameraComponent(Component):
 
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
-        self.props = {**(self.props or {}), "post_process_settings": PostProcessSettings(**{"override_auto_exposure_speed_up": False, "override_auto_exposure_speed_down": False, "auto_exposure_speed_up": 3.0, "auto_exposure_speed_down": 1.0})}
+        self.props = {**(self.props or {}), "post_process_settings": PostProcessSettings()}
 
     def set_field_of_view(self, field_of_view):
         self.field_of_view = field_of_view
@@ -1726,6 +1751,16 @@ class CameraActor(Actor):
         self.parts.append(self.camera_component)
 
 
+class SpotLightComponent(Component):
+    can = ("mobility", "intensity_units", "intensity", "attenuation_radius", "cast_shadows", "indirect_lighting_intensity", "use_inverse_squared_falloff", "light_falloff_exponent", "outer_cone_angle", "inner_cone_angle", "use_temperature")
+
+
+class SpotLight(Actor):
+    def __init__(self, world, label=""):
+        super().__init__(world, label)
+        self.parts.append(SpotLightComponent(self))
+
+
 class PlayerCameraManager(Actor):
     def __init__(self, world):
         Object.__init__(self, world)
@@ -1812,7 +1847,7 @@ class AutomationLibrary:
             if STATE["no_viewport"]:
                 return
             with open(filename, "wb") as f:
-                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
+                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **camera.camera_component.props["post_process_settings"]._light(), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
         STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
         TASKS.append(Task(2, do))
         return TASKS[-1]
@@ -1846,6 +1881,8 @@ class SceneCaptureComponent2D(Component):
 
     def capture_scene(self):
         self.props["texture_target"].seen = see(self.get_world(), self.at, self.props["fov_angle"], "capture", self.props.get("hidden") or ())
+        if self.props.get("post_process_settings"):
+            self.props["texture_target"].seen.update(self.props["post_process_settings"]._light())
         if getattr(self, "flags", None):
             self.props["texture_target"].seen["flags"] = self.flags
 
@@ -2809,6 +2846,7 @@ class Toolset:
 
 for shape in ("Sphere", "Cube", "Plane"):
     StaticMesh("/Engine/BasicShapes/" + shape, middle=(0, 0, 0))
+TextureCube("/Engine/EditorMaterials/AssetViewer/EpicQuadPanorama_CC+EV1")
 Material("/Engine/BasicShapes/BasicShapeMaterial", {"Color": LinearColor(1, 1, 1, 1)})
 AnimSequence("/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd", SkeletalMesh("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP"), 32, 1.0667)
 Texture2D("/Engine/EngineResources/DefaultTexture")

@@ -6,7 +6,7 @@
 set -euo pipefail
 image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")")
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
-cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$here/store.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
+cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$here/store.py" "$here/day.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
 mkdir -p "$work/out"
 case "${RK_LOOK:-}" in *batch*) mkdir -p "$work/ReviewKit"; (cd "$here/../.." && node tools/review.mjs tools/unreal-real/page.json "$work/ReviewKit/trail");; esac  # a page as an agent makes one
 if [ "${RK_DRAW:-0}" = 1 ]; then
@@ -21,16 +21,21 @@ cat > "$work/both.sh" <<'END'
 [ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK=guest "$a" /work/guest/Check.uproject "$@" -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
 exec "$@" -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
 END
-case "${RK_LOOK:-}" in leave*|jpg|peer|person|batch|pair|git|heavy|chips) RK_LONGEST=900;; esac  # these take minutes, so one that hangs says where
+case "${RK_LOOK:-}" in leave*|jpg|peer|person|batch|pair|git|heavy|chips) RK_LONGEST=900;; day) RK_LONGEST=1500;; esac  # these take minutes, so one that hangs says where
 case "${RK_LOOK:-}" in *git*)  # the project is kept in Git, and Unreal is told so before it starts
   git init -q "$work"; printf '/*\n!/Content\n!/Config\n!/ReviewKit\n' > "$work/.git/info/exclude"; mkdir -p "$work/Content" "$work/ReviewKit" "$work/Saved/Config/LinuxEditor"
   printf '[user]\n name = Kim\n email = kim@example.com\n[safe]\n directory = *\n' > /tmp/.gitconfig; chmod a+r /tmp/.gitconfig
   printf '[SourceControl.SourceControlSettings]\nProvider=Git\n\n[GitSourceControl.GitSourceControlSettings]\nBinaryPath=%s\n' "$(command -v git)" > "$work/Saved/Config/LinuxEditor/SourceControlSettings.ini";; esac
+project=/work/Check.uproject
+case "${RK_LOOK:-}" in *locked*)  # as in a studio: the plugin is the engine's own, every file of the project is read-only until it is checked out, and the folder has another name than ours
+  RK_LONGEST=900; name="Été 東京 (main)"; mkdir "$work/$name"; mv "$work/Check.uproject" "$work/Config" "$work/Plugins" "$work/$name/"; project="/work/$name/Check.uproject"
+  into=$(dirname "$(sudo find "$image" -path '*/Engine/Plugins' -maxdepth 6 -print -quit)")/Plugins/Studio; sudo mkdir -p "$into"; sudo cp -r "$work/$name/Plugins/BetterArtifacts" "$into/"; rm -r "$work/$name/Plugins"; sudo chown -R root:root "$into"; sudo chmod -R a+rX,go-w "$into";; esac
 chmod a+x "$work/both.sh"; chmod -R a+rwX "$work"
+case "${RK_LOOK:-}" in *locked*) find "$work/$name" -type f -exec chmod a-w {} +;; esac
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
 there() {
-  local e="HOME=/tmp RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK}"
+  local e="HOME=/tmp LANG=C.UTF-8 RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK}"
   if [ "${RK_DRAW:-0}" = 1 ]; then
     sudo mkdir -p /work && sudo mount --bind "$work" /work
     # shellcheck disable=SC2086
@@ -42,7 +47,7 @@ there() {
 }
 # as nobody special (Unreal refuses to run as root), with no way out to the network and nothing of ours but the project
 set +e
-there /work/Check.uproject "${draw[@]}" -unattended -nosplash -nosound -nopause -noxrstereo -log > "$work/words.txt" 2>&1
+there "$project" "${draw[@]}" -unattended -nosplash -nosound -nopause -noxrstereo -log > "$work/words.txt" 2>&1
 code=$?
 set -e
 cp "$work"/out/*.txt "$out/" 2>/dev/null || true

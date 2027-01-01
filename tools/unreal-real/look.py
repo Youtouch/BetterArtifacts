@@ -67,6 +67,9 @@ def look(bench, folder, say, only):
         return (yield from chips(bench, folder, say))
     if "heavy" in only:
         return (yield from heavy(bench, say))
+    if "day" in only:
+        import day
+        return (yield from day.steps(bench, say, the_engine()))
     if "git" in only:
         import store
         return (yield from store.steps(bench, say, the_engine()))
@@ -78,7 +81,7 @@ def look(bench, folder, say, only):
         return (yield from (pair.host(bench, say, the_engine(), "link" in only) if "pair" in only else pair.guest(bench, say, the_engine())))
     if "person" in only:
         import person
-        return (yield from person.steps(bench, say, the_engine()))
+        return (yield from person.steps(bench, say, the_engine(), "locked" in only))
     if "speed" in only:
         return (yield from speed(bench, say))
     if "settle" in only:

@@ -88,7 +88,17 @@ class Person:
         return self.told(False, what, last, None)
 
 
-def steps(bench, say, engine):
+def lock(folder):
+    """As Perforce leaves a project: every file is read-only until somebody checks it out. Folders are not."""
+    for name in ("Content", "Config", "ReviewKit"):
+        for d, _, files in os.walk(os.path.join(folder, name)):
+            for f in files:
+                at = os.path.join(d, f)
+                if os.access(at, os.W_OK):  # the others are read-only since before Unreal started
+                    os.chmod(at, 0o444)
+
+
+def steps(bench, say, engine, locked=False):
     from review_kit_core import team
     from review_kit_core.together import LIVE
     from review_window import editor as E
@@ -102,6 +112,10 @@ def steps(bench, say, engine):
     ok = lambda got: got == "ok"
     events = lambda kind: [f for d, _, files in os.walk(team.place()) for f in files if f.endswith("-%s.json" % kind)]
 
+    settle = lambda: lock(engine.project()["folder"]) if locked else None
+    if locked:
+        say("    the project is %s, our code in %s" % (engine.project()["folder"], os.path.dirname(p.review.__file__)))
+    settle()
     LIVE.called("Ada")
     unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
     p.review.open_window()
@@ -128,7 +142,7 @@ def steps(bench, say, engine):
     # Ada flies to where the sparks come at her, and steps on
     far = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
     here = lambda: s.stage.view_of(s.stage.looking)["at"] if s.stage.looking else None
-    yield from p.wait("the viewport looks through the camera", lambda: not s.job and here() and far(engine.view()["at"], here()) < 5, 60)
+    yield from p.wait("the viewport looks through the camera", lambda: not s.job and s.stage.looking == (cams[:3][-1] if isinstance(cams, list) and cams else s.stage.looking) and here() and far(engine.view()["at"], here()) < 5, 60)
     eye, was = s.stage.eye.actor, here()
     there = [was[0] + 120, was[1] - 60, was[2] + 30]
     eye.set_actor_location(unreal.Vector(*there), False, True)
@@ -176,6 +190,7 @@ def steps(bench, say, engine):
         yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
 
     # Kim, later
+    settle()
     LIVE.called("Kim")
     p.review.close_review()
     for _ in range(20):
@@ -193,12 +208,13 @@ def steps(bench, say, engine):
     yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
 
     # Ada again, and somebody opens another level meanwhile
+    settle()
     LIVE.called("Ada")
     p.review.close_review()
     for _ in range(20):
         yield
     p.review.open_window()
-    say("    the lists: %s" % (yield from p.ask("rkt.t('#which')")))
+    say("    the lists: %s" % (yield from p.until("Ada's lists are there", "rkt.t('#which')", has("Approved"), 60)))
     yield from p.ask("(()=>{const b=[...document.querySelectorAll('#which button')].find(x=>/Approved/.test(x.textContent));b&&b.click();return 'ok'})()")
     yield from p.until("Ada finds it among the approved ones", "rkt.t('#handed')", has(name), 30)
     yield from p.ask("rkt.row('handed',%s)" % json.dumps(name))

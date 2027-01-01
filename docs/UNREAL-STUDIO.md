@@ -15,6 +15,8 @@ submit, and one more file if you want to set things for the whole team.
 3. Let the folder `ReviewKit` into source control. If your ignore file or stream view leaves it out, take `ReviewKit/team` back in, or use a shared folder (`team`, below).
 4. If you like, add `ReviewKit/settings.json` and submit it.
 
+**For several projects at once,** put it into your engine's `Engine/Plugins` instead, and switch it on in each project under **Edit > Plugins**. It never writes into its own folder, so that can be read-only. So can the project's files, as Perforce leaves them: what a review has to write again is checked out first, and kept beside the old one where that can't be done.
+
 **To upgrade,** replace the folder and submit. Reviews that are under way stay as they are. Someone who hasn't synced yet can still open them, and is told when a colleague has a later version.
 **To take it out,** delete the folder. It leaves nothing in your assets. Reviews are in `ReviewKit/` and in each person's `Saved/ReviewKit/`.
 

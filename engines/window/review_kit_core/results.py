@@ -22,6 +22,7 @@ if not __package__:  # run by itself
     __package__ = "review_kit_core"
 
 from . import setup as S  # noqa: E402
+from .files import swap  # noqa: E402
 
 STATES = ("passed", "failed", "running")
 FOLDER = "_results"  # no review is called that: their names start with a letter or a number
@@ -71,7 +72,7 @@ def tell(place, paths, letters, name, state, words="", link=""):
         file = os.path.join(folder, "%s.json" % S.slug(got["name"], 60))
         with open(file + ".part", "w", encoding="utf-8", newline="\n") as f:
             json.dump(dict(got, v=1), f, indent=1, ensure_ascii=False)
-        os.replace(file + ".part", file)
+        swap(file + ".part", file)
         out.append(file)
     return out
 

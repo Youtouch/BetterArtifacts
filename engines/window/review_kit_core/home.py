@@ -12,7 +12,7 @@ from . import setup as S
 from . import studio
 from .engine import ENGINE as E
 from .engine import Engine
-from .files import folder, quiet, read_json, results_folder, write
+from .files import folder, free_name, quiet, read_json, results_folder, write
 from .moment import Moment
 from .session import LIVE_SIZE, PASSING, Session
 from .several import Several
@@ -214,7 +214,7 @@ class Home(Several):
         """Does everything the window counts on work in this engine? For people who set it up, and for bug reports."""
         if not self.check:
             self.wants = None
-            self.check = E.check(folder("check"), os.path.join(results_folder(), "%s-check.txt" % S.slug(E.name)), self.agent, lambda text: self.say_to_page({"is": "say", "text": "Checking: %s" % text}))
+            self.check = E.check(folder("check"), free_name(os.path.join(results_folder(), "%s-check.txt" % S.slug(E.name))), self.agent, lambda text: self.say_to_page({"is": "say", "text": "Checking: %s" % text}))
 
     # ---------- every tick ----------
     def tick(self):

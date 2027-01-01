@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import time
 
 from .engine import ENGINE as E
 
@@ -26,19 +27,43 @@ def results_folder():
     return os.path.join(E.project()["folder"], "ReviewKit")
 
 
+def swap(new, path):
+    """Puts a file in the place of another. On Windows that is refused while anybody reads the old one: a virus scanner, source control, the
+    browser. They are done in a moment, so it is tried again for a third of a second."""
+    for left in range(12, -1, -1):
+        try:
+            return os.replace(new, path)
+        except PermissionError:
+            if not left or not os.access(path, os.W_OK):
+                raise
+            time.sleep(0.025)
+
+
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     part = path + ".part"
     with open(part, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    os.replace(part, path)
+    swap(part, path)
 
 
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".part", "wb") as f:
         f.write(data)
-    os.replace(path + ".part", path)
+    swap(path + ".part", path)
+
+
+def free_name(path):
+    """Where to write this one, which goes with the project: after a submit, source control leaves it read-only. Then it is checked out, and
+    where that can't be done the new one is kept beside it under the next number."""
+    locked = lambda p: os.path.exists(p) and not os.access(p, os.W_OK)
+    if locked(path):
+        quiet(E.check_out, [path.replace("\\", "/")])
+    at, (name, dot, kind), n, to = os.path.dirname(path), os.path.basename(path).partition("."), 2, path
+    while locked(to):
+        to, n = os.path.join(at, "%s-%d%s%s" % (name, n, dot, kind)), n + 1
+    return to
 
 
 def read_json(path):

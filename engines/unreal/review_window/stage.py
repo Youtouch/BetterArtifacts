@@ -32,7 +32,7 @@ class Stage(engine.Stage):
 
     def __init__(self, setup):
         super().__init__(setup)
-        self.level, self.renew = None, 0  # the quality of effects that the editor had before see(); how often an effect has to start until it has the new one
+        self.level, self.renew, self.since = None, 0, 0  # the quality of effects that the editor had before see(); how often an effect has to start until it has the new one; the editor's turn when it did last
         self.moved, self.way = None, None  # since the last go(); how it is shown, where that isn't as the game shows it
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
@@ -224,10 +224,14 @@ class Stage(engine.Stage):
         self.files.pop(asset, None)
 
     def again(self):
-        return bool(getattr(self.source, "asleep", None))
+        return self.soon or bool(getattr(self.source, "asleep", None))
+
+    @property
+    def soon(self):
+        return bool(self.renew)
 
     def waits(self):
-        if self.again():
+        if self.again() and not self.soon:
             return "Unreal is getting this effect ready. That can take a moment the first time"
         return "The game reads a data table when it starts: stop it and play again to feel these values" if self.late else ""
 
@@ -261,13 +265,12 @@ class Stage(engine.Stage):
             for other in self.all_of_it(True):
                 other.remove()  # they are made again when it is their turn
             self.source.spawn()  # a Blueprint reads its assets when it is made
-        if self.renew:
+        turn = quiet(unreal.SystemLibrary.get_frame_count) or 0
+        if self.renew and turn - self.since > 1:
             for other in self.all_of_it(True):
                 other.remove()
-        while self.renew:
-            self.renew -= 1
+            self.renew, self.since = self.renew - 1, turn
             self.source.spawn()
-            self.source.go(0, self.setup["fps"], values, self.kinds, flight)
         self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
         if self.setup["source"] == "data":
             return  # the game goes on by itself
@@ -287,7 +290,8 @@ class Stage(engine.Stage):
         return got if got in range(5) else None
 
     def set_quality(self, way):
-        """Unreal has one setting for the whole editor. An effect has the new one when it starts, and where it gets better the first start still has the old one."""
+        """Unreal has one setting for the whole editor. An effect has the new one when it starts in a later turn of the
+        editor, and where it gets better the first start still has the old one."""
         level, now = next((x[2] for x in LEVELS if x[0] == way), None), self.quality()
         if level is None and self.level is None:
             return
@@ -295,7 +299,7 @@ class Stage(engine.Stage):
             self.level = now
         level, self.level = (self.level, None) if level is None else (level, self.level)
         unreal.SystemLibrary.execute_console_command(subsystem("UnrealEditorSubsystem").get_editor_world(), "%s %d" % (QUALITY, level))
-        self.renew = 2 if level > now else 1
+        self.renew, self.since = 2 if level > now else 1, quiet(unreal.SystemLibrary.get_frame_count) or 0
 
     def see(self, way):
         self.set_quality(way)

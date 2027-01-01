@@ -23,7 +23,7 @@ class Cost:
     """The part of a Session that counts."""
     counting = None        # what "Play it through" is at: { the page's own words, "at": the next frame }
     told = (None, {}, 0.0)  # the version and its values, what the page knows of its frames, and when that was
-
+    usual = {}             # { asset: { particles } } as the project has it, while it is shown as others have it
     quality = None         # the way, where it is how others have it: then it costs something else
     way = None             # how it is shown, where that isn't as the game shows it
 
@@ -36,7 +36,10 @@ class Cost:
         return {x["id"]: x for x in quiet(self.stage.ways) or []}
 
     def show_as(self, way):
-        self.quality = way if (self.all_ways().get(way) or {}).get("quality") else None
+        other = way if (self.all_ways().get(way) or {}).get("quality") else None
+        if other and not self.quality and not self.stage.soon:
+            self.usual = quiet(self.count_up, True) or {}  # what it costs as the project has it, for somebody who hands it over from here
+        self.quality = other
         self.way, self.have = way, {}
         left = self.stage.see(way)
         if left:
@@ -85,8 +88,10 @@ class Cost:
     def count_up(self, all_=False):
         """{ asset: { particles } } for the ones that the studio has a limit for, or all: played through once, as the project has them."""
         s, out = self.setup, {}
-        if self.quality:
-            self.show_as(None)
+        if self.quality or self.stage.soon:  # the engine needs another turn until it is as usual again
+            if self.quality:
+                self.show_as(None)
+            return {a: x for a, x in self.usual.items() if all_ or self.limit_of(a)}
         if s["source"] != "effect" or self.remote or self.run or self.absent:
             return out
         for x in S.compared(s) or [{"id": None, "asset": s["asset"]}]:

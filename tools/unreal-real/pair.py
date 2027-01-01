@@ -36,7 +36,10 @@ def host(bench, say, engine):
     from review_window import editor as E
     p = Person(say)
     engine.ask = lambda *a, **k: True
-    asset = bench.samples["effect"]["asset"]
+    # one that both have, as with a project from source control: our own samples are made anew in each
+    both = [str(a.get_path_name()).split(".")[0] for a in bench.others()]
+    asset = next((a for a in both if "Explosion" in a or "Fountain" in a), bench.samples["effect"]["asset"])
+    say("  the effect is %s" % asset)
     unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
     p.review.open_window()
     yield from p.until("the effect is on the first page", "rkt.t('#sel-name')", lambda x: asset.rsplit("/", 1)[-1] in str(x), 90)
@@ -82,7 +85,8 @@ def guest(bench, say, engine):
     engine.ask = lambda *a, **k: True
     p.review.open_window()
     yield from p.until("the first page", "!!rkt.q('#join')", lambda x: x is True, 120)
-    code = yield from p.wait("Ada's code", lambda: got("code"), 900)
+    yield from p.wait("Ada's code", lambda: got("code") and True, 900)
+    code = got("code")
     if not code or code == "none":
         return p
     yield from p.ask("(()=>{rkt.type(rkt.q('#code'),%s);rkt.type(rkt.q('#me'),'Kim');rkt.send(rkt.q('#join'))})()" % json.dumps(code))
@@ -97,8 +101,10 @@ def guest(bench, say, engine):
             last = now
             put("kim", now)
         yield
-    s = p.window.session
-    p.told(s and getattr(s, "stage", None) is not None, "Kim has the effect in an own viewport", getattr(s, "setup", {}).get("asset"))
+    say("    it says now: %s" % (yield from p.ask("rkt.t('.ue-status')")))
+    from review_window import editor as E
+    effects = [c for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if str(a.get_actor_label()).startswith("Review") for c in a.get_components_by_class(unreal.NiagaraComponent)]
+    p.told(effects, "Kim has the effect in an own viewport", len(effects))
     yield from p.ask("ReviewKit.open({format:'betterartifacts.feedback/1.3',review:ReviewKit.config.review||ReviewKit.config.id,round:1,reviewer:'Kim',comments:{overall:'Too wide at the end'}})")
     yield from p.ask("rkt.press('[data-act=\"live-now\"]')")
     yield from p.until("Kim takes over", "rkt.press('[data-live=\"present\"]')", lambda x: x == "ok")

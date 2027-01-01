@@ -26,10 +26,10 @@ def joined(say, p):
     lib = library()
     if not lib:
         return p.told(False, "Multi-User Editing is on")
-    state = lambda: str(lib.get_multi_user_connection_status())
-    yield from p.wait("in the session", lambda: "CONNECTED" in state().replace("DISCONNECTED", "") and state(), 180)
-    say("    %s; with %s" % (state(), [str(c.get_editor_property("display_name")) for c in lib.get_remote_multi_user_client_infos()] if hasattr(lib, "get_remote_multi_user_client_infos") else "?"))
-    return "CONNECTED" in state().replace("DISCONNECTED", "")
+    there = lambda: bool(lib.get_multi_user_connection_status())
+    yield from p.wait("in the session", there, 180)
+    say("    with %s" % [str(c.get_editor_property("display_name")) for c in lib.get_remote_multi_user_client_infos()])
+    return there()
 
 
 def ada(bench, say, engine):
@@ -44,7 +44,7 @@ def ada(bench, say, engine):
     unreal.EditorAssetLibrary.save_directory("/Game/Check", False, True)
     for _ in range(60):
         yield
-    put("ready", {"level": level, "paint": paint})
+    put("ready", {"level": level, "paint": paint, "rifle": bench.samples["data"]["asset"]})
     if not (yield from p.wait("Kim is in the same level", lambda: got("there"), 240)):
         return
     cube = bench.mover()
@@ -87,6 +87,22 @@ def ada(bench, say, engine):
     yield from p.wait("Apply puts it into the project", lambda: paint in E.unsaved() or None)
     put("applied")
     yield from p.wait("Kim looked", lambda: got("saw-applied"), 90)
+    yield from p.ask("rkt.press('[data-ue=\"home\"]')")
+    yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda x: x is True)
+    rifle = bench.samples["data"]["asset"]
+    unreal.EditorAssetLibrary.sync_browser_to_objects([rifle])
+    yield from p.until("the rifle is selected", "rkt.t('#sel-name')", lambda x: rifle.rsplit("/", 1)[-1] in str(x), 30)
+    yield from p.ask("rkt.press('#sel')")
+    yield from p.until("its review is open", "rkt.t('.ue-status')", lambda x: "project has changed" in str(x), 120)
+    yield from p.ask("rkt.press('[data-panel=\"tweak\"]')")
+    say("    its values: %s" % (yield from p.ask("[...document.querySelectorAll('.rk-range[data-k]')].map(r=>[r.dataset.k,r.min,r.max,r.value])")))
+    yield from p.ask("(()=>{const r=rkt.q('.rk-range[data-k]');rkt.type(r,+r.max)})()")
+    damage = lambda: unreal.get_default_object(unreal.EditorAssetLibrary.load_blueprint_class(rifle)).get_editor_property("Damage")
+    yield from p.wait("the rifle in Ada's editor has the new value", lambda: abs(damage() - 24.0) > 0.01 and damage(), 30)
+    for _ in range(40):
+        yield
+    put("data")
+    yield from p.wait("Kim looked", lambda: got("saw-data"), 90)
     p.review.close_review()
     for _ in range(20):
         yield
@@ -127,6 +143,13 @@ def kim(say):
     yield from p.wait("Ada applies", lambda: got("applied"), 120)
     yield from p.wait("Kim has it too", lambda: abs(glow() - 0.9) < 0.01 and glow(), 60)
     put("saw-applied")
+    yield from p.wait("Ada tries the rifle's damage", lambda: got("data"), 120)
+    for _ in range(60):
+        yield
+    damage = lambda: unreal.get_default_object(unreal.EditorAssetLibrary.load_blueprint_class(about["rifle"])).get_editor_property("Damage")
+    p.told(abs(damage() - 24.0) < 0.01, "a gameplay value that Ada tries stays hers", str(damage()))
+    say("    Kim can still change it: %s" % unreal.EditorAssetLibrary.checkout_asset(about["rifle"]))
+    put("saw-data")
     yield from p.wait("Ada closes", lambda: got("closed"), 120)
     for _ in range(60):
         yield

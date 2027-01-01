@@ -1566,6 +1566,11 @@ class RenderTarget(Object):
 class SceneCaptureComponent2D(Component):
     can = ("fov_angle", "texture_target", "capture_source", "capture_every_frame", "capture_on_movement", "always_persist_rendering_state", "post_process_settings", "post_process_blend_weight",
            "first_person_field_of_view", "enable_first_person_field_of_view", "first_person_scale", "enable_first_person_scale")
+    def set_editor_property(self, name, value, notify_mode=None):
+        super().set_editor_property(name, value, notify_mode)
+        if notify_mode is not PropertyAccessChangeNotifyMode.NEVER:  # Unreal takes one more picture at its next turn, and 5.7 crashes if the target is gone by then
+            STATE["late captures"] = STATE.get("late captures", 0) + 1
+
     def hide_component(self, component):
         self.props.setdefault("hidden", []).append(component)
 

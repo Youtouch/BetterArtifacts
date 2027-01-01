@@ -515,10 +515,15 @@ def left(bench, say, only):
             it = E.quiet(E.subsystem, owner)
             say("  %s: %s" % (owner, [n for n in dir(it) if n.startswith("on_")]))
             for n in [n for n in dir(it) if n.startswith("on_") and "camera" not in n]:
-                try:
-                    getattr(it, n).add_callable(hear(n))
-                except Exception as error:
-                    say("    %s: %s" % (n, str(error)[:200]))
+                told = hear(n)
+                for f in [eval("lambda %s: told(%s)" % (x, x), {"told": told}) for x in ("", "a", "a, b", "a, b, c", "a, b, c, d")]:
+                    try:
+                        getattr(it, n).add_callable(f)
+                        break
+                    except Exception as error:
+                        why = str(error)
+                else:
+                    say("    %s: %s" % (n, why[:200]))
         only = [x for x in only if x != "events"] + ["back"]
     for n in range(40 if "load" in only else 24 if "busy" in only else 16 if "fresh" in only or "twin" in only else 8):
         level.load_level(bench.samples["level"]["asset"])

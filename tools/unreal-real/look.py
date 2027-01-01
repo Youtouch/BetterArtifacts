@@ -73,6 +73,8 @@ def look(bench, folder, say, only):
         return (yield from peer.steps(bench, say, the_engine()))
     if "chips" in only:
         return (yield from chips(bench, folder, say))
+    if "twin" in only:
+        return (yield from twin(bench, folder, say, shot))
     if "crowd" in only:
         return (yield from crowd(bench, say))
     if "heavy" in only:
@@ -796,6 +798,100 @@ def chips(bench, folder, say):
         finally:
             E.quiet(it.remove)
         yield
+
+
+def twin(bench, folder, say, shot):
+    """An effect seen going forward, and a frame of before shown in every way there is: which of them draws it?"""
+    s = S.new_setup("effect", bench.samples["effect"]["asset"], "twin")
+    s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+    stage = Stage(s)
+    stage.open()
+    s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+    s["cameras"] = stage.cameras()
+    stage.know(s)
+    it, lib = stage.source, unreal.NiagaraSimCacheFunctionLibrary
+
+    def about(c):
+        return {k: E.quiet(getattr(c, k)) for k in ("is_active", "get_age_update_mode", "get_desired_age", "is_paused", "is_visible", "get_sim_cache", "get_force_solo", "is_component_tick_enabled", "get_execution_state") if hasattr(c, k)}
+    say("  the component has: %s" % " ".join(n for n in dir(unreal.NiagaraComponent) if any(k in n for k in ("age", "cache", "seek", "pause", "solo", "simul", "active", "render", "determin"))))
+    say("  the library: %s; its choices: %s" % (" ".join(n for n in dir(lib) if "cache" in n), " ".join(n for n in dir(unreal.NiagaraSimCacheCreateParameters()) if not n.startswith("_"))))
+    none = None
+    it.show(False)
+    none = yield from shot(stage, "side", 20, {}, "nothing", show=True)
+    it.show(True)
+
+    def seen(raw):
+        return "%.3f/%.3f from nothing" % pictures.apart(none, raw) if raw and none else "no picture"
+    raw = yield from shot(stage, "side", 20, {}, "forward", show=True)
+    say("    forward: %s; %s" % (seen(raw), [about(c) for c in it.parts]))
+    caches = it.past.get(20) or []
+    for cache in caches:
+        say("    remembered: %s" % ({k: E.quiet(getattr(cache, k)) for k in ("is_cache_valid", "is_empty", "get_num_frames", "get_num_emitters", "get_emitter_names", "get_start_seconds", "get_duration_seconds") if hasattr(cache, k)} if cache else "nothing"))
+    it.show(False)
+    mode = unreal.NiagaraAgeUpdateMode
+
+    def now(c, cache):
+        c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age((20 - 0.25) / 60), c.set_sim_cache(cache, True), c.set_paused(False)
+
+    def start(c, cache):
+        now(c, cache), c.activate(True)
+
+    def first(c, cache):
+        c.set_sim_cache(cache, True), c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age((20 - 0.25) / 60), c.set_paused(False)
+
+    def zero(c, cache):
+        now(c, cache), c.set_desired_age(0.0)
+
+    def exact(c, cache):
+        now(c, cache), c.set_desired_age(20 / 60.0)
+
+    def seek(c, cache):
+        now(c, cache), c.seek_to_desired_age((20 - 0.25) / 60)
+
+    def ticks(c, cache):
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False)
+
+    def still(c, cache):
+        ticks(c, cache), c.set_paused(True)
+
+    def noreset(c, cache):
+        c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age((20 - 0.25) / 60), c.reinitialize_system(), c.set_sim_cache(cache, False), c.set_paused(False)
+
+    def unsolo(c, cache):
+        c.set_force_solo(False), now(c, cache)
+
+    def step(c, cache):
+        now(c, cache), c.advance_simulation(1, 1 / 60.0)
+    for how in (now, start, first, zero, exact, seek, ticks, still, noreset, unsolo, step):
+        actor, parts = it.another()
+        try:
+            for c, cache in zip(parts, caches):
+                if cache:
+                    how(c, cache)
+            for wait in (3, 15):
+                for _ in range(wait):
+                    yield
+                raw = yield from plain(stage, folder, say, "%s after %d" % (how.__name__, wait))
+                say("    %s after %d turns: %s; %s" % (how.__name__, wait, seen(raw), [about(c) for c in parts]))
+        except Exception as error:
+            say("    %s: %s: %s" % (how.__name__, type(error).__name__, str(error)[:300]))
+        finally:
+            E.destroy(actor)
+    stage.close()
+
+
+def plain(stage, folder, say, note):
+    """A picture of the level as it is, without telling the effect where to be."""
+    file = os.path.join(folder, "%s.png" % note.replace(" ", "-"))
+    stage.picture("side", file, SMALL)
+    began = time.monotonic()
+    while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file) > 0):
+        if time.monotonic() - began > 30:
+            return None
+        yield
+    raw = open(file, "rb").read()
+    say("PIC %s %s" % (note.replace(" ", "-"), base64.b64encode(raw).decode()))
+    return raw
 
 
 def crowd(bench, say, many=30000):

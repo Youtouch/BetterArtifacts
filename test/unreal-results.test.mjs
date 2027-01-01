@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { skip, py, root, EFFECT, Editor, openEffect } from './py/window/editor.mjs';
 
 const CORE = join(root, 'engines/window/review_kit_core'), TRAIL = 'Content/FX/NS_Trail.uasset';
-const run = (program, args, input = '') => { const r = spawnSync(py, [join(CORE, program), ...args], { input, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }); assert.doesNotMatch(r.stderr, /Traceback/, r.stderr); return [r.status, r.stdout.trim().split('\n')[0]]; };
+const run = (program, args, input = '') => { const r = spawnSync(py, [join(CORE, program), ...args], { input, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }); assert.doesNotMatch(r.stderr, /Traceback/, r.stderr); return [r.status, r.stdout.trim().split(/\r?\n/)[0]]; };
 const gate = (e) => run('gate.py', [e.project, TRAIL]);
 const build = (e, state, more = []) => run('results.py', [e.project, '--name=Automation tests', `--state=${state}`, ...more, '-'], `//depot/main/Game/${TRAIL}#4\nReviewKit/settings.json\nContent/Gone.uasset\n`);
 const type = (e, el, v) => { el.value = v; for (const t of ['input', 'change']) el.dispatchEvent(new e.w.Event(t, { bubbles: true })); };

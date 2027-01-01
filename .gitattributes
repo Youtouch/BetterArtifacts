@@ -1,0 +1,5 @@
+# The same files everywhere: on Windows too, lines end as they do here.
+* text=auto eol=lf
+*.bat text eol=crlf
+examples/cutscene-timing/notes.edl -text
+examples/team-review/boss-bar-team-r1.issues.csv -text

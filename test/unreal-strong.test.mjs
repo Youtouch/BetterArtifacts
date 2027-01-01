@@ -205,7 +205,10 @@ test('the first page beside a running game: thousands of effects in the level ta
 import time
 from review_window import game
 class One:
-    def is_active(self): time.sleep(0.00002); return False
+    def is_active(self):
+        end = time.perf_counter() + 0.00002
+        while time.perf_counter() < end: pass
+        return False
 unreal.ObjectIterator, was = (lambda kind: [One()] * 200), unreal.ObjectIterator
 w, looks, spent, start = game.Heard([]), 0, 0.0, time.perf_counter()
 while time.perf_counter() - start < 1.0:

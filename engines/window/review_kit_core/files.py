@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import sys
 import time
 
 from .engine import ENGINE as E
@@ -25,6 +26,14 @@ def folder(*parts):
 def results_folder():
     """What goes with the project: feedback, pages, and what was handed over."""
     return os.path.join(E.project()["folder"], "ReviewKit")
+
+
+def in_any_letters():
+    """For a program that is run by itself: on Windows, what goes to another program or into a file would be in the letters of one country,
+    and a name with any other letter ends the program."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
 
 
 def swap(new, path):
@@ -78,7 +87,7 @@ def read_json(path):
 def file_url(path):
     from urllib.parse import quote
     path = path.replace("\\", "/")
-    return "file:///" + quote(path.lstrip("/"), safe="/:")
+    return ("file:" if path.startswith("//") else "file:///") + quote(path if path.startswith("//") else path.lstrip("/"), safe="/:")  # //server/share too
 
 
 def safe_name(name, otherwise="review.txt"):

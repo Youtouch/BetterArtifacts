@@ -1069,7 +1069,30 @@ def again(bench, folder, say, shot):
 
     def noage(c, cache, f, n):
         c.set_age_update_mode(mode.DESIRED_AGE_NO_SEEK), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
-    for how in (today, zero, zero_only, ticked, ticked_halted, ticked_kept, noage):
+    def off(c, cache, f, n):  # what ended the crash, and drew an earlier frame wrong
+        today(c, cache, f, n), c.set_component_tick_enabled(False)
+
+    def off_twice(c, cache, f, n):
+        today(c, cache, f, n), c.advance_simulation(1, 1 / 60.0), c.set_component_tick_enabled(False)
+
+    def off_shown(c, cache, f, n):  # hidden and shown again, so that it hands over what there is to draw
+        today(c, cache, f, n), c.set_component_tick_enabled(False), c.set_visibility(False), c.set_visibility(True)
+
+    def off_ticked(c, cache, f, n):
+        c.set_component_tick_enabled(False), c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0), c.set_visibility(False), c.set_visibility(True)
+
+    def off_first(c, cache, f, n):  # off before anything of it is set
+        c.set_component_tick_enabled(False), today(c, cache, f, n)
+
+    def off_seek(c, cache, f, n):
+        today(c, cache, f, n), c.seek_to_desired_age(max(0.0, (f - 0.25) / 60.0)), c.advance_simulation(1, 1 / 60.0), c.set_component_tick_enabled(False)
+
+    def off_kept(c, cache, f, n):
+        c.set_component_tick_enabled(False), c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, False), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+
+    def off_idle(c, cache, f, n):  # without the step of our own
+        c.set_component_tick_enabled(False), c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.set_visibility(False), c.set_visibility(True)
+    for how in (today, off, off_twice, off_shown, off_ticked, off_first, off_seek, off_kept, off_idle, ticked, ticked_halted, ticked_kept, zero):
         actor, parts = it.another()
         got = []
         try:

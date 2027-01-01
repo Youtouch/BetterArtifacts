@@ -74,6 +74,9 @@ def look(bench, folder, say, only):
         import concert
         say("  there is: %s" % [n for n in dir(unreal) if "MultiUser" in n])
         return (yield from concert.ada(bench, say, the_engine()))
+    if "lost" in only:
+        import lost
+        return (yield from lost.before(bench, say, the_engine()))
     if "day" in only:
         import day
         return (yield from day.steps(bench, say, the_engine()))

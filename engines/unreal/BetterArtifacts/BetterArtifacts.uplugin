@@ -28,25 +28,40 @@
 	"Plugins": [
 		{
 			"Name": "PythonScriptPlugin",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "WebBrowserWidget",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "EditorScriptingUtilities",
 			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			],
 			"Optional": true
 		},
 		{
 			"Name": "Niagara",
 			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			],
 			"Optional": true
 		},
 		{
 			"Name": "SequencerScripting",
 			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			],
 			"Optional": true
 		}
 	]

@@ -504,6 +504,7 @@ class Effect:
                 c.set_sim_cache(cache, True)
                 c.set_paused(False)
                 c.advance_simulation(1, 1.0 / fps)  # Unreal 5.7 draws nothing of it otherwise. The moment stays the one that it holds
+                c.set_paused(True)  # one that goes on has work under way when another level is opened, and the editor can crash over that
 
     def go(self, frame, fps, values, kinds, flight=None):
         """The effect exactly `frame` frames after it starts. Where Unreal can't remember a frame, going back starts it again."""

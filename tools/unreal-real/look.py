@@ -498,9 +498,11 @@ def left(bench, say, only):
 
         def back(e, f):
             for c, cache in zip(e.echo, e.past[f]):
-                c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
-                c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
-                c.set_sim_cache(cache, "noreset" not in only)
+                if "noage" not in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
+                    c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
+                if "nocache" not in only:
+                    c.set_sim_cache(cache, "noreset" not in only)
                 if "nopause" not in only:
                     c.set_paused(False)
                 if "noadvance" not in only:

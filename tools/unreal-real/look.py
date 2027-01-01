@@ -685,12 +685,25 @@ def chips(bench, folder, say):
     for path in dict.fromkeys([str(a.get_path_name()).split(".")[0] for a in bench.others()] + [bench.samples["effect"]["asset"]]):
         it = E.Effect(path, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
         try:
+            began, turns = time.monotonic(), 0
+            while time.monotonic() - began < 40:  # from when on is there something to remember, where it is started again and again?
+                it.restart({}, {}, 60)
+                for c in it.parts:
+                    c.set_paused(False)
+                    c.advance_simulation(1, 1.0 / 60)
+                    c.set_paused(True)
+                it.far = 1
+                it.remember()
+                if any(it.past.get(1) or []):
+                    break
+                turns += 1
+                yield
+            say("  %s: active %s, ready after %d turns and %.1f s" % (path.rsplit("/", 1)[-1], [E.quiet(c.is_active) for c in it.parts], turns, time.monotonic() - began))
+            it.far = it.applied = None
             for f in range(61):
                 it.go(f, 60, {}, {})
                 if f % 5 == 0:
                     yield
-            for _ in range(20):
-                yield
             for f in (1, 30, 60):
                 for cache in it.past.get(f) or []:
                     if not cache:

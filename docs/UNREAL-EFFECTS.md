@@ -12,7 +12,7 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 > with two players that all stand still and move on by one frame together; gameplay values that are moved while they play, which all three have at once.
 > By pressing the buttons of the page, as people do: a review that one person hands over and another approves; four assets handed over at once and answered one after the other;
 > an approval that waits for a failed build; a shot caught from the running game; a project in Git, with an earlier version beside today's and the review submitted from the window; a text with edits that go into its file; and a live review on one machine, between two editors and with somebody who has only a browser; and a review beside a colleague in the same Multi-User session. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
-> playing and recording a sound; Windows and Mac; a real Perforce server; a live review from one computer to another. Those are only tested against stand-ins, on Windows and on a Mac too. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
+> playing and recording a sound; Windows and Mac; a real Perforce server, which is asked as its published command reference says; a live review from one computer to another. Those are only tested against stand-ins, on Windows and on a Mac too. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
 > needs, takes about a minute, and writes `ReviewKit/unreal-check.txt`, which names nothing of your project.
 > [An issue](https://github.com/Youtouch/BetterArtifacts/issues) with that text helps a lot.
 
@@ -167,6 +167,8 @@ today's as a version of its own, with its values and pictures of every frame fro
 
 The file in your project stays as it is and nothing is checked out: the earlier one is put into the project's `Saved` folder and opened from there. What the asset uses, like a material or a texture, is the one of today.
 For everything with a file of its own: effects, animations, models, materials, interface screens, sounds and textures. Unreal has to be connected to your source control, and for Perforce the `p4` command has to be installed.
+
+With Perforce streams you also get what was made in the stream that this one came from, like *#2, //Game/main*, and what the asset was called before: *#1, NS_OldTrail*. Git starts anew where a file got another name.
 
 **Differences** beside each of them opens Unreal's own window with what is different between that one and today's: the nodes of a Blueprint or a material side by side, the rows of a table, the properties of the
 rest. Whoever reviews has the button too, and it is what **Earlier ones** does for gameplay values and level sequences, where nothing can come beside today's. So a programmer who is asked about a Blueprint

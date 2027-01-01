@@ -45,7 +45,9 @@ def short(project, file):
     """The path as the project says it, or None for one that isn't in it. A path of the server (//depot/Game/Content/A.uasset#3) counts by its end."""
     file = re.sub(r"(#\d+|@\d+)?( - .*)?$", "", str(file).strip().strip('"')).replace("\\", "/")
     project = os.path.abspath(project).replace("\\", "/").rstrip("/")
-    if not file.startswith("//"):
+    if file.startswith("//"):
+        file = proof.plain_again(file)
+    else:
         there = os.path.normpath(file if os.path.isabs(file) else os.path.join(project, file)).replace("\\", "/")
         if os.path.normcase(there).startswith(os.path.normcase(project + "/")):
             if os.path.isabs(file) or os.path.exists(there):

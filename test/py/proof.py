@@ -35,6 +35,19 @@ assert P.told(item, known) == ["Kim's answer was submitted to Perforce by kim.le
 with open(kept, "w") as f:
     json.dump({at("handed"): [[7, "ada.b", "add"]], at("Kim"): [[8, "ada.b", "add"]], at("Sam"): [[30, "merger", "branch"]]}, f)
 assert P.told(item, P.of_all([item], team, "Perforce"))[:2] == ["Kim's answer was submitted to Perforce by ada.b, who also submitted the review itself.", "Sam's answer was submitted to Perforce by merger."]
+os.environ["P4_NONE"] = "%s - ファイルがありません。\n"  # a server can answer in the studio's language
+assert P.told(item, P.of_all([item], team, "Perforce"))[2] == "Lee's answer is not submitted yet."
+os.environ["P4_DOWN"] = "1"
+assert P.look(paths.values(), team, "Perforce") is None and P.opened(team, "Perforce") is None, "a server that can't be reached is not one that has nothing"
+assert P.p4(["filelog", "x"], team) == ([], "Perforce client error:"), P.p4(["filelog", "x"], team)
+from review_kit_core import gate  # noqa: E402
+game = os.path.join(top, "Game")
+assert gate.asked([game]) == (None, None), "and so the gate doesn't open for everybody"
+assert gate.short(game, "//Studio/main/Game/ReviewKit/team/ns-trail-é%%401/%s#3 - edit default change (text)" % files["handed"]) == "ReviewKit/team/" + at("handed")
+del os.environ["P4_DOWN"], os.environ["P4_NONE"]
+many = [os.path.join(team, "a-review-with-a-long-name-%03d" % i, "20261231T100000000Z-somebody-handed-@@@@.json") for i in range(500)]
+assert P.look(many, team, "Perforce") == {} and sum(len(x) for x in P.in_parts(many)) == 500, "as many at once as Windows takes"
+assert P.text("Zoë".encode("utf-8")) == "Zoë" and P.text(b"Zo\xeb").startswith("Zo")
 assert P.look([], team) == {} and P.look(["x"], team, "Subversion") is None
 
 # ---------- Git ----------

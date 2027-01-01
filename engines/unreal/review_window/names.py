@@ -107,6 +107,7 @@ ANY = {
     "get_socket_location": "SceneComponent",
     "get_start_time": "WidgetAnimation",
     "get_tag_value": "AssetData AssetRegistryHelpers",
+    "get_title_text": "WebBrowser",
     "get_type": "MetasoundFrontendLiteralBlueprintAccess",
     "get_url": "WebBrowser",
     "get_user_widget_object": "WidgetComponent",

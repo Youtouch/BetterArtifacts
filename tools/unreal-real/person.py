@@ -98,19 +98,8 @@ def steps(bench, say, engine):
     LIVE.called("Ada")
     unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
     p.review.open_window()
-    for turn in ("opened", "loaded again", "closed and opened again"):
-        got = yield from p.until("the page answers, %s" % turn, "document.title", lambda got: got != "no answer", 40)
-        w = p.window
-        say("    its address %s, title %s, tab there %s, hello %s, by the console %s" % (str(E.quiet(w.browser.get_url))[-60:], E.quiet(w.browser.get_title_text), E.quiet(E.subsystem("EditorUtilitySubsystem").does_tab_exist, w.tab), getattr(w.session, "agent", None), w.console))
-        if got:
-            break
-        if turn == "opened":
-            w.load()
-        else:
-            p.review.close_review()
-            for _ in range(30):
-                yield
-            p.review.open_window()
+    yield from p.until("the page answers", "document.title", lambda got: got != "no answer", 60)
+    say("    it was loaded again %d times; by the console %s" % (p.window.again, p.window.console))
     yield from p.until("the first page shows the effect that is selected", "rkt.t('#sel-name')", has(name), 90)
     yield from p.until("Ada opens it", "rkt.press('#sel')", ok)
     if not (yield from p.until("it is live in the viewport", bar, has("Live in the viewport"), 180)):
@@ -129,18 +118,6 @@ def steps(bench, say, engine):
     for cam in (cams or [])[:3] if isinstance(cams, list) else []:
         yield from p.until("the camera %s" % cam, "rkt.press('[data-screenpick=\"%s\"]')" % cam, ok)
 
-    # a value
-    yield from p.ask("rkt.press('[data-panel=\"tweak\"]')")
-    range_ = yield from p.ask("(()=>{const r=rkt.q('.rk-range[data-k]');return r&&[r.dataset.k,+r.min,+r.max,+r.value]})()")
-    if p.told(isinstance(range_, list), "there is a value to move", str(range_)):
-        k, low, high, now = range_
-        to = high if abs(high - now) > abs(low - now) else low
-        yield from p.ask("rkt.type(rkt.q('.rk-range[data-k=\"%s\"]'),%r)" % (k, to))
-        yield from p.wait("the effect in the viewport has it", lambda: any(isinstance(v["value"], (int, float)) and (s.stage.read(v["name"]) or (0, None))[1] not in (None, v["value"]) for v in s.setup["values"]))
-        yield from p.ask("rkt.press('[data-ue=\"apply\"]')")
-        yield from p.wait("Apply puts it into the project", lambda: asset in E.unsaved() or None)
-        unreal.EditorAssetLibrary.save_asset(asset, False)
-
     # over to Kim
     yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)
     yield from p.until("the form opens", "!!rkt.q('.ue-sheet form')", lambda got: got is True)
@@ -150,6 +127,27 @@ def steps(bench, say, engine):
     yield from p.until("Ada's page says who has it", pill, has("Kim"))
     yield from p.ask("rkt.press('[data-ue=\"home\"]')")
     yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
+
+    # a value, of a material
+    paint = bench.samples["material"]["asset"]
+    unreal.EditorAssetLibrary.sync_browser_to_objects([paint])
+    yield from p.until("the material is selected", "rkt.t('#sel-name')", has(paint.rsplit("/", 1)[-1]), 30)
+    yield from p.ask("rkt.press('#sel')")
+    yield from p.until("it is live in the viewport", bar, has("Live in the viewport"), 120)
+    s = p.window.session
+    yield from p.ask("rkt.press('[data-panel=\"tweak\"]')")
+    range_ = yield from p.ask("(()=>{const r=rkt.q('.rk-range[data-k]');return r&&[r.dataset.k,+r.min,+r.max,+r.value]})()")
+    if p.told(isinstance(range_, list), "there is a value to move", str(range_)):
+        k, low, high, now = range_
+        to = high if abs(high - now) > abs(low - now) else low
+        yield from p.ask("rkt.type(rkt.q('.rk-range[data-k=\"%s\"]'),%r)" % (k, to))
+        yield from p.wait("the material in the viewport has it", lambda: any(isinstance(v["value"], (int, float)) and (s.stage.read(v["name"]) or (0, None))[1] not in (None, v["value"]) for v in s.setup["values"]))
+        yield from p.ask("rkt.press('[data-ue=\"apply\"]')")
+        yield from p.wait("Apply puts it into the project", lambda: paint in E.unsaved() or None)
+        unreal.EditorAssetLibrary.save_asset(paint, False)
+
+        yield from p.ask("rkt.press('[data-ue=\"home\"]')")
+        yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
 
     # Kim, later
     LIVE.called("Kim")
@@ -174,14 +172,18 @@ def steps(bench, say, engine):
     for _ in range(20):
         yield
     p.review.open_window()
-    yield from p.until("Ada finds it among her own", "rkt.t('#handed')", has(name), 90)
+    say("    the lists: %s" % (yield from p.ask("rkt.t('#which')")))
+    yield from p.ask("(()=>{const b=[...document.querySelectorAll('#which button')].find(x=>/Approved/.test(x.textContent));b&&b.click();return 'ok'})()")
+    yield from p.until("Ada finds it among the approved ones", "rkt.t('#handed')", has(name), 30)
     yield from p.ask("rkt.row('handed',%s)" % json.dumps(name))
     yield from p.until("it says that Kim approved it", pill, has("Approved by Kim"), 180)
     from review_kit_core import gate
-    say("    a submit now: %s" % E.quiet(gate.look, unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), [E.file_of_package(asset)]))
+    say("    a submit now: %s" % E.quiet(gate.look, unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), [gate.short(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), E.file_of_package(asset))]))
     E.subsystem("LevelEditorSubsystem").new_level("/Game/Person/L_Other")
     for _ in range(60):
         yield
+    w = p.window
+    say("    the browser: the same one %s, loaded again %d times, title %r, its address %s" % (E.quiet(w.find_browser) == w.browser, w.again, str(E.quiet(w.browser.get_title_text)) if w.browser else None, str(E.quiet(w.browser.get_url))[-40:] if w.browser else None))
     yield from p.until("the page is there again in another level", "document.title", lambda got: isinstance(got, str) and got and got != "no answer" and not got.startswith("failed"), 120)
     say("    it says: %s" % (yield from p.ask("[document.title,rkt.t('.ue-status'),rkt.t('#sel-name')]")))
 

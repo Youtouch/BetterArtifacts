@@ -182,7 +182,7 @@
   "Vector2D": {"b": ["StructBase"], "m": {"__init__": [["x", "y"], 2, "None"], "add": [["b"], 0, "Vector2D"], "length": [[], 0, "float"], "set": [["x", "y"], 0, "None"]}, "p": ["x", "y"]},
   "VisibilityBasedAnimTickOption": {"b": ["EnumBase"], "m": {}, "p": ["ALWAYS_TICK_POSE_AND_REFRESH_BONES"]},
   "Visual": {"b": ["Object"], "m": {}, "p": []},
-  "WebBrowser": {"b": ["Widget"], "m": {"execute_javascript": [["script_text"], 0, "None"], "get_url": [[], 0, "str"], "load_url": [["new_url"], 0, "None"]}, "p": ["is_enabled", "on_console_message", "on_url_changed"]},
+  "WebBrowser": {"b": ["Widget"], "m": {"execute_javascript": [["script_text"], 0, "None"], "get_title_text": [[], 0, "Text"], "get_url": [[], 0, "str"], "load_url": [["new_url"], 0, "None"]}, "p": ["is_enabled", "on_console_message", "on_url_changed"]},
   "Widget": {"b": ["Visual"], "m": {"set_tool_tip": [["widget"], 0, "None"], "set_visibility": [["visibility"], 0, "None"]}, "p": ["is_enabled"]},
   "WidgetAnimation": {"b": ["MovieSceneSequence"], "m": {"get_end_time": [[], 0, "float"], "get_start_time": [[], 0, "float"]}, "p": []},
   "WidgetBlueprint": {"b": ["BaseWidgetBlueprint"], "m": {}, "p": []},

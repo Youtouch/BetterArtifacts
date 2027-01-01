@@ -17,6 +17,7 @@ from .team import SHELF
 from .together import LIVE
 
 
+PATIENCE = 2.0  # seconds that a page has to come up
 TRIES = 6  # so many mistakes in a short time, and what is open is closed
 
 
@@ -24,6 +25,7 @@ class Desk:
     def __init__(self):
         self.session, self.pieces, self.inbox, self.out, self.address = None, Pieces(), collections.deque(), collections.deque(), 0
         self.tidied = self.console = False  # console: whether a line of the page came that way
+        self.heard, self.shown, self.again = True, 0.0, 0  # whether this page has said anything, since when it is there, and how often it was loaded again
         self.wrong, self.rest = [], 0.0  # when something went wrong lately, and until when nothing is tried
 
     # ---------- what the add-on does ----------
@@ -35,6 +37,10 @@ class Desk:
         """Runs a line of JavaScript in the page that is shown."""
         raise NotImplementedError
 
+    def blank(self):
+        """Whether the browser still has no page, where an add-on can tell: its tab was there before the browser was ready."""
+        return False
+
     # ---------- words ----------
     def take(self, line, console=True):
         """A line of the page's console."""
@@ -43,6 +49,7 @@ class Desk:
             self.say({"is": "console"})
         m = self.pieces.take(line)
         if m:
+            self.heard = True
             self.inbox.append(m)  # done in the next step: the editor may be in the middle of the browser's own work now
 
     def look_at_address(self, url):
@@ -91,7 +98,14 @@ class Desk:
         self.inbox.clear()
         self.out.clear()
         LIVE.page_gone()
+        self.heard, self.shown, self.again = False, time.monotonic(), 0
         self.show_page(file_url(self.session.page_file()))
+
+    def load_again(self):
+        """A browser that only just came up can lose the page it was given."""
+        again = self.again + 1
+        self.load()
+        self.again = again
 
     def other_level(self):
         """Another level was opened: what a review had put in the one before went with it."""
@@ -142,6 +156,8 @@ class Desk:
 
     def step(self):
         """One turn of the editor."""
+        if not self.heard and self.session and self.again < TRIES and time.monotonic() - self.shown > PATIENCE * (self.again + 1) and self.blank():
+            self.load_again()
         while self.inbox and self.session:
             m = self.inbox.popleft()
             if m["is"] == "at" and any(x["is"] == "at" for x in self.inbox):

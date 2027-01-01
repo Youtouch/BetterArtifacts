@@ -2218,7 +2218,14 @@ class WebBrowser(Component):
     def load_url(self, new_url):
         assert not self.dead, "a browser that is gone"
         self.url = new_url
+        if STATE.get("lost"):  # a browser that only just came up loses what it is given
+            STATE["lost"] -= 1
+            return
+        self.title = "Reviews"
         self.out.append({"load": new_url})
+
+    def get_title_text(self):
+        return Text(getattr(self, "title", ""))
 
     def get_url(self):
         return self.url

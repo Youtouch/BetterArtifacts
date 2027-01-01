@@ -54,6 +54,7 @@ export class Editor {
   }
   py(code) { return this.ask({ py: code }); }
   run(script) {
+    if (!this.w) return; // a browser without a page
     const m = /RKLink\.got\(([\s\S]*)\)$/.exec(script); this.said.push(JSON.parse(m[1]));
     this.w.eval(script);
   }

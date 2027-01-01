@@ -105,8 +105,17 @@ def put_in_level(what, at, turn):
         raise Problem("Unreal puts nothing in the level while the game runs. Stop the game first")
     actors = subsystem("EditorActorSubsystem")
     make = actors.spawn_actor_from_class if isinstance(what, type) else actors.spawn_actor_from_object
+    kind = quiet(unreal.BlueprintEditorLibrary.generated_class, what) if isinstance(what, unreal.Blueprint) else None
+    there = lambda: {a.get_path_name(): a for a in quiet(unreal.GameplayStatics.get_all_actors_of_class, any_world(), kind) or []} if kind else {}
+    before = there()
     with unseen():
-        return make(what, vector(at), rotator(*turn), transient=True)
+        try:
+            return make(what, vector(at), rotator(*turn), transient=True)
+        except Exception as error:  # its construction script complained, as some do without the rest of their level. It may stand there all the same
+            new = [a for name, a in there().items() if name not in before]
+            if not new:
+                raise Problem("Unreal could not put %s in the level: %s" % (what.get_name() if hasattr(what, "get_name") else what, " ".join(str(error).split())[:160]))
+            return new[0]
 
 
 def place(what, at, turn=None):
@@ -1099,6 +1108,17 @@ def object_text(asset, folder):
         raw = f.read()
     os.remove(file)
     return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace")
+
+
+def made_variables(text):
+    """The variables that a Blueprint or a screen adds, from Unreal's own text of it. Its event dispatchers are none to look at, and must not
+    be read: Unreal 5.8 throws the thing away that it gave to Python for one, and crashes when it is asked for it again."""
+    out = []
+    for name, rest in re.findall(r'NewVariables\(\d+\)=\(VarName=("[^"\r\n]+"|\w+)([^\r\n]*)', text):
+        kind = re.search(r'PinCategory="?(\w+)', rest)
+        if not kind or kind.group(1) not in ("mcdelegate", "delegate"):
+            out.append(name.strip('"'))
+    return list(dict.fromkeys(out))
 
 
 def effect_names(asset_path, folder):

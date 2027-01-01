@@ -124,6 +124,8 @@ class Object:
     def get_editor_property(self, name):
         if name not in self.props:
             raise Exception("%s: no property %s" % (type(self).__name__, name))
+        if isinstance(self.props[name], DelegateBase):
+            self.props[name]._given()
         return self.props[name]
 
     def set_editor_property(self, name, value, notify_mode=None):
@@ -1668,6 +1670,9 @@ class EditorActorSubsystem:
             a.parts.append(StaticMeshComponent(a, object_to_use.mesh))
         if isinstance(object_to_use, NiagaraSystem):
             a.parts.append(NiagaraComponent(a, object_to_use, EDITOR))
+        if getattr(object_to_use, "grumbles", False):  # the actor is there, and its construction script had something to say
+            a.made = object_to_use.cls
+            raise RuntimeError("EditorActorSubsystem: Accessed None trying to read property Manager")
         return a
 
     @not_in_play
@@ -2173,9 +2178,11 @@ class Exporter:
         if not STATE["t3d"]:
             return False
         if isinstance(asset, WidgetBlueprint) or getattr(asset, "cls", None):
-            names = asset.variables if isinstance(asset, WidgetBlueprint) else [n for n in getattr(asset, "own", asset.cls.defaults.props) if n != "character_movement"]
+            held = asset.variables if isinstance(asset, WidgetBlueprint) else asset.cls.defaults.props
+            names = held if isinstance(asset, WidgetBlueprint) else [n for n in getattr(asset, "own", held) if n != "character_movement"]
+            pin = lambda n: 'VarType=(PinCategory="%s")' % ("mcdelegate" if isinstance(held.get(n), DelegateBase) else "real")
             with open(task.props["filename"], "wb") as f:
-                f.write("".join('NewVariables(%d)=(VarName="%s",VarGuid=00)\r\n' % (i, n) for i, n in enumerate(names)).encode("utf-16"))
+                f.write("".join('NewVariables(%d)=(VarName="%s",VarGuid=00,%s)\r\n' % (i, n, pin(n)) for i, n in enumerate(names)).encode("utf-16"))
             return True
         names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
         with open(task.props["filename"], "wb") as f:
@@ -2206,6 +2213,16 @@ class Paths:
 
 
 # ---------- the window ----------
+
+class DelegateBase:
+    """An event dispatcher of a Blueprint. Unreal 5.8.4 crashes when its Python is given the same one a second time."""
+    times = 0
+
+    def _given(self):
+        self.times += 1
+        if self.times > 1:
+            os._exit(139)
+
 
 class Delegate:
     def __init__(self, takes=1):

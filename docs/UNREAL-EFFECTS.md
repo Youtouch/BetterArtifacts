@@ -133,6 +133,8 @@ has no way of its own to show it, you get what every asset has:
 - **Open it**, for its own editor in Unreal
 - everything of the process: versions, a hand over, answers, what changed since, **Differences**, the checks and an approval
 
+An old effect made with Cascade is one of these: it has its values and its small picture, and can't be stepped by the frame. Epic's *Cascade to Niagara Converter* plugin makes one of it that can.
+
 An actor in the level that was written in C++ is reviewed as the model it shows. A studio can also [teach the window its own kinds of asset, values and rules](UNREAL-EXTEND.md).
 
 ## Review the level

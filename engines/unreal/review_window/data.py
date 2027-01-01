@@ -49,8 +49,14 @@ def kind_words(asset):
 
 
 def listed(obj):
-    """{ name: what its tooltip says } of the properties that may be changed. Unreal writes them in the description of the object's Python class."""
-    return {m.group(1): m.group(3).strip() for m in LINE.finditer(type(obj).__doc__ or "")}
+    """{ name: what its tooltip says } of the properties that may be changed. Unreal writes them in the description of the object's Python class.
+    Events that others can listen to are no values, and not to be read: see editor.made_variables."""
+    return {m.group(1): m.group(3).strip() for m in LINE.finditer(type(obj).__doc__ or "") if not is_event(m.group(2))}
+
+
+def is_event(kind):
+    it = getattr(unreal, kind.strip(), None)
+    return isinstance(it, type) and issubclass(it, tuple(k for k in (getattr(unreal, "DelegateBase", None), unreal.MulticastDelegateBase) if k))
 
 
 def of_engine(obj):
@@ -67,8 +73,7 @@ def variables(blueprint, folder):
     """The variables that a Blueprint adds, and then those of the Blueprints that it comes from, from Unreal's own text of them."""
     out = []
     for b in family(blueprint):
-        text = quiet(editor.object_text, b, folder) or ""
-        out += [m.group(1).strip('"') for m in re.finditer(r'NewVariables\(\d+\)=\(VarName=("[^"]+"|\w+)', text)]
+        out += editor.made_variables(quiet(editor.object_text, b, folder) or "")
     return list(dict.fromkeys(out))
 
 
@@ -119,28 +124,8 @@ def walk(obj, names, at, deep=0, seen=None):
 
 
 def fields(struct):
-    """The names in a struct. One that was made in the editor is only a struct to Python, so its own text is asked. Unreal adds a number
-    and an id to each name there: Damage_2_01A2CE4E51F17166A078914FC2DF9F51 is Damage."""
-    if type(struct) is not unreal.StructBase:
-        return listed(struct)
-    out = {}
-    for whole in keys(quiet(struct.export_text) or ""):
-        short = re.sub(r"_[0-9A-F]{32}$", "", whole)
-        for name in (re.sub(r"_\d+$", "", short), short, whole):
-            if name not in out and quiet(lambda: (struct.get_editor_property(name), True)):
-                out[name] = ""
-                break
-    return out
-
-
-def keys(text):
-    """The names at the first level of a struct's text: (Damage=2.0,Kick=(X=1.0),Says="a, b=c") has Damage, Kick and Says."""
-    flat, deep = "", 0
-    for piece in re.findall(r'"(?:[^"\\]|\\.)*"|[()]|[^"()]+', text):
-        deep -= piece == ")"
-        flat += piece if deep == 1 and piece not in "()" and piece[0] != '"' else ""
-        deep += piece == "("
-    return re.findall(r"(?:^|,)\s*(\w+)=", flat)
+    """The names in a struct. One that was made in the editor is only a struct to Python, so its own text is asked."""
+    return dict.fromkeys(rk.made_names(struct), "") if type(struct) is unreal.StructBase else listed(struct)
 
 
 def package_name(obj):

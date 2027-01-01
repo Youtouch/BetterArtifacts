@@ -194,6 +194,8 @@ The window goes on. What went wrong is on its first page, with the file and the 
 An extension is Python in your project and can do what any Python in Unreal can. So look at changes in this folder as you do at code. It is loaded from the project and its plugins alone, and never
 from a review or the shared folder.
 
+One mistake can't be caught: **don't read an event dispatcher of a Blueprint** with `get_editor_property`. In Unreal 5.8 the editor crashes when the same one is read a second time, in any Python script.
+
 ## What stays as it is
 
 `extend.API` is `1`. It goes up when something on this page is taken away or changes its meaning, and stays when something is added. Write `NEEDS = 1` in your file, and a later one that needs more says so in an earlier window instead of failing somewhere.

@@ -4,6 +4,7 @@ take, and small ones of our own test scene as text (lines that start with PIC), 
 import base64
 import json
 import os
+import re
 import time
 import zlib
 
@@ -73,6 +74,8 @@ def look(bench, folder, say, only):
         return (yield from peer.steps(bench, say, the_engine()))
     if "chips" in only:
         return (yield from chips(bench, folder, say))
+    if "reel" in only:
+        return (yield from reel(bench, say, shot))
     if "twin" in only:
         return (yield from twin(bench, folder, say, shot))
     if "crowd" in only:
@@ -114,8 +117,10 @@ def look(bench, folder, say, only):
         return (yield from differs(bench, say))
     if "extend" in only:
         return (yield from extended(folder, say))
+    if "structs" in only:
+        return (yield from structs(folder, say))
     if "sweep" in only:
-        return (yield from sweep(bench, folder, say))
+        return (yield from sweep(bench, folder, say, "events" in only))
     if "along" in only:
         return (yield from along(bench, say))
     if "guard" in only:
@@ -800,6 +805,31 @@ def chips(bench, folder, say):
         yield
 
 
+def reel(bench, say, shot):
+    """A sequence that moves a thing, forward and back: where the thing stands, and whether the picture shows it there."""
+    s = S.new_setup("sequence", bench.samples["sequence"]["asset"], "reel")
+    stage = Stage(s)
+    stage.open()
+    s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+    s["cameras"] = stage.cameras() or [{"id": "view", "name": "View", "from": "the person", "on": True, "view": E.viewport_view()}]
+    stage.know(s)
+    cam, lib, got = [c["id"] for c in s["cameras"] if c["on"]][0], unreal.LevelSequenceEditorBlueprintLibrary, {}
+    things = [a for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if isinstance(a, unreal.StaticMeshActor)]
+
+    def where():
+        at = E.quiet(lambda: lib.get_global_position().frame.frame_number.value)
+        return "at %s, %s" % (at, {str(a.get_actor_label()): round(a.get_actor_location().z, 1) for a in things})
+    say("  position can be read: %s" % [n for n in dir(lib) if "position" in n or "time" in n])
+    for n, frame in enumerate((0, 30, 30, 33, 30, 33, 30, 0, 30, 59, 30)):
+        raw = yield from shot(stage, cam, frame, {}, "%d, %d" % (n, frame), show=True)
+        say("    %s; %s" % (where(), "first" if frame not in got else "%.2f/%.2f from the first" % pictures.apart(got[frame], raw) if raw else "no picture"))
+        got.setdefault(frame, raw)
+        for _ in range(20):
+            yield
+        say("    20 turns later %s" % where())
+    stage.close()
+
+
 def twin(bench, folder, say, shot):
     """An effect seen going forward, and a frame of before shown in every way there is: which of them draws it?"""
     s = S.new_setup("effect", bench.samples["effect"]["asset"], "twin")
@@ -1187,8 +1217,91 @@ def extended(folder, say):
     say("one with a mistake: %s, then %s" % (extend.wrong(), got))
 
 
-def sweep(bench, folder, say):
-    """Assets that aren't ours: one of each class, and of each kind of Blueprint, that Unreal and its plugins bring along, opened as a person would."""
+def structs(folder, say):
+    """Reads the values of every asset that holds structs made in the editor, and writes down each step before it is taken: after a crash, the last
+    line says which value it was, and who still held it."""
+    import ctypes
+    import faulthandler
+    import gc
+    import mmap
+    from review_window import data
+    out = os.path.dirname(os.environ.get("RK_OUT", folder) + "/x")
+    trace = open(os.path.join(out, "trace.txt"), "w")
+    faulthandler.enable(file=trace, all_threads=False)
+    with open(os.path.join(out, "last.txt"), "wb") as f:
+        f.write(b" " * 65536)
+    last = open(os.path.join(out, "last.txt"), "r+b")
+    ring, at, real, count = mmap.mmap(last.fileno(), 65536), [0], data.kind_of, [0]
+    known = {id(k): k.__name__ for k in list(vars(unreal).values()) + [type(None), str, int, float, bool, list, dict] if isinstance(k, type)}
+    word = lambda a: ctypes.c_ssize_t.from_address(a).value
+
+    def note(text):
+        raw = (text[:200] + "\n").encode("utf-8", "replace")
+        if at[0] + len(raw) >= 65536:
+            at[0] = 0
+        ring[at[0]:at[0] + len(raw)] = raw
+        at[0] += len(raw)
+        ring[at[0]:at[0] + 5] = b"=====" if at[0] + 5 < 65536 else ring[at[0]:at[0] + 5]
+
+    def kind_of(value):
+        count[0] += 1
+        a = id(value)
+        note("%d value at %x: held by %d, of %s" % (count[0], a, word(a), known.get(word(a + 8), "?%x" % word(a + 8))))
+        return real(value)
+    data.kind_of = kind_of
+    real_fields = data.fields
+
+    def fields(struct):
+        note("fields of %s, held by %d" % (type(struct).__name__, word(id(struct))))
+        got = real_fields(struct)
+        note("  are %s; held by %d" % (", ".join(got)[:120], word(id(struct))))
+        return got
+    data.fields = fields
+    own_name = data.rk._own_name
+
+    def named(obj, name):
+        got = None
+        for n in dict.fromkeys((data.rk._snake(name), name, name.replace("_", " "))):
+            try:
+                got = obj.get_editor_property(n)
+                break
+            except Exception:
+                continue
+        a = id(got)
+        note("%s of %s: %x, held by %d, of %s %s" % (n, type(obj).__name__, a, word(a), known.get(word(a + 8), "?"), repr(got)[:40] if isinstance(got, str) else ""))
+        return n
+    data.rk._own_name = named
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    registry.wait_for_completion()
+    found = [str(a.package_name) for a in registry.get_all_assets() if str(a.asset_class_path.asset_name).endswith("Blueprint") and "Land" in str(a.get_tag_value("NativeParentClass") or "")]
+    say("%d Blueprints" % len(found))
+    for turn in range(3):
+        for path in sorted(found):
+            before = count[0]
+            note("--- %s" % path)
+            if not turn:  # what Unreal says each variable is
+                asset = E.load(path)
+                for b in data.family(asset):
+                    kinds = re.findall(r'VarName="?([^",]+)"?,.*?PinCategory="?(\w+)"?(?:,PinSubCategory="?(\w*)"?)?(?:,PinSubCategoryObject="?([^,"]*)"?)?', E.quiet(E.object_text, b, os.path.join(folder, "structs")) or "")
+                    odd = [k for k in kinds if k[1] not in ("bool", "int", "real", "struct", "object", "float", "class", "name")]
+                    if odd:
+                        say("    %s: %s" % (str(b.get_name()), odd[:12]))
+            try:
+                got = data.values_of(path, os.path.join(folder, "structs"))
+                say("  %d %s: %d values, %d looked at, like %s" % (turn, path, len(got), count[0] - before, [x[0].split(".", 1)[-1] for x in got if x[0].count(".") > 1][:3]))
+            except Exception as error:
+                say("  %d %s: %s: %s" % (turn, path, type(error).__name__, str(error)[:160]))
+            del got
+            gc.collect()
+            yield
+    say("every struct was read")
+
+
+def sweep(bench, folder, say, events=False):
+    """Assets that aren't ours: one of each class, and of each kind of Blueprint, that Unreal and its plugins bring along, opened as a person would.
+    events: every Blueprint and screen with an event dispatcher instead, each opened twice."""
+    import sys
+    say("Python: malloc %r, its own settings are read: %s" % (os.environ.get("PYTHONMALLOC"), not sys.flags.ignore_environment))
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     registry.wait_for_completion()
     kinds, bad, had, began = {}, {}, E.unsaved(), time.monotonic()
@@ -1201,6 +1314,14 @@ def sweep(bench, folder, say):
             name += " of " + base
         kinds.setdefault(name, []).append(about)
     say("%d classes" % len(kinds))
+    if events:
+        every, kinds = [a for n, abouts in kinds.items() if "Blueprint" in n for a in abouts], {}
+        for n, about in enumerate(every):
+            if "delegate" in (E.quiet(E.object_text, E.quiet(about.get_asset), os.path.join(folder, "sweep")) or "") and time.monotonic() - began < 500:
+                kinds.update({"%s %s, %s" % (about.asset_class_path.asset_name, about.package_name, turn): [about] for turn in ("first", "again")})
+            if n % 20 == 0:
+                yield
+        say("%d of %d Blueprints and screens have an event dispatcher" % (len(kinds) / 2, len(every)))
     for name, abouts in sorted(kinds.items()):
         if time.monotonic() - began > 900:
             say("  no time for %s and the rest" % name)

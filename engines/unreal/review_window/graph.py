@@ -142,6 +142,24 @@ def all_graphs(asset):
     return out or [(g, split_name(g.name)) for g in asset.inside.values() if g.cls.endswith("Graph") and g.inside and not g.name.startswith("ExecuteUbergraph")]
 
 
+SIGNS = {"Add": "+", "Subtract": "-", "Multiply": "×", "Divide": "÷", "Percent": "%", "EqualEqual": "==", "NotEqual": "!=", "Greater": ">", "GreaterEqual": ">=", "Less": "<", "LessEqual": "<=", "EqualExactly": "===",
+         "BooleanAND": "AND", "BooleanOR": "OR", "BooleanXOR": "XOR", "BooleanNAND": "NAND", "BooleanNOR": "NOR", "Not": "NOT", "And": "&", "Or": "|", "Min": "MIN", "Max": "MAX", "FMin": "MIN", "FMax": "MAX", "Abs": "ABS"}
+
+
+def sign(name):
+    """What Unreal's editor shows large on a small node without a title, for a function that it draws like that. None for the others."""
+    if name.startswith("Array_") and name != "Array_Set" and "Elem" not in name:
+        return split_name(name[6:]).upper()
+    if name.startswith("Conv_"):
+        return "•"
+    return SIGNS.get(name) or SIGNS.get(re.sub(r"_\w+$", "", name))
+
+
+def runs(p):
+    """Whether the order goes through this pin. A control rig has a struct for it."""
+    return p.get("PinType.PinCategory") == '"exec"' or last(p.get("PinType.PinSubCategoryObject", "")).endswith("ExecuteContext")
+
+
 PURE = ("bIsPureFunc", "bDefaultsToPureFunc")
 
 
@@ -153,7 +171,9 @@ def title(node, graph):
     owner = lambda name: last(ref(name).get("MemberParent", ""))
     target = lambda who: "Target is %s" % split_name(who) if who and who != "None" else ""
     yes = lambda name: node.get(name) == "True"
-    no_order = not any(p.get("PinType.PinCategory") == '"exec"' for p in node.pins)
+    no_order = not any(runs(p) for p in node.pins)
+    if node.get("ModelNodePath"):  # a node of a control rig, or of another graph of that family: its name in the model, with a number where there are several
+        return split_name(re.sub(r"(_\d+)+$", "", re.split(r"[|.]", unquote(node.get("ModelNodePath")))[-1])) or "Node", "", "pure" if no_order else "call"
     if node.cls == "EdGraphNode_Comment":
         return words(node.get("NodeComment")) or "Comment", "", "comment"
     if c == "Knot":
@@ -177,6 +197,9 @@ def title(node, graph):
         name = named("FunctionReference") or unquote(node.get("ProxyFactoryFunctionName") or node.get("OperationName"))
         if c == "PromotableOperator" and node.get("OperationName"):
             name = unquote(node.get("OperationName"))
+        mark = sign(name) if c != "CallParentFunction" and (c in ("PromotableOperator", "CommutativeAssociativeBinaryOperator") or owner("FunctionReference") in ("KismetMathLibrary", "KismetArrayLibrary", "KismetStringLibrary", "KismetTextLibrary")) else None
+        if mark:
+            return mark, split_name(re.sub(r"^(Array|Conv)_", "", name) if name.startswith(("Array_", "Conv_")) else re.sub(r"_\w+$", "", name)), "op"
         name = split_name(re.sub(r"_(\w+?)(?:\1)?$", "", name) if c in ("PromotableOperator", "CommutativeAssociativeBinaryOperator") else name)
         return ("Parent: " if c == "CallParentFunction" else "") + name, "" if c == "PromotableOperator" else "Using Interface" if c == "Message" else target(owner("FunctionReference")), "pure" if any(yes(k) for k in PURE) or no_order else "call"
     if c in ("VariableGet", "VariableSet", "VariableSetRef"):
@@ -186,6 +209,8 @@ def title(node, graph):
         return split_name(last(node.within("MacroGraphReference").get("MacroGraph", ""))), "", "macro"
     if c in ("DynamicCast", "ClassDynamicCast"):
         return "Cast to %s%s" % (last(node.get("TargetType")), " Class" if c.startswith("Class") else ""), "", "cast"
+    if c in ("EnumEquality", "EnumInequality", "GetArrayItem"):
+        return {"EnumEquality": "==", "EnumInequality": "!=", "GetArrayItem": "GET"}[c], {"EnumEquality": "Equal", "EnumInequality": "Not Equal", "GetArrayItem": "Get"}[c], "op"
     if c == "CastByteToEnum":
         return "Byte to %s" % last(node.get("Enum")), "", "pure"
     if c == "FunctionEntry":
@@ -234,6 +259,8 @@ def kind_of_pin(p):
     """What goes through it, in Unreal's short words: exec, bool, float, object, or the name of a struct or enum, with [] for an array."""
     get = lambda k: unquote(p.get("PinType." + k, ""))
     what, of = get("PinCategory"), last(p.get("PinType.PinSubCategoryObject", ""))
+    if runs(p):
+        return "exec"
     what = {"real": get("PinSubCategory") or "float", "byte": "byte", "mcdelegate": "delegate"}.get(what, what)
     what = of if of and of != "None" and what in ("struct", "object", "class", "interface", "enum", "byte", "softobject", "softclass") else what
     return what + {"Array": "[]", "Set": "{}", "Map": " map"}.get(get("ContainerType"), "")
@@ -244,8 +271,8 @@ GENERAL = {"real": "float", "int": "int", "int64": "int", "byte": "enum", "enum"
 
 def pin_of(p, linked):
     raw, kind = unquote(p.get("PinName", "")), kind_of_pin(p)
-    name = words(p["PinFriendlyName"]) if p.get("PinFriendlyName") else split_name(raw) if raw not in NO_TITLE and raw != "self" else "Target" if raw == "self" else ""
-    out = {"id": ("o " if p.get("Direction") == '"EGPD_Output"' else "i ") + raw, "n": name.strip(), "t": kind, "g": GENERAL.get(unquote(p.get("PinType.PinCategory", "")), unquote(p.get("PinType.PinCategory", "")))}
+    name = words(p["PinFriendlyName"]) if p.get("PinFriendlyName") else split_name(raw.rsplit(".", 1)[-1]) if raw not in NO_TITLE and raw != "self" else "Target" if raw == "self" else ""
+    out = {"id": ("o " if p.get("Direction") == '"EGPD_Output"' else "i ") + raw, "n": name.strip(), "t": kind, "g": "exec" if kind == "exec" else GENERAL.get(unquote(p.get("PinType.PinCategory", "")), unquote(p.get("PinType.PinCategory", "")))}
     if p.get("Direction") != '"EGPD_Output"' and not linked and kind != "exec":
         thing = p.get("DefaultObject", "")
         value = last(unquote(thing)) if thing and thing != "None" else words(p["DefaultTextValue"]) if p.get("DefaultTextValue") else unquote(p.get("DefaultValue", ""))
@@ -274,20 +301,25 @@ def node_of(node, graph):
         linked = bool(p.get("LinkedTo"))
         if kind != "knot" and not linked and (p.get("bHidden") == "True" or folded and p.get("bAdvancedView") == "True" or p.get("PinName") == '"OutputDelegate"'):
             continue
+        if not linked and node.get("ModelNodePath") and p.get("ParentPin", "").strip("()"):  # a part of a value: on the page once something hangs on it
+            continue
         out.setdefault("out" if p.get("Direction") == '"EGPD_Output"' else "in", []).append(pin_of(p, linked))
     return out
 
 
 def graphs(text):
     """[{ name, nodes, links }], in the form that review_kit_core/graphs.py takes."""
-    out, used = [], {}
+    out, used, ids = [], set(), set()
     for graph, name in all_graphs(read(text)):
-        used[name] = used.get(name, 0) + 1
-        name = name if used[name] == 1 else "%s %d" % (name, used[name])
+        name = next(x for x in [name] + ["%s %d" % (name, n) for n in range(2, len(used) + 3)] if x not in used)
+        used.add(name)
         nodes = [x for x in graph.inside.values() if x.cls.startswith(("K2Node", "EdGraphNode", "AnimGraphNode", "AnimState", "AnimEntry")) or "Node" in x.cls and x.pins]
         ghosts = [x for x in nodes if x.get("EnabledState") == "Disabled" and x.get("bUserSetEnabledState") != "True" and not any(p.get("LinkedTo") for p in x.pins)]  # the gray events that Unreal puts in every new Blueprint
         nodes = [x for x in nodes if x not in ghosts]
         made = {x.name: node_of(x, name) for x in nodes}
+        for x, n in made.items():  # a graph that somebody copied can have its nodes under the same number
+            n["id"] = next(i for i in [n["id"], "%s-%s" % (n["id"][:30], name)] + ["%s-%s" % (n["id"][:30], k) for k in range(len(ids) + 1)] if i not in ids)
+            ids.add(n["id"])
         pins = {(x.name, p.get("PinId", "")): ("o " if p.get("Direction") == '"EGPD_Output"' else "i ") + unquote(p.get("PinName", "")) for x in nodes for p in x.pins}
         links = set()
         for x in nodes:

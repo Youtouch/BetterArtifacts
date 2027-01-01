@@ -73,6 +73,8 @@ def look(bench, folder, say, only):
         return (yield from peer.steps(bench, say, the_engine()))
     if "chips" in only:
         return (yield from chips(bench, folder, say))
+    if "reel" in only:
+        return (yield from reel(bench, say, shot))
     if "twin" in only:
         return (yield from twin(bench, folder, say, shot))
     if "crowd" in only:
@@ -798,6 +800,31 @@ def chips(bench, folder, say):
         finally:
             E.quiet(it.remove)
         yield
+
+
+def reel(bench, say, shot):
+    """A sequence that moves a thing, forward and back: where the thing stands, and whether the picture shows it there."""
+    s = S.new_setup("sequence", bench.samples["sequence"]["asset"], "reel")
+    stage = Stage(s)
+    stage.open()
+    s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+    s["cameras"] = stage.cameras() or [{"id": "view", "name": "View", "from": "the person", "on": True, "view": E.viewport_view()}]
+    stage.know(s)
+    cam, lib, got = [c["id"] for c in s["cameras"] if c["on"]][0], unreal.LevelSequenceEditorBlueprintLibrary, {}
+    things = [a for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if isinstance(a, unreal.StaticMeshActor)]
+
+    def where():
+        at = E.quiet(lambda: lib.get_global_position().frame.frame_number.value)
+        return "at %s, %s" % (at, {str(a.get_actor_label()): round(a.get_actor_location().z, 1) for a in things})
+    say("  position can be read: %s" % [n for n in dir(lib) if "position" in n or "time" in n])
+    for n, frame in enumerate((0, 30, 30, 33, 30, 33, 30, 0, 30, 59, 30)):
+        raw = yield from shot(stage, cam, frame, {}, "%d, %d" % (n, frame), show=True)
+        say("    %s; %s" % (where(), "first" if frame not in got else "%.2f/%.2f from the first" % pictures.apart(got[frame], raw) if raw else "no picture"))
+        got.setdefault(frame, raw)
+        for _ in range(20):
+            yield
+        say("    20 turns later %s" % where())
+    stage.close()
 
 
 def twin(bench, folder, say, shot):

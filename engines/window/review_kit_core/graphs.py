@@ -267,7 +267,7 @@ class Graphs:
     graphs, since_, showing, wanted, on_graph = None, (), None, True, None  # the graphs; [{ id, name, words, marks }], what they are compared with; which one of those is shown; whether source control was not asked yet; the page that the person is on
 
     rest_graphs = 0.0  # until when they are not read again
-    tells, told = False, ""  # whether somebody asked what changed in it, so that all that is set in it is read too; and how far that is: "asking", "nothing" before it, or what it is the same as
+    tells, asked_for = False, ""  # whether somebody asked what changed in it, so that all that is set in it is read too; and how far that is: "asking", "nothing" before it, or what it is the same as
 
     def can_tell(self):
         s = self.setup
@@ -331,13 +331,13 @@ class Graphs:
                 return {".graphs.json": text} if text else {}
         return {}
 
-    def graphs_for_page(self):
-        """What the page draws: { pages, graphs, since, left }. None without any."""
+    def graphs_for_page(self, here=True):
+        """What the page draws, and whether it can ask for more, which only the one in the editor can: { pages, graphs, since, left }. None without any."""
         if not self.graphs:
-            return {"stage": list(S.STAGE), "pages": [], "graphs": [], "since": [], "left": [], "asks": True, "told": self.told} if self.can_tell() else None
+            return {"stage": list(S.STAGE), "pages": [], "graphs": [], "since": [], "left": [], "asks": True, "told": self.asked_for} if here and self.can_tell() else None
         told = {id_ for x in self.since_ for id_ in list(x["marks"]["new"]) + list(x["marks"]["changed"])}
         all_ = pages(self.graphs, [c["id"] for c in S.cameras_on(self.setup)])
-        return {"stage": list(S.STAGE), "pages": all_[:MOST_PAGES], "left": [p["name"] for p in all_[MOST_PAGES:]], "since": list(self.since_), "asks": self.can_tell(), "told": self.told, "graphs": [
+        return {"stage": list(S.STAGE), "pages": all_[:MOST_PAGES], "left": [p["name"] for p in all_[MOST_PAGES:]], "since": list(self.since_), "asks": here and self.can_tell(), "told": self.asked_for, "graphs": [
             dict(g, nodes=[{k: n[k] for k in ("id", "t", "k")} for n in g["nodes"] if n["id"] in told]) if g.get("list") else dict(g, nodes=[dict(n, w=size(n)[0], h=size(n)[1]) for n in g["nodes"]]) for g in self.graphs]}
 
     def on_facts(self, m):
@@ -349,9 +349,9 @@ class Graphs:
             self.compare_graphs(self.since_ if self.reviewing else ())
             if not self.absent and not self.asking:
                 self.wanted = False
-                self.told = "asking" if quiet(self.ask_graphs) else "nothing"
+                self.asked_for = "asking" if quiet(self.ask_graphs) else "nothing"
             elif not self.since_:
-                self.told = "nothing"
+                self.asked_for = "nothing"
         self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page()})
 
     def on_graphs(self, m):
@@ -399,7 +399,7 @@ class Graphs:
         there = E.earlier(*earlier.place(self.setup["asset"], x["id"])) if x and self.graphs else None
 
         def nothing():
-            self.told = "nothing"
+            self.asked_for = "nothing"
             self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page()})
         if not there:
             return nothing()
@@ -411,7 +411,7 @@ class Graphs:
             if not differs(compare(self.graphs, was)) and rest:
                 return self.next_graphs(rest, file, folder, name, reach)
             about = ", ".join(str(v) for v in (x.get("name"), x.get("by")) if v)
-            self.told = about or name
+            self.asked_for = about or name
             self.bases["submitted"] = ({"id": "submitted", "name": about or name, "words": str(x.get("words") or "")[:200]}, was)
             self.compare_graphs([y for y in self.since_ if y["id"] not in self.bases])
             self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page()})

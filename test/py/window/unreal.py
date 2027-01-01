@@ -335,6 +335,8 @@ class TopLevelAssetPath:
 
 
 class NiagaraSystem(Asset):
+    logic = ""  # its text, where a test needs more of it than its values
+
     def __init__(self, path, users):
         super().__init__(path)
         self.users = users  # { "User.Width": 3.0 }
@@ -2521,7 +2523,7 @@ class Exporter:
             return True
         if not STATE["t3d"]:
             return False
-        if isinstance(asset, Material) and getattr(asset, "logic", ""):
+        if isinstance(asset, (Material, NiagaraSystem)) and getattr(asset, "logic", ""):
             with open(task.props["filename"], "wb") as f:
                 f.write(asset.logic.encode("utf-16"))
             return True

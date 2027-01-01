@@ -6,13 +6,21 @@
 set -euo pipefail
 image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")")
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
-cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
+cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
 mkdir -p "$work/out"
 if [ "${RK_DRAW:-0}" = 1 ]; then
   cat "$here/software.ini" >> "$work/Config/DefaultEngine.ini"
   draw=(-vulkan -sm5 -RenderOffscreen -AllowCPUDevices -ResX=1280 -ResY=720 -nothreadtimeout)
 else draw=(-nullrhi); fi
-chmod -R a+rwX "$work"
+case "${RK_LOOK:-}" in *pair*)  # a second editor beside the first, with a copy of the project: a live review needs two
+  mkdir "$work.guest"; cp -r "$work/." "$work.guest"; mv "$work.guest" "$work/guest"; mkdir -p "$work/pair" /tmp/guest; chmod a+rwX /tmp/guest;;
+esac
+cat > "$work/both.sh" <<'END'
+#!/bin/sh
+[ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK=guest "$a" /work/guest/Check.uproject "$@" -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
+exec "$@" -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
+END
+chmod a+x "$work/both.sh"; chmod -R a+rwX "$work"
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
 there() {
@@ -20,21 +28,22 @@ there() {
   if [ "${RK_DRAW:-0}" = 1 ]; then
     sudo mkdir -p /work && sudo mount --bind "$work" /work
     # shellcheck disable=SC2086
-    sudo timeout -k 30 "${RK_LONGEST:-2400}" unshare --net --mount-proc --fork --pid sh -c 'ip link set lo up; "$@"' sh setpriv --reuid 1000 --regid 1000 --clear-groups env -i PATH="$PATH" $e "$editor" "$@"; local code=$?
+    sudo timeout -k 30 "${RK_LONGEST:-2400}" unshare --net --mount-proc --fork --pid sh -c 'ip link set lo up; "$@"' sh setpriv --reuid 1000 --regid 1000 --clear-groups env -i PATH="$PATH" $e sh /work/both.sh "$editor" "$@"; local code=$?
     sudo umount /work; return $code
   fi
   local v=(); for x in $e; do v+=(--env "$x"); done
-  sudo timeout -k 30 "${RK_LONGEST:-2400}" podman run --rm --init --user 1000:1000 --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 --shm-size 2g "${v[@]}" --volume "$work:/work" --rootfs "$image" "/${editor#"$image"/}" "$@"
+  sudo timeout -k 30 "${RK_LONGEST:-2400}" podman run --rm --init --user 1000:1000 --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 --shm-size 2g "${v[@]}" --volume "$work:/work" --rootfs "$image" sh /work/both.sh "/${editor#"$image"/}" "$@"
 }
 # as nobody special (Unreal refuses to run as root), with no way out to the network and nothing of ours but the project
 set +e
-there /work/Check.uproject "${draw[@]}" -unattended -nosplash -nosound -nopause -noxrstereo -ExecCmds="py /work/start.py" -log -abslog=/work/unreal.log > "$work/words.txt" 2>&1
+there /work/Check.uproject "${draw[@]}" -unattended -nosplash -nosound -nopause -noxrstereo -log > "$work/words.txt" 2>&1
 code=$?
 set -e
 cp "$work"/out/*.txt "$out/" 2>/dev/null || true
 [ -f "$work/Intermediate/PythonStub/unreal.py" ] && cp "$work/Intermediate/PythonStub/unreal.py" "${RK_LISTING:-/dev/null}" || true
 echo "The editor ended with $code"
 echo "--- how far it came"; cat "$out/steps.txt" 2>/dev/null || echo "It never came to our own code"
+if [ -d "$work/guest" ]; then echo "--- the second editor"; cat "$work/guest/out/steps.txt" 2>/dev/null || echo "It never came to our own code"; fi
 echo "--- the check"; cat "$out/check.txt" 2>/dev/null || echo "There is no report"
 grep -hE "LogEditorTransaction|LogPluginManager: (Error|Warning)" "$work/unreal.log" 2>/dev/null | cut -c1-160 | sed 's/^\[[^]]*\]\[[^]]*\]//' | sort | uniq -c | head -12 || true
 echo "--- the contract"; cat "$out/contract.txt" 2>/dev/null || echo "It never came to it"

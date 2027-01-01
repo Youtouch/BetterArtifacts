@@ -502,6 +502,18 @@ def left(bench, say, only):
             if "own" in only:  # as the window does it
                 return e.recall(f, 60, {}, {})
             for c, cache in zip(e.echo, e.past[f]):
+                if "offfirst" in only or "offkept" in only or "offidle" in only:  # its turns off before anything else of it is set: these draw right
+                    c.set_component_tick_enabled(False)
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
+                    c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
+                    c.set_sim_cache(cache, "offkept" not in only)
+                    c.set_paused(False)
+                    if "offidle" not in only:
+                        c.advance_simulation(1, 1.0 / 60.0)
+                    else:
+                        c.set_visibility(False), c.set_visibility(True)
+                    told.append(c.is_component_tick_enabled())
+                    continue
                 if "ticked" in only:
                     c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.TICK_DELTA_TIME)
                 elif "noseek" in only:
@@ -525,8 +537,12 @@ def left(bench, say, only):
                     c.set_component_tick_enabled(False)
                 if "captured" in only:
                     lib.capture_niagara_sim_cache_immediate(lib.create_niagara_sim_cache(c), how, c, False, 0.0)
-        began, gone = time.monotonic(), 0
+        began, gone, told = time.monotonic(), 0, []
+        say("  the level editor tells: %s" % " ".join(n for k in ("LevelEditorSubsystem", "UnrealEditorSubsystem", "EditorActorSubsystem", "AssetEditorSubsystem", "EditorUtilitySubsystem", "EditorAssetSubsystem") for n in dir(getattr(unreal, k, None)) if n.startswith("on_")))
+        say("  multi: %s" % " ".join(n for k in dir(unreal) if "SimCache" in k for n in [k] + [m for m in dir(getattr(unreal, k)) if "capture" in m]))
         while time.monotonic() - began < 900:
+            if gone == 2:
+                say("  its turns are on afterwards: %s" % sorted(set(told)))
             level.load_level(bench.samples["level"]["asset"])
             yield
             all_ = [E.Effect(asset, [x * 200.0, y * 200.0, 120.0], [0.0, 0.0, 0.0]) for x in range(8) for y in range(5)]

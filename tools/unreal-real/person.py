@@ -107,7 +107,8 @@ def steps(bench, say, engine, locked=False):
     engine = getattr(engine, "it", engine)
     engine.ask = lambda title, text, then: then(True)  # nobody is there to press Yes
     bar, pill = "rkt.t('.ue-status')", "rkt.t('.ue-team')"
-    asset = bench.samples["effect"]["asset"]
+    import cost
+    asset = cost.scaled("/Game/Levels", bench.samples["effect"]["asset"], say) or bench.samples["effect"]["asset"]  # a studio's own, with less on lower qualities
     name = asset.rsplit("/", 1)[-1]
     has = lambda *w: lambda got: isinstance(got, str) and any(x in got for x in w)
     ok = lambda got: got == "ok"

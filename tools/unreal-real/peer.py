@@ -83,8 +83,17 @@ def steps(bench, say, engine):
         eye.set_actor_location(unreal.Vector(*there), False, True)
     else:
         engine.go_to(None, dict(stood, at=there))
-    for _ in range(10):
+    where = lambda a: [round(getattr(a.get_actor_location(), k)) for k in "xyz"] if a else None
+    stage = p.window.session.stage
+    for n in range(10):
+        if n in (0, 1, 2, 9):
+            say("    %d: looks through %r, its camera is at %s, the viewport at %s, held: %s" % (n, stage.looking, where(stage.eye.actor), engine.view()["at"], where(E.quiet(E.subsystem("LevelEditorSubsystem").get_pilot_level_actor))))
         yield
+    if engine.view()["at"] == stood["at"]:  # as with the mouse: the viewport itself, and then what it holds
+        E.subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info(unreal.Vector(*there), unreal.Rotator(0, -10, 30))
+        for n in range(4):
+            say("    moved itself, %d: its camera is at %s, the viewport at %s" % (n, where(stage.eye.actor), engine.view()["at"]))
+            yield
     say("    from %s to %s" % (stood["at"], engine.view()["at"]))
     yield from p.ask("rkt.press('[data-ue=\"menu\"]')")
     yield from p.until("Note from here", "rkt.press('[data-ue=\"spot\"]')", ok)

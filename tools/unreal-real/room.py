@@ -13,11 +13,13 @@ from review_window.stage import Stage
 def first(bench, folder, say):
     """Why the contract has a black picture under the overcast sky: what it does before, one thing after the other."""
     n = [0]
-    for how in ("plain", "large", "late", "own", "look", "between", "all", "turned"):
+    for how in ("plain", "large", "late", "own", "look", "between", "all", "turned", "view"):
         s = S.new_setup("model", bench.samples["model"]["asset"], "first")
         s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
         if how == "turned":
             s.update(at=[300.0, 0.0, 100.0], turn=[0.0, 30.0, 0.0])
+        if how == "view":  # the contract puts it where the person stands
+            s.update(at=list(E.viewport_view()["at"]))
         stage = Stage(s)
 
         def shot(c, frame, size):
@@ -38,7 +40,7 @@ def first(bench, folder, say):
             stage.know(s)
             s["cameras"] = stage.cameras()
             stage.know(s)
-            eye, every = s["cameras"][0], how in ("all", "turned")
+            eye, every = s["cameras"][0], how in ("all", "turned", "view")
             if how == "look" or every:
                 stage.look(eye["id"])
                 stage.look(None)

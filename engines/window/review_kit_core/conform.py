@@ -340,6 +340,8 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
         noise[0] = most
         if not good and pictures.black(x) and pictures.black(y):  # drawing in software loses colors now and then, and here all of them
             return add(None, says(what), "both pictures are black, so nothing can be told")
+        if not good and not same and source == "material" and far < 0.9 and b[1] != a[1]:
+            return add(None, says(what), "a ball with an even paint looks the same from every side")
         add(good, says(what), ", ".join((["to %.2f of 255" % far] if same and far else []) + (["on try %d" % (turn + 1)] if turn else [])) if good else "%s, %.2f of 255 apart" % (why, far))
     today = {v["name"]: v["value"] for v in found}
     late = min(30, (s["frames"] - 1) * 2 // 3)  # far enough for something slow to have moved

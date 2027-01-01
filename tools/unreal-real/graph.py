@@ -70,7 +70,7 @@ def steps(bench, folder, say):
                         rig.update("pin " + k for p in x.pins for k in p)
                         rig.update(["model " + ("there" if x.get("ModelNodePath") else "not there"), "pins with one above: %s" % any("ParentPin" in p for p in x.pins)])
                     for p in x.pins:
-                        to = [w.split() for w in p.get("LinkedTo", "").strip("()").split(",") if w.strip()]
+                        to = [w.strip().rsplit(" ", 1) for w in p.get("LinkedTo", "").strip("()").split(",") if w.strip()]
                         pins[g.name, x.name, p.get("PinId")] = len(to) if p.get("Direction") == '"EGPD_Output"' else 0
                         if p.get("Direction") != '"EGPD_Output"':
                             continue

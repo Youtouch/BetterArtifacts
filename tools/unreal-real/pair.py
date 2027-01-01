@@ -53,7 +53,8 @@ def host(bench, say, engine):
         put("code", "none")
         return p
     put("code", codes[0])
-    if not (yield from p.until("Kim's editor has joined", LIVE, on("Kim"), 900)):
+    say("    there is: %s" % {f: os.path.getsize(os.path.join(AT, f)) for f in os.listdir(AT)})
+    if not (yield from p.until("Kim's editor has joined", LIVE, on("Kim"), 300)):
         return p
     yield from p.ask("ReviewKit.playing()&&rkt.press('[data-act=\"play\"]')")
     for _ in range(5):
@@ -85,7 +86,8 @@ def guest(bench, say, engine):
     engine.ask = lambda title, text, then: then(True)
     p.review.open_window()
     yield from p.until("the first page", "!!rkt.q('#join')", lambda x: x is True, 120)
-    yield from p.wait("Ada's code", lambda: got("code") and True, 900)
+    yield from p.wait("Ada's code", lambda: got("code") and True, 300)
+    say("    there is: %s" % {f: os.path.getsize(os.path.join(AT, f)) for f in os.listdir(AT)})
     code = got("code")
     if not code or code == "none":
         return p

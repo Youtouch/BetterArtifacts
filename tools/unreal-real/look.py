@@ -81,6 +81,8 @@ def look(bench, folder, say, only):
         return (yield from reel(bench, say, shot))
     if "twin" in only:
         return (yield from twin(bench, folder, say, shot))
+    if "again" in only:
+        return (yield from again(bench, folder, say, shot))
     if "crowd" in only:
         return (yield from crowd(bench, say))
     if "heavy" in only:
@@ -498,7 +500,15 @@ def left(bench, say, only):
 
         def back(e, f):
             for c, cache in zip(e.echo, e.past[f]):
-                if "noage" not in only:
+                if "ticked" in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.TICK_DELTA_TIME)
+                elif "noseek" in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE_NO_SEEK)
+                    c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
+                elif "zeroage" in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
+                    c.set_desired_age(0.0)
+                elif "noage" not in only:
                     c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
                     c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
                 if "nocache" not in only:
@@ -1015,6 +1025,68 @@ def twin(bench, folder, say, shot):
             say("    %s: %s: %s" % (how.__name__, type(error).__name__, str(error)[:300]))
         finally:
             E.destroy(actor)
+    stage.close()
+
+
+def again(bench, folder, say, shot):
+    """One twin that shows one frame of before after the other, in every way that might do without setting the age back, which is what can
+    crash Unreal 5.8.4 when the level goes soon after: does each frame look as it did going forward, and does it stay?"""
+    s = S.new_setup("effect", bench.samples["effect"]["asset"], "again")
+    s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+    stage = Stage(s)
+    stage.open()
+    s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+    s["cameras"] = stage.cameras()
+    stage.know(s)
+    it, mode, was = stage.source, unreal.NiagaraAgeUpdateMode, {}
+    for f in (0, 5, 12, 20, 30):
+        was[f] = yield from shot(stage, "side", f, {}, "forward", show=True)
+        for _ in range(3):
+            yield
+        was[f] = yield from plain(stage, folder, say, "forward %d" % f)
+    say("    how far apart they are themselves: %s" % ["%d-%d %.3f/%.3f" % ((a, b) + pictures.apart(was[a], was[b])) for a, b in ((5, 12), (12, 20), (20, 30))])
+    it.show(False)
+
+    def today(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+
+    def zero(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(0.0), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+
+    def zero_only(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(0.0), c.set_sim_cache(cache, True), c.set_paused(False)
+
+    def ticked(c, cache, f, n):
+        c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+
+    def ticked_halted(c, cache, f, n):
+        c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0), c.set_paused(True)
+
+    def ticked_kept(c, cache, f, n):
+        c.set_sim_cache(cache, False), c.set_paused(False), c.advance_simulation(1, 1 / 60.0), c.set_paused(True)
+
+    def noage(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE_NO_SEEK), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+    for how in (today, zero, zero_only, ticked, ticked_halted, ticked_kept, noage):
+        actor, parts = it.another()
+        got = []
+        try:
+            for n, f in enumerate((20, 5, 12, 30, 0, 20)):
+                for c, cache in zip(parts, it.past.get(f) or []):
+                    c.set_visibility(bool(cache))
+                    if cache:
+                        how(c, cache, f, n)
+                for wait in (2, 14):
+                    for _ in range(wait):
+                        yield
+                    raw = yield from plain(stage, folder, say, "%s %d" % (how.__name__, f))
+                    got.append("%d: %.3f/%.3f" % ((f,) + pictures.apart(was[f], raw)) if raw else "%d: none" % f)
+        except Exception as error:
+            got.append("%s: %s" % (type(error).__name__, str(error)[:300]))
+        finally:
+            E.destroy(actor)
+        say("    %s: %s" % (how.__name__, got))
+        yield
     stage.close()
 
 

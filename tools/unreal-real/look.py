@@ -71,7 +71,7 @@ def look(bench, folder, say, only):
         return (yield from batch.steps(bench, say, the_engine()))
     if "pair" in only or "guest" in only:
         import pair
-        return (yield from (pair.host if "pair" in only else pair.guest)(bench, say, the_engine()))
+        return (yield from (pair.host(bench, say, the_engine(), "link" in only) if "pair" in only else pair.guest(bench, say, the_engine())))
     if "person" in only:
         import person
         return (yield from person.steps(bench, say, the_engine()))

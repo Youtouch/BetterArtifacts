@@ -135,6 +135,13 @@ def steps(bench, say, engine, locked=False):
     yield from p.ask("rkt.press('[data-act=\"step+\"]')")
     yield from p.until("a step moves it by one frame", frame, lambda got: isinstance(got, int) and got == (was or 0) + 1)
     yield from p.until("the page has its picture", "(()=>{const c=[...document.querySelectorAll('.rk-stage canvas')].find(x=>x.offsetParent);if(!c)return 0;const g=c.getContext('2d');try{const d=g.getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4096)n+=d[i]+d[i+1]+d[i+2];return n}catch(e){return -1}})()", lambda n: isinstance(n, (int, float)) and n != 0, 120)
+    from review_kit_core import pictures
+    shots = os.path.join(s.dir, "shots")
+    for n in sorted(os.listdir(shots) if os.path.isdir(shots) else [])[:8]:
+        with open(os.path.join(shots, n), "rb") as f:
+            raw = f.read()
+        say("    %s: %d bytes, brightness %s" % (n, len(raw), E.quiet(pictures.brightness, raw)))
+    say("    a camera of our own takes them: %s; on its way: %s; the page shows: %s" % (s.plain, bool(s.job), (yield from p.ask("[rkt.t('.ue-status'),[...document.querySelectorAll('.rk-stage canvas')].map(c=>[c.width,c.height,!!c.offsetParent,c.closest('[data-cam]')&&c.closest('[data-cam]').dataset.cam])]"))))
     cams = yield from p.ask("[...document.querySelectorAll('[data-screenpick]')].map(b=>b.dataset.screenpick)")
     for cam in (cams or [])[:3] if isinstance(cams, list) else []:
         yield from p.until("the camera %s" % cam, "rkt.press('[data-screenpick=\"%s\"]')" % cam, ok)

@@ -291,8 +291,8 @@ class Stage(engine.Stage):
         return got if got in range(5) else None
 
     def set_quality(self, way):
-        """Unreal has one setting for the whole editor. An effect has the new one when it starts in a later turn of the
-        editor, and where it gets better the first start still has the old one."""
+        """Unreal has one setting for the whole editor. The first start of an effect after it changed, either way, falls
+        short: too few particles for any quality. The second one in a later turn is right, as a real 5.8.4 showed."""
         level, now = next((x[2] for x in LEVELS if x[0] == way), None), self.quality()
         if level is None and self.level is None:
             return
@@ -302,7 +302,7 @@ class Stage(engine.Stage):
         for other in self.all_of_it(True):
             other.remove()  # one that stands there keeps the old one alive for the next
         unreal.SystemLibrary.execute_console_command(subsystem("UnrealEditorSubsystem").get_editor_world(), "%s %d" % (QUALITY, level))
-        self.renew, self.since = 2 if level > now else 1, quiet(unreal.SystemLibrary.get_frame_count) or 0
+        self.renew, self.since = 2, quiet(unreal.SystemLibrary.get_frame_count) or 0
 
     def see(self, way):
         self.set_quality(way)

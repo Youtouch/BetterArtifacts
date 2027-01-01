@@ -132,8 +132,8 @@ pin = lambda id, name, out=0, to='', more='', cat='real': 'CustomProperties Pin 
 fn = lambda f, lib='KismetMathLibrary': "FunctionReference=(MemberParent=\\"/Script/CoreUObject.Class'/Script/Engine.%s'\\",MemberName=\\"%s\\")" % (lib, f)
 exe = ',PinType.PinSubCategoryObject="/Script/CoreUObject.ScriptStruct\\'/Script/ControlRig.ControlRigExecuteContext\\'"'
 b = graph.graphs('Begin Object Class=/Script/Engine.Blueprint Name="BP"\\n' + ''.join(ob('EdGraph', g,
-    ob('K2Node_CallFunction', 'N1', 'NodeGuid=AAAA', fn('Multiply_DoubleDouble'), pin('P1', 'ReturnValue', 1, 'N2 P2')),
-    ob('K2Node_CallArrayFunction', 'N2', 'NodeGuid=BBBB', fn('Array_Length', 'KismetArrayLibrary'), pin('P2', 'TargetArray')),
+    ob('K2Node_CallFunction', 'N1', 'NodeGuid=AAAA', fn('Multiply_DoubleDouble'), pin('P1', 'ReturnValue', 1, 'N 2 P2')),
+    ob('K2Node_CallArrayFunction', 'N 2', 'NodeGuid=BBBB', fn('Array_Length', 'KismetArrayLibrary'), pin('P2', 'TargetArray')),
     ob('ControlRigGraphNode', 'R', 'NodeGuid=CCCC', 'ModelNodePath="Spine|SetTransform_1_2"', pin('E', 'SetTransform_1_2.ExecuteContext', more=exe, cat='struct'), pin('V', 'SetTransform_1_2.Value', cat='struct'), pin('X', 'SetTransform_1_2.Value.X', more=',ParentPin=R V')))
     for g in ('First', 'Second')) + 'End Object\\n')
 print(json.dumps({'m': [[g['name'], [n['t'] for n in g['nodes']], len(g['links']), [[p['n'] for p in n.get('in', []) + n.get('out', [])] for n in g['nodes'] if n['t'] == 'Dirt']] for g in m], 'lost': sum(len(g['links']) for g in m),

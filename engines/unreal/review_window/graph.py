@@ -327,7 +327,7 @@ def graphs(text):
                 mine = (x.name, p.get("PinId", ""))
                 if p.get("Direction") == '"EGPD_Output"':
                     for to in p.get("LinkedTo", "").strip("()").split(","):
-                        other = tuple(to.split())
+                        other = tuple(to.strip().rsplit(" ", 1))  # a name can have spaces
                         if len(other) == 2 and other in pins:
                             links.add((made[x.name]["id"], pins[mine], made[other[0]]["id"], pins[other]))
         if made and not all(n["k"] == "ends" and not links for n in made.values()):

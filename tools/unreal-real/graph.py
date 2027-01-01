@@ -66,18 +66,18 @@ def steps(bench, folder, say):
                     plain.update([x.cls] if x.cls and not graph.title(x, "")[0] and x.cls != "K2Node_Knot" else [])
                     kinds[x.cls] += 1
                     if "Rig" in x.cls:
-                        rig.update(x.more)
+                        rig.update(list(x.more))
                         rig.update("pin " + k for p in x.pins for k in p)
                         rig.update(["model " + ("there" if x.get("ModelNodePath") else "not there"), "pins with one above: %s" % any("ParentPin" in p for p in x.pins)])
                     for p in x.pins:
-                        to = [w.split() for w in p.get("LinkedTo", "").strip("()").split(",") if w.strip()]
+                        to = [w.strip().rsplit(" ", 1) for w in p.get("LinkedTo", "").strip("()").split(",") if w.strip()]
                         pins[g.name, x.name, p.get("PinId")] = len(to) if p.get("Direction") == '"EGPD_Output"' else 0
                         if p.get("Direction") != '"EGPD_Output"':
                             continue
                         for w in to:  # which of them get lost, and why
                             other = here.get(tuple(w))
-                            lost.update(["into another graph"] if not other and w[0] not in g.inside else ["a pin that isn't there, of " + g.inside[w[0]].cls] if not other else ["into an output"] if other.get("Direction") == '"EGPD_Output"' else ["twice the same names"] if (x.name, p.get("PinName"), w[0], other.get("PinName")) in told else [])
-                            told.add((x.name, p.get("PinName"), w[0], (other or {}).get("PinName")))
+                            lost.update(["into another graph"] if not other and w[0] not in g.inside else ["a pin that isn't there, of " + g.inside[w[0]].cls] if not other else ["into an output"] if other.get("Direction") == '"EGPD_Output"' else ["twice the same names"] if (g.name, x.name, p.get("PinName"), w[0], other.get("PinName")) in told else [])
+                            told.add((g.name, x.name, p.get("PinName"), w[0], (other or {}).get("PinName")))
             links, there = sum(len(g["links"]) for g in got), sum(pins.values())
             if links != there:
                 wrong.append("%s: %d links of %d" % (path.rsplit("/", 1)[-1], links, there))

@@ -12,6 +12,55 @@ from review_kit_core import pictures, setup as S
 MS = lambda took: "%.2f ms" % (1000 * took)
 
 
+def modes(bench, folder, say, small):
+    """Which call changes the view mode of the viewport that the pictures are taken of, also while it looks through a camera."""
+    level, lib = E.subsystem("LevelEditorSubsystem"), unreal.AutomationLibrary
+    say("  LevelEditorSubsystem: %s" % " ".join(n for n in dir(level) if "view" in n.lower()))
+    say("  UnrealEditorSubsystem: %s" % " ".join(n for n in dir(E.subsystem("UnrealEditorSubsystem")) if "view" in n.lower()))
+    for n in ("get_editor_active_viewport_view_mode", "set_editor_active_viewport_view_mode", "set_editor_viewport_view_mode"):
+        say("  %s: %s" % (n, " ".join(str(getattr(lib, n).__doc__).split())[:400]))
+    x = bench.samples["effect"]
+    s = S.new_setup("effect", x["asset"], "look")
+    s.update(at=x.get("at") or [0.0, 0.0, 100.0], turn=[0.0, 0.0, 0.0])
+    stage, M = Stage(s), unreal.ViewModeIndex
+    try:
+        stage.open()
+        s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+        stage.know(s)
+        s["cameras"] = stage.cameras()
+        stage.know(s)
+        cam, count = [c["id"] for c in s["cameras"] if c["on"]][0], 0
+        every = [("as it is", lambda: None), ("active, overdraw", lambda: lib.set_editor_active_viewport_view_mode(M.VMI_QUAD_OVERDRAW)), ("active, lit", lambda: lib.set_editor_active_viewport_view_mode(M.VMI_LIT)),
+                 ("all, overdraw", lambda: lib.set_editor_viewport_view_mode(M.VMI_QUAD_OVERDRAW)), ("active, lit after all", lambda: lib.set_editor_active_viewport_view_mode(M.VMI_LIT)), ("all, lit", lambda: lib.set_editor_viewport_view_mode(M.VMI_LIT)),
+                 ("console, overdraw", lambda: unreal.SystemLibrary.execute_console_command(E.any_world(), "viewmode quadoverdraw")), ("console, lit", lambda: unreal.SystemLibrary.execute_console_command(E.any_world(), "viewmode lit"))]
+        for through in (None, cam):
+            stage.look(through)
+            say("  the viewport looks through %s" % through)
+            for name, do in every:
+                try:
+                    do()
+                except Exception as error:
+                    say("  %s: NO %s" % (name, " ".join(str(error).split())[:200]))
+                    continue
+                for note in ("", ", asked to draw"):
+                    if note:
+                        level.editor_invalidate_viewports()
+                    stage.go(20, {}, None, None)
+                    for _ in range(10):
+                        yield
+                    count += 1
+                    file, began = os.path.join(folder, "modes-%d.png" % count), time.monotonic()
+                    stage.picture(cam, file, small)
+                    while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file)) and time.monotonic() - began < 60:
+                        yield
+                    with open(file, "rb") as f:
+                        raw = f.read()
+                    say("  %s%s: %s, active pane %s, brightness %.2f, %d bytes" % (name, note, E.quiet(lib.get_editor_active_viewport_view_mode), E.quiet(level.get_active_viewport_config_key), pictures.brightness(raw) or -1, len(raw)))
+    finally:
+        E.quiet(lib.set_editor_viewport_view_mode, M.VMI_LIT)
+        E.quiet(stage.close)
+
+
 def steps(bench, folder, say, small):
     for name, wanted in (("NiagaraSimCache", ""), ("MaterialEditingLibrary", "statist"), ("MaterialStatistics", "num"), ("Texture", "size"), ("Texture2D", "size"), ("SkeletalMeshEditorSubsystem", "num"), ("StaticMeshEditorSubsystem", "num"),
                          ("AutomationLibrary", "view"), ("NiagaraSystem", ""), ("NiagaraComponent", "partic"), ("NiagaraPythonEmitter", ""), ("ViewModeIndex", ""), ("SceneCaptureComponent2D", "show"), ("EditorStaticMeshLibrary", "num")):

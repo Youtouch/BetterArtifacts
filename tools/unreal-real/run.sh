@@ -71,7 +71,7 @@ fi
 [ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK="${RK_THEIRS:-guest}" "$a" /work/guest/Check.uproject "$@" $theirs -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
 exec "$@" $mine -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
 END
-case "${RK_LOOK:-}" in leave*|jpg|peer|person|still*|batch|pair|git|heavy|cost|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook|pack) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
+case "${RK_LOOK:-}" in leave*|jpg|peer|person|still*|batch|pair|git|heavy|cost*|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook|pack) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
 case "${RK_LOOK:-}" in *git*)  # the project is kept in Git, and Unreal is told so before it starts
   git init -q "$work"; printf '/*\n!/Content\n!/Config\n!/ReviewKit\n' > "$work/.git/info/exclude"; mkdir -p "$work/Content" "$work/ReviewKit" "$work/Saved/Config/LinuxEditor"
   printf '[user]\n name = Kim\n email = kim@example.com\n[safe]\n directory = *\n' > /tmp/.gitconfig; chmod a+r /tmp/.gitconfig

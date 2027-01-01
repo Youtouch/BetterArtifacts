@@ -477,8 +477,12 @@ class Effect:
         self.past[self.far] = got
         if any(got):
             self.keeps = True
+            for f in self.past:  # before it started it had none
+                self.counted.setdefault(str(f), {})
             self.counted[str(self.far)] = particles_in(got)
             _slow.pop(self.path, None)
+        elif self.keeps:
+            self.counted[str(self.far)] = {}  # it is over
         elif self.keeps is None and self.far >= TRIES:
             since = _slow.setdefault(self.path, time.monotonic())
             if time.monotonic() - since < SLOW:

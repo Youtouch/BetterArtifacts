@@ -195,10 +195,7 @@ class Screen(Thing):
         return widget, next((p for p in PARTS if widget and p[1] == what and _is(widget, p[0])), None)
 
     def names(self, folder):
-        out, more = [], []
-        for name in re.findall(r'VarName="([^"\r\n]{1,100})"', quiet(E.object_text, self.asset, folder) or ""):
-            if OWN["screen"] + name not in out:
-                out.append(OWN["screen"] + name)
+        out, more = [OWN["screen"] + n for n in E.made_variables(quiet(E.object_text, self.asset, folder) or "") if len(n) <= 100], []
         for child, widget in self.children().items():
             for p in PARTS:
                 if _is(widget, p[0]):

@@ -28,7 +28,7 @@ class Recoil(unreal.StructBase):
     """
 DA = Rifle("/Game/Weapons/DA_Rifle"); DA.props.update(damage=24.0, magazine_size=30, automatic=True, tracer_color=unreal.LinearColor(1, .5, 0, 1), recoil=Recoil(up=1.5, sideways=0.25), mesh=None, shots_fired=0)
 DT = unreal.DataTable("/Game/Data/DT_Weapons", {"Rifle": {"Damage": 24.0, "Range": 80.0, "Ammo": 30, "Silent": False, "Sound": "/Game/S/Rifle"}, "Side arm": {"Damage": 12.0, "Range": 30.0, "Ammo": 12, "Silent": True, "Sound": "/Game/S/Pistol"}})
-BP = unreal.Blueprint("/Game/Characters/BP_Hero").has({"Health": 100.0, "DashCount": 2, "Title": "Hero"}, {"max_walk_speed": 600.0, "jump_z_velocity": 420.0})
+BP = unreal.Blueprint("/Game/Characters/BP_Hero").has({"Health": 100.0, "DashCount": 2, "OnDied": unreal.DelegateBase(), "Title": "Hero"}, {"max_walk_speed": 600.0, "jump_z_velocity": 420.0})
 def play(*kinds):
     for i, k in enumerate(kinds): unreal.WORLDS.append(unreal.World("Game_%d" % i, k))
     return unreal.WORLDS

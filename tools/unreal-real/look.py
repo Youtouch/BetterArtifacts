@@ -120,7 +120,7 @@ def look(bench, folder, say, only):
     if "structs" in only:
         return (yield from structs(folder, say))
     if "sweep" in only:
-        return (yield from sweep(bench, folder, say))
+        return (yield from sweep(bench, folder, say, "events" in only))
     if "along" in only:
         return (yield from along(bench, say))
     if "guard" in only:
@@ -1297,8 +1297,9 @@ def structs(folder, say):
     say("every struct was read")
 
 
-def sweep(bench, folder, say):
-    """Assets that aren't ours: one of each class, and of each kind of Blueprint, that Unreal and its plugins bring along, opened as a person would."""
+def sweep(bench, folder, say, events=False):
+    """Assets that aren't ours: one of each class, and of each kind of Blueprint, that Unreal and its plugins bring along, opened as a person would.
+    events: every Blueprint and screen with an event dispatcher instead, each opened twice."""
     import sys
     say("Python: malloc %r, its own settings are read: %s" % (os.environ.get("PYTHONMALLOC"), not sys.flags.ignore_environment))
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
@@ -1313,6 +1314,14 @@ def sweep(bench, folder, say):
             name += " of " + base
         kinds.setdefault(name, []).append(about)
     say("%d classes" % len(kinds))
+    if events:
+        every, kinds = [a for n, abouts in kinds.items() if "Blueprint" in n for a in abouts], {}
+        for n, about in enumerate(every):
+            if "delegate" in (E.quiet(E.object_text, E.quiet(about.get_asset), os.path.join(folder, "sweep")) or "") and time.monotonic() - began < 500:
+                kinds.update({"%s %s, %s" % (about.asset_class_path.asset_name, about.package_name, turn): [about] for turn in ("first", "again")})
+            if n % 20 == 0:
+                yield
+        say("%d of %d Blueprints and screens have an event dispatcher" % (len(kinds) / 2, len(every)))
     for name, abouts in sorted(kinds.items()):
         if time.monotonic() - began > 900:
             say("  no time for %s and the rest" % name)

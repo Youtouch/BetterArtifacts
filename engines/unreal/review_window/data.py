@@ -49,8 +49,14 @@ def kind_words(asset):
 
 
 def listed(obj):
-    """{ name: what its tooltip says } of the properties that may be changed. Unreal writes them in the description of the object's Python class."""
-    return {m.group(1): m.group(3).strip() for m in LINE.finditer(type(obj).__doc__ or "")}
+    """{ name: what its tooltip says } of the properties that may be changed. Unreal writes them in the description of the object's Python class.
+    Events that others can listen to are no values, and not to be read: see editor.made_variables."""
+    return {m.group(1): m.group(3).strip() for m in LINE.finditer(type(obj).__doc__ or "") if not is_event(m.group(2))}
+
+
+def is_event(kind):
+    it = getattr(unreal, kind.strip(), None)
+    return isinstance(it, type) and issubclass(it, tuple(k for k in (getattr(unreal, "DelegateBase", None), unreal.MulticastDelegateBase) if k))
 
 
 def of_engine(obj):
@@ -67,8 +73,7 @@ def variables(blueprint, folder):
     """The variables that a Blueprint adds, and then those of the Blueprints that it comes from, from Unreal's own text of them."""
     out = []
     for b in family(blueprint):
-        text = quiet(editor.object_text, b, folder) or ""
-        out += [m.group(1).strip('"') for m in re.finditer(r'NewVariables\(\d+\)=\(VarName=("[^"]+"|\w+)', text)]
+        out += editor.made_variables(quiet(editor.object_text, b, folder) or "")
     return list(dict.fromkeys(out))
 
 

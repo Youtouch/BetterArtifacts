@@ -1101,6 +1101,17 @@ def object_text(asset, folder):
     return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace")
 
 
+def made_variables(text):
+    """The variables that a Blueprint or a screen adds, from Unreal's own text of it. Its event dispatchers are none to look at, and must not
+    be read: Unreal 5.8 throws the thing away that it gave to Python for one, and crashes when it is asked for it again."""
+    out = []
+    for name, rest in re.findall(r'NewVariables\(\d+\)=\(VarName=("[^"\r\n]+"|\w+)([^\r\n]*)', text):
+        kind = re.search(r'PinCategory="?(\w+)', rest)
+        if not kind or kind.group(1) not in ("mcdelegate", "delegate"):
+            out.append(name.strip('"'))
+    return list(dict.fromkeys(out))
+
+
 def effect_names(asset_path, folder):
     """The names of an effect's own values: from Epic's plugin where it is on, or else out of Unreal's text of the effect."""
     os.makedirs(folder, exist_ok=True)

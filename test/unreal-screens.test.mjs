@@ -10,7 +10,7 @@ import { skip, py, root, Editor, slide, stopAt } from './py/window/editor.mjs';
 const HUD = `
 T = unreal.TextBlock(None, "Title", text=unreal.translated("Wave 3")); N = unreal.TextBlock(None, "Note", text=unreal.Text("Reload"))
 B = unreal.ProgressBar(None, "Health", percent=0.75, fill_color_and_opacity=unreal.LinearColor(1, 0, 0, 0.5))
-HUD = unreal.WidgetBlueprint("/Game/UI/WBP_HUD", [unreal.CanvasPanel(None, "Root"), T, N, B], {"Ammo": 24, "Boss": unreal.Text("The Warden"), "Shaking": False}, {"Intro": 0.5, "Hit": 0.2})
+HUD = unreal.WidgetBlueprint("/Game/UI/WBP_HUD", [unreal.CanvasPanel(None, "Root"), T, N, B], {"Ammo": 24, "OnShown": unreal.DelegateBase(), "Boss": unreal.Text("The Warden"), "Shaking": False}, {"Intro": 0.5, "Hit": 0.2})
 S["selected_assets"] = [HUD]`;
 const open = async (e, name, python) => {
   await e.py(python + '\nreview_window.open_window()');

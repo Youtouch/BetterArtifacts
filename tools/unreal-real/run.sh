@@ -8,7 +8,7 @@ image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")"
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
 cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$here/store.py" "$here/day.py" "$here/concert.py" "$here/tabs.py" "$here/made.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
 mkdir -p "$work/out"
-[ "${RK_LOOK:-}" != made ] || export RK_DRAW=0  # nothing to draw, and an older Unreal may not draw in software
+case "${RK_LOOK:-}" in made|cook) export RK_DRAW=0;; esac  # nothing to draw, and an older Unreal may not draw in software
 case "${RK_LOOK:-}" in *batch*) mkdir -p "$work/ReviewKit"; (cd "$here/../.." && node tools/review.mjs tools/unreal-real/page.json "$work/ReviewKit/trail");; esac  # a page as an agent makes one
 if [ "${RK_DRAW:-0}" = 1 ]; then
   cat "$here/software.ini" >> "$work/Config/DefaultEngine.ini"
@@ -28,10 +28,18 @@ if [ -n "$RK_THEIRS" ]; then
   join="-Messaging -CONCERTAUTOCONNECT -CONCERTRETRYAUTOCONNECTONERROR -CONCERTSERVER=Studio -CONCERTSESSION=Review -UDPMESSAGING_TRANSPORT_STATIC=127.0.0.1:7001"
   theirs="$join -UDPMESSAGING_TRANSPORT_UNICAST=127.0.0.1:7003 -CONCERTDISPLAYNAME=Kim"; mine="$join -UDPMESSAGING_TRANSPORT_UNICAST=127.0.0.1:7002 -CONCERTDISPLAYNAME=Ada"
 fi
+if [ "$RK_LOOK" = cook ]; then  # Unreal makes the content of a finished game, for a server and for a player, as a build machine does
+  for to in LinuxServer Linux; do
+    echo "$to begins at $(date +%T)" >> /work/out/steps.txt
+    timeout -k 20 1500 "$1" "$2" -run=Cook -TargetPlatform=$to -cookall -unattended -nullrhi -nosplash -nosound -abslog=/work/cook-$to.log > /work/words.txt 2>&1
+    echo "$to ended with $? at $(date +%T)" >> /work/out/steps.txt
+  done
+  exit 0
+fi
 [ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK="${RK_THEIRS:-guest}" "$a" /work/guest/Check.uproject "$@" $theirs -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
 exec "$@" $mine -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
 END
-case "${RK_LOOK:-}" in leave*|jpg|peer|person|batch|pair|git|heavy|chips|concert) RK_LONGEST=900;; day) RK_LONGEST=1500;; esac  # these take minutes, so one that hangs says where
+case "${RK_LOOK:-}" in leave*|jpg|peer|person|batch|pair|git|heavy|chips|concert) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
 case "${RK_LOOK:-}" in *git*)  # the project is kept in Git, and Unreal is told so before it starts
   git init -q "$work"; printf '/*\n!/Content\n!/Config\n!/ReviewKit\n' > "$work/.git/info/exclude"; mkdir -p "$work/Content" "$work/ReviewKit" "$work/Saved/Config/LinuxEditor"
   printf '[user]\n name = Kim\n email = kim@example.com\n[safe]\n directory = *\n' > /tmp/.gitconfig; chmod a+r /tmp/.gitconfig
@@ -63,6 +71,15 @@ set -e
 cp "$work"/out/*.txt "$out/" 2>/dev/null || true
 [ -f "$work/Intermediate/PythonStub/unreal.py" ] && cp "$work/Intermediate/PythonStub/unreal.py" "${RK_LISTING:-/dev/null}" || true
 echo "The editor ended with $code"
+if [ "${RK_LOOK:-}" = cook ]; then
+  cat "$out/steps.txt"
+  for to in LinuxServer Linux; do
+    echo "--- a game for $to"; grep -hE "LogCook: Display: (Cooked packages|Finishing|Cook by the book total)|Success - |Failure - |Warning/Error Summary" "$work/cook-$to.log" 2>/dev/null | cut -c1-200 | tail -8
+    echo "  what it says of us, and its errors"; grep -hiE "BetterArtifacts|review_(kit|window)|Log[A-Za-z]+: Error" "$work/cook-$to.log" 2>/dev/null | cut -c1-260 | sort | uniq -c | head -30
+    (cd "$work/Saved/Cooked/$to" 2>/dev/null && { echo "  files: $(find . -type f | wc -l), ours:"; find . -ipath '*BetterArtifacts*' -printf '    %p %s\n'; echo "  by folder:"; find . -type f | cut -d/ -f2-6 | sed 's,/[^/]*\.[a-z]*$,,' | sort | uniq -c | sort -rn | head -25; grep -rlai betterartifacts . | head; }) || echo "  nothing was made"
+  done
+  sudo rm -rf "$work"; exit 0
+fi
 echo "--- how far it came"; cat "$out/steps.txt" 2>/dev/null || echo "It never came to our own code"
 if [ -d "$work/guest" ]; then echo "--- the second editor"; cat "$work/guest/out/steps.txt" 2>/dev/null || echo "It never came to our own code"; fi
 [ ! -f "$work/server.txt" ] || { echo "--- between them"; grep -hoE "LogConcert[A-Za-z]*: .*" "$work/server.txt" "$work/unreal.log" "$work/guest/unreal.log" 2>/dev/null | cut -c1-200 | grep -vE "(added|saved) package" | sort -u | head -70; }

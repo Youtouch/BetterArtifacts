@@ -56,6 +56,19 @@ def look(bench, folder, say, only):
     if "tune" in only:
         import tune
         return (yield from tune.steps(dict(bench.samples, folder=folder), say))
+    if "leave" in only:
+        return (yield from leave(bench, say, only))
+    if "jpg" in only:
+        return (yield from jpg(folder, say))
+    if "peer" in only:
+        import peer
+        return (yield from peer.steps(bench, say, the_engine()))
+    if "batch" in only:
+        import batch
+        return (yield from batch.steps(bench, say, the_engine()))
+    if "pair" in only or "guest" in only:
+        import pair
+        return (yield from (pair.host if "pair" in only else pair.guest)(bench, say, the_engine()))
     if "person" in only:
         import person
         return (yield from person.steps(bench, say, the_engine()))
@@ -396,6 +409,170 @@ def shapes(folder, say):
         say("    unsaved: %s" % sorted(E.unsaved() - had))
     except Exception as error:
         say("  a world in parts: NO, %s: %s: %s" % (what, type(error).__name__, " ".join(str(error).split())[:300]))
+
+
+def leave(bench, say, only):
+    """Another level is opened while an effect is there, again and again: does the editor live through it? It did not once. control: an
+    effect as anybody puts one in a level. solo: the same, with what we ask of ours. ahead: a review that only goes on. back: one that goes back. fresh: none to
+    three turns after it came. twin: none to three turns after it went back for the first time. busy: in the very turn of a
+    step, which the page asks for all the time while it plays. load: forty times, on a machine that is busy with something else."""
+    import subprocess
+    others = [subprocess.Popen(["sh", "-c", "while :; do :; done"]) for _ in range(2 * (os.cpu_count() or 4) if "load" in only else 0)]
+    try:
+        yield from left(bench, say, only)
+    finally:
+        for p in others:
+            p.kill()
+
+
+def left(bench, say, only):
+    level, asset = E.subsystem("LevelEditorSubsystem"), bench.samples["effect"]["asset"]
+    for n in range(40 if "load" in only else 24 if "busy" in only else 16 if "fresh" in only or "twin" in only else 8):
+        level.load_level(bench.samples["level"]["asset"])
+        for _ in range(5):
+            yield
+        stage = None
+        if "control" in only or "solo" in only:
+            for k in range(4):
+                actor = E.subsystem("EditorActorSubsystem").spawn_actor_from_object(E.load(asset), E.vector((k * 100, 0, 120)), E.rotator(0, 0), True)
+                for c in actor.get_components_by_class(unreal.NiagaraComponent):
+                    if "solo" in only:
+                        c.set_force_solo(True)
+                    c.reinitialize_system()
+            for _ in range(n % 4 if "fresh" in only else 10 + n):
+                yield
+        else:
+            s = dict(S.new_setup("effect", asset, "leave"), at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+            stage = Stage(s)
+            stage.open()
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            for f in range(1 if "fresh" in only else 12 + n % 9):
+                stage.go(f, {}, {}, None)
+                yield
+            if "busy" in only:  # in the very turn in which it was asked for another frame
+                stage.go([0, 1, 13 + n % 9, 14 + n % 9, 20, 5, 3, 0][n % 8], {}, {}, None) if n % 24 < 16 else (stage.source.spawn(), stage.go(n % 3, {}, {}, None))
+            if "twin" in only:
+                stage.go(4, {}, {}, None)
+            for _ in range(n % 4 if "fresh" in only or "twin" in only else 0):
+                yield
+            if "back" in only:
+                for f in range(10, 2 + n % 3, -1):
+                    stage.go(f, {}, {}, None)
+                    yield
+        say("  %s, time %d: another level now" % (only[-1], n + 1))
+        level.new_level("/Game/Check/L_Other%d" % n)
+        say("    it is there")
+        for _ in range(5):
+            yield
+        if stage:
+            E.quiet(stage.close)
+
+
+def jpg(folder, say):
+    """How a picture that is there can become a tenth of its size: the ways there may be, and what each comes to."""
+    png = os.path.join(folder, "jpg.png")
+    E.quiet(unreal.AutomationLibrary.take_high_res_screenshot, 1280, 720, png)
+    end = time.monotonic() + 90
+    while time.monotonic() < end and not (os.path.exists(png) and os.path.getsize(png)):
+        yield
+    for _ in range(10):
+        yield
+    say("the picture: %s bytes" % (os.path.exists(png) and os.path.getsize(png)))
+    world, R, W = E.any_world(), unreal.RenderingLibrary, unreal.ImageWriteBlueprintLibrary
+    options = lambda: unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=82, overwrite_file=True, async_=False)
+
+    def tried(name, f):
+        out = os.path.join(folder, name + ".jpg")
+        try:
+            at = time.monotonic()
+            f(out)
+            return "%s bytes, %.2f s" % (os.path.getsize(out) if os.path.exists(out) else None, time.monotonic() - at)
+        except Exception as error:
+            return "NO %s" % " ".join(str(error).split())[:160]
+    import zlib as z
+    from review_kit_core import pictures as P
+
+    def like(name):
+        """How far that one is from the picture, seen through Unreal's own eyes: the JPEG read again and written as a PNG."""
+        out = os.path.join(folder, name + ".jpg")
+        return "%08x" % z.crc32(open(out, "rb").read()) if os.path.exists(out) else None
+
+    def draw(t):
+        def go(out):
+            target = R.create_render_target2d(world, 1280, 720, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+            canvas, size, context = R.begin_draw_canvas_to_render_target(world, target)
+            canvas.draw_texture(t, unreal.Vector2D(0, 0), size, unreal.Vector2D(0, 0), unreal.Vector2D(1, 1), unreal.LinearColor(1, 1, 1, 1), unreal.BlendMode.BLEND_OPAQUE)
+            R.end_draw_canvas_to_render_target(world, context)
+            W.export_to_disk(target, out, options())
+            R.release_render_target2d(target)
+        return go
+
+    def another(n, high=720):
+        """A picture that Unreal has never seen, so that nothing it remembers helps."""
+        import random
+        import struct
+        luck = random.Random(time.time() + n)
+        colors = [bytes(luck.randrange(256) for _ in range(3)) for _ in range(40)]
+        rows = b"".join(b"\0" + b"".join(colors[(x // 2 + y // 24) % 40] * 32 for x in range(40)) for y in range(high))
+        part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", z.crc32(kind + data))
+        path = os.path.join(folder, "new-%d.png" % n)
+        with open(path, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 1280, high, 8, 2, 0, 0, 0)) + part(b"IDAT", z.compress(rows)) + part(b"IEND", b""))
+        return path
+    late = "Editor.AsyncTextureCompilation"
+    do = lambda text: unreal.SystemLibrary.execute_console_command(world, text)
+    was = unreal.SystemLibrary.get_console_variable_int_value(late)
+    say("  %s is %s" % (late, was))
+
+    def how(what, path, out):
+        if "sync" in what:
+            do(late + " 0")
+        try:
+            t = R.import_file_as_texture2d(world, path)
+            if "srgb" in what:
+                t.set_editor_property("srgb", True)
+            if "flush" in what:
+                do("FlushRenderingCommands")
+            if "draw" in what:
+                return draw(t)(out)
+            if "again" in what:
+                for _ in range(150):
+                    try:
+                        return W.export_to_disk(t, out, options())
+                    except Exception:
+                        time.sleep(0.01)
+            W.export_to_disk(t, out, options())
+        finally:
+            if "sync" in what:
+                do("%s %d" % (late, was))
+    n = 0
+    for what in ("plain", "again", "sync+again", "again", "sync+again", "plain"):
+        got = []
+        for _ in range(4):
+            n += 1
+            path = another(n)
+            got.append(tried("new-%d" % n, lambda out: how(what, path, out)))
+            yield
+        say("  %-12s %s" % (what, "; ".join(g[:60] for g in got)))
+    from review_kit_core.engine import ENGINE
+    got = [ENGINE.smaller(another(n + k)) for k in range(1, 5)]
+    say("  as the window does it: %s" % [f[-4:] for f in got])
+    t = R.import_file_as_texture2d(world, another(n + 9))
+    for turn in range(40):
+        if tried("later", lambda out: W.export_to_disk(t, out, options()))[:2] != "NO":
+            break
+        yield
+    say("  left alone, it can be written %d turns later" % turn)
+    jpg_ = os.path.join(folder, "shot.jpg")
+    E.quiet(unreal.AutomationLibrary.take_high_res_screenshot, 1280, 720, jpg_)
+    end = time.monotonic() + 40
+    while time.monotonic() < end and not any(f.startswith("shot") for f in os.listdir(folder)):
+        yield
+    for _ in range(5):
+        yield
+    say("  a screenshot called .jpg: %s" % [(f, os.path.getsize(os.path.join(folder, f)), open(os.path.join(folder, f), "rb").read(4).hex()) for f in os.listdir(folder) if f.startswith("shot")])
+    yield
 
 
 def the_engine():

@@ -74,6 +74,15 @@ class Window(Desk):
         found = [b for b in unreal.ObjectIterator(unreal.WebBrowser) if b.get_path_name().startswith(inside)]
         return found[-1] if found else None
 
+    def blank(self):
+        return not str(quiet(self.browser.get_title_text) or "")
+
+    def load_again(self):
+        self.widget = quiet(subsystem("EditorUtilitySubsystem").find_utility_widget_from_blueprint, self.blueprint) or self.widget
+        if quiet(self.find_browser) not in (None, self.browser):  # the one in the tab is another by now
+            self.join()
+        super().load_again()
+
     # ---------- words ----------
     def on_line(self, message, *_rest):
         self.take(str(message))
@@ -145,11 +154,12 @@ class Window(Desk):
             self.wait = 30
             if not subsystem("EditorUtilitySubsystem").does_tab_exist(self.tab):
                 return self.close(tab=False)
-        if self.wait % 2 == 0:
+        if self.wait % 2 == 0 and self.browser:
             self.look_at_address(str(quiet(self.browser.get_url) or ""))
-        if self.moved or not quiet(unreal.SystemLibrary.is_valid, self.browser):
+        there = self.browser and quiet(unreal.SystemLibrary.is_valid, self.browser)
+        if self.moved or not there:
             self.moved = False
-            if not quiet(unreal.SystemLibrary.is_valid, self.browser):
+            if not there:
                 if not self.join_again():
                     self.moved = True  # not there yet: Unreal is still busy with the level
                     return

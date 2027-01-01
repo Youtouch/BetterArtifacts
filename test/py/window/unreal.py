@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import sys
+import time
 
 LOG, WORLDS, OBJECTS, TICKS, ASSETS = [], [], [], [], {}
 STATE = {"answers": [], "asked": [], "transactions": [], "checked_out": [], "others": {}, "selected_actors": [], "selected_assets": [], "pilot": None, "play": None, "opened": [], "dirty": set(), "t3d": True, "modified": [], "refused": [], "held": [], "no_viewport": False,
@@ -1581,6 +1582,8 @@ class ImageWriteOptions:
 class ImageWriteBlueprintLibrary:
     @staticmethod
     def export_to_disk(texture, filename, options):
+        if time.monotonic() < getattr(texture, "late", 0):
+            raise RuntimeError("ImageWriteBlueprintLibrary: Invalid texture supplied.")
         with open(filename, "wb") as f:
             f.write(picture(b"\x89PNG" if options.format == DesiredImageFormat.PNG else b"\xff\xd8\xff\xc0\x00\x0b\x08\x02\xd0\x05\x00\x01\x01\x11\x00\xff\xd9", texture.seen) + b" " * 5000)
 
@@ -1600,6 +1603,7 @@ class RenderingLibrary:
         with open(filename, "rb") as f:
             raw = f.read()
             t.seen = json.loads(raw[raw.index(b'{"'):].decode())
+        t.late = time.monotonic() + 0.02  # Unreal's drawing thread comes to it a moment later
         return t
 
 
@@ -2218,7 +2222,14 @@ class WebBrowser(Component):
     def load_url(self, new_url):
         assert not self.dead, "a browser that is gone"
         self.url = new_url
+        if STATE.get("lost"):  # a browser that only just came up loses what it is given
+            STATE["lost"] -= 1
+            return
+        self.title = "Reviews"
         self.out.append({"load": new_url})
+
+    def get_title_text(self):
+        return Text(getattr(self, "title", ""))
 
     def get_url(self):
         return self.url

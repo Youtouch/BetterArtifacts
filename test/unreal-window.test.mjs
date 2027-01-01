@@ -234,6 +234,19 @@ test('Unreal 5.8 with Niagara Toolsets on: Apply writes the effect\'s own values
   await e.end();
 });
 
+test('a window that opens before the browser is ready: the page is loaded again until it is there', { skip, timeout: 30000 }, async () => {
+  const e = new Editor('early');
+  await e.py(EFFECT + 'import review_kit_core.desk as D\nD.PATIENCE = 0.2\nS["lost"] = 3\nreview_window.open_window()');
+  await e.until(() => e.w && /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the first page');
+  const loads = e.loads; await e.until(async () => { await new Promise((r) => setTimeout(r, 30)); return true; }, 'a moment');
+  for (let i = 0; i < 20; i++) { await e.ask({ tick: 3 }); await new Promise((r) => setTimeout(r, 30)); }
+  assert.equal(e.loads, loads, 'and not again after that');
+  // the browser in the tab begins anew, as it does with another level: nothing else says so
+  await e.py('unreal.BROWSERS[-1].title = ""');
+  await e.until(() => e.loads > loads && /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the page again');
+  await e.end();
+});
+
 test('another level closes a review of an effect in the old one, and a picture needs no open viewport', { skip, timeout: 60000 }, async () => {
   const e = new Editor('level');
   await e.py(EFFECT + 'S["no_viewport"] = True\nimport review_kit_core.session as X\nX.WAIT = 0.3\nreview_window.open_window()');
@@ -243,8 +256,8 @@ test('another level closes a review of an effect in the old one, and a picture n
   await stopAt(e, 4);
   await e.until(() => e.shows('side') || e.shows('shooter'), 'a picture taken without the viewport', 15000);
   await e.py('unreal.open_level()');
-  await new Promise((r) => setTimeout(r, 200));
-  await e.py('unreal.tab_again()');
+  for (let i = 0; i < 5; i++) await e.ask({ tick: 6 }); // Unreal is still busy with the level, and the window has no browser meanwhile
+  await e.py('S["lost"] = 2; unreal.tab_again()'); // and the new browser loses what it is given at first
   await e.until(() => /Another level was opened/.test(e.d.body.textContent), 'why it closed');
   await e.until(() => /NS_Trail/.test(e.d.getElementById('list')?.textContent), 'the review in the list');
   await e.py('unreal.open_level(); unreal.tab_again()'); // with no review open: the list is there again

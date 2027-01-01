@@ -2,6 +2,7 @@
 """Unreal's side of the contract (review_kit_core/engine.py): everything the review process asks of the editor."""
 import math
 import os
+import time
 
 import unreal
 
@@ -17,6 +18,7 @@ from . import editor, game
 from .editor import M, forward, open_level, rotator, subsystem, viewport_view
 from .stage import Stage, check_out
 
+PATIENT = 1.0  # seconds to wait for a picture that was just read
 MOST_ASKED = 300  # files that source control is asked about before a review goes out
 HINTS = {"screen": "Texts, bars and variables come from the screen by themselves. ", "material": "Values come from the material by themselves. ", "sound": "Volume and pitch are always here, and the inputs of a MetaSound come by themselves. ",
          "data": "Its values come by themselves. ",
@@ -61,6 +63,7 @@ class Unreal(engine.Engine):
     name = "Unreal"
     sources = S.SOURCES
     extensions = ("Content/Python/review_extensions", "Plugins/**/Content/Python/review_extensions")
+    patient = PATIENT
 
     # ---------- the editor ----------
     def project(self):
@@ -170,11 +173,19 @@ class Unreal(engine.Engine):
         jpg = png[:-4] + ".jpg"
 
         def make():
-            world = editor.any_world()
-            texture = unreal.RenderingLibrary.import_file_as_texture2d(world, png)
+            texture = unreal.RenderingLibrary.import_file_as_texture2d(editor.any_world(), png)
             options = unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=82, overwrite_file=True, async_=False)
-            unreal.ImageWriteBlueprintLibrary.export_to_disk(texture, jpg, options)
+            end = time.monotonic() + self.patient
+            while texture:
+                try:
+                    return unreal.ImageWriteBlueprintLibrary.export_to_disk(texture, jpg, options)
+                except Exception:  # "Invalid texture supplied": Unreal's drawing thread hasn't come to it yet
+                    if time.monotonic() > end:
+                        return None
+                    time.sleep(0.004)
         quiet(make)
+        # an Unreal that never makes one may not hold up a hand over with hundreds of pictures
+        self.patient = PATIENT if os.path.exists(jpg) else self.patient / 2
         if os.path.exists(jpg) and os.path.getsize(jpg) > 0:
             if not keep:
                 quiet(os.remove, png)

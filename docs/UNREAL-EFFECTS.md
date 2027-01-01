@@ -9,8 +9,9 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 > **How far it has been tried.** In a real Unreal 5.8.4 for Linux, on a machine without a graphics card, where Unreal draws in
 > software: stepping effects, animations, models, sequences and interface screens by the frame, with pictures of one moment that are the same to the last pixel;
 > finding and trying values, writing them as one undo step, handing over; one asset of each of the 148 classes that Unreal and its own plugins bring along; a studio's [own additions](UNREAL-EXTEND.md); the window opens in the editor and its page answers; and a server
-> with two players that all stand still and move on by one frame together. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
-> playing and recording a sound; Windows and Mac; a real Perforce server; a live review between two computers. Those are only tested against stand-ins. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
+> with two players that all stand still and move on by one frame together; gameplay values that are moved while they play, which all three have at once;
+> a review that one person hands over and another approves, by pressing the buttons of the page; and a live review between two editors on one machine. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
+> playing and recording a sound; Windows and Mac; a real Perforce server; a live review from one computer to another. Those are only tested against stand-ins. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
 > needs, takes about a minute, and writes `ReviewKit/unreal-check.txt`, which names nothing of your project.
 > [An issue](https://github.com/Youtouch/BetterArtifacts/issues) with that text helps a lot.
 

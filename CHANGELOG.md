@@ -102,6 +102,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- Pictures that go to somebody else from Unreal (a kept look, a page for others, a live review, a note) are about a tenth of the size again. In a real Unreal they all stayed PNGs, and a large one could be missing from a note, because Unreal reads a picture a moment after it says so.
+- The review window in Unreal could stay empty when it was opened right after the editor started, and after another level was opened, because Unreal's browser wasn't ready yet and lost the page. The window sees that now and loads it again.
 - What changed since you last looked stayed empty in a real Unreal for a level that is loaded in parts. It is there now, with actors that were placed or moved and not saved yet.
 - Values of other assets that stand beside a sound or a texture in Unreal are tried in the project now, as in every other review. They only went in with Apply before.
 - An effect that is new, or was just synced, could stay off in a review in Unreal: since 5.6 Unreal compiles effects only when they are needed, and some don't start until their own editor was open once. The

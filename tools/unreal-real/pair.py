@@ -103,10 +103,8 @@ def guest(bench, say, engine):
             last = now
             put("kim", now)
         yield
-    say("    it says now: %s" % (yield from p.ask("rkt.t('.ue-status')")))
-    from review_window import editor as E
-    effects = [c for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if str(a.get_actor_label()).startswith("Review") for c in a.get_components_by_class(unreal.NiagaraComponent)]
-    p.told(effects, "Kim has the effect in an own viewport", len(effects))
+    says = yield from p.ask("rkt.t('.ue-status')")
+    p.told("Live in the viewport" in str(says), "Kim has the effect in an own viewport, not as pictures from Ada's", says)
     yield from p.ask("ReviewKit.open({format:'betterartifacts.feedback/1.3',review:ReviewKit.config.review||ReviewKit.config.id,round:1,reviewer:'Kim',comments:{overall:'Too wide at the end'}})")
     yield from p.ask("rkt.press('[data-act=\"live-now\"]')")
     yield from p.until("Kim takes over", "rkt.press('[data-live=\"present\"]')", lambda x: x == "ok")

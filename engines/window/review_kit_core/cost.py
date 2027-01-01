@@ -33,7 +33,9 @@ class Cost:
 
     def show_as(self, way):
         self.way, self.have = way, {}
-        self.stage.see(way)
+        left = self.stage.see(way)
+        if left:
+            self.tell(left)
         self.say_to_page({"is": "way", "id": way})
         self.say_to_page({"is": "forget"})
         LIVE.other_effect(self)

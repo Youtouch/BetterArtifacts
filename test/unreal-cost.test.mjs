@@ -51,6 +51,10 @@ test('where it is drawn over itself: the viewport and the pictures show it that 
   // what others get is as the game shows it
   e.click('[data-ue="look"]'); await e.until(async () => await mode() === 2, 'the usual view for a kept look'); await e.until(() => button().textContent === 'As in the game', 'that it says so');
   await e.until(async () => (await e.py('out = len([x for x in W.session.setup["shots"] if x.get("kept")])')) === 1, 'the kept look');
+  // somebody who works in another pane meanwhile hears that the first one is theirs to turn back
+  pick('Wireframe'); await e.until(async () => await mode() === 0, 'its triangles'); await e.py('unreal.STATE["pane"] = "2"'); pick('Overdraw');
+  await e.until(() => e.said.some((m) => m.is === 'say' && /^Another of your viewports still shows it that way/.test(m.text)), 'what is left to do'); assert.deepEqual(await e.py('out = [unreal.STATE["view modes"][k] for k in "12"]'), [0, 9]);
+  pick('As in the game'); await e.until(async () => await mode() === 3, 'the second pane as it was'); await e.py('unreal.STATE["pane"] = "1"; unreal.STATE["view modes"]["1"] = unreal.STATE["view mode"] = 2');
   pick('Shader complexity'); await e.until(async () => await mode() === 8, 'another way');
   e.click('[data-ue="home"]'); await e.until(async () => await mode() === 2, 'the view that the person had before');
   assert.deepEqual(e.pageErrors, []); await e.end();

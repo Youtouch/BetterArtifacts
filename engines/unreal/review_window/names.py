@@ -48,6 +48,7 @@ ANY = {
     "find_utility_widget_from_blueprint": "EditorUtilitySubsystem",
     "flush_animations": "UserWidget",
     "generated_class": "Blueprint BlueprintEditorLibrary",
+    "get_active_viewport_config_key": "LevelEditorSubsystem",
     "get_actor_bounds": "Actor SystemLibrary",
     "get_actor_label": "Actor",
     "get_actor_location": "Actor",

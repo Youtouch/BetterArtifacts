@@ -59,7 +59,8 @@ class Stage:
         return []
 
     def see(self, way):
-        """Shows it in one of these ways, in the editor's own view and in the pictures. None: as it was before. close() does that too."""
+        """Shows it in one of these ways, in the editor's own view and in the pictures. None: as it was before. close() does that too.
+        Returns a sentence for the person where something is left for them to do."""
 
     def counts(self):
         """What the moments cost: { "18": { a part of it: how many particles it has } }, by frame, of the frames that were seen with the values of the

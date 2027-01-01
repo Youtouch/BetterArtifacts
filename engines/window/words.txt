@@ -4178,3 +4178,11 @@ de {0} Shader-Anweisungen, {1} Textur-Sampler
 pt {0} instruções de shader, {1} amostradores de textura
 ja シェーダー命令 {0}、テクスチャサンプラー {1}
 zh {0} 条着色器指令，{1} 个纹理采样器
+
+Another of your viewports still shows it that way. Pick Lit in that one's own menu.
+fr Une autre de vos vues le montre encore ainsi. Choisissez Lit dans son propre menu.
+es Otra de tus ventanas gráficas aún lo muestra así. Elige Lit en su propio menú.
+de Ein anderes Ihrer Ansichtsfenster zeigt es noch so. Wählen Sie dort im eigenen Menü Lit.
+pt Outra das suas viewports ainda o mostra assim. Escolha Lit no menu dela.
+ja ほかのビューポートはまだその表示のままです。そのビューポートのメニューで「ライティングあり」を選んでください。
+zh 另一个视口仍以这种方式显示。请在该视口自己的菜单中选择“带光照”。

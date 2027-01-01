@@ -34,7 +34,7 @@ class Stage(engine.Stage):
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
         self.looking, self.home, self.props, self.late = None, None, {}, False
-        self.usually = None  # the view mode that the person had before see()
+        self.usually = None  # the pane, and the view mode that the person had in it before see()
         self.files = {}  # asset -> (whether it has changes nobody saved, when its file was written)
         self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
 
@@ -242,13 +242,17 @@ class Stage(engine.Stage):
 
     def see(self, way):
         lib, mode = unreal.AutomationLibrary, next((getattr(unreal.ViewModeIndex, x[3]) for x in WAYS if x[0] == way), None)
-        if mode is not None and self.usually is None:
-            self.usually = quiet(lib.get_editor_active_viewport_view_mode) or unreal.ViewModeIndex.VMI_LIT
-        if mode is not None or self.usually is not None:
-            quiet(lib.set_editor_active_viewport_view_mode, self.usually if mode is None else mode)
+        pane, left = str(quiet(subsystem("LevelEditorSubsystem").get_active_viewport_config_key)), None
+        if self.usually and self.usually[0] != pane:  # they work in another pane now, and Unreal changes only the one they are in
+            left, self.usually = "Another of your viewports still shows it that way. Pick Lit in that one's own menu.", None
+        if mode is not None and not self.usually:
+            self.usually = (pane, quiet(lib.get_editor_active_viewport_view_mode) or unreal.ViewModeIndex.VMI_LIT)
+        if self.usually:
+            quiet(lib.set_editor_active_viewport_view_mode, self.usually[1] if mode is None else mode)
         if mode is None:
             self.usually = None
         self.moved = Moved()
+        return left
 
     def counts(self):
         return self.source.counted if isinstance(self.source, Effect) and self.source.counted else None
@@ -345,7 +349,9 @@ class Stage(engine.Stage):
         if not self.source or self.setup["source"] in S.FLAT:  # nothing was put in the level
             quiet(self.restore)
             return
-        self.see(None)
+        left = quiet(self.see, None)
+        if left:
+            unreal.log_warning("Review: " + left)
         self.look(None)
         for source in list(self.each.values()) or [self.source]:
             quiet(source.remove)

@@ -1590,11 +1590,11 @@ class ViewModeIndex(EnumBase):
 class AutomationLibrary:
     @staticmethod
     def get_editor_active_viewport_view_mode():
-        return STATE.get("view mode", ViewModeIndex.VMI_LIT)
+        return STATE.setdefault("view modes", {}).get(STATE.get("pane", "1"), STATE.get("view mode", ViewModeIndex.VMI_LIT))
 
     @staticmethod
     def set_editor_active_viewport_view_mode(view_mode):
-        STATE["view mode"] = view_mode
+        STATE["view mode"] = STATE.setdefault("view modes", {})[STATE.get("pane", "1")] = view_mode
 
     @staticmethod
     def take_high_res_screenshot(res_x, res_y, filename, camera=None, mask_enabled=False, capture_hdr=False, comparison_tolerance=None, comparison_notes="", delay=0.0, force_game_view=True):
@@ -1839,6 +1839,9 @@ class StaticMeshEditorSubsystem:
 
 
 class LevelEditorSubsystem:
+    def get_active_viewport_config_key(self):
+        return Name("FourPanes2x2.Viewport " + STATE.get("pane", "1"))
+
     def pilot_level_actor(self, actor_to_pilot, viewport_config_key="None"):
         STATE["pilot"] = actor_to_pilot
 

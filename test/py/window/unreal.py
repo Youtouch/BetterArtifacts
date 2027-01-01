@@ -1437,7 +1437,7 @@ class NiagaraSimCache(Object):
 
     def _count(self, emitter_name):
         n = int(round(self.kept[0] * 60)) if self.kept else 0
-        return {"Sparks": max(0, min(n, 80 - n)) * self.times, "Smoke": 12 if n >= 10 and self.level > 1 else 0}[str(emitter_name)]
+        return {"Sparks": max(0, min(n, 80 - n)) * self.times // (3 if self.short else 1), "Smoke": 12 if n >= 10 and self.level > 1 else 0}[str(emitter_name)]
 
     def get_emitter_names(self):
         return Array([Name("Sparks"), Name("Smoke")] if self.kept else [])
@@ -1457,7 +1457,7 @@ class NiagaraSimCacheFunctionLibrary:
         if not niagara_component.active or STATE.get("no_cache") or STATE.get("slow", {}).get(niagara_component.asset.path):
             return None
         sim_cache.kept = (niagara_component.age, list(niagara_component.trail), niagara_component.dice)
-        sim_cache.level = niagara_component.level
+        sim_cache.level, sim_cache.short = niagara_component.level, niagara_component.short
         sim_cache.times = int(round(niagara_component.values.get("User.Width", 3.0) / 3.0))
         return sim_cache
 
@@ -1469,11 +1469,9 @@ class NiagaraComponent(Component):
         super().__init__(outer)
         self.asset, self.values, self.age, self.paused, self.active, self.trail, self.life = asset, dict(asset.users), 0.0, False, True, [], 0.4
         self.cache, self.dice, self.fades = None, _roll(), None
-        now = SystemLibrary.get_console_variable_int_value("sg.EffectsQuality")  # as in 5.8.4: after the quality got better, the first one still has the old one
-        if STATE.get("turns", 0) <= STATE.get("console at", -1):
-            now = STATE.get("quality of the last", now)
-        self.level = min(now, STATE.get("quality of the last", now))
-        STATE["quality of the last"] = now
+        self.level = SystemLibrary.get_console_variable_int_value("sg.EffectsQuality")
+        self.short = STATE.get("quality of the last", self.level) != self.level  # as in 5.8.4: the first one after any change has too few of them
+        STATE["quality of the last"] = self.level
         world.effects.append(self)
 
     def get_asset(self):

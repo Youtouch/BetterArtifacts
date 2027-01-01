@@ -318,3 +318,19 @@ test('the window leaves no unsaved asset in the project: its tab comes with the 
   assert.equal(await old.py('out = W.blueprint.path'), '/Game/ReviewKit/BetterArtifactsReview');
   await old.end();
 });
+
+test('what somebody writes is on disk while they still write: a crash takes two seconds of it at most', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('typing'); await openEffect(e);
+  e.click('[data-panel="feedback"]');
+  const words = [], kept = async () => (await e.py('import json, os; f = os.path.join(W.session.dir, "kept.feedback.json"); out = open(f, encoding="utf-8").read() if os.path.exists(f) else ""')) || '';
+  const began = Date.now(); let seen = '';
+  while (Date.now() - began < 6000 && !seen) { // never a second without another word
+    words.push(`word${words.length}`);
+    const t = e.d.querySelector('.rk-pbody textarea'); t.value = words.join(' ');
+    for (const n of ['input', 'change']) t.dispatchEvent(new e.w.Event(n, { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 250)); seen = await e.until(async () => (await kept()) || ' ', 'an answer'); seen = seen.trim();
+  }
+  assert.match(seen, /word0/, 'there before the person paused');
+  assert.ok(Date.now() - began < 5000, `after ${Date.now() - began} ms`);
+  await e.end();
+});

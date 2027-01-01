@@ -101,6 +101,8 @@ echo "--- of our own code"; cut -c1-1500 "$out/heard.txt" 2>/dev/null || echo "N
 if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   echo "--- what Unreal's log says of us, or as its reason (at most 45 lines)"
   # a crash: the lines before it, and where it was
+  grep -hE -A3 "Ensure condition failed|Assertion failed" "$work/unreal.log" 2>/dev/null | cut -c1-320 | head -12 || true
+  echo "  --"
   grep -vhE "LogVulkanRHI: Display|^\s*$" "$work/unreal.log" 2>/dev/null | grep -hE -m1 -B14 -A14 "Fatal error|Unhandled Exception|Assertion failed" | cut -c1-220 || true
   grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Refusing|error while loading|LogVulkanRHI: (Error|Warning)|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -15 || true
 fi

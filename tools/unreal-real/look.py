@@ -116,6 +116,8 @@ def look(bench, folder, say, only):
         return (yield from differs(bench, say))
     if "extend" in only:
         return (yield from extended(folder, say))
+    if "structs" in only:
+        return (yield from structs(folder, say))
     if "sweep" in only:
         return (yield from sweep(bench, folder, say))
     if "along" in only:
@@ -1212,6 +1214,65 @@ def extended(folder, say):
     for _ in range(4):
         got = studio.look_over([weapons["WD_Rifle"]])
     say("one with a mistake: %s, then %s" % (extend.wrong(), got))
+
+
+def structs(folder, say):
+    """Reads the values of every asset that holds structs made in the editor, and writes down each step before it is taken: after a crash, the last
+    line says which value it was, and who still held it."""
+    import ctypes
+    import faulthandler
+    import gc
+    import mmap
+    from review_window import data
+    out = os.path.dirname(os.environ.get("RK_OUT", folder) + "/x")
+    trace = open(os.path.join(out, "trace.txt"), "w")
+    faulthandler.enable(file=trace, all_threads=False)
+    with open(os.path.join(out, "last.txt"), "wb") as f:
+        f.write(b" " * 65536)
+    last = open(os.path.join(out, "last.txt"), "r+b")
+    ring, at, real, count = mmap.mmap(last.fileno(), 65536), [0], data.kind_of, [0]
+    known = {id(k): k.__name__ for k in list(vars(unreal).values()) + [type(None), str, int, float, bool, list, dict] if isinstance(k, type)}
+    word = lambda a: ctypes.c_ssize_t.from_address(a).value
+
+    def note(text):
+        raw = (text[:200] + "\n").encode("utf-8", "replace")
+        if at[0] + len(raw) >= 65536:
+            at[0] = 0
+        ring[at[0]:at[0] + len(raw)] = raw
+        at[0] += len(raw)
+        ring[at[0]:at[0] + 5] = b"=====" if at[0] + 5 < 65536 else ring[at[0]:at[0] + 5]
+
+    def kind_of(value):
+        count[0] += 1
+        a = id(value)
+        note("%d value at %x: held by %d, of %s" % (count[0], a, word(a), known.get(word(a + 8), "?%x" % word(a + 8))))
+        return real(value)
+    data.kind_of = kind_of
+    real_fields = data.fields
+
+    def fields(struct):
+        note("fields of %s, held by %d" % (type(struct).__name__, word(id(struct))))
+        got = real_fields(struct)
+        note("  are %s; held by %d" % (", ".join(got)[:120], word(id(struct))))
+        return got
+    data.fields = fields
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    registry.wait_for_completion()
+    found = [str(a.package_name) for a in registry.get_all_assets() if str(a.asset_class_path.asset_name).endswith("Blueprint") and "Land" in str(a.get_tag_value("NativeParentClass") or "")]
+    say("%d Blueprints" % len(found))
+    for turn in range(3):
+        for path in sorted(found):
+            before = count[0]
+            note("--- %s" % path)
+            try:
+                got = data.values_of(path, os.path.join(folder, "structs"))
+                say("  %d %s: %d values, %d looked at" % (turn, path, len(got), count[0] - before))
+            except Exception as error:
+                say("  %d %s: %s: %s" % (turn, path, type(error).__name__, str(error)[:160]))
+            del got
+            gc.collect()
+            yield
+    say("every struct was read")
 
 
 def sweep(bench, folder, say):

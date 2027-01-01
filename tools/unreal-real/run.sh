@@ -111,6 +111,7 @@ if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Refusing|error while loading|LogVulkanRHI: (Error|Warning)|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -15 || true
 fi
 [ -z "$strict" ] || { echo "--- Python of its own memory"; grep -hE -A60 "Debug memory block|Fatal Python error" "$work/words.txt" | grep -vE "^\[20" | cut -c1-200 | head -120 || true; }
+[ ! -f "$work/out/last.txt" ] || { echo "--- the last steps"; tr -d '\0' < "$work/out/last.txt" | sed '/^=====/q' | tail -60; echo "--- where Python was"; head -40 "$work/out/trace.txt"; }
 case "${RK_LOOK:-}" in *tabs*) echo "--- of our tab"; grep -hE "LogAssetTools|BetterArtifactsReview" "$work/unreal.log" 2>/dev/null | cut -c1-260 | sort -u | head -20 || true;; esac
 sudo rm -rf "$work"
 grep -q "the check is done" "$out/steps.txt" 2>/dev/null

@@ -1306,11 +1306,15 @@ class NiagaraComponent(Component):
         assert sim_cache.kept and self.by_age, "an empty cache shows nothing, and one moment needs its age"
         self.cache = sim_cache
         self.active = self.wanted <= sim_cache.kept[0] + 1e-6
-        self.age, self.trail, self.dice = sim_cache.kept[0], list(sim_cache.kept[1]), sim_cache.kept[2]
+        self.age, self.trail, self.dice = 0.0, [], None  # Unreal 5.7 draws nothing of it until it is moved on by hand once
 
     def advance_simulation(self, tick_count, tick_delta_seconds):
         if self.paused or STATE.get("slow", {}).get(self.asset.path):
             return  # as in Unreal: a paused effect does not move, and neither does one that isn't ready
+        if self.cache:  # shows the moment it holds, whatever step it is given
+            kept = self.cache.kept
+            self.age, self.trail, self.dice = kept[0], list(kept[1]), kept[2]
+            return
         for _ in range(tick_count):
             self.age += tick_delta_seconds
             self.trail.append(self.get_world_location().list())

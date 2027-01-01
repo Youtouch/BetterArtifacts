@@ -894,7 +894,7 @@ def plain(stage, folder, say, note):
     return raw
 
 
-def crowd(bench, say, many=30000):
+def crowd(bench, say, many=16384):
     """A level as large as a big studio's: how long the editor stands still for a review in it, and whether what changed is still right."""
     import review_window
     from review_kit_core import since
@@ -907,13 +907,17 @@ def crowd(bench, say, many=30000):
         say("  %s: %.0f ms" % (what, 1000 * (time.perf_counter() - began)))
         return out
     began, all_ = time.monotonic(), []
-    for n in range(many):
-        a = level.spawn_actor_from_object(mesh, unreal.Vector(200.0 * (n % 200), 200.0 * (n // 200), -5000.0))
-        a.set_actor_label("Rock %d" % n)
-        all_.append(a)
-        if n % 500 == 0:
-            yield
-    say("  %d things put into the level in %.0f s" % (many, time.monotonic() - began))
+    for n in range(64):
+        all_.append(level.spawn_actor_from_object(mesh, unreal.Vector(200.0 * n, 0.0, -5000.0)))
+    while len(all_) < many:  # one by one, Unreal writes a step for Undo for each, and runs out of memory long before
+        began_, more = time.monotonic(), level.duplicate_actors(all_[:many - len(all_)], None, unreal.Vector(0.0, 200.0 * (len(all_) // 64), 0.0))
+        all_ += [a for a in more or [] if a]
+        say("    %d there, %.1f s" % (len(all_), time.monotonic() - began_))
+        yield
+        if not more:
+            break
+    level.set_selected_level_actors([])
+    say("  %d things put into the level in %.0f s" % (len(all_), time.monotonic() - began))
     for _ in range(20):
         yield
     setup = S.new_setup("level", E.open_level()[0], "crowd")

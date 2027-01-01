@@ -67,6 +67,12 @@ def look(bench, folder, say, only):
         return (yield from chips(bench, folder, say))
     if "heavy" in only:
         return (yield from heavy(bench, say))
+    if "concert" in only:
+        plugins = [str(n) for n in unreal.PluginBlueprintLibrary.get_enabled_plugin_names()]
+        say("  on: %s" % [p for p in plugins if "Concert" in p or "MultiUser" in p or "Messaging" in p])
+        for name in sorted(n for n in dir(unreal) if "Concert" in n or "MultiUser" in n):
+            say("  %s: %s" % (name, " ".join(a for a in dir(getattr(unreal, name)) if not a.startswith("_") and a not in dir(unreal.Object))[:400]))
+        return
     if "day" in only:
         import day
         return (yield from day.steps(bench, say, the_engine()))

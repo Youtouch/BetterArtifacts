@@ -686,24 +686,26 @@ def chips(bench, folder, say):
         it = E.Effect(path, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
         try:
             began, turns = time.monotonic(), 0
-            while time.monotonic() - began < 40:  # from when on is there something to remember, where it is started again and again?
-                it.restart({}, {}, 60)
-                for c in it.parts:
-                    c.set_paused(False)
-                    c.advance_simulation(1, 1.0 / 60)
-                    c.set_paused(True)
-                it.far = 1
-                it.remember()
-                if any(it.past.get(1) or []):
-                    break
+            it.go(0, 60, {}, {})
+            it.go(5, 60, {}, {})
+            while it.asleep and time.monotonic() - began < 60:  # as the window does: once more every second
                 turns += 1
-                yield
-            say("  %s: active %s, ready after %d turns and %.1f s" % (path.rsplit("/", 1)[-1], [E.quiet(c.is_active) for c in it.parts], turns, time.monotonic() - began))
-            it.far = it.applied = None
-            for f in range(61):
+                until = time.monotonic() + 1
+                while time.monotonic() < until:
+                    yield
+                it.go(5, 60, {}, {})
+            say("  %s: active %s, remembered %s after %d more starts and %.1f s" % (path.rsplit("/", 1)[-1], [E.quiet(c.is_active) for c in it.parts], it.keeps, turns, time.monotonic() - began))
+            for f in range(6, 61):
                 it.go(f, 60, {}, {})
                 if f % 5 == 0:
                     yield
+            back = []
+            for f in (30, 59, 2):
+                at = time.perf_counter()
+                it.go(f, 60, {}, {})
+                back.append("%.1f" % (1000 * (time.perf_counter() - at)))
+                yield
+            say("    back to 30, 59 and 2: %s ms" % ", ".join(back))
             for f in (1, 30, 60):
                 for cache in it.past.get(f) or []:
                     if not cache:

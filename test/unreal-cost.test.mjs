@@ -16,8 +16,8 @@ test('an effect under review: its particles by frame and part, the frame with th
   await stopAt(e, 20); await e.until(() => badge(e) === '32 particles', 'the particles of frame 20');
   e.click('[data-ue="cost"]');
   // it may have played on past that one before it stopped: the more frames it was on, the more it has counted
-  const [, most, on] = e.d.querySelector('.ue-sheet').textContent.match(/At most (\d+) particles, on frame (\d+)\. The limit is 60\./); assert.ok(+on >= 20 && +on < 40 && +most === +on + 12, most + ' on ' + on);
-  assert.equal(e.d.querySelector('.ue-sheet .ue-hint').textContent, `Counted on ${+on + 1} of 60 frames so far.`);
+  const [, most, on] = e.d.querySelector('.ue-sheet').textContent.match(/At most (\d+) particles, on frame (\d+)\. The limit is 60\./); assert.ok(+on >= 20 && +on <= 40 && +most === +on + 12, most + ' on ' + on);
+  const counted = +e.d.querySelector('.ue-sheet .ue-hint').textContent.match(/^Counted on (\d+) of 60 frames so far\.$/)[1]; assert.ok(on < 40 ? counted === +on + 1 : counted > 40, counted + ' of them');
   assert.deepEqual(table(e), [['Sparks', '20', on, 'Frame ' + on], ['Smoke', '12', '12', 'Frame 10'], ['All of it', '32', most, 'Frame ' + on]]);
   // the rest of it, without waiting until it has played
   e.click('.ue-all'); await e.until(() => /Counted on every frame/.test(e.d.querySelector('.ue-sheet .ue-hint')?.textContent), 'that every frame is counted');

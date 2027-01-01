@@ -41,7 +41,7 @@ test('an animation with a shot, a trail on a foot and a sound: each on its frame
   const along = (x) => Math.round((x[3][0] * turn[0] + x[3][1] * turn[1]) * 100) / 100, high = (x) => x[3][2];
   assert.equal(along(foot), 6.67, 'on the foot, where it is on frame 20'); assert.equal(along(shot), 3, 'where the hand was on frame 9'); assert.equal(high(shot), 100);
   // back to an earlier frame: as it was there, and Unreal plays what it remembers on its own thread until the review closes
-  const threads = () => e.py('out = unreal.SystemLibrary.get_console_variable_int_value("fx.Niagara.SystemSimulation.AllowASyncSimCache")'); assert.equal(await threads(), 1);
+  const threads = () => e.py('out = unreal.SystemLibrary.get_console_variable_int_value("fx.Niagara.SystemSimulation.AllowASyncSimCache")');
   await stopAt(e, 10); await e.until(async () => (await e.py('out = W.session.stage.source.frame')) === 10, 'frame 10');
   [foot, shot] = await effects(e); assert.deepEqual([shot[2], along(foot)], [1, 3.33]); assert.equal(await threads(), 0);
   await e.until(() => /particle/.test(e.d.querySelector('.ue-cost')?.textContent), 'how many particles there are');

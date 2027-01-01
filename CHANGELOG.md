@@ -5,7 +5,17 @@ is the kit's (`kit/review-kit.js`), and `package.json`, the Unity package, the G
 follow it. Before 1.0.0, a minor version can change how pages look and behave; the files that go between agent and page are versioned on their
 own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1.x.
 
-## Unreleased
+## 0.45.0 (2027-01-01)
+
+**The review window inside Unreal**, for Unreal 5.6 and later and made for 5.8 and 5.9: step through an effect frame by frame, from several
+places, change its values live, compare versions, note on any frame, hand it to colleagues and get it approved, alone or in a live review with
+others, with or without Unreal. It takes materials, models, textures, animations, sounds, screens, Blueprints, tables, levels and a studio's own
+kinds too. Nothing is compiled. [The guide](docs/UNREAL-EFFECTS.md), [for a studio](docs/UNREAL-STUDIO.md),
+[try it in a browser](https://youtouch.github.io/BetterArtifacts/unreal/).
+
+It ran in a real Unreal 5.8.4 and 5.9 for Linux that drew in software. It has not run on a graphics card, with a real Unreal on Windows or a Mac,
+with a real Perforce server, a build system or a sound device, or between two computers. **Check this Unreal** at the bottom of the window tries
+it on yours in about a minute.
 
 ### Added
 - **What a build or a test says stands in the review**, in Unreal: a build machine writes *passed*, *failed* or *running* for the files it tried, with a link to the run. A folder can wait for it (`"results"` in `ReviewKit/settings.json`): nobody can approve while it failed, and `gate.py` wants it to have passed for the file as it is. See [the studio's guide](docs/UNREAL-STUDIO.md#what-a-build-or-a-test-says).
@@ -169,7 +179,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Narrow screens fit the front page and app connections. Measuring handles an option moving out of view.
 - The impact effect starts its trail at the angle where the swing begins, keeping gradient stops in range.
 
-### Revision history
+## 0.31.0 (2026-12-24)
+
+### Added
 - Open earlier rounds from **History** in one review file. Switch between the original options and each
   submitted review, inspect marks and layouts, or save that person's feedback. The current draft stays in place.
 - The page maker and `review.mjs next` keep earlier media even when a file is replaced or an option is removed.

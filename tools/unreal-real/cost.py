@@ -106,6 +106,26 @@ def quality(bench, folder, say, small):
 
 def staged(bench, folder, say, small):
     """The same through the window's own stage, as a person has it who picks As on Low and goes back."""
+    lib, world, path = unreal.SystemLibrary, E.subsystem("UnrealEditorSubsystem").get_editor_world(), bench.samples["effect"]["asset"]
+    names = ("sg.EffectsQuality", "fx.Niagara.QualityLevel", "fx.Niagara.GlobalSpawnCountScale", "fx.NiagaraGlobalSpawnCountScale", "r.EmitterSpawnRateScale", "fx.Niagara.Scalability.Enabled")
+
+    def one(level, before, between, how):
+        """before: turns between the setting and the start; between: frames in one turn."""
+        lib.execute_console_command(world, "sg.EffectsQuality %d" % level)
+        for _ in range(before):
+            yield
+        it = E.Effect(path, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+        try:
+            for f in range(46):
+                it.go(f, 60, {}, {})
+                if between and f % between == between - 1:
+                    yield
+            say("  %s, level %d: %d, %d up to there; %s" % (how, level, sum((it.counted.get("45") or {}).values()), sum(sum(x.values()) for x in it.counted.values()), " ".join("%s=%s" % (n.split(".", 1)[1], E.quiet(lib.get_console_variable_float_value, n)) for n in names)))
+        finally:
+            E.quiet(it.remove)
+    for how, before, between in (("as measured before", 1, 6), ("all frames in one turn", 1, 0), ("three turns later, all in one", 3, 0), ("three turns later, six to a turn", 3, 6), ("at once", 0, 0)):
+        for level in (3, 3, 0, 0, 3, 3):
+            yield from one(level, before, between, how)
     for path in [bench.samples["effect"]["asset"]] + [str(a.get_path_name()).split(".")[0] for a in bench.others()][:2]:
         s = S.new_setup("effect", path, "levels")
         s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])

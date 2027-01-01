@@ -35,18 +35,39 @@ class Event:
         self.name = None
 
 
+def parts_of(asset):
+    """[(animation, when it starts, from which second of it, until which, how fast)]: what is in a montage, slot by slot."""
+    out = []
+    for track in _get(asset, "slot_anim_tracks") or [] if isinstance(asset, unreal.AnimMontage) else []:
+        for part in _get(_get(track, "anim_track"), "anim_segments") or []:
+            inside, rate = _get(part, "anim_reference"), float(_get(part, "anim_play_rate", 1.0))
+            if inside and rate > 0:
+                out.append((inside, float(_get(part, "start_pos", 0.0)), float(_get(part, "anim_start_time", 0.0)), float(_get(part, "anim_end_time", 0.0)), rate))
+    return out
+
+
+def pose_of(asset, seconds, mesh):
+    """The bones at this moment of it, or None. Only an animation itself can be asked: with a montage, Unreal 5.8 crashes."""
+    if isinstance(asset, unreal.AnimMontage):
+        there = [x for x in parts_of(asset) if isinstance(x[0], unreal.AnimSequence) and x[1] <= seconds + 1e-4]
+        inside, start, first, last, rate = there[-1] if there else (None, 0.0, 0.0, 0.0, 1.0)
+        return pose_of(inside, min(last, first + (seconds - start) * rate), mesh) if inside else None
+    if not isinstance(asset, unreal.AnimSequence):
+        return None
+    how = unreal.AnimPoseEvaluationOptions()
+    quiet(how.set_editor_property, "optional_skeletal_mesh", mesh)
+    return quiet(unreal.AnimPoseExtensions.get_anim_pose_at_time, asset, max(0.0, min(asset.get_play_length(), seconds)), how)
+
+
 def events_of(asset):
     """Everything that it sets off, by time. In a montage also what the animations inside it do."""
     lib = getattr(unreal, "AnimationLibrary", None)
     own = lambda a: [(e, float(quiet(lib.get_anim_notify_event_trigger_time, e) or 0.0)) for e in quiet(lib.get_animation_notify_events, a) or []] if lib else []
     out = [Event(e, at, True) for e, at in own(asset)]
-    for track in _get(asset, "slot_anim_tracks") or [] if isinstance(asset, unreal.AnimMontage) else []:
-        for part in _get(_get(track, "anim_track"), "anim_segments") or []:
-            inside, start = _get(part, "anim_reference"), float(_get(part, "start_pos", 0.0))
-            first, last, rate = float(_get(part, "anim_start_time", 0.0)), float(_get(part, "anim_end_time", 0.0)), float(_get(part, "anim_play_rate", 1.0)) or 1.0
-            for e, at in own(inside) if inside and rate > 0 else []:
-                if first <= at <= last:
-                    out.append(Event(e, start + (at - first) / rate, False))
+    for inside, start, first, last, rate in parts_of(asset):
+        for e, at in own(inside):
+            if first <= at <= last:
+                out.append(Event(e, start + (at - first) / rate, False))
     out.sort(key=lambda x: (x.at, x.label))
     used = {}
     for x in out:
@@ -94,7 +115,9 @@ def transform_of(event, pose, body):
     world, socket = body.get_world_transform(), event.socket
     bone = str(quiet(body.get_socket_bone_name, socket) or "None") if socket != "None" else "None"
     at = world
-    if bone != "None":
+    if bone != "None" and not pose:
+        at = body.get_socket_transform(socket)  # as it stands now
+    elif bone != "None":
         at = lib.compose_transforms(unreal.AnimPoseExtensions.get_bone_pose(pose, bone, unreal.AnimPoseSpaces.WORLD), world)
         if bone.lower() != socket.lower():  # a socket sits somewhere on its bone
             at = lib.compose_transforms(body.get_socket_transform(socket, unreal.RelativeTransformSpace.RTS_PARENT_BONE_SPACE), at)
@@ -106,19 +129,33 @@ def transform_of(event, pose, body):
     return unreal.Transform(at.translation, at.rotation.rotator(), size)
 
 
+SAME = ("notify_trigger_chance", "trigger_weight_threshold", "montage_tick_type", "notify_filter_type", "notify_filter_lod", "trigger_on_dedicated_server", "trigger_on_follower", "can_be_filtered_via_request")
+
+
 def move(asset, when):
-    """{ one of its events: seconds }: it comes at another time. Unreal can only take a notify out and put it back, so each track that has one
-    is made again, with everything else in it where it was. Returns the names of those that did not get in."""
-    lib, left = unreal.AnimationLibrary, []
-    quiet(asset.modify)
-    to = {str(x.does.get_path_name()): (x, t) for x, t in when.items() if x.does}
-    left += [x.name for x in when if not x.does]
+    """{ one of its events: seconds }: it comes at another time. Unreal lets a script take notifies out and put them back, not move one. So
+    each track that has one is made again, with everything else in it where it was. One that lasts comes back without what was set beside it,
+    like its chance, so a track with such a one is left alone. Returns the names of those that did not get in."""
+    lib, left = unreal.AnimationLibrary, [x.name for x in when if not x.does]
+    does = lambda e: _get(e, "notify") or _get(e, "notify_state_class")
+    path = lambda e: str(does(e).get_path_name()) if does(e) else ""
+    beside = lambda e: [str(_get(e, k)) for k in SAME]
+    usual = beside(unreal.AnimNotifyEvent())
+    to = {str(x.does.get_path_name()): (x.name, t) for x, t in when.items() if x.does}
     for track in [str(n) for n in quiet(lib.get_animation_notify_track_names, asset) or []]:
         there = [(e, float(lib.get_anim_notify_event_trigger_time(e)), float(lib.get_anim_notify_event_duration(e))) for e in quiet(lib.get_animation_notify_events_for_track, asset, track) or []]
-        mine = lambda e: to.get(str(quiet((_get(e, "notify") or _get(e, "notify_state_class")).get_path_name) if _get(e, "notify") or _get(e, "notify_state_class") else ""))
-        if not any(mine(e) for e, _, _ in there):
+        mine = [to[path(e)][0] for e, _, _ in there if path(e) in to]
+        if not mine:
             continue
+        if any(not does(e) or _get(e, "notify_state_class") and beside(e) != usual for e, _, _ in there):
+            left += mine
+            continue
+        quiet(asset.modify)
         lib.remove_animation_notify_events_by_track(asset, track)
         for e, at, long in there:
-            lib.add_animation_notify_event_from_source(asset, e, min(mine(e)[1] if mine(e) else at, max(0.0, asset.get_play_length() - long)), long, track)
+            at = min(to[path(e)][1] if path(e) in to else at, max(0.0, asset.get_play_length() - long))
+            if _get(e, "notify_state_class"):
+                lib.add_animation_notify_state_event_object(asset, at, long, does(e), track)
+            else:
+                lib.add_animation_notify_event_from_source(asset, at, e, track)
     return left

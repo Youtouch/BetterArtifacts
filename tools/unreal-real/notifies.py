@@ -1,102 +1,96 @@
 """What a script gets to know about what an animation sets off on its way: effects, sounds, hit windows, footsteps."""
+import os
+import time
+
 import unreal
 
 from review_window import editor as E
+from review_window.stage import Stage
+from review_kit_core import setup as S
 
 
 def notifies(bench, folder, say, small):
-    lib = unreal.AnimationLibrary
-    path = bench.samples["animation"]["asset"]
-    for f in ("add_animation_notify_event_from_source", "add_animation_notify_event_object", "add_animation_notify_state_event_object", "remove_animation_notify_events_by_track", "remove_animation_notify_events_by_name", "get_animation_notify_events_for_track", "copy_anim_notifies_from_sequence", "get_animation_sync_markers"):
-        say("  %s: %s" % (f, " ".join((getattr(getattr(lib, f, None), "__doc__", None) or "isn't there").split())[:420]))
-    asset = unreal.EditorAssetLibrary.duplicate_asset(path, "/Game/Notifies/A_Walk")
+    """An animation with a fire on the hand that lasts, a burst where the hand was, a sound and a footstep: made here, and reviewed."""
+    from review_window import fired
+    lib, effect = unreal.AnimationLibrary, unreal.load_asset(bench.samples["effect"]["asset"])
+    asset = unreal.EditorAssetLibrary.duplicate_asset(bench.samples["animation"]["asset"], "/Game/Notifies/A_Walk")
     lib.add_animation_notify_track(asset, "Review", unreal.LinearColor(1, 0, 0, 1))
-    one = lib.add_animation_notify_event(asset, "Review", 0.3, unreal.AnimNotify_PlayNiagaraEffect)
-    one.set_editor_property("template", unreal.load_asset(bench.samples["effect"]["asset"]))
-    one.set_editor_property("socket_name", "hand_r")
-    lib.add_animation_notify_event(asset, "Review", 0.5, unreal.AnimNotify_PlaySound).set_editor_property("sound", unreal.load_asset("/Engine/EditorSounds/Notifications/CompileSuccess"))
-    lib.add_animation_notify_state_event(asset, "Review", 0.2, 0.4, unreal.AnimNotifyState_TimedNiagaraEffect).set_editor_property("template", unreal.load_asset(bench.samples["effect"]["asset"]))
+    burst = lib.add_animation_notify_event(asset, "Review", 0.3, unreal.AnimNotify_PlayNiagaraEffect)
+    for k, v in (("template", effect), ("socket_name", "hand_r"), ("attached", False), ("location_offset", unreal.Vector(0, 0, 10))):
+        burst.set_editor_property(k, v)
+    lasts = lib.add_animation_notify_state_event(asset, "Review", 0.2, 0.4, unreal.AnimNotifyState_TimedNiagaraEffect)
+    for k, v in (("template", effect), ("socket_name", "foot_lSocket")):
+        lasts.set_editor_property(k, v)
+    lib.add_animation_notify_event(asset, "1", 0.5, unreal.AnimNotify_PlaySound).set_editor_property("sound", unreal.load_asset("/Engine/EditorSounds/Notifications/CompileSuccess"))
     unreal.EditorAssetLibrary.save_loaded_asset(asset, False)
     yield
 
     def seen(what):
-        say("  %s: %s" % (what, [(str(e.get_editor_property("notify_name")), round(lib.get_anim_notify_event_trigger_time(e), 3), round(lib.get_anim_notify_event_duration(e), 3), str((e.get_editor_property("notify") or e.get_editor_property("notify_state_class")).get_notify_name()),
-                                    (e.get_editor_property("notify") or e.get_editor_property("notify_state_class")).get_name()) for e in lib.get_animation_notify_events(asset)]))
+        does = lambda e: e.get_editor_property("notify") or e.get_editor_property("notify_state_class")
+        say("  %s: %s" % (what, [(track, str(does(e).get_notify_name()), round(lib.get_anim_notify_event_trigger_time(e), 3), round(lib.get_anim_notify_event_duration(e), 3), does(e).get_name(), str(does(e).get_outer().get_name()), [str(e.get_editor_property(k)) for k in fired.SAME])
+                                 for track in map(str, lib.get_animation_notify_track_names(asset)) for e in lib.get_animation_notify_events_for_track(asset, track)]))
     seen("as it was made")
-    # one of them comes later: taken out of its track and put back at another time
-    try:
-        with unreal.ScopedEditorTransaction("Review: another time") as t:
-            asset.modify()
-            events = [(e, lib.get_anim_notify_event_trigger_time(e), lib.get_anim_notify_event_duration(e)) for e in lib.get_animation_notify_events_for_track(asset, "Review")]
-            say("    removed: %s" % lib.remove_animation_notify_events_by_track(asset, "Review"))
-            seen("    without them")
-            for e, when, long in events:
-                made = lib.add_animation_notify_event_from_source(asset, e, when + (0.25 if "Niagara" in str(e.get_editor_property("notify_name")) and not long else 0.0), long, "Review")
-                say("    put back: %s" % made)
-        seen("  another time")
-        say("    unsaved now: %s" % [str(p.get_name()) for p in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()])
-        undone = unreal.SystemLibrary.execute_console_command(None, "TRANSACTION UNDO")
-        seen("  after an undo")
-    except Exception as error:
-        say("    NO %s" % str(error)[:400])
-    yield
-    tags = E.quiet(unreal.get_engine_subsystem, unreal.AssetTagsSubsystem)
-    say("  collections: %s" % tags)
-    if tags:
+
+    def stands(stage, f):
+        for x in stage.source.effects:
+            at = x.actor.get_actor_transform() if x.actor and E.quiet(unreal.SystemLibrary.is_valid, x.actor) else None
+            bone = stage.source.body.get_socket_location(x.event.socket).to_tuple()
+            say("    frame %d, %s from frame %d: %s, bone %s, seen %s, particles %s, asleep %s" % (f, x.event.name, x.first, [round(n, 1) for n in at.translation.to_tuple()] if at else None, [round(n, 1) for n in bone], x.actor and not x.actor.is_temporarily_hidden_in_editor(), x.counted.get(str(max(0, f - x.first))), bool(x.asleep)))
+
+    for path in ("/Game/Notifies/A_Walk", "/Game/Notifies/AM_Walk"):
+        if path.endswith("AM_Walk"):
+            factory = unreal.AnimMontageFactory()
+            factory.set_editor_property("source_animation", asset)
+            montage = unreal.AssetToolsHelpers.get_asset_tools().create_asset("AM_Walk", "/Game/Notifies", unreal.AnimMontage, factory)
+            say("  a montage of it: %s, in it %s" % (montage, [(str(x[0].get_name()),) + tuple(round(n, 3) for n in x[1:]) for x in fired.parts_of(montage)]))
+        s = S.new_setup("animation", path, "walk")
+        s.update(at=[0.0, 0.0, 0.0], turn=[0.0, 30.0, 0.0])
+        stage = Stage(s)
         try:
-            share = unreal.CollectionScriptingShareType.LOCAL
-            say("  a collection: %s" % tags.create_collection("ReviewWaiting", share))
-            say("    with an asset in it: %s, %s" % (tags.add_asset_to_collection("ReviewWaiting", unreal.SoftObjectPath(path + "." + path.rsplit("/", 1)[-1])), [str(x.package_name) for x in tags.get_assets_in_collection("ReviewWaiting")]))
-            say("    unsaved by that: %s" % [str(p.get_name()) for p in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()])
-            say("    gone: %s" % tags.destroy_collection("ReviewWaiting"))
-        except Exception as error:
-            say("  a collection NO %s" % str(error)[:300])
-
-
-def poses(bench, folder, say, small):
-    """Where a hand or a foot is on each frame: from the pose that stands in the level, and from the animation itself."""
-    from review_window import things
-    path = bench.samples["animation"]["asset"]
-    ext = getattr(unreal, "AnimPoseExtensions", None)
-    say("  poses: %s" % (" ".join(n for n in dir(ext) if not n.startswith("_")) if ext else "no AnimPoseExtensions"))
-    say("  how to ask: %s" % " ".join((getattr(unreal, "AnimPoseEvaluationOptions").__doc__ or "").split("Editor Properties")[-1].split())[:900])
-    thing = things.Animation(path, [0.0, 0.0, 0.0], [0.0, 30.0, 0.0], {})
-    try:
-        thing.spawn()
-        body = thing.body
-        names = [str(n) for n in body.get_all_socket_names()]
-        say("  sockets and bones: %d, %s" % (len(names), names[:80]))
-        bones = [n for n in names if n.lower() in ("hand_r", "foot_l", "ball_l", "head", "pelvis")][:3] or names[-3:]
-        frames, fps = thing.length()
-        for f in (0, 5, 12, 5):
-            thing.go(f, fps, {}, {})
-            at_once = [body.get_socket_location(b).to_tuple() for b in bones]
-            for _ in range(4):
+            stage.open()
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            say("  %s: %s; %s, %s frames at %s" % (path, s.get("about"), s.get("moments"), s["frames"], s["fps"]))
+            stage.know(s)
+            s["cameras"] = stage.cameras()
+            say("  its values: %s" % stage.values(None, folder))
+            stage.know(s)
+            cam = [c["id"] for c in s["cameras"] if c["on"]][0]
+            stage.look(cam)
+            began = time.monotonic()
+            for f in (3, 10, 16, 25, 12, 40):
+                stage.go(f, {}, None, None)
+                while stage.again() and time.monotonic() - began < 60:
+                    for _ in range(20):
+                        yield
+                    stage.go(f, {}, None, None)
+                for _ in range(6):
+                    yield
+                stands(stage, f)
+                file = os.path.join(folder, "notifies-%s-%d.png" % (path[-4:], f))
+                stage.picture(cam, file, small)
+                t = time.monotonic()
+                while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file)) and time.monotonic() - t < 30:
+                    yield
+            say("  counted: %s" % {k: v for k, v in (stage.counts() or {}).items() if int(k) % 8 == 0})
+            name = next((x.name for x in stage.source.events if x.whole and x.effect and not x.long), None)
+            if name:
+                stage.know(dict(s, values=[{"name": name, "kind": "int", "value": 9}]))
+                stage.go(30, {name: 20}, None, None)
                 yield
-            later = [body.get_socket_location(b).to_tuple() for b in bones]
-            say("  frame %d, in the level: at once %s, later %s" % (f, [[round(x, 1) for x in t] for t in at_once], [[round(x, 1) for x in t] for t in later]))
-            if ext:
-                try:
-                    how = unreal.AnimPoseEvaluationOptions()
-                    pose = ext.get_anim_pose_at_time(thing.asset, f / float(fps), how)
-                    for b, seen in zip(bones, later):
-                        inside = ext.get_bone_pose(pose, b, unreal.AnimPoseSpaces.WORLD)
-                        out = inside.multiply(body.get_world_transform()) if hasattr(inside, "multiply") else unreal.MathLibrary.compose_transforms(inside, body.get_world_transform())
-                        turned = body.get_socket_rotation(b)
-                        say("    %s from the animation: %s, turned %s; in the level turned %s" % (b, [round(x, 1) for x in out.translation.to_tuple()], [round(x, 1) for x in out.rotation.rotator().to_tuple()], [round(x, 1) for x in turned.to_tuple()]))
-                except Exception as error:
-                    say("    from the animation NO %s" % str(error)[:300])
-    finally:
-        E.quiet(thing.remove)
-    # a montage: its sections, and a pose of it
-    try:
-        factory = unreal.AnimMontageFactory()
-        say("  a maker of montages: %s" % " ".join(n for n in dir(factory) if not n.startswith("_"))[:600])
-        factory.set_editor_property("source_animation", unreal.load_asset(path))
-        montage = unreal.AssetToolsHelpers.get_asset_tools().create_asset("AM_Walk", "/Game/Notifies", unreal.AnimMontage, factory)
-        say("  a montage: %s, %.3f s, sections %s" % (montage, montage.get_play_length(), [(str(montage.get_section_name(i)), montage.get_section_start_and_end_time(i) if hasattr(montage, "get_section_start_and_end_time") else None) for i in range(montage.get_num_sections())]))
-        if ext:
-            pose = ext.get_anim_pose_at_time(montage, 0.2, unreal.AnimPoseEvaluationOptions())
-            say("    a pose of it: %s" % ext.get_bone_pose(pose, bones[0], unreal.AnimPoseSpaces.WORLD))
-    except Exception as error:
-        say("  a montage NO %s" % str(error)[:300])
+                stands(stage, 30)
+                say("  into the project: %s" % stage.write(None, {name: 20}, "Apply review: walk"))
+                seen("  later now")
+                say("    unsaved: %s" % sorted(E.unsaved()))
+                unreal.SystemLibrary.execute_console_command(E.subsystem("UnrealEditorSubsystem").get_editor_world(), "TRANSACTION UNDO")
+                yield
+                seen("  after an undo")
+        finally:
+            E.quiet(stage.close)
+        for _ in range(5):
+            yield
+    left = [a.get_actor_label() for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if "Review" in a.get_actor_label()]
+    say("  left in the level: %s" % left)
+    tags = E.quiet(unreal.get_engine_subsystem, unreal.AssetTagsSubsystem)
+    say("  collections: %s; %s" % (tags, [n for n in dir(unreal) if "Collection" in n and "Asset" in n or "CollectionS" in n][:20]))
+    for f in ("create_collection", "add_asset_to_collection", "get_collections"):
+        say("    %s: %s" % (f, " ".join((getattr(tags, f).__doc__ or "").split())[:300]))

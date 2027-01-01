@@ -221,9 +221,7 @@ class Animation(Thing):
         """The place of an effect with the bones as they are on this frame, whichever frame stands in the level."""
         frame = max(0, frame)
         if frame not in self.poses:
-            how = unreal.AnimPoseEvaluationOptions()
-            quiet(how.set_editor_property, "optional_skeletal_mesh", quiet(self.body.get_skeletal_mesh_asset))
-            self.poses[frame] = unreal.AnimPoseExtensions.get_anim_pose_at_time(self.asset, min(self.seconds(), frame / float(self.length()[1])), how)
+            self.poses[frame] = fired.pose_of(self.asset, min(self.seconds(), frame / float(self.length()[1])), quiet(self.body.get_skeletal_mesh_asset))
         return fired.transform_of(event, self.poses[frame], self.body)
 
     def first(self, event, values=None):

@@ -10,7 +10,7 @@ import { skip, py, root, EFFECT, Editor, openEffect } from './py/window/editor.m
 const GATE = join(root, 'engines/window/review_kit_core/gate.py');
 const gate = (e, args = [], input = '') => {
   const r = spawnSync(py, [GATE, e.project, ...args], { input, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
-  assert.doesNotMatch(r.stderr, /Traceback/, r.stderr); return [r.status, r.stdout.trim().split('\n')];
+  assert.doesNotMatch(r.stderr, /Traceback/, r.stderr); return [r.status, r.stdout.trim().split(/\r?\n/)];
 };
 const type = (e, el, v) => { el.value = v; for (const t of ['input', 'change']) el.dispatchEvent(new e.w.Event(t, { bubbles: true })); };
 const settings = (e, folders) => { mkdirSync(join(e.project, 'ReviewKit'), { recursive: true }); writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ folders })); };
@@ -84,5 +84,18 @@ test('an approval from the author\'s own computer account is none, and one that 
   put(1, 'handed', 'Ada', 'ada.lee');
   put(2, 'answer', 'Kim', 'kim.lee', { verdict: "approved", seen: {} });
   assert.match(gate(e, [text])[1][0], /Hand it over again/);
+  await e.end();
+});
+
+test('names in any letters, as Git, PowerShell and a Windows console write them', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('gate-letters'); settings(e, { '/Game': { approval: 'must' } });
+  mkdirSync(join(e.project, 'Content/東京'), { recursive: true }); writeFileSync(join(e.project, 'Content/東京/T_Über.uasset'), 'x');
+  const name = 'Content/東京/T_Über.uasset', said = [`NO   ${name}: nobody was asked to review it`, "1 of 1 files needs an approval and doesn't have it."];
+  const git = '"' + [...Buffer.from(name)].map((b) => (b > 126 ? '\\' + b.toString(8) : String.fromCharCode(b))).join('') + '"';
+  const ask = (args, input) => { const r = spawnSync(py, [GATE, e.project, ...args], { input, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'cp1252', PYTHONUTF8: '0' } }); assert.equal(r.stderr, ''); return [r.status, r.stdout.trim().split(/\r?\n/)]; };
+  assert.deepEqual(ask(['-'], name + '\n'), [1, said]);
+  assert.deepEqual(ask(['-'], git + '\n'), [1, said], 'a name that Git wrote in numbers is not let through');
+  const list = join(e.project, 'list.txt'); writeFileSync(list, Buffer.from('\ufeff' + name + '\r\n', 'utf16le'));
+  assert.deepEqual(ask(['--files=' + list]), [1, said]);
   await e.end();
 });

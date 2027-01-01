@@ -22,7 +22,7 @@ if not __package__:  # run by itself
     __package__ = "review_kit_core"
 
 from . import setup as S  # noqa: E402
-from .files import swap  # noqa: E402
+from .files import in_any_letters, swap  # noqa: E402
 
 STATES = ("passed", "failed", "running")
 FOLDER = "_results"  # no review is called that: their names start with a letter or a number
@@ -127,6 +127,7 @@ def over(place, files, wanted):
 
 def main(args):
     from . import gate
+    in_any_letters()
     given = {a[2:].split("=", 1)[0]: a.split("=", 1)[1] for a in args if re.match(r"--(name|state|words|link)=", a)}
     args = [a for a in args if not re.match(r"--(name|state|words|link)=", a)]
     if given.get("state") not in STATES or not _text(given.get("name"), 60) or not [a for a in args if not a.startswith("-")]:

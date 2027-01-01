@@ -377,6 +377,9 @@ def load(path):
 
 
 def main(argv):
+    for stream in (sys.stdout, sys.stderr):  # on Windows, another program gets the letters of one country otherwise
+        if hasattr(stream, "reconfigure") and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
     if len(argv) < 2 or argv[0] not in ("validate", "summary"):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2

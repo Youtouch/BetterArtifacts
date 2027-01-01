@@ -63,6 +63,9 @@ def look(bench, folder, say, only):
     if "peer" in only:
         import peer
         return (yield from peer.steps(bench, say, the_engine()))
+    if "git" in only:
+        import store
+        return (yield from store.steps(bench, say, the_engine()))
     if "batch" in only:
         import batch
         return (yield from batch.steps(bench, say, the_engine()))

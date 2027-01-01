@@ -542,6 +542,22 @@ def left(bench, say, only):
                     c.set_component_tick_enabled(False)
                 if "captured" in only:
                     lib.capture_niagara_sim_cache_immediate(lib.create_niagara_sim_cache(c), how, c, False, 0.0)
+        if "sync" in only:  # what Unreal does on other threads for effects, off: is that the work that is left behind?
+            import glob as glob_, re as re_
+            run = lambda c: unreal.SystemLibrary.execute_console_command(None, c)
+            run("DumpConsoleCommands fx."), run("FLUSHLOG")
+            for _ in range(5):
+                yield
+            names = set()
+            for f in glob_.glob(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_log_dir()), "*.log")):
+                names.update(re_.findall(r"\bfx\.[A-Za-z0-9_.]+", open(f, errors="replace").read()))
+            say("  settings of effects: %d" % len(names))
+            for n in sorted(names):
+                if re_.search("async|concurrent|parallel|task|batch|simcache", n, re_.I):
+                    was = unreal.SystemLibrary.get_console_variable_int_value(n)
+                    if was == 1 and re_.search("async|concurrent|parallel", n, re_.I) and ("half" not in only or re_.search(only[only.index("half") + 1], n, re_.I)):
+                        run(n + " 0")
+                    say("    %s %s, now %s" % (n, was, unreal.SystemLibrary.get_console_variable_int_value(n)))
         began, gone, told, heard, keep = time.monotonic(), 0, [], [], []
         say("  the level editor tells: %s" % " ".join(n for k in ("LevelEditorSubsystem", "UnrealEditorSubsystem", "EditorActorSubsystem", "AssetEditorSubsystem", "EditorUtilitySubsystem", "EditorAssetSubsystem") for n in dir(getattr(unreal, k, None)) if n.startswith("on_")))
         say("  multi: %s" % " ".join(n for k in dir(unreal) if "SimCache" in k for n in [k] + [m for m in dir(getattr(unreal, k)) if "capture" in m]))

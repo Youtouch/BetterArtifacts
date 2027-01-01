@@ -67,21 +67,6 @@ def look(bench, folder, say, only):
         return (yield from tune.steps(dict(bench.samples, folder=folder), say))
     if "leave" in only:
         return (yield from leave(bench, say, only))
-    if "notifies" in only:
-        import notifies
-        return (yield from (notifies.collections if "collections" in only else notifies.notifies)(bench, folder, say, SMALL))
-    if "said" in only:
-        import said
-        return (yield from said.steps(bench, folder, say))
-    if "inspect" in only:
-        import inspect_
-        return (yield from inspect_.steps(bench, folder, say, SMALL))
-    if "graph" in only:
-        import graph
-        return (yield from (graph.materials if "material" in only else graph.steps)(bench, folder, say))
-    if "room" in only:
-        import room
-        return (yield from room.steps(bench, folder, say))
     if "cost" in only:
         import cost
         return (yield from (cost.modes if "modes" in only else cost.staged if "staged" in only else cost.quality if "quality" in only else cost.steps)(bench, folder, say, SMALL))
@@ -96,6 +81,8 @@ def look(bench, folder, say, only):
         return (yield from reel(bench, say, shot))
     if "twin" in only:
         return (yield from twin(bench, folder, say, shot))
+    if "again" in only:
+        return (yield from again(bench, folder, say, shot))
     if "crowd" in only:
         return (yield from crowd(bench, say))
     if "heavy" in only:
@@ -486,10 +473,8 @@ def left(bench, say, only):
     level, asset = E.subsystem("LevelEditorSubsystem"), bench.samples["effect"]["asset"]
     if "page" in only:  # as in the one that crashed: the review opens in the window, and another level comes just after its effect did
         from person import Person
-        p, began = Person(say), time.monotonic()
-        for n in range(60 if "long" in only else 20):
-            if "long" in only and time.monotonic() - began > 700:
-                return
+        p = Person(say)
+        for n in range(20):
             level.load_level(bench.samples["level"]["asset"])
             for _ in range(5):
                 yield
@@ -500,11 +485,7 @@ def left(bench, say, only):
             yield from p.ask("rkt.press('#sel')")
             there = lambda: getattr(getattr(getattr(p.window.session, "stage", None), "source", None), "actor", None)
             yield from p.wait("its effect", lambda: bool(there()), 120)
-            if "long" in only:  # as in the second that crashed: somebody had been on it for a while, and all its frames were counted
-                stage = p.window.session.stage
-                yield from p.wait("its picture and its counts", lambda: p.window.session.have and len(stage.counts() or {}) > 30 and not p.window.session.job, 40)
-                say("    on frame %s, which it %s; the page %s" % (stage.source.frame, "remembers" if stage.source.recalled else "came to", (yield from p.ask("rkt.t('.ue-status')"))))
-            for _ in range(n % 4 if "long" not in only else n * 7 % 31):
+            for _ in range(n % 4):
                 yield
             say("  page, time %d: another level now" % (n + 1))
             level.new_level("/Game/Check/L_Other%d" % n)
@@ -514,29 +495,168 @@ def left(bench, say, only):
             p.review.close_review()
             yield
         return
-    if "events" in only:  # what Unreal tells a script when another level comes, and whether the one before is still there then
-        def hear(n):
-            def told(*got):
-                try:
-                    actors = [a for a in unreal.EditorLevelLibrary.get_all_level_actors() if a]
-                    say("    %s %s; %d in the level, ours %s" % (n, [str(x)[:60] for x in got], len(actors), [str(a.get_actor_label()) for a in actors if "Review" in str(a.get_actor_label())]))
-                except Exception as error:
-                    say("    %s %s; %s" % (n, got, error))
-            return told
-        for owner in ("LevelEditorSubsystem", "EditorActorSubsystem", "UnrealEditorSubsystem", "EditorUtilitySubsystem", "AssetEditorSubsystem"):
-            it = E.quiet(E.subsystem, owner)
-            say("  %s: %s" % (owner, [n for n in dir(it) if n.startswith("on_")]))
-            for n in [n for n in dir(it) if n.startswith("on_") and "camera" not in n]:
-                told = hear(n)
-                for f in [eval("lambda %s: told(%s)" % (x, x), {"told": told}) for x in ("", "a", "a, b", "a, b, c", "a, b, c, d")]:
-                    try:
-                        getattr(it, n).add_callable(f)
-                        break
-                    except Exception as error:
-                        why = str(error)
-                else:
-                    say("    %s: %s" % (n, why[:200]))
-        only = [x for x in only if x != "events"] + ["back"]
+    if "recall" in only:  # a frame from before, shown in the very turn in which the level goes: which call is it that Unreal 5.8.4 can't take there
+        lib, how = unreal.NiagaraSimCacheFunctionLibrary, unreal.NiagaraSimCacheCreateParameters()
+
+        def back(e, f):
+            if "own" in only:  # as the window does it
+                return e.recall(f, 60, {}, {})
+            for c, cache in zip(e.echo, e.past[f]):
+                if "offfirst" in only or "offkept" in only or "offidle" in only:  # its turns off before anything else of it is set: these draw right
+                    c.set_component_tick_enabled(False)
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
+                    c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
+                    c.set_sim_cache(cache, "offkept" not in only)
+                    c.set_paused(False)
+                    if "offidle" not in only:
+                        c.advance_simulation(1, 1.0 / 60.0)
+                    else:
+                        c.set_visibility(False), c.set_visibility(True)
+                    told.append(c.is_component_tick_enabled())
+                    continue
+                if "onestep" in only or "manysteps" in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False)
+                    c.advance_simulation(*((1, max(0.0, (f - 0.25) / 60.0)) if "onestep" in only else (f, 1 / 60.0)))
+                    c.set_paused(True)
+                    continue
+                if "ticked" in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.TICK_DELTA_TIME)
+                elif "noseek" in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE_NO_SEEK)
+                    c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
+                elif "zeroage" in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
+                    c.set_desired_age(0.0)
+                elif "noage" not in only:
+                    c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
+                    c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
+                if "nocache" not in only:
+                    c.set_sim_cache(cache, "noreset" not in only)
+                if "nopause" not in only:
+                    c.set_paused(False)
+                if "noadvance" not in only:
+                    c.advance_simulation(1, 1.0 / 60.0)
+                if "halted" in only:  # nothing of it is left to the turns of the level
+                    c.set_paused(True)
+                if "unticked" in only:
+                    c.set_component_tick_enabled(False)
+                if "captured" in only:
+                    lib.capture_niagara_sim_cache_immediate(lib.create_niagara_sim_cache(c), how, c, False, 0.0)
+        if "cacheonly" in only:  # the one of them that is about remembered frames, alone
+            unreal.SystemLibrary.execute_console_command(None, "fx.Niagara.SystemSimulation.AllowASyncSimCache 0")
+            say("  remembered frames on other threads: %s" % unreal.SystemLibrary.get_console_variable_int_value("fx.Niagara.SystemSimulation.AllowASyncSimCache"))
+        if "sync" in only:  # what Unreal does on other threads for effects, off: is that the work that is left behind?
+            import glob as glob_, re as re_
+            run = lambda c: unreal.SystemLibrary.execute_console_command(None, c)
+            names = set()
+            for f in glob_.glob(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.engine_plugins_dir()), "FX/Niagara/Binaries/*/*Niagara.so")):
+                names.update(n.decode("utf-16-le") for n in re_.findall(rb"f\x00x\x00\.\x00(?:[A-Za-z0-9_.]\x00)+", open(f, "rb").read()))
+            say("  settings of effects: %d" % len(names))
+            for n in sorted(names):
+                if re_.search("async|concurrent|parallel|task|batch|simcache", n, re_.I):
+                    was = unreal.SystemLibrary.get_console_variable_int_value(n)
+                    if was == 1 and re_.search("async|concurrent|parallel", n, re_.I) and ("half" not in only or re_.search(only[only.index("half") + 1], n, re_.I)):
+                        run(n + " 0")
+                    say("    %s %s, now %s" % (n, was, unreal.SystemLibrary.get_console_variable_int_value(n)))
+        began, gone, told, heard, keep = time.monotonic(), 0, [], [], []
+        say("  the level editor tells: %s" % " ".join(n for k in ("LevelEditorSubsystem", "UnrealEditorSubsystem", "EditorActorSubsystem", "AssetEditorSubsystem", "EditorUtilitySubsystem", "EditorAssetSubsystem") for n in dir(getattr(unreal, k, None)) if n.startswith("on_")))
+        say("  multi: %s" % " ".join(n for k in dir(unreal) if "SimCache" in k for n in [k] + [m for m in dir(getattr(unreal, k)) if "capture" in m]))
+        while time.monotonic() - began < 900:
+            if gone == 0 and "torn" in only and not heard:  # Unreal says that the level is about to go: its other threads get a moment to finish what they are at
+                def changed(what):
+                    heard.append(str(what)[:60])
+                    time.sleep(0.05)
+                keep.append(changed)
+                level.on_map_changed.add_callable(changed)
+                heard.append("listening")
+            if gone == 2:
+                say("  heard: %s" % heard[:12])
+                say("  its turns are on afterwards: %s" % sorted(set(told)))
+            level.load_level(bench.samples["level"]["asset"])
+            yield
+            all_ = [E.Effect(asset, [x * 200.0, y * 200.0, 120.0], [0.0, 0.0, 0.0]) for x in range(8) for y in range(5)]
+            if "unreal" in only:  # nothing of ours: forty effects dropped into a level, as anybody does
+                all_, spawn = [], E.subsystem("EditorActorSubsystem").spawn_actor_from_object
+                for x in range(40):
+                    actor = spawn(E.load(asset), E.vector((x % 8 * 200.0, x // 8 * 200.0, 120.0)), E.rotator(0, 0), True)
+                    if "solo" in only:
+                        for c in actor.get_components_by_class(unreal.NiagaraComponent):
+                            c.set_force_solo(True)
+                            c.reinitialize_system()
+                for _ in range(1 + gone % 5 if "soon" in only else 8):
+                    yield
+                gone += 1
+                if gone % 5 == 1:
+                    say("  forty, %s, time %d: another level now" % (" ".join(sorted(only)), gone))
+                level.new_level("/Game/Check/L_Recall%d" % gone)
+                yield
+                continue
+            for f in (0, 1, 2, 3)[:1 + gone % 4] if "soon" in only else (0, 1, 2, 3, 4, 5, 6) + (() if "forward" in only else (2,)):
+                for e in all_:
+                    e.go(f, 60, {}, {})
+                yield
+            for _ in range(10 if "late" in only else 0):  # is it that it went back just now, or that the second one came just now
+                yield
+            if "nosolo" in only:
+                for e in all_:
+                    for c in e.echo:
+                        c.set_force_solo(False)
+            for f in () if "forward" in only else (2, 3, 4) if "upward" in only else (3, 4, 1):  # upward: each later than the one before, as it plays
+                for e in all_:
+                    back(e, f)
+                yield
+            for e in all_ if "forward" not in only else []:
+                back(e, 5)
+            for _ in range(next((int(x[5:]) for x in only if x.startswith("turns")), 1 if "later" in only else 0)):
+                yield
+            if "paused" in only:
+                for e in all_:
+                    for c in e.echo:
+                        c.set_paused(True)
+                yield
+            if "cleared" in only:
+                for e in all_:
+                    for c in e.echo:
+                        c.deactivate_immediate()
+            gone += 1
+            if gone % 5 == 1:
+                say("  forty, %s, time %d, %s: another level now" % (" ".join(sorted(only)), gone, "remembered" if all_[0].recalled else "come to"))
+            if "slept" in only:
+                time.sleep(0.05)
+            level.new_level("/Game/Check/L_Recall%d" % gone)
+            yield
+            for e in all_:
+                E.quiet(e.remove)
+        say("    that was %d times" % gone)
+        return
+    if "many" in only:  # forty of it at once, so that what goes wrong once in forty times goes wrong
+        for how in ("the second time round", "the first time round", "starting over", "with its counts"):  # as it plays in the viewport by itself
+            for n in range(12):
+                level.load_level(bench.samples["level"]["asset"])
+                for _ in range(3):
+                    yield
+                all_ = [E.Effect(asset, [x * 200.0, y * 200.0, 120.0], [0.0, 0.0, 0.0]) for x in range(8) for y in range(5)]
+                frames = {"the first time round": list(range(0, 12 + n)), "starting over": [0, 3, 6, 9, 12, 0, 1] * 3}.get(how, list(range(14)) * 2 + list(range(n)))
+                for k, f in enumerate(frames):
+                    for e in all_:
+                        if how == "starting over" and f == 0:
+                            e.applied = None
+                        e.go(f, 60, {}, {})
+                    if k < len(frames) - 1 or n % 3 == 1:  # in the very turn of a step, in the next one, or two later
+                        yield
+                    if k == len(frames) - 1 and n % 3 == 2:
+                        yield
+                        yield
+                if how == "with its counts":
+                    E.quiet(lambda: [e.recall(5, 60, {}, {}) for e in all_])
+                say("  forty, %s, time %d, %s: another level now" % (how, n + 1, "remembered" if all_[0].recalled else "come to"))
+                level.new_level("/Game/Check/L_Many%d" % (n + 100 * len(how)))
+                for _ in range(3):
+                    yield
+                for e in all_:
+                    E.quiet(e.remove)
+            say("    that was 12 times %s" % how)
+        return
     for n in range(40 if "load" in only else 24 if "busy" in only else 16 if "fresh" in only or "twin" in only else 8):
         level.load_level(bench.samples["level"]["asset"])
         for _ in range(5):
@@ -954,6 +1074,108 @@ def twin(bench, folder, say, shot):
             say("    %s: %s: %s" % (how.__name__, type(error).__name__, str(error)[:300]))
         finally:
             E.destroy(actor)
+    stage.close()
+
+
+def again(bench, folder, say, shot):
+    """One twin that shows one frame of before after the other, in every way that might do without setting the age back, which is what can
+    crash Unreal 5.8.4 when the level goes soon after: does each frame look as it did going forward, and does it stay?"""
+    s = S.new_setup("effect", bench.samples["effect"]["asset"], "again")
+    s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+    stage = Stage(s)
+    stage.open()
+    s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+    s["cameras"] = stage.cameras()
+    stage.know(s)
+    it, mode, was = stage.source, unreal.NiagaraAgeUpdateMode, {}
+    for f in (0, 5, 12, 20, 30):
+        was[f] = yield from shot(stage, "side", f, {}, "forward", show=True)
+        for _ in range(3):
+            yield
+        was[f] = yield from plain(stage, folder, say, "forward %d" % f)
+    say("    how far apart they are themselves: %s" % ["%d-%d %.3f/%.3f" % ((a, b) + pictures.apart(was[a], was[b])) for a, b in ((5, 12), (12, 20), (20, 30))])
+    it.show(False)
+
+    def today(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+
+    def zero(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(0.0), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+
+    def zero_only(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(0.0), c.set_sim_cache(cache, True), c.set_paused(False)
+
+    def ticked(c, cache, f, n):
+        c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+
+    def ticked_halted(c, cache, f, n):
+        c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0), c.set_paused(True)
+
+    def ticked_kept(c, cache, f, n):
+        c.set_sim_cache(cache, False), c.set_paused(False), c.advance_simulation(1, 1 / 60.0), c.set_paused(True)
+
+    def noage(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE_NO_SEEK), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+    def off(c, cache, f, n):  # what ended the crash, and drew an earlier frame wrong
+        today(c, cache, f, n), c.set_component_tick_enabled(False)
+
+    def off_twice(c, cache, f, n):
+        today(c, cache, f, n), c.advance_simulation(1, 1 / 60.0), c.set_component_tick_enabled(False)
+
+    def off_shown(c, cache, f, n):  # hidden and shown again, so that it hands over what there is to draw
+        today(c, cache, f, n), c.set_component_tick_enabled(False), c.set_visibility(False), c.set_visibility(True)
+
+    def off_ticked(c, cache, f, n):
+        c.set_component_tick_enabled(False), c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, 1 / 60.0), c.set_visibility(False), c.set_visibility(True)
+
+    def off_first(c, cache, f, n):  # off before anything of it is set
+        c.set_component_tick_enabled(False), today(c, cache, f, n)
+
+    def off_seek(c, cache, f, n):
+        today(c, cache, f, n), c.seek_to_desired_age(max(0.0, (f - 0.25) / 60.0)), c.advance_simulation(1, 1 / 60.0), c.set_component_tick_enabled(False)
+
+    def off_kept(c, cache, f, n):
+        c.set_component_tick_enabled(False), c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, False), c.set_paused(False), c.advance_simulation(1, 1 / 60.0)
+
+    def off_idle(c, cache, f, n):  # without the step of our own
+        c.set_component_tick_enabled(False), c.set_age_update_mode(mode.DESIRED_AGE), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.set_visibility(False), c.set_visibility(True)
+    def one_step(c, cache, f, n):  # no age to go to: its own clock is moved on to the moment in one step, and then it is still, as the one that goes forward
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, max(0.0, (f - 0.25) / 60.0)), c.set_paused(True)
+
+    def one_step_more(c, cache, f, n):
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, max(0.0, (f - 0.5) / 60.0)), c.advance_simulation(1, 0.25 / 60.0), c.set_paused(True)
+
+    def many_steps(c, cache, f, n):
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(f, 1 / 60.0), c.set_paused(True)
+
+    def full_steps(c, cache, f, n):
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, f / 60.0), c.set_paused(True)
+
+    def cache_last(c, cache, f, n):  # the clock first, then the cache without a reset
+        c.set_age_update_mode(mode.TICK_DELTA_TIME), c.set_sim_cache(None, True), c.set_paused(False), c.advance_simulation(1, max(0.0, (f - 0.5) / 60.0)), c.set_sim_cache(cache, False), c.advance_simulation(1, 0.25 / 60.0), c.set_paused(True)
+
+    def no_seek_step(c, cache, f, n):
+        c.set_age_update_mode(mode.DESIRED_AGE_NO_SEEK), c.set_desired_age(max(0.0, (f - 0.25) / 60.0)), c.set_sim_cache(cache, True), c.set_paused(False), c.advance_simulation(1, max(0.0, (f - 0.25) / 60.0)), c.set_paused(True)
+    for how in (today, one_step, one_step_more, many_steps, full_steps, cache_last, no_seek_step):
+        actor, parts = it.another()
+        got = []
+        try:
+            for n, f in enumerate((20, 5, 12, 30, 0, 20)):
+                for c, cache in zip(parts, it.past.get(f) or []):
+                    c.set_visibility(bool(cache))
+                    if cache:
+                        how(c, cache, f, n)
+                for wait in (2, 14):
+                    for _ in range(wait):
+                        yield
+                    raw = yield from plain(stage, folder, say, "%s %d" % (how.__name__, f))
+                    got.append("%d: %.3f/%.3f" % ((f,) + pictures.apart(was[f], raw)) if raw else "%d: none" % f)
+        except Exception as error:
+            got.append("%s: %s" % (type(error).__name__, str(error)[:300]))
+        finally:
+            E.destroy(actor)
+        say("    %s: %s" % (how.__name__, got))
+        yield
     stage.close()
 
 

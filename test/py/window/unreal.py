@@ -69,6 +69,9 @@ class Vector:
     def list(self):
         return [round(self.x, 3), round(self.y, 3), round(self.z, 3)]
 
+    def to_tuple(self):
+        return (self.x, self.y, self.z)
+
 
 class Rotator:
     def __init__(self, roll=0.0, pitch=0.0, yaw=0.0):
@@ -195,6 +198,9 @@ class ActorComponent(Object):
 
     - ``auto_activate`` (bool):  [Read-Write] Whether the component is activated by default or must be explicitly activated.
     """
+
+    def deactivate(self):
+        self.fades = getattr(self, "age", 0.0)
 
     def is_active(self):
         return True
@@ -339,14 +345,146 @@ class AnimationAsset(Asset):
 class AnimSequenceBase(AnimationAsset):
     def __init__(self, path, mesh, frames=30, seconds=1.0):
         super().__init__(path)
-        self.mesh, self.frames, self.seconds = mesh, frames, seconds
+        self.mesh, self.frames, self.seconds, self.tracks = mesh, frames, seconds, {"1": []}
 
 
 class AnimSequence(AnimSequenceBase):
     pass
 
 
+class AnimNotifyEvent:
+    """A copy of one, as the library gives them: when it comes is asked of the library, and what it does is the object."""
+
+    def __init__(self, does=None, at=0.0, long=0.0, chance=1.0):
+        self.does, self.at, self.long, self.chance = does, at, long, chance
+
+    def get_editor_property(self, name):
+        if name in ("duration", "notifies"):
+            raise Exception("Property is protected and cannot be read")
+        lasts = isinstance(self.does, AnimNotifyState)
+        return {"notify": None if lasts else self.does, "notify_state_class": self.does if lasts else None, "notify_name": Name(type(self.does).__name__.split("_")[-1]),
+                "notify_trigger_chance": self.chance, "trigger_weight_threshold": 0.00001, "montage_tick_type": 0, "notify_filter_type": 0, "notify_filter_lod": 0,
+                "trigger_on_dedicated_server": True, "trigger_on_follower": False, "can_be_filtered_via_request": True}[name]
+
+
+class AnimNotify(Object):
+    def get_notify_name(self):
+        of = self.props.get("template") or self.props.get("sound")
+        return of.get_name() if of else type(self).__name__.split("_")[-1]
+
+
+class AnimNotifyState(AnimNotify):
+    pass
+
+
+class AnimNotify_PlayNiagaraEffect(AnimNotify):
+    def __init__(self, outer=None):
+        super().__init__(outer)
+        self.props.update(template=None, socket_name=Name("None"), attached=True, absolute_scale=False, location_offset=Vector(0, 0, 0), rotation_offset=Rotator(), scale=Vector(1, 1, 1))
+
+
+class AnimNotify_PlaySound(AnimNotify):
+    def __init__(self, outer=None):
+        super().__init__(outer)
+        self.props.update(sound=None, volume_multiplier=1.0, pitch_multiplier=1.0)
+
+
+class AnimNotifyState_TimedNiagaraEffect(AnimNotifyState):
+    def __init__(self, outer=None):
+        super().__init__(outer)
+        self.props.update(template=None, socket_name=Name("None"), destroy_at_end=False, location_offset=Vector(0, 0, 0), rotation_offset=Rotator(), scale=Vector(1, 1, 1))
+
+
+class AnimMontage(AnimSequenceBase):
+    """parts: [(animation, when it starts, from which second, until which, how fast)]"""
+
+    def __init__(self, path, mesh, parts, frames=60, seconds=2.0):
+        super().__init__(path, mesh, frames, seconds)
+        self.parts = parts
+
+    def get_editor_property(self, name):
+        if name != "slot_anim_tracks":
+            return super().get_editor_property(name)
+        keys = ("anim_reference", "start_pos", "anim_start_time", "anim_end_time", "anim_play_rate")
+        return Array([StructBase(anim_track=StructBase(anim_segments=Array([StructBase(**dict(zip(keys, x))) for x in self.parts])))])
+
+
+class AnimPoseEvaluationOptions(Object):
+    can = ("optional_skeletal_mesh",)
+
+
+class AnimPoseSpaces:
+    LOCAL, WORLD = 0, 1
+
+
+class RelativeTransformSpace:
+    RTS_PARENT_BONE_SPACE = 3
+
+
+class AnimPoseExtensions:
+    """A hand goes ten centimetres a second, as the one in the level does."""
+
+    @staticmethod
+    def get_anim_pose_at_time(animation_sequence_base, time, evaluation_options):
+        assert isinstance(animation_sequence_base, AnimSequence), "5.8.4 crashes on a montage"
+        assert 0 <= time <= animation_sequence_base.seconds
+        return time
+
+    @staticmethod
+    def get_bone_pose(pose, bone_name, space=AnimPoseSpaces.LOCAL):
+        assert space == AnimPoseSpaces.WORLD
+        return Transform(Vector(pose * 10, 0, 100 if "hand" in str(bone_name) else 0))
+
+
 class AnimationLibrary:
+    @staticmethod
+    def get_animation_notify_track_names(animation_sequence_base):
+        return Array([Name(n) for n in animation_sequence_base.tracks])
+
+    @staticmethod
+    def get_animation_notify_events_for_track(animation_sequence_base, notify_track_name):
+        if animation_sequence_base.path in STATE.get("undone", ()):  # as in 5.8.4, until a track changes
+            return Array([])
+        return Array([AnimNotifyEvent(e.does, e.at, e.long, e.chance) for e in animation_sequence_base.tracks[str(notify_track_name)]])
+
+    @staticmethod
+    def get_animation_notify_events(animation_sequence_base):
+        return Array(sorted((AnimNotifyEvent(e.does, e.at, e.long, e.chance) for there in animation_sequence_base.tracks.values() for e in there), key=lambda e: e.at))
+
+    @staticmethod
+    def add_animation_notify_track(animation_sequence_base, notify_track_name, track_color=None):
+        assert str(notify_track_name) not in animation_sequence_base.tracks
+        animation_sequence_base.tracks[str(notify_track_name)] = []
+        STATE["undone"] = ()
+
+    @staticmethod
+    def remove_animation_notify_track(animation_sequence_base, notify_track_name):
+        del animation_sequence_base.tracks[str(notify_track_name)]
+
+    @staticmethod
+    def get_anim_notify_event_trigger_time(notify_event):
+        return notify_event.at
+
+    @staticmethod
+    def get_anim_notify_event_duration(notify_event):
+        return notify_event.long
+
+    @staticmethod
+    def remove_animation_notify_events_by_track(animation_sequence_base, notify_track_name):
+        STATE["dirty"].add(animation_sequence_base.path)
+        there, animation_sequence_base.tracks[str(notify_track_name)] = animation_sequence_base.tracks[str(notify_track_name)], []
+        return len(there)
+
+    @staticmethod
+    def add_animation_notify_event_from_source(animation_sequence_base, start_time, notify_event, notify_track_name):
+        assert not isinstance(notify_event.does, AnimNotifyState)
+        animation_sequence_base.tracks[str(notify_track_name)].append(AnimNotifyEvent(notify_event.does, start_time, 0.0, notify_event.chance))
+        return notify_event.does
+
+    @staticmethod
+    def add_animation_notify_state_event_object(animation_sequence_base, start_time, duration, notify_state, notify_track_name):
+        animation_sequence_base.tracks[str(notify_track_name)].append(AnimNotifyEvent(notify_state, start_time, duration))
+
     @staticmethod
     def get_num_frames(animation_sequence_base):
         return animation_sequence_base.frames
@@ -890,7 +1028,23 @@ def ObjectIterator(type):
 # ---------- interface screens ----------
 
 class Transform:
-    pass
+    def __init__(self, location=None, rotation=None, scale=None):
+        self.translation, self.turn, self.scale3d = location or Vector(0, 0, 0), rotation or Rotator(), scale or Vector(1, 1, 1)
+
+    @property
+    def rotation(self):
+        turn = self.turn
+        return type("Quat", (), {"rotator": lambda self: turn})()
+
+
+class MathLibrary:
+    @staticmethod
+    def compose_transforms(a, b):
+        """First a, then b. Turned about the vertical alone here."""
+        import math
+        r, p = math.radians(b.turn.yaw), a.translation
+        return Transform(Vector(b.translation.x + p.x * math.cos(r) - p.y * math.sin(r), b.translation.y + p.x * math.sin(r) + p.y * math.cos(r), b.translation.z + p.z),
+                         Rotator(a.turn.roll + b.turn.roll, a.turn.pitch + b.turn.pitch, a.turn.yaw + b.turn.yaw), Vector(a.scale3d.x * b.scale3d.x, a.scale3d.y * b.scale3d.y, a.scale3d.z * b.scale3d.z))
 
 
 class Vector2D:
@@ -1114,6 +1268,12 @@ class WidgetComponent(Object):
 # ---------- actors ----------
 
 class SceneComponent(ActorComponent):
+    def get_socket_transform(self, socket_name, transform_space=None):
+        return Transform(Vector(0, 5, 0)) if transform_space == RelativeTransformSpace.RTS_PARENT_BONE_SPACE else Transform(self.get_socket_location(socket_name))
+
+    def get_world_transform(self):
+        return Transform(self.get_world_location(), self.get_world_rotation(), getattr(self.outer, "scale", None))
+
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
         self.at, self.turn = Vector(), Rotator()
@@ -1246,6 +1406,9 @@ class SkeletalMeshComponent(MeshComponent):
     def get_socket_location(self, socket_name):
         return Vector(self.posed * 10, 0, 0)
 
+    def get_socket_bone_name(self, socket_name):
+        return Name(str(socket_name).replace("Socket", ""))
+
     def seen(self):
         return dict(super().seen(), anim=self.anim and self.anim.path, seconds=round(self.posed, 4))
 
@@ -1305,7 +1468,7 @@ class NiagaraComponent(Component):
     def __init__(self, outer, asset, world):
         super().__init__(outer)
         self.asset, self.values, self.age, self.paused, self.active, self.trail, self.life = asset, dict(asset.users), 0.0, False, True, [], 0.4
-        self.cache, self.dice = None, _roll()
+        self.cache, self.dice, self.fades = None, _roll(), None
         self.level = SystemLibrary.get_console_variable_int_value("sg.EffectsQuality")
         self.short = STATE.get("quality of the last", self.level) != self.level  # as in 5.8.4: the first one after any change has too few of them
         STATE["quality of the last"] = self.level
@@ -1330,6 +1493,7 @@ class NiagaraComponent(Component):
         pass
 
     def reinitialize_system(self):
+        self.fades = None
         self.active = self.asset.path not in STATE.get("asleep", ())  # one that Unreal has not compiled doesn't start
         slow = STATE.setdefault("slow", {})  # { one whose programs are still being made: after how many starts they are there }
         slow[self.asset.path] = max(0, slow.get(self.asset.path, 0) - 1)
@@ -1465,6 +1629,12 @@ class Actor(Object):
 
     def set_actor_location_and_rotation(self, new_location, new_rotation, sweep, teleport):
         self.at, self.turn = new_location, new_rotation
+
+    def set_actor_transform(self, new_transform, sweep, teleport):
+        self.at, self.turn, self.scale = new_transform.translation, new_transform.rotation.rotator(), new_transform.scale3d
+
+    def get_actor_transform(self):
+        return Transform(self.at, self.turn, getattr(self, "scale", None))
 
     def call_method(self, name, args=(), kwargs={}):
         assert name == "AddComponentByClass" and args[0] is WidgetComponent

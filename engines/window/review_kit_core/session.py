@@ -78,6 +78,7 @@ class Session(Handed, Kept, Cost):
         self.recorder, self.playing, self.toplay, self.note = None, None, [], None  # a sound that is being recorded, and the ones to come
         self.ended = 0.0  # when the last game ended
         self.why = ""  # why what was asked for isn't there yet
+        self.heard_to = None  # the frame up to which its sounds were heard, while it plays
         self.put_on = 0.0  # when go() was called again
         self.next, self.mark, self.marked, self.have, self.due = None, None, 0.0, {}, {}
         self.saw = {}  # { (version, camera, frame): the last picture of it that the page got }
@@ -810,6 +811,11 @@ class Session(Handed, Kept, Cost):
         else:
             self.tell("%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label"), 9000)
         if len(left) < len(changed):
+            if it.get("moments") or self.setup.get("moments"):  # its marks on the timeline are somewhere else now
+                quiet(self.settle)
+                self.save()
+                LIVE.changed(self)
+                self.reload, self.note = True, "%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label")
             write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
 
     # ---------- a page for people without the engine ----------
@@ -955,6 +961,7 @@ class Session(Handed, Kept, Cost):
     def show(self, m):
         cams = [c for c in m.get("cameras") or [] if isinstance(c, str)]
         self.put(m, cams[0] if len(cams) == 1 else self.at_camera)
+        self.hear(m)
         self.waiting_for()
         self.tell_counts(m)
         if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
@@ -962,6 +969,14 @@ class Session(Handed, Kept, Cost):
                 self.back = False
                 self.stage.look(None)
             self.stage.look(cams[0], again=bool(m.get("again")))
+
+    def hear(self, m):
+        """While it plays with its sound on, what sounds between the last frame and this one is heard."""
+        frame, was = self.frame(m), self.heard_to
+        self.heard_to = frame if m.get("playing") and m.get("sound") and self.setup.get("sounds") else None
+        if self.heard_to is not None:
+            before = frame - 1 if was is None or frame - was > 30 else -1 if frame < was else was  # it starts here, or jumped; or it begins again
+            quiet(self.stage.passes, before, frame, S.values_from(self.setup, m.get("values") or {})[0])
 
     def put(self, x, camera=None):
         values, flight = S.values_from(self.setup, x.get("values") or {})

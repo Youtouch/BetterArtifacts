@@ -33,6 +33,7 @@ class Stage(engine.Stage):
     def __init__(self, setup):
         super().__init__(setup)
         self.level, self.renew, self.since = None, 0, 0  # the quality of effects that the editor had before see(); how often an effect has to start until it has the new one; the editor's turn when it did last
+        self.silent = None       # where the editor's own sound was off before the first one was heard
         self.moved, self.way = None, None  # since the last go(); how it is shown, where that isn't as the game shows it
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
@@ -127,7 +128,7 @@ class Stage(engine.Stage):
         out.update(more, about=words)
         for id_, x in self.each.items():
             words, more = x.about()
-            out.setdefault("compare", {})[id_] = {"about": words}
+            out.setdefault("compare", {})[id_] = dict({"about": words}, **({"moments": more["moments"]} if "moments" in more else {}))
             out["lods"] = max(out.get("lods", s.get("lods", 1)), more.get("lods", 1))
         if fresh:
             frames, out["fps"] = max(x.length() for x in several)
@@ -161,7 +162,7 @@ class Stage(engine.Stage):
         for name in self.source.names(folder):
             got = self.read(name)
             if got:
-                out.append({"name": name, "kind": got[0], "value": got[1], "on": not isinstance(self.source, things.Thing) or self.source.ready(name, len(out))})
+                out.append(dict(self.source.limits(name) if isinstance(self.source, things.Thing) else {}, **{"name": name, "kind": got[0], "value": got[1], "on": not isinstance(self.source, things.Thing) or self.source.ready(name, len(out))}))
         return out
 
     def turn_to(self, version):
@@ -320,8 +321,18 @@ class Stage(engine.Stage):
         self.moved = Moved()
         return left
 
+    def passes(self, before, frame, values):
+        if not hasattr(self.source, "passes"):
+            return
+        if self.silent is None:  # the editor is silent outside Play unless this is on
+            self.silent, settings = [], flats.settings_of("LevelEditorMiscSettings")
+            if settings and quiet(settings.get_editor_property, "bEnableRealTimeAudio") is False:
+                quiet(settings.set_editor_property, "bEnableRealTimeAudio", True)
+                self.silent = [settings]
+        self.source.passes(before, frame, values)
+
     def counts(self):
-        return self.source.counted if isinstance(self.source, Effect) and self.source.counted else None
+        return getattr(self.source, "counted", None) or None
 
     def view_of(self, camera_id):
         c = next((c for c in self.setup["cameras"] if c["id"] == camera_id), None)
@@ -421,6 +432,9 @@ class Stage(engine.Stage):
         self.look(None)
         for source in self.all_of_it(True):
             quiet(source.remove)
+        for settings in self.silent or []:
+            quiet(settings.set_editor_property, "bEnableRealTimeAudio", False)
+        self.silent = None
         self.eye.remove()
         self.lens.remove()
         quiet(self.restore)

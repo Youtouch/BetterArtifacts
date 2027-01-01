@@ -60,7 +60,10 @@ Click one in the Content Browser, or a character or prop in the level, and press
 of you, in the level's own light, as a copy that is never saved. If you picked one that stands in the level, the copy takes
 its place, size and materials, and the original is out of sight until you close the review.
 
-- **An animation** (a sequence, montage or composite) is on the character Unreal previews it with. The arrow keys step one of the frames it was made with, and no sounds or effects go off on the way.
+- **An animation** (a sequence, montage or composite) is on the character Unreal previews it with. The arrow keys step one of the frames it was made with.
+  What it sets off by its **notifies** comes along: a Niagara effect stands on its bone or socket, as old as it is on that frame, going back too, and every notify is a mark on the timeline that `Shift` with `,` and `.` jumps to. While it
+  plays you hear its sounds; `M` mutes them. Under **Tweak**, *When it comes* moves an effect or a sound to another frame, and **Apply** moves the notify. In a montage you also see what the animations inside it set off, and you move those in the animation they belong to.
+  What a Blueprint of yours does on a notify, and effects of the older Cascade kind, are marks only.
 - **A model** (a static or skeletal mesh, or a Blueprint with one) turns ten degrees with each step. The page says how many vertices, levels of detail and materials it has. **Tweak** has the level of detail, which is only for looking.
 - **A material** is on a ball, a box and a flat sheet. **Tweak** has its number and color parameters, first the ones this instance changes itself. **Apply** writes them into a material instance. For a material that isn't an instance, it lists them for you.
 

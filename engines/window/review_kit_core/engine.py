@@ -69,6 +69,9 @@ class Stage:
         """What is under review stands there from now on, { at, turn }, as it was never anywhere else: the next go() says at which moment. None: in
         the review's own place. Called before each go(), so the same place again costs nothing."""
 
+    def passes(self, before, frame, values):
+        """It plays, and went from one frame to another: what makes a sound in between is heard. For a setup with sounds: True."""
+
     def counts(self):
         """What the moments cost: { "18": { a part of it: how many particles it has } }, by frame, of the frames that were seen with the values of the
         last go(). Another set of values gives another dict. None where the engine can't tell."""

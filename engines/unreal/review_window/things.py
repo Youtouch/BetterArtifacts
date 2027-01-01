@@ -13,6 +13,7 @@ import unreal
 import review_kit_bridge as rk
 
 from .editor import M, destroy, forward, load, look_at, playing, put_in_level, quiet, rotator, subsystem, unseen, vector
+from . import fired
 from review_kit_core import extend, setup as S
 from review_kit_core.setup import FLAT, OWN, Problem
 
@@ -124,6 +125,10 @@ class Thing:
     def names(self, folder):
         return []
 
+    def limits(self, name):
+        """{ min, max } of a value, where the thing itself knows them."""
+        return {}
+
     def ready(self, name, count):
         """Whether a value may be changed from the start. count: how many there are before it."""
         return True
@@ -208,18 +213,97 @@ class Animation(Thing):
             quiet(self.body.set_editor_property, "visibility_based_anim_tick_option", tick.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
         self.body.override_animation_data(self.asset, False, False, 0.0, 0.0)
         self.hold()
+        self.events, self.poses = fired.events_of(self.asset), {}
+        self.effects = [fired.Fired(x, self.where, i + 1) for i, x in enumerate([x for x in self.events if x.effect][:fired.MOST])]
+
+    # ---------- what it sets off on its way ----------
+    def where(self, event, frame):
+        """The place of an effect with the bones as they are on this frame, whichever frame stands in the level."""
+        frame = max(0, frame)
+        if frame not in self.poses:
+            self.poses[frame] = fired.pose_of(self.asset, min(self.seconds(), frame / float(self.length()[1])), quiet(self.body.get_skeletal_mesh_asset))
+        return fired.transform_of(event, self.poses[frame], self.body)
+
+    def first(self, event, values=None):
+        """The frame on which it comes: the first one that isn't before it."""
+        now = (values or {}).get(event.name)
+        return int(now) if now is not None else max(0, int(math.ceil(event.at * self.length()[1] - 0.01)))
+
+    def remove(self):
+        for x in getattr(self, "effects", []):
+            x.remove()
+        for x in getattr(self, "noises", []):
+            quiet(x.stop)
+        self.noises = []
+        Thing.remove(self)
+
+    def show(self, on):
+        Thing.show(self, on)
+        for x in self.effects if self.actors else []:
+            x.show(on and self.frame is not None and self.frame >= x.first)
+
+    @property
+    def asleep(self):
+        return next((x.asleep for x in getattr(self, "effects", []) if x.asleep), None)
+
+    @property
+    def counted(self):
+        """What its effects are made of on each frame of the animation."""
+        out = {}
+        for x in getattr(self, "effects", []):
+            for f, parts in x.counted.items():
+                out.setdefault(str(int(f) + x.first), {}).update({"%s: %s" % (x.event.name[len(fired.NAME):], name): n for name, n in parts.items()})
+        return out
+
+    def passes(self, before, frame, values):
+        """Its sounds between two frames, as it plays."""
+        for x in self.events:
+            if x.sound and before < self.first(x, values) <= frame:
+                fired.hear(x, self.noises)
+
+    def names(self, folder):
+        return [x.name for x in self.events if x.whole]
+
+    def read(self, name):
+        event = next((x for x in self.events if x.whole and x.name == name), None)
+        return ("int", self.first(event)) if event else None
+
+    def limits(self, name):
+        return {"min": 0, "max": self.length()[0] - 1, "help": "The frame that it comes on"}
+
+    def ready(self, name, count):
+        return count < 8 and any(x.name == name and (x.effect or x.sound) for x in self.events)
+
+    def can_write(self):
+        return bool(self.events)
+
+    def write(self, values, kinds):
+        changed = {x: int(values[x.name]) for x in self.events if x.whole and x.name in values and int(values[x.name]) != self.first(x)}
+        left = fired.move(self.asset, {x: frame / float(self.length()[1]) for x, frame in changed.items()}) if changed else []
+        self.events = fired.events_of(self.asset)
+        self.remove()  # made again from the asset as it is now
+        return left
 
     def seconds(self):
         return max(0.001, float(self.asset.get_play_length()))
 
     def length(self):
         """Every frame it was made with, the last one included."""
+        inside = fired.parts_of(self.asset)
+        if inside and isinstance(inside[0][0], unreal.AnimSequence):  # a montage goes by the frames of what is in it
+            fps = Animation.frames_of(inside[0][0])[1]
+            return max(1, int(round(self.seconds() * fps))) + 1, fps
+        return Animation.frames_of(self.asset)
+
+    @staticmethod
+    def frames_of(asset):
+        seconds = max(0.001, float(asset.get_play_length()))
         lib = getattr(unreal, "AnimationLibrary", None)
-        count, keys = (quiet(lib.get_num_frames, self.asset), quiet(lib.get_num_keys, self.asset)) if lib else (None, None)
+        count, keys = (quiet(lib.get_num_frames, asset), quiet(lib.get_num_keys, asset)) if lib else (None, None)
         if count and count == keys:  # older ones counted the poses, one more than the steps between them
             count -= 1
-        count = max(1, int(count or round(self.seconds() * 30)))
-        return count + 1, max(1, min(240, int(round(count / self.seconds()))))
+        count = max(1, int(count or round(seconds * 30)))
+        return count + 1, max(1, min(240, int(round(count / seconds))))
 
     def hold(self):
         """It plays on in the editor, whatever override_animation_data() is told: a slow one would be frames further by the picture."""
@@ -228,11 +312,15 @@ class Animation(Thing):
 
     def pose(self, frame, fps, values, kinds, extra):
         self.hold()
-        self.body.set_position(min(self.seconds(), frame / float(fps)), False)  # with no sounds or effects set off by it
+        self.body.set_position(min(self.seconds(), frame / float(fps)), False)  # Unreal sets off nothing by it
+        for x in self.effects:
+            quiet(x.on_frame, frame, fps, self.first(x.event, values))
 
     def about(self):
         frames, fps = self.length()
-        return "%.2f s, %d frames at %d a second" % (self.seconds(), frames, fps), {}
+        effects, sounds = sum(bool(x.effect) for x in self.events), sum(x.sound for x in self.events)
+        words = ["%d %s%s" % (n, what, "" if n == 1 else "s") for n, what in ((effects, "effect"), (sounds, "sound"), (len(self.events) - effects - sounds, "other moment")) if n]
+        return ", ".join(["%.2f s, %d frames at %d a second" % (self.seconds(), frames, fps)] + words), {"sounds": bool(sounds), "moments": [{"t": round((self.first(x) + 0.5) / fps, 4), "label": x.label} for x in self.events]}
 
     def cameras(self):
         front, far = self.turn[1] + 90, self.size * 3.4  # Unreal's characters look along their own right

@@ -370,7 +370,7 @@ class StaticMesh(_Mesh):
         return len(self.laid)
 
     def get_editor_property(self, name):
-        if name == "static_materials" and self.laid:
+        if name == "static_materials":
             out = []
             for slot, material, _ in self.laid:
                 o = Object()

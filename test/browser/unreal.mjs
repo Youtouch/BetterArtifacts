@@ -20,7 +20,7 @@ const url = `http://127.0.0.1:${web.address().port}/`;
 const browser = await (await import('puppeteer-core')).default.launch({ browser: name === 'firefox' ? 'firefox' : 'chrome', executablePath: exe, headless: true, protocolTimeout: 120000, args: name === 'firefox' ? [] : ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader' /* WebGL with no graphics card */], extraPrefsFirefox: { 'webgl.force-enabled': true } });
 const page = await browser.newPage(), errors = [], done = [];
 await page.setViewport({ width: 1600, height: 900 });
-page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e)));
+page.on('pageerror', (e) => errors.push('script error: ' + (e?.message || e) + ' ' + String(e?.stack || '').split('\n').slice(1, 4).map((l) => l.trim()).join(' ')));
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon/i.test(m.text())) errors.push('console: ' + m.text()); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shot = (n) => cur.screenshot({ path: join(out, `unreal-${n}.jpg`), type: 'jpeg', quality: 82 });
 // The window is a page inside the page: its document, asked from outside

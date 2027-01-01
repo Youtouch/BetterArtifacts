@@ -98,6 +98,10 @@ class Run:
                 while not check.done:
                     check.tick()
                     yield
+            if os.environ["RK_LOOK"] == "made":
+                import made
+                yield from made.steps(say)
+                return say("the check is done")
             if os.environ["RK_LOOK"] == "colleague":  # in the other one's project, so nothing is made here
                 import concert
                 yield from concert.kim(say)

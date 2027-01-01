@@ -87,6 +87,17 @@ def ada(bench, say, engine):
     yield from p.wait("Apply puts it into the project", lambda: paint in E.unsaved() or None)
     put("applied")
     yield from p.wait("Kim looked", lambda: got("saw-applied"), 90)
+    # the same change without us, as somebody makes it in Unreal's own editor of the material
+    it = unreal.EditorAssetLibrary.load_asset(paint)
+    with unreal.ScopedEditorTransaction("Mine"):
+        it.modify()
+        unreal.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(it, "Glow", 0.5)
+        unreal.MaterialEditingLibrary.update_material_instance(it)
+    put("by-hand")
+    yield from p.wait("Kim looked", lambda: got("saw-by-hand"), 90)
+    unreal.EditorAssetLibrary.save_asset(paint, False)
+    put("saved")
+    yield from p.wait("Kim looked", lambda: got("saw-saved"), 90)
     yield from p.ask("rkt.press('[data-ue=\"home\"]')")
     yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda x: x is True)
     rifle = bench.samples["data"]["asset"]
@@ -141,8 +152,14 @@ def kim(say):
         p.told(sorted(actors()) == before and glow() == was, words, "more: %s; less: %s; the value %s, was %s" % ([n for n in sorted(actors()) if n not in before], [n for n in before if n not in actors()], glow(), was))
         put("saw-" + step)
     yield from p.wait("Ada applies", lambda: got("applied"), 120)
-    yield from p.wait("Kim has it too", lambda: abs(glow() - 0.9) < 0.01 and glow(), 60)
-    put("saw-applied")
+    for step, value, seconds in (("applied", 0.9, 15), ("by-hand", 0.5, 15), ("saved", 0.5, 30)):
+        yield from p.wait("Ada: %s" % step, lambda: got(step), 120)
+        end = time.monotonic() + seconds
+        while abs(glow() - value) > 0.01 and time.monotonic() < end:
+            yield
+        say("    after '%s' Kim has %s, Ada %s" % (step, glow(), value))
+        put("saw-" + step)
+    p.told(abs(glow() - 0.5) < 0.01, "what Ada saved is Kim's too", str(glow()))
     yield from p.wait("Ada tries the rifle's damage", lambda: got("data"), 120)
     for _ in range(60):
         yield

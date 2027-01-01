@@ -72,6 +72,7 @@ person. All three are optional.
 ### What it costs, other ways to show it, and other places
 `Stage.counts()` says how many particles each part of the thing under review has on the frames that were seen, and the window makes the count in the
 bar, the table and the limit from it. `Stage.ways()` names the engine's own views of what costs, like overdraw, and `see(way)` switches to one and back.
+A way with `quality: True` is the thing as players with other settings have it. It has other counts, so the table keeps them apart and shows them beside each other.
 `Stage.stand(place)` puts the thing somewhere else in the level, for the kinds named in `Stage.STANDS`; each place is a camera of the review with a
 `stand`, so nothing else changes. All of them are optional: without one, the window leaves its button out.
 

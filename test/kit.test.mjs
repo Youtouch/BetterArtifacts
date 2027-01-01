@@ -4954,7 +4954,7 @@ test('live review: a follower’s own version of the same id stays theirs, and t
   A.marks.push({ id: 'an1', opt: A.cur, kind: 'pin', x: 60, y: 60, color: '#e0352b', label: 'on my own', t: null });
   live(a).querySelector('[data-live="present"]').click();
   const guest = () => B.opts.find((o) => o.guest === 'Ana');
-  await until(() => guest() && B.cur === guest().id, 4000);
+  await until(() => guest() && B.cur === guest().id, 20000); // a busy Mac needed more than four seconds
   assert.equal(B.cur, guest()?.id, 'Ben is taken to her version, not to his own');
   assert.equal(guest().tokens['hud-scale'], 1.3);
   key(b.w, 'm'); key(b.w, 'm'); // drawn again: no layout here

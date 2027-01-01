@@ -6,7 +6,7 @@
 set -euo pipefail
 image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")")
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
-cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$here/store.py" "$here/day.py" "$here/concert.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
+cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$here/store.py" "$here/day.py" "$here/concert.py" "$here/tabs.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
 mkdir -p "$work/out"
 case "${RK_LOOK:-}" in *batch*) mkdir -p "$work/ReviewKit"; (cd "$here/../.." && node tools/review.mjs tools/unreal-real/page.json "$work/ReviewKit/trail");; esac  # a page as an agent makes one
 if [ "${RK_DRAW:-0}" = 1 ]; then
@@ -77,5 +77,6 @@ if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   grep -vhE "LogVulkanRHI: Display|^\s*$" "$work/unreal.log" 2>/dev/null | grep -hE -m1 -B14 -A14 "Fatal error|Unhandled Exception|Assertion failed" | cut -c1-220 || true
   grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Refusing|error while loading|LogVulkanRHI: (Error|Warning)|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -15 || true
 fi
+case "${RK_LOOK:-}" in *tabs*) echo "--- of our tab"; grep -hE "LogAssetTools|BetterArtifactsReview" "$work/unreal.log" 2>/dev/null | cut -c1-260 | sort -u | head -20 || true;; esac
 sudo rm -rf "$work"
 grep -q "the check is done" "$out/steps.txt" 2>/dev/null

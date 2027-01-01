@@ -73,6 +73,8 @@ def look(bench, folder, say, only):
         return (yield from peer.steps(bench, say, the_engine()))
     if "chips" in only:
         return (yield from chips(bench, folder, say))
+    if "crowd" in only:
+        return (yield from crowd(bench, say))
     if "heavy" in only:
         return (yield from heavy(bench, say))
     if "tabs" in only:
@@ -794,6 +796,75 @@ def chips(bench, folder, say):
         finally:
             E.quiet(it.remove)
         yield
+
+
+def crowd(bench, say, many=30000):
+    """A level as large as a big studio's: how long the editor stands still for a review in it, and whether what changed is still right."""
+    import review_window
+    from review_kit_core import since
+    from review_window.window import WINDOW
+    level, mesh = unreal.get_editor_subsystem(unreal.EditorActorSubsystem), unreal.load_asset(bench.samples["model"]["asset"])
+
+    def timed(what, f):
+        began = time.perf_counter()
+        out = f()
+        say("  %s: %.0f ms" % (what, 1000 * (time.perf_counter() - began)))
+        return out
+    began, all_ = time.monotonic(), []
+    for n in range(many):
+        a = level.spawn_actor_from_object(mesh, unreal.Vector(200.0 * (n % 200), 200.0 * (n // 200), -5000.0))
+        a.set_actor_label("Rock %d" % n)
+        all_.append(a)
+        if n % 500 == 0:
+            yield
+    say("  %d things put into the level in %.0f s" % (many, time.monotonic() - began))
+    for _ in range(20):
+        yield
+    setup = S.new_setup("level", E.open_level()[0], "crowd")
+    there = timed("all that stands in the level", E.standing)
+    timed("the cameras of the level", E.level_cameras)
+    was = timed("what a hand over writes down", lambda: since.facts(setup))
+    size = len(json.dumps(was))
+    say("  %d things, %.1f MB written down, %d bytes each" % (len(there), size / 1e6, size / max(1, len(there))))
+    all_[7].set_actor_location(unreal.Vector(0.0, 0.0, 900.0), False, False)
+    level.destroy_actor(all_[5])
+    level.spawn_actor_from_object(mesh, unreal.Vector(0.0, 0.0, 1200.0)).set_actor_label("Barrel")
+    got = timed("what changed", lambda: since.between(since.clean(was), since.clean(since.facts(setup))))
+    say("  it says: %s" % [(x["what"], x["text"]) for x in got])
+    took, step = [], WINDOW.step
+
+    def one():
+        began = time.perf_counter()
+        try:
+            step()
+        finally:
+            took.append(time.perf_counter() - began)
+    WINDOW.step = one
+
+    def measure(what, seconds=10):
+        del took[:]
+        began = time.monotonic()
+        while time.monotonic() - began < seconds:
+            yield
+        most = sorted(took, reverse=True)[:4]
+        say("  %s: %.2f %% of the editor's time, the longest %s ms" % (what, 100 * sum(took) / (time.monotonic() - began), " ".join("%.0f" % (1000 * x) for x in most)))
+    try:
+        review_window.open_window()
+        yield from measure("the first page")
+        for kind in ("effect", "model", "level"):
+            if kind != "level":
+                unreal.EditorAssetLibrary.sync_browser_to_objects([bench.samples[kind]["asset"]])
+            for _ in range(30):
+                yield
+            WINDOW.inbox.append({"is": "selected"} if kind != "level" else {"is": "selected", "source": "level"})
+            yield from measure("a review of %s %s comes up" % ("an" if kind == "effect" else "a", kind))
+            yield from measure("and stays open", 6)
+            say("    it is %r" % (getattr(WINDOW.session, "setup", None) or {}).get("source"))
+            WINDOW.inbox.append({"is": "home"})
+            yield from measure("back to the first page", 4)
+    finally:
+        WINDOW.step = step
+        WINDOW.close()
 
 
 def heavy(bench, say):

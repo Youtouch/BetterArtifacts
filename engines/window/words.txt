@@ -3890,3 +3890,59 @@ de Hol den neuesten Stand des Projekts und öffne es dann noch einmal.
 pt Pegue a versão mais recente do projeto e abra de novo.
 ja プロジェクトの最新を取得してから、もう一度開いてください。
 zh 获取项目的最新内容，然后再打开一次。
+
+1 thing
+fr 1 objet
+es 1 objeto
+de 1 Objekt
+pt 1 objeto
+ja 1 個のもの
+zh 1 个物体
+
+{0#} things
+fr {0#} objets
+es {0#} objetos
+de {0#} Objekte
+pt {0#} objetos
+ja {0#} 個のもの
+zh {0#} 个物体
+
+are gone
+fr ont disparu
+es ya no están
+de sind weg
+pt não estão mais aqui
+ja なくなりました
+zh 已不在
+
+was changed and isn't loaded here
+fr a été modifié et n'est pas chargé ici
+es ha cambiado y no está cargado aquí
+de wurde geändert und ist hier nicht geladen
+pt foi alterado e não está carregado aqui
+ja 変更されましたが、ここでは読み込まれていません
+zh 已更改，但这里没有加载
+
+were changed and aren't loaded here
+fr ont été modifiés et ne sont pas chargés ici
+es han cambiado y no están cargados aquí
+de wurden geändert und sind hier nicht geladen
+pt foram alterados e não estão carregados aqui
+ja 変更されましたが、ここでは読み込まれていません
+zh 已更改，但这里没有加载
+
+is another one now
+fr est un autre maintenant
+es ahora es otro
+de ist jetzt ein anderes
+pt agora é outro
+ja 別のものになりました
+zh 现在是另一个
+
+moved, is another one now
+fr déplacé, est un autre maintenant
+es movido, ahora es otro
+de verschoben, ist jetzt ein anderes
+pt movido, agora é outro
+ja 移動、別のものになりました
+zh 已移动，现在是另一个

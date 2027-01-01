@@ -88,7 +88,15 @@ class Person:
         return self.told(False, what, last, None)
 
 
-def steps(bench, say, engine):
+def lock(folder):
+    """As Perforce leaves a project: every file is read-only until somebody checks it out. Folders are not."""
+    for name in ("Content", "Config", "ReviewKit"):
+        for d, _, files in os.walk(os.path.join(folder, name)):
+            for f in files:
+                os.chmod(os.path.join(d, f), 0o444)
+
+
+def steps(bench, say, engine, locked=False):
     from review_kit_core import team
     from review_kit_core.together import LIVE
     from review_window import editor as E
@@ -102,6 +110,10 @@ def steps(bench, say, engine):
     ok = lambda got: got == "ok"
     events = lambda kind: [f for d, _, files in os.walk(team.place()) for f in files if f.endswith("-%s.json" % kind)]
 
+    settle = lambda: lock(engine.project()["folder"]) if locked else None
+    if locked:
+        say("    the project is %s, our code in %s" % (engine.project()["folder"], os.path.dirname(p.review.__file__)))
+    settle()
     LIVE.called("Ada")
     unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
     p.review.open_window()
@@ -176,6 +188,7 @@ def steps(bench, say, engine):
         yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
 
     # Kim, later
+    settle()
     LIVE.called("Kim")
     p.review.close_review()
     for _ in range(20):
@@ -193,6 +206,7 @@ def steps(bench, say, engine):
     yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
 
     # Ada again, and somebody opens another level meanwhile
+    settle()
     LIVE.called("Ada")
     p.review.close_review()
     for _ in range(20):

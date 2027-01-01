@@ -10,7 +10,7 @@ import { skip, py, root, EFFECT, Editor, openEffect } from './py/window/editor.m
 const GATE = join(root, 'engines/window/review_kit_core/gate.py');
 const gate = (e, args = [], input = '') => {
   const r = spawnSync(py, [GATE, e.project, ...args], { input, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
-  assert.doesNotMatch(r.stderr, /Traceback/, r.stderr); return [r.status, r.stdout.trim().split('\n')];
+  assert.doesNotMatch(r.stderr, /Traceback/, r.stderr); return [r.status, r.stdout.trim().split(/\r?\n/)];
 };
 const type = (e, el, v) => { el.value = v; for (const t of ['input', 'change']) el.dispatchEvent(new e.w.Event(t, { bubbles: true })); };
 const settings = (e, folders) => { mkdirSync(join(e.project, 'ReviewKit'), { recursive: true }); writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ folders })); };

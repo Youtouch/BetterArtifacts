@@ -78,7 +78,7 @@ def read_json(path):
 def file_url(path):
     from urllib.parse import quote
     path = path.replace("\\", "/")
-    return "file:///" + quote(path.lstrip("/"), safe="/:")
+    return ("file:" if path.startswith("//") else "file:///") + quote(path if path.startswith("//") else path.lstrip("/"), safe="/:")  # //server/share too
 
 
 def safe_name(name, otherwise="review.txt"):

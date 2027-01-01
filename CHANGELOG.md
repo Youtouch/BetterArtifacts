@@ -102,6 +102,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- Stepping an effect back showed the scene without the effect in Unreal 5.7. It shows the frame from before now, as in 5.8 and 5.9.
 - What changed in a very large level, in Unreal: beyond 20,000 things the list left some out and could call others new or gone that were neither. It counts all of them now, and what a hand over writes down for a large level takes a sixth of the room.
 - A review with values from a studio's extension, opened by a colleague who hasn't got that extension yet, says which of them can't be tried there and why. It named an address that means nothing to anybody.
 - The review window's own tab was an unsaved asset in the project, which **Save All** would have saved and a Multi-User session passed on. It comes with the plugin now.

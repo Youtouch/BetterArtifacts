@@ -62,10 +62,10 @@ def steps(bench, folder, say, small):
             for _ in range(12):
                 yield
             seen = []
-            for who in ("the viewport", "our own camera"):
+            for who in ("the viewport", "the viewport again", "our own camera"):
                 count += 1
                 file, at = os.path.join(folder, "made-%d.png" % count), time.monotonic()
-                (stage.picture if who == "the viewport" else stage.plain_picture)(cam, file, small)
+                (stage.picture if "viewport" in who else stage.plain_picture)(cam, file, small)
                 while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file)) and time.monotonic() - at < 90:
                     yield
                 if os.path.exists(file):

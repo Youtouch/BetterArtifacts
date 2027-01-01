@@ -280,12 +280,21 @@ class Animation(Thing):
 
     def length(self):
         """Every frame it was made with, the last one included."""
+        inside = fired.parts_of(self.asset)
+        if inside and isinstance(inside[0][0], unreal.AnimSequence):  # a montage goes by the frames of what is in it
+            fps = Animation.frames_of(inside[0][0])[1]
+            return max(1, int(round(self.seconds() * fps))) + 1, fps
+        return Animation.frames_of(self.asset)
+
+    @staticmethod
+    def frames_of(asset):
+        seconds = max(0.001, float(asset.get_play_length()))
         lib = getattr(unreal, "AnimationLibrary", None)
-        count, keys = (quiet(lib.get_num_frames, self.asset), quiet(lib.get_num_keys, self.asset)) if lib else (None, None)
+        count, keys = (quiet(lib.get_num_frames, asset), quiet(lib.get_num_keys, asset)) if lib else (None, None)
         if count and count == keys:  # older ones counted the poses, one more than the steps between them
             count -= 1
-        count = max(1, int(count or round(self.seconds() * 30)))
-        return count + 1, max(1, min(240, int(round(count / self.seconds()))))
+        count = max(1, int(count or round(seconds * 30)))
+        return count + 1, max(1, min(240, int(round(count / seconds))))
 
     def hold(self):
         """It plays on in the editor, whatever override_animation_data() is told: a slow one would be frames further by the picture."""

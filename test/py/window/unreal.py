@@ -199,6 +199,9 @@ class ActorComponent(Object):
     - ``auto_activate`` (bool):  [Read-Write] Whether the component is activated by default or must be explicitly activated.
     """
 
+    def deactivate(self):
+        self.fades = getattr(self, "age", 0.0)
+
     def is_active(self):
         return True
 
@@ -1253,6 +1256,12 @@ class WidgetComponent(Object):
 # ---------- actors ----------
 
 class SceneComponent(ActorComponent):
+    def get_socket_transform(self, socket_name, transform_space=None):
+        return Transform(Vector(0, 5, 0)) if transform_space == RelativeTransformSpace.RTS_PARENT_BONE_SPACE else Transform(self.get_socket_location(socket_name))
+
+    def get_world_transform(self):
+        return Transform(self.get_world_location(), self.get_world_rotation(), getattr(self.outer, "scale", None))
+
     def __init__(self, outer=None, name=None):
         super().__init__(outer, name)
         self.at, self.turn = Vector(), Rotator()
@@ -1388,12 +1397,6 @@ class SkeletalMeshComponent(MeshComponent):
     def get_socket_bone_name(self, socket_name):
         return Name(str(socket_name).replace("Socket", ""))
 
-    def get_socket_transform(self, socket_name, transform_space=None):
-        return Transform(Vector(0, 5, 0)) if transform_space == RelativeTransformSpace.RTS_PARENT_BONE_SPACE else Transform(self.get_socket_location(socket_name))
-
-    def get_world_transform(self):
-        return Transform(self.get_world_location(), self.get_world_rotation(), self.outer.scale if hasattr(self.outer, "scale") else None)
-
     def seen(self):
         return dict(super().seen(), anim=self.anim and self.anim.path, seconds=round(self.posed, 4))
 
@@ -1478,9 +1481,6 @@ class NiagaraComponent(Component):
 
     def set_random_seed_offset(self, new_random_seed_offset):
         pass
-
-    def deactivate(self):
-        self.fades = self.age
 
     def reinitialize_system(self):
         self.fades = None

@@ -1,0 +1,17 @@
+{
+ "format": "betterartifacts.reply/1.0",
+ "review": "boss-bar",
+ "round": 2,
+ "message": "Trail is in. Round 3 tunes its speed and tries phase marks per boss.",
+ "decision": "Gold damage trail on every boss bar. Phase marks still open.",
+ "replies": {
+  "a#1": "done: kept as it is.",
+  "a#2": "done: option A drains after 250 ms instead of 400.",
+  "b#1": {
+   "status": "question",
+   "text": "Should phase marks be a per-boss setting, off by default? Option B shows it."
+  },
+  "overall": "Phase marks only on bosses with phases: see option B."
+ },
+ "notes": {}
+}

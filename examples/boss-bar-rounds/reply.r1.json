@@ -1,0 +1,14 @@
+{
+ "format": "betterartifacts.reply/1.0",
+ "review": "boss-bar",
+ "round": 1,
+ "message": "Going with Chunky. Round 2 tries three ways to make hits feel bigger.",
+ "decision": "Chunky bar with a 24 px name. The bar stays at the top of the screen.",
+ "replies": {
+  "b#1": "done: the name is 24 px now.",
+  "b#2": "done: brighter red fill, #d23b3b.",
+  "a#1": "won't do: lower bars sat under the cutscene subtitles.",
+  "c#note": "done: dropping Minimal."
+ },
+ "notes": {}
+}

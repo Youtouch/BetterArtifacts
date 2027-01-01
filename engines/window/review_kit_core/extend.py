@@ -495,7 +495,17 @@ def stage(setup):
     made = E.stage(setup)
     type_ = setup.get("type") or {}
     assets = list(dict.fromkeys([type_.get("asset") or setup["asset"]] + behind(setup) + list(setup.get("group") or [])))
-    return Dressed(made, assets) if any(items("values", a) for a in assets) else made
+    theirs = any(v["name"].startswith(PLACE) for v in setup.get("values") or [])  # also where the extension is missing: the engine knows none of these addresses
+    return Dressed(made, assets) if theirs or any(items("values", a) for a in assets) else made
+
+
+def away(setup, stage):
+    """What to say of values that an extension added and that nobody can try here. None when all are there."""
+    gone = [v.get("called") or v["name"].rsplit(".", 1)[-1] for v in setup.get("values") or [] if v["name"].startswith(PLACE) and not stage.read(v["name"])]
+    if not gone:
+        return None
+    some = "%s can't be tried here." % gone[0] if len(gone) == 1 else "%s and %d more can't be tried here." % (gone[0], len(gone) - 1)
+    return some + " That needs your studio's extension, which isn't here or has a mistake. Get the project's latest, then open it again."
 
 
 def behind(setup):

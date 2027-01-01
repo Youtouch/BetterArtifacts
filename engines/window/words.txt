@@ -3850,3 +3850,43 @@ de Es werden noch Bilder gemacht. Warte darauf, oder drücke Stopp.
 pt As imagens ainda estão sendo capturadas. Espere por elas ou aperte Parar.
 ja 画像をまだ撮影しています。終わるまで待つか、「停止」を押してください。
 zh 仍在拍摄图片。请等待完成，或按“停止”。
+
+{0} can't be tried here.
+fr {0} ne peut pas être essayé ici.
+es {0} no se puede probar aquí.
+de {0} lässt sich hier nicht ausprobieren.
+pt {0} não pode ser testado aqui.
+ja {0} はここでは試せません。
+zh 这里无法试用 {0}。
+
+{0} and {1#} more can't be tried here.
+fr {0} et {1#} autres ne peuvent pas être essayés ici.
+es {0} y {1#} más no se pueden probar aquí.
+de {0} und {1#} weitere lassen sich hier nicht ausprobieren.
+pt {0} e mais {1#} não podem ser testados aqui.
+ja {0} とほか {1#} 件はここでは試せません。
+zh 这里无法试用 {0} 和另外 {1#} 项。
+
+That needs your studio's extension, which isn't here or has a mistake.
+fr Il faut pour cela l'extension de ton studio, qui n'est pas ici ou contient une erreur.
+es Para eso hace falta la extensión de tu estudio, que no está aquí o tiene un error.
+de Dafür braucht es die Erweiterung deines Studios, die hier fehlt oder einen Fehler hat.
+pt Isso precisa da extensão do seu estúdio, que não está aqui ou tem um erro.
+ja それにはスタジオの拡張が必要ですが、ここにないか、誤りがあります。
+zh 这需要你工作室的扩展，但它不在这里或有错误。
+
+This needs your studio's extension for {0}, which isn't here or has a mistake.
+fr Il faut pour cela l'extension de ton studio pour {0}, qui n'est pas ici ou contient une erreur.
+es Para esto hace falta la extensión de tu estudio para {0}, que no está aquí o tiene un error.
+de Dafür braucht es die Erweiterung deines Studios für {0}, die hier fehlt oder einen Fehler hat.
+pt Isso precisa da extensão do seu estúdio para {0}, que não está aqui ou tem um erro.
+ja これにはスタジオの {0} 用の拡張が必要ですが、ここにないか、誤りがあります。
+zh 这需要你工作室用于 {0} 的扩展，但它不在这里或有错误。
+
+Get the project's latest, then open it again.
+fr Récupère la dernière version du projet, puis ouvre-la à nouveau.
+es Obtén lo último del proyecto y ábrelo de nuevo.
+de Hol den neuesten Stand des Projekts und öffne es dann noch einmal.
+pt Pegue a versão mais recente do projeto e abra de novo.
+ja プロジェクトの最新を取得してから、もう一度開いてください。
+zh 获取项目的最新内容，然后再打开一次。

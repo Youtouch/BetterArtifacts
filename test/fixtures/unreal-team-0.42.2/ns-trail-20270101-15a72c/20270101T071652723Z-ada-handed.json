@@ -1,0 +1,25 @@
+{
+ "to": [
+  "Kim"
+ ],
+ "round": 1,
+ "note": "Too long?",
+ "name": "NS_Trail",
+ "source": "effect",
+ "asset": "/Game/FX/NS_Trail",
+ "level": "/Temp/Level",
+ "mark": "eed63bf5f505af81866f0311",
+ "task": "",
+ "checks": {
+  "bad": [],
+  "warn": [],
+  "count": 0
+ },
+ "pictures": false,
+ "v": 1,
+ "plugin": "0.42.2",
+ "kind": "handed",
+ "who": "Ada",
+ "account": "ada.lee",
+ "at": "2027-01-01T07:16:52Z"
+}

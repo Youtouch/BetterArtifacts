@@ -102,6 +102,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- A review with values from a studio's extension, opened by a colleague who hasn't got that extension yet, says which of them can't be tried there and why. It named an address that means nothing to anybody.
 - The review window's own tab was an unsaved asset in the project, which **Save All** would have saved and a Multi-User session passed on. It comes with the plugin now.
 - The Unreal plugin asks for the plugins it needs in the editor alone. Without that, Unreal's web browser would have been switched on for the finished game too. And nothing of it starts where Unreal runs without an editor, as on a build machine that makes the game's content.
 - What you write in a review in Unreal is on disk within two seconds also while you go on writing. Before, that waited for a pause, so a crash could take more.

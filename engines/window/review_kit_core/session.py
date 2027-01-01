@@ -124,6 +124,8 @@ class Session(Handed, Kept):
         if not s["cameras"] and not self.flat:
             s["cameras"] = self.stage.cameras() or [{"id": "view", "name": "View", "on": True, "from": "where the viewport was", "view": E.view()}]
         self.take_spots()
+        if (self.in_level or self.flat) and here:
+            self.note = " ".join(x for x in (self.note, extend.away(s, self.stage)) if x) or None
         if not self.host:
             studio.dress(s)
         self.know()

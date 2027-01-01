@@ -291,7 +291,7 @@ class AssetTagsSubsystem:
         return name in STATE.setdefault("collections", {})
 
     def create_collection(self, name, share_type):
-        assert not set(name) & set('\\/:*?"<>|,'), "Unreal takes no such name"
+        assert not set(name) & set('\\/:*?"<>|, .&!~@#(){}[]=;^%$`'), "Unreal takes no such name"
         STATE.setdefault("collections", {})[name] = [share_type, set()]
         return True
 

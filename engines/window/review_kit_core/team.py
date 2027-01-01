@@ -1055,7 +1055,7 @@ def rows(me):
     return sorted(sorted(out, key=lambda r: r["since"], reverse=True), key=lambda r: not r["todo"])[:500]
 
 
-LISTS = ("Review - waits for you", "Review - in review", "Review - changes asked", "Review - approved")
+LISTS = ("Review_waits_for_you", "Review_in_review", "Review_changes_asked", "Review_approved")
 _listed = [None, None]  # when the shelf was read for them, and what they were
 
 

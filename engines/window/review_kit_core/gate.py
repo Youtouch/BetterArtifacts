@@ -11,6 +11,7 @@ An approval is for the file as it was looked at. When the file is another one no
 good after one: whoever chose it said that nobody has to show it again.
 """
 import hashlib
+import locale
 import os
 import re
 import sys
@@ -21,6 +22,7 @@ if not __package__:  # run by itself
 
 from . import extend, proof, results, rounds as R, studio  # noqa: E402
 from .engine import ENGINE  # noqa: E402
+from .files import in_any_letters  # noqa: E402
 
 HOW = {"must": "needs an approval", "warn": "should have an approval"}
 APART = re.compile(r"/__External(Actors|Objects)__/")  # what stands in a level that is kept in parts: thousands of files with no names
@@ -117,6 +119,17 @@ class _Alone:
         return {"folder": self.folder, "name": name}
 
 
+def lines(raw):
+    """The files that another program wrote down: in UTF-8, as PowerShell does it, or in this computer's own letters. Git puts a name with
+    other letters than English ones in quotes, and writes those as numbers."""
+    try:
+        text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode(locale.getpreferredencoding(False), "replace")
+    plain = lambda m: bytes([int(m[1], 8) & 255]) if len(m[1]) == 3 else {b"t": b"\t", b"n": b"\n"}.get(m[1], m[1])
+    return [re.sub(rb"\\([0-7]{3}|.)", plain, x[1:-1].encode("utf-8")).decode("utf-8", "replace") if len(x) > 2 and x[0] == x[-1] == '"' else x for x in text.splitlines()]
+
+
 def asked(args):
     """(the project's folder, the files that somebody asks about) of what stands after the program's name. No files: None, and why is said."""
     listed = [a[8:] for a in args if a.startswith("--files=")]
@@ -127,10 +140,10 @@ def asked(args):
     project, files = os.path.abspath(args[0]), [a for a in args[1:] if a != "-"]
     ENGINE.it = _Alone(project)
     for name in listed:
-        with open(name, encoding="utf-8-sig") as f:
-            files += f.read().splitlines()
+        with open(name, "rb") as f:
+            files += lines(f.read())
     if "-" in args[1:]:
-        files += sys.stdin.read().splitlines()
+        files += lines(sys.stdin.buffer.read())
     if not listed and len(args) == 1:
         got = proof.opened(project, "Git" if proof.ask(["git", "rev-parse", "--show-toplevel"], project) else "Perforce")
         if got is None:
@@ -145,6 +158,7 @@ def paths_of(project, files):
 
 
 def main(args):
+    in_any_letters()
     project, files = asked(args)
     if files is None:
         return 2

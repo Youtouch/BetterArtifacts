@@ -107,6 +107,8 @@ def page(items, tracker="", now=None, old=(), late=3, known=None):
 
 
 def main(args):
+    if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")  # names in any letters, on Windows too
     if len(args) < 2:
         print(__doc__.strip())
         return 2

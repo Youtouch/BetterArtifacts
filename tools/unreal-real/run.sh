@@ -48,6 +48,7 @@ fi
 if [ "$RK_LOOK" = pack ]; then  # a whole finished game, as somebody packages it, and then that game starts
   engine=$(cd "$(dirname "$1")/../.." && pwd)
   echo "packaging begins at $(date +%T)" >> /work/out/steps.txt
+  export HOME=/work/home; mkdir -p $HOME
   timeout -k 20 2400 "$engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$2" -noP4 -utf8output -unattended -nocompileeditor -platform=Linux -clientconfig=Development -cook -cookall -stage -pak -package -archive -archivedirectory=/work/packed -nodebuginfo > /work/pack.txt 2>&1
   echo "packaging ended with $? at $(date +%T)" >> /work/out/steps.txt
   game=$(find /work/packed -name "*.sh" | head -1)
@@ -80,6 +81,7 @@ chmod a+x "$work/both.sh"; chmod -R a+rwX "$work"
 case "${RK_LOOK:-}" in *locked*) find "$work/$name" -type f -exec chmod a-w {} +;; esac
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
+[ "${RK_LOOK:-}" != pack ] || sudo chown -R 1000:1000 "$(dirname "$editor")/../.."  # what packages a game writes beside the engine
 there() {
   local e="HOME=/tmp LANG=C.UTF-8 RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK}$strict"; [[ "${RK_LOOK:-}" != *concert* ]] || e="$e RK_THEIRS=colleague"
   if [ "${RK_DRAW:-0}" = 1 ]; then
@@ -110,6 +112,7 @@ if [ "${RK_LOOK:-}" = cook ]; then
 fi
 if [ "${RK_LOOK:-}" = pack ]; then
   set +eo pipefail; cat "$out/steps.txt"
+  [ -d "$work/packed" ] || { echo "--- how it began"; head -14 "$work/pack.txt" | cut -c1-200; }
   echo "--- what it was made of"; grep -hoE "(Building|Using|Running) [A-Za-z ]{0,40}(target|UnrealGame|UnrealBuildTool|Turnkey|UnrealEditor)[^/]{0,40}|BUILD SUCCESSFUL|BUILD FAILED|AutomationTool exiting with ExitCode=[0-9]+ \([A-Za-z_]+\)|[A-Z]+ COMMAND (STARTED|COMPLETED)" "$work/pack.txt" | sort | uniq -c | head -24
   echo "--- its errors, and what it says of us"; grep -hE "ERROR:|Error:|error:|BetterArtifacts|Warning/Error Summary|Success - |Failure - " "$work/pack.txt" | cut -c1-260 | sort | uniq -c | head -30
   echo "--- the finished game"; (cd "$work/packed" 2>/dev/null && find . -type f -size +100k -printf '  %p %s\n' | head -12) || echo "  nothing was made"

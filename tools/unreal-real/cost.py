@@ -13,12 +13,8 @@ MS = lambda took: "%.2f ms" % (1000 * took)
 
 
 def modes(bench, folder, say, small):
-    """Which call changes the view mode of the viewport that the pictures are taken of, also while it looks through a camera."""
-    level, lib = E.subsystem("LevelEditorSubsystem"), unreal.AutomationLibrary
-    say("  LevelEditorSubsystem: %s" % " ".join(n for n in dir(level) if "view" in n.lower()))
-    say("  UnrealEditorSubsystem: %s" % " ".join(n for n in dir(E.subsystem("UnrealEditorSubsystem")) if "view" in n.lower()))
-    for n in ("get_editor_active_viewport_view_mode", "set_editor_active_viewport_view_mode", "set_editor_viewport_view_mode"):
-        say("  %s: %s" % (n, " ".join(str(getattr(lib, n).__doc__).split())[:400]))
+    """Whether the viewport and the window's own camera show an effect alike, in each of the ways to look at what it costs."""
+    lib = unreal.AutomationLibrary
     x = bench.samples["effect"]
     s = S.new_setup("effect", x["asset"], "look")
     s.update(at=x.get("at") or [0.0, 0.0, 100.0], turn=[0.0, 0.0, 0.0])
@@ -30,53 +26,23 @@ def modes(bench, folder, say, small):
         s["cameras"] = stage.cameras()
         stage.know(s)
         cam, count = [c["id"] for c in s["cameras"] if c["on"]][0], 0
-        every = [("as it is", lambda: None), ("active, overdraw", lambda: lib.set_editor_active_viewport_view_mode(M.VMI_QUAD_OVERDRAW)), ("active, lit", lambda: lib.set_editor_active_viewport_view_mode(M.VMI_LIT)),
-                 ("all, overdraw", lambda: lib.set_editor_viewport_view_mode(M.VMI_QUAD_OVERDRAW)), ("active, lit after all", lambda: lib.set_editor_active_viewport_view_mode(M.VMI_LIT)), ("all, lit", lambda: lib.set_editor_viewport_view_mode(M.VMI_LIT)),
-                 ("console, overdraw", lambda: unreal.SystemLibrary.execute_console_command(E.any_world(), "viewmode quadoverdraw")), ("console, lit", lambda: unreal.SystemLibrary.execute_console_command(E.any_world(), "viewmode lit"))]
-        for through in (None, cam):
-            stage.look(through)
-            say("  the viewport looks through %s" % through)
-            for name, do in every:
-                try:
-                    do()
-                except Exception as error:
-                    say("  %s: NO %s" % (name, " ".join(str(error).split())[:200]))
-                    continue
-                for note in ("", ", asked to draw"):
-                    if note:
-                        level.editor_invalidate_viewports()
-                    stage.go(20, {}, None, None)
-                    for _ in range(10):
-                        yield
-                    count += 1
-                    file, began = os.path.join(folder, "modes-%d.png" % count), time.monotonic()
-                    stage.picture(cam, file, small)
-                    while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file)) and time.monotonic() - began < 60:
-                        yield
-                    with open(file, "rb") as f:
-                        raw = f.read()
-                    say("  %s%s: %s, active pane %s, brightness %.2f, %d bytes" % (name, note, E.quiet(lib.get_editor_active_viewport_view_mode), E.quiet(level.get_active_viewport_config_key), pictures.brightness(raw) or -1, len(raw)))
-        # and the camera of our own, which takes them where no viewport is in sight
-        from review_window.game import Lens
-        say("  a camera's own: %s" % " ".join(n for n in dir(unreal.SceneCaptureComponent2D) if "flag" in n or "view_mode" in n or "capture_s" in n))
-        say("  EngineShowFlagsSetting: %s" % " ".join(n for n in dir(unreal.EngineShowFlagsSetting) if "flag" in n or "enab" in n))
-        stage.go(20, {}, None, None)
-        for flags in ({}, {"QuadOverdraw": True}, {"ShaderComplexity": True}, {"ShaderComplexity": True, "QuadOverdraw": True}, {"ShaderComplexityWithQuadOverdraw": True}, {"Wireframe": True}, {"Lighting": False}, {"Lighting": False, "PostProcessing": False}):
-            lens = Lens(E.subsystem("UnrealEditorSubsystem").get_editor_world(), small)
-            try:
-                lens.camera.set_editor_property("show_flag_settings", [unreal.EngineShowFlagsSetting(show_flag_name=n, enabled=on) for n, on in flags.items()])
-                for turn in range(2):
-                    file = os.path.join(folder, "lens-%d-%s.png" % (turn, "-".join(flags)))
-                    lens.picture(stage.view_of(cam), file)
-                    with open(file, "rb") as f:
-                        raw = f.read()
-                    say("  our own camera with %s: brightness %.2f, %d bytes" % (flags, pictures.brightness(raw) or -1, len(raw)))
-                    for _ in range(5):
-                        yield
-            except Exception as error:
-                say("  our own camera with %s: NO %s" % (flags, " ".join(str(error).split())[:200]))
-            finally:
-                E.quiet(lens.remove)
+        seen = {}
+        for way in (None, "overdraw", "complexity", "wireframe", "unlit", None):
+            stage.see(way)
+            stage.look(cam)
+            for who in ("the viewport", "our own camera", "our own camera, again"):
+                stage.go(20, {}, None, None)
+                for _ in range(10):
+                    yield
+                count += 1
+                file, began = os.path.join(folder, "modes-%d.png" % count), time.monotonic()
+                (stage.picture if who == "the viewport" else stage.plain_picture)(cam, file, small)
+                while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file)) and time.monotonic() - began < 60:
+                    yield
+                with open(file, "rb") as f:
+                    raw = f.read()
+                seen[way, who] = raw
+                say("  %s by %s: brightness %s, %d bytes, %s, %.1f s; from the viewport's: %s" % (way or "as in the game", who, pictures.brightness(raw), len(raw), list(raw[16:29]), time.monotonic() - began, pictures.apart(seen[way, "the viewport"], raw)))
     finally:
         E.quiet(lib.set_editor_viewport_view_mode, M.VMI_LIT)
         E.quiet(stage.close)

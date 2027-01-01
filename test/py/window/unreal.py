@@ -1615,12 +1615,19 @@ class RenderTarget(Object):
     seen = None
 
 
+class EngineShowFlagsSetting:
+    def __init__(self, show_flag_name="", enabled=False):
+        self.show_flag_name, self.enabled = show_flag_name, enabled
+
+
 class SceneCaptureComponent2D(Component):
-    can = ("fov_angle", "texture_target", "capture_source", "capture_every_frame", "capture_on_movement", "always_persist_rendering_state", "post_process_settings", "post_process_blend_weight",
+    can = ("show_flag_settings", "fov_angle", "texture_target", "capture_source", "capture_every_frame", "capture_on_movement", "always_persist_rendering_state", "post_process_settings", "post_process_blend_weight",
            "first_person_field_of_view", "enable_first_person_field_of_view", "first_person_scale", "enable_first_person_scale")
     def set_editor_property(self, name, value, notify_mode=None):
         super().set_editor_property(name, value, notify_mode)
-        if notify_mode is not PropertyAccessChangeNotifyMode.NEVER:  # Unreal takes one more picture at its next turn, and 5.7 crashes if the target is gone by then
+        if name == "show_flag_settings" and notify_mode is not PropertyAccessChangeNotifyMode.NEVER:  # Unreal goes by them only when it hears of them
+            self.flags = {x.show_flag_name: x.enabled for x in value}
+        if self.props.get("texture_target") and notify_mode is not PropertyAccessChangeNotifyMode.NEVER:  # Unreal takes one more picture at its next turn, and 5.7 crashes if the target is gone by then
             STATE["late captures"] = STATE.get("late captures", 0) + 1
 
     def hide_component(self, component):
@@ -1631,6 +1638,8 @@ class SceneCaptureComponent2D(Component):
 
     def capture_scene(self):
         self.props["texture_target"].seen = see(self.get_world(), self.at, self.props["fov_angle"], "capture", self.props.get("hidden") or ())
+        if getattr(self, "flags", None):
+            self.props["texture_target"].seen["flags"] = self.flags
 
 
 class ImageWriteOptions:

@@ -17,10 +17,10 @@ from .game import Lens, OwnEyes
 
 
 WAYS = (  # of Unreal's own view modes, the ones that Epic's guide to the cost of effects looks at, and the two that a model is looked at in
-    ("overdraw", "Overdraw", "How often each spot is drawn over itself", "VMI_QUAD_OVERDRAW"),
-    ("complexity", "Shader complexity", "What each spot costs to draw: green is cheap, red and white are expensive", "VMI_SHADER_COMPLEXITY"),
-    ("wireframe", "Wireframe", "Its triangles", "VMI_BRUSH_WIREFRAME"),
-    ("unlit", "Unlit", "Its colors without any light", "VMI_UNLIT"),
+    ("overdraw", "Overdraw", "How often each spot is drawn over itself", "VMI_QUAD_OVERDRAW", (("ShaderComplexity", True), ("QuadOverdraw", True))),
+    ("complexity", "Shader complexity", "What each spot costs to draw: green is cheap, red and white are expensive", "VMI_SHADER_COMPLEXITY", (("ShaderComplexity", True),)),
+    ("wireframe", "Wireframe", "Its triangles", "VMI_BRUSH_WIREFRAME", (("Wireframe", True),)),
+    ("unlit", "Unlit", "Its colors without any light", "VMI_UNLIT", (("Lighting", False), ("PostProcessing", False))),
 )
 
 
@@ -29,7 +29,7 @@ class Stage(engine.Stage):
 
     def __init__(self, setup):
         super().__init__(setup)
-        self.moved = None  # since the last go()
+        self.moved, self.way = None, None  # since the last go(); how it is shown, where that isn't as the game shows it
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
@@ -238,10 +238,11 @@ class Stage(engine.Stage):
     def ways(self):
         if self.setup["source"] in S.FLAT or self.setup["source"] in ("screen", "data"):  # not drawn by the viewport, or by the game
             return []
-        return [{"id": id_, "name": name, "hint": hint} for id_, name, hint, mode in WAYS if hasattr(unreal.ViewModeIndex, mode)]
+        return [{"id": id_, "name": name, "hint": hint} for id_, name, hint, mode, flags in WAYS if hasattr(unreal.ViewModeIndex, mode)]
 
     def see(self, way):
         lib, mode = unreal.AutomationLibrary, next((getattr(unreal.ViewModeIndex, x[3]) for x in WAYS if x[0] == way), None)
+        self.way = way
         pane, left = str(quiet(subsystem("LevelEditorSubsystem").get_active_viewport_config_key)), None
         if self.usually and self.usually[0] != pane:  # they work in another pane now, and Unreal changes only the one they are in
             left, self.usually = "Another of your viewports still shows it that way. Pick Lit in that one's own menu.", None
@@ -335,11 +336,11 @@ class Stage(engine.Stage):
         view = self.view_of(camera_id)
         if not view:
             raise Problem("That camera is not in the level any more")
-        self.lens_picture(subsystem("UnrealEditorSubsystem").get_editor_world(), view, file, size)
+        self.lens_picture(subsystem("UnrealEditorSubsystem").get_editor_world(), view, file, size, flags=next((x[4] for x in WAYS if x[0] == self.way), ()))
 
     @staticmethod
-    def lens_picture(world, view, file, size, eyes=None):
-        lens = Lens(world, size)
+    def lens_picture(world, view, file, size, eyes=None, flags=()):
+        lens = Lens(world, size, flags)
         try:
             lens.picture(view, file, eyes)
         finally:

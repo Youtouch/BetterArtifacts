@@ -58,6 +58,7 @@
   "EditorUtilityWidgetBlueprintFactory": {"b": ["Factory"], "m": {}, "p": ["text"]},
   "EditorValidatorBase": {"b": ["Object"], "m": {"asset_fails": [["asset", "message"], 0, "None"], "asset_passes": [["asset"], 0, "None"], "asset_warning": [["asset", "message"], 0, "None"], "k2_can_validate": [["usecase"], 0, "bool"], "k2_can_validate_asset": [["asset"], 0, "bool"], "k2_validate_loaded_asset": [["asset"], 0, "DataValidationResult"]}, "p": ["is_enabled"]},
   "EditorValidatorSubsystem": {"b": ["EditorSubsystem"], "m": {"add_validator": [["validator"], 0, "None"], "is_object_valid": [["object", "validation_usecase"], 0, "Tuple[DataValidationResult, Array[Text], Array[Text]]"]}, "p": []},
+  "EngineShowFlagsSetting": {"b": ["StructBase"], "m": {"__init__": [["show_flag_name", "enabled"], 2, "None"]}, "p": []},
   "EngineSubsystem": {"b": ["DynamicSubsystem"], "m": {}, "p": []},
   "EnumBase": {"b": ["_WrapperBase"], "m": {"__init__": [[], 0, "None"]}, "p": []},
   "Exporter": {"b": ["Object"], "m": {"run_asset_export_task": [["task"], 0, "bool"]}, "p": ["text"]},

@@ -56,6 +56,12 @@ test('where it is drawn over itself: the viewport and the pictures show it that 
   await e.until(() => e.said.some((m) => m.is === 'say' && /^Another of your viewports still shows it that way/.test(m.text)), 'what is left to do'); assert.deepEqual(await e.py('out = [unreal.STATE["view modes"][k] for k in "12"]'), [0, 9]);
   pick('As in the game'); await e.until(async () => await mode() === 3, 'the second pane as it was'); await e.py('unreal.STATE["pane"] = "1"; unreal.STATE["view modes"]["1"] = unreal.STATE["view mode"] = 2');
   pick('Shader complexity'); await e.until(async () => await mode() === 8, 'another way');
+  // where no viewport gives a picture, a camera of the window's own takes it the same way
+  await e.py('unreal.STATE["no_viewport"] = True\nimport review_kit_core.session as X\nX.WAIT = 0.3'); await stopAt(e, 30);
+  await e.until(async () => JSON.stringify((await last()).flags) === '{"ShaderComplexity":true}', 'a picture without the viewport, that way'); assert.equal((await last()).effects[0].frame, 30);
+  pick('As in the game'); await e.until(async () => (await last()).camera === 'capture' && !(await last()).flags, 'and one as the game shows it');
+  assert.equal(await e.py('out = unreal.STATE.get("late captures", 0)'), 0);
+  pick('Shader complexity'); await e.until(async () => await mode() === 8, 'once more');
   e.click('[data-ue="home"]'); await e.until(async () => await mode() === 2, 'the view that the person had before');
   assert.deepEqual(e.pageErrors, []); await e.end();
 });

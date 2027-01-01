@@ -2253,7 +2253,7 @@ class EditorUtilityWidgetBlueprint(Asset):
         self.widgets = {}
 
 
-if os.path.exists(os.path.join(sys.argv[1], "..", "ReviewWindow.uasset")):  # the window's own tab, as the plugin has it
+if len(sys.argv) > 1 and os.path.exists(os.path.join(sys.argv[1], "..", "ReviewWindow.uasset")):  # the window's own tab, as the plugin has it
     EditorUtilityWidgetBlueprint("/BetterArtifacts/ReviewWindow").widgets["Page"] = WebBrowser
 
 

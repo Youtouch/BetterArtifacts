@@ -545,12 +545,9 @@ def left(bench, say, only):
         if "sync" in only:  # what Unreal does on other threads for effects, off: is that the work that is left behind?
             import glob as glob_, re as re_
             run = lambda c: unreal.SystemLibrary.execute_console_command(None, c)
-            run("DumpConsoleCommands fx."), run("FLUSHLOG")
-            for _ in range(5):
-                yield
             names = set()
-            for f in glob_.glob(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_log_dir()), "*.log")):
-                names.update(re_.findall(r"\bfx\.[A-Za-z0-9_.]+", open(f, errors="replace").read()))
+            for f in glob_.glob(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.engine_plugins_dir()), "FX/Niagara/Binaries/*/*Niagara.so")):
+                names.update(n.decode("utf-16-le") for n in re_.findall(rb"f\x00x\x00\.\x00(?:[A-Za-z0-9_.]\x00)+", open(f, "rb").read()))
             say("  settings of effects: %d" % len(names))
             for n in sorted(names):
                 if re_.search("async|concurrent|parallel|task|batch|simcache", n, re_.I):

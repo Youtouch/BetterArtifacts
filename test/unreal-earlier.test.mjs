@@ -89,10 +89,17 @@ got = earlier.history(file, folder, "Perforce", ["-p", "ssl:p4:1666"])
 to = os.path.join(folder, "Saved", "ReviewKit", "earlier", "1", "NS_Trail.uasset")
 ok = earlier.fetch(file, "1", to, folder, "Perforce", ["-p", "ssl:p4:1666"]); it = open(to).read()
 bad = earlier.fetch(file, "77", to + "2", folder, "Perforce")
+old = "//Game/main/FX/NS_Trail.uasset"; name = "//Game/main/FX/NS_Old%40.uasset"
+json.dump({"FX/NS_Trail.uasset": [[812, "sam", "edit"], [640, "robot", "branch"]], "from": {"FX/NS_Trail.uasset": [[old, [[900, "robot", "integrate"], [630, "kim", "edit"], [620, "robot", "move/add"]]], [name, [[620, "robot", "move/delete"], [610, "ada", "add"]]]]}}, open(os.environ["P4_KEPT"], "w"))
+streams = [[x["id"], x["name"], x["by"]] for x in earlier.history(file, folder, "Perforce")]
+then = earlier.place("/Game/FX/NS_Trail.NS_Trail", name + "#1"); then_ok = earlier.fetch(file, name + "#1", to + "3", folder, "Perforce"); wild = [earlier.fetch(file, x, to + "4", folder, "Perforce") for x in ("//...#1", "//Game/main/FX/NS_Gone.uasset#1", "-x")]
 os.remove(os.environ["P4_KEPT"])
-out = [got, ok, it, bad, os.path.exists(to + "2"), earlier.history(file, folder, "Perforce"), earlier.history(file, folder, "None"), earlier.fetch(file, "1; rm", to, folder, "Git")]`);
+more = [streams, then[0], len(then[1]), then_ok, wild]
+out = [more, got, ok, it, bad, os.path.exists(to + "2"), earlier.history(file, folder, "Perforce"), earlier.history(file, folder, "None"), earlier.fetch(file, "1; rm", to, folder, "Git")]`);
+  assert.deepEqual(out.shift(), [[['2', '#2', 'sam'], ['1', '#1', 'robot'], ['//Game/main/FX/NS_Trail.uasset#2', '#2, //Game/main', 'kim'], ['//Game/main/FX/NS_Old%40.uasset#1', '#1, NS_Old@', 'ada']],
+    '/Game/FX/NS_Old@.NS_Old@', 12, '', ["it isn't there", "it isn't there any more", "it isn't there"]], 'what was made in another stream or under another name, without the copies');
   assert.deepEqual(out[0].map((x) => [x.id, x.name, x.by, x.when, x.words]), [['3', '#3', 'sam', '2026-12-30T10:00:00Z', 'user0 nobody'], ['1', '#1', 'kim', '2026-12-30T10:00:00Z', 'user0 nobody']], 'without the one where it was deleted');
-  assert.deepEqual(out.slice(1), ['', 'NS_Trail.uasset#1', 'no such revision', false, null, null, 'it isn\'t there']);
+  assert.deepEqual(out.slice(1), ['', 'NS_Trail.uasset#1', "it isn't there any more", false, null, null, 'it isn\'t there']);
   assert.ok(!existsSync(join(e.project, 'Saved/ReviewKit/earlier/1/NS_Trail.uasset.half')));
   await e.end();
 });

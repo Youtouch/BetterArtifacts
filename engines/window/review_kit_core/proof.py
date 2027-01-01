@@ -10,6 +10,7 @@ An answer's file is written once and never changed after it. So a second person 
 """
 import configparser
 import io
+import locale
 import marshal
 import os
 import re
@@ -19,6 +20,8 @@ import subprocess
 
 WAIT = 20.0    # seconds for one question
 AT_ONCE = 200  # files in one question
+LETTERS = 6000  # and letters of their names: Windows starts no program with more than 32,767, and no script, as some studios put before p4, with more than 8,191
+USUAL = ("/usr/local/bin", "/opt/homebrew/bin")  # where a Mac has its programs, which one started from the Dock isn't told
 
 
 def section(files, name):
@@ -43,6 +46,10 @@ def ask(command, folder, wait=None):
     return got.stdout
 
 
+def program(name):
+    return shutil.which(name) or shutil.which(name, path=os.pathsep.join(USUAL))
+
+
 def key(path):
     """The review's folder and the file: the same in a workspace, in the depot and in another stream."""
     return tuple(str(path).replace("\\", "/").split("/")[-2:])
@@ -56,7 +63,7 @@ def merged(out, k, name, sure, wrote):
         it.update(by=name, sure=sure)
 
 
-NOTHING = re.compile(r"no such file|not in client view|not under client|file\(s\) not on client|file\(s\) not opened")
+NOTHING = re.compile(r"not in client view|not under client")
 
 
 def plain(path):
@@ -64,9 +71,19 @@ def plain(path):
     return os.path.abspath(path).replace("%", "%25").replace("@", "%40").replace("#", "%23").replace("*", "%2A")
 
 
+def text(value):
+    """What p4 says is in UTF-8 where the server is, and as the computer writes that somebody typed it on where it isn't."""
+    if not isinstance(value, bytes):
+        return str(value)
+    try:
+        return value.decode("utf-8")
+    except UnicodeDecodeError:
+        return value.decode(getattr(locale, "getencoding", lambda: locale.getpreferredencoding(False))(), "replace")
+
+
 def answers(raw):
     """What p4 -G says, one after the other, as text."""
-    text, stream = lambda v: v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v), io.BytesIO(raw)
+    stream = io.BytesIO(raw)
     while True:
         try:
             got = marshal.load(stream)
@@ -75,28 +92,54 @@ def answers(raw):
         yield {text(k): text(v) for k, v in got.items()} if isinstance(got, dict) else {}
 
 
+def p4(args, folder, options=(), wait=None, inside=False):
+    """What a Perforce server answers, as a list, and what it refused: ([{...}], ""), or ([], why) when it says nothing that counts.
+
+    options: how to reach it, as p4 takes them, where its own settings (P4CONFIG, p4 set) don't say it. By its reference, -G wants -z tag
+    beside it. A file that isn't there is a warning (severity 2). One outside the workspace is not, and says as little about the rest. Whoever
+    isn't signed in gets an error, and a server that can't be reached gives no answer at all: both must not look like "nothing there". inside: a folder outside the workspace is no answer either."""
+    it = program("p4")
+    if not it:
+        return [], "there is no p4 command on this computer"
+    try:
+        got = subprocess.run([it, "-G", "-z", "tag", "-d", folder] + list(options) + list(args), cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=wait or WAIT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        return [], type(error).__name__
+    said = list(answers(got.stdout))
+    for x in said:
+        outside = NOTHING.search(x.get("data", ""))
+        if x.get("code") == "error" and (inside if outside else x.get("severity", "3") not in ("0", "1", "2")):
+            return [], first_line(x.get("data")) or "an error"
+    if not said and got.returncode:
+        return [], first_line(text(got.stderr)) or "no answer"
+    return [x for x in said if x.get("code") != "error"], ""
+
+
+def first_line(words):
+    return next((" ".join(x.split())[:100] for x in str(words or "").splitlines() if x.strip()), "")
+
+
 def perforce(files, folder, options=()):
-    """options: how to reach the server, as p4 takes them, where its own settings (P4CONFIG, p4 set) don't say it."""
-    p4 = shutil.which("p4")
-    if not p4:
-        return None
     # -i: a file that came from another stream was written there, and only merged here
-    raw = ask([p4, "-G", "-d", folder] + list(options) + ["filelog", "-i"] + [plain(f) for f in files], folder)
-    if raw is None:
-        return None
+    said, wrong = p4(["filelog", "-i"] + [plain(f) for f in files], folder, options)
+    if wrong:
+        return None  # not signed in, or no server: that says nothing about the files
     out, wrote = {}, {}
-    for got in answers(raw):
-        if got.get("code") == "error" and not NOTHING.search(got.get("data", "")):
-            return None  # not signed in, or no server: that says nothing about the files
+    for got in said:
         n = 0
         while got.get("depotFile") and "user%d" % n in got:
-            wrote.setdefault(key(got["depotFile"]), []).append((int(got.get("change%d" % n) or 0), got["user%d" % n], got.get("action%d" % n, "") in ("add", "edit")))
+            wrote.setdefault(key(plain_again(got["depotFile"])), []).append((int(got.get("change%d" % n) or 0), got["user%d" % n], got.get("action%d" % n, "") in ("add", "edit")))
             n += 1
     for k, all_ in wrote.items():
         real = [x for x in all_ if x[2]] or all_
         for _, user, _ in sorted(real, reverse=True):
             merged(out, k, user, True, True)
     return out
+
+
+def plain_again(path):
+    """A path of the server as people read it: its own signs come written out from there."""
+    return path.replace("%2A", "*").replace("%2a", "*").replace("%23", "#").replace("%40", "@").replace("%25", "%")
 
 
 def opened(folder, kind, options=()):
@@ -109,17 +152,24 @@ def opened(folder, kind, options=()):
             return None
         lines = [x for x in raw.decode("utf-8", "replace").split("\0") if len(x) > 3]
         return [(os.path.join(top.decode("utf-8", "replace").strip(), x[3:]), "") for x in lines if "D" not in x[:2]]
-    p4 = shutil.which("p4") if kind.startswith("Perforce") else None
-    raw = p4 and ask([p4, "-G", "-d", folder] + list(options) + ["fstat", "-Ro", "-T", "clientFile,action,change", os.path.join(plain(folder), "...")], folder)
-    if raw is None:
+    if not kind.startswith("Perforce"):
         return None
-    out = []
-    for got in answers(raw):
-        if got.get("code") == "error" and not NOTHING.search(got.get("data", "")):
-            return None
-        if got.get("clientFile") and "delete" not in got.get("action", ""):
-            out.append((got["clientFile"], got.get("change", "")))
-    return out
+    said, wrong = p4(["fstat", "-Ro", "-T", "clientFile,action,change", os.path.join(plain(folder), "...")], folder, options, inside=True)
+    return None if wrong else [(x["clientFile"], x.get("change", "")) for x in said if x.get("clientFile") and "delete" not in x.get("action", "")]
+
+
+def in_parts(files):
+    """The files, as many at once as fit into one question."""
+    part, letters = [], 0
+    for f in files:
+        n = len(plain(f)) + 3
+        if part and (len(part) >= AT_ONCE or letters + n > LETTERS):
+            yield part
+            part, letters = [], 0
+        part.append(f)
+        letters += n
+    if part:
+        yield part
 
 
 def git(files, folder):
@@ -149,8 +199,8 @@ def look(files, folder, kind="", options=()):
         kind = "Git" if (ask(["git", "rev-parse", "--is-inside-work-tree"], folder) or b"").strip() == b"true" else "Perforce"
     if not kind.startswith(("Git", "Perforce")):
         return None
-    for at in range(0, len(files), AT_ONCE):
-        got = git(files[at:at + AT_ONCE], folder) if kind.startswith("Git") else perforce(files[at:at + AT_ONCE], folder, options)
+    for part in in_parts(files):
+        got = git(part, folder) if kind.startswith("Git") else perforce(part, folder, options)
         if got is None:
             return None
         out.update(got)

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for `p4 -G … filelog`: what was submitted is in the file that P4_KEPT names, {"review/file": [[change, user, action], …]}, newest first.
+With -i also what "from" has for it: [[a path of the server, the same list], …], for other streams and other names.
+P4_DOWN: the server can't be reached. Then the real one says so beside its answers and has none.
 For `p4 -G … print -o file path#n`: a file with that name in it, for the numbers that are there. And for `p4 -G … fstat -Ro`: what this person has open is in P4_OPEN, as [[path, change, action], …]."""
 import json
 import marshal
@@ -7,12 +9,18 @@ import os
 import sys
 
 args, kept = sys.argv[1:], json.load(open(os.environ["P4_KEPT"], encoding="utf-8")) if os.path.exists(os.environ.get("P4_KEPT", "")) else None
-assert args[0] == "-G" and ("filelog" in args or "fstat" in args or "print" in args), args
+if os.environ.get("P4_DOWN"):
+    sys.stderr.write("Perforce client error:\n\tConnect to server failed; check $P4PORT.\n")
+    sys.exit(1)
+assert args[:3] == ["-G", "-z", "tag"] and ("filelog" in args or "fstat" in args or "print" in args), args
 say = lambda d: marshal.dump({k.encode(): v.encode() if isinstance(v, str) else v for k, v in d.items()}, sys.stdout.buffer, 0)
 if kept is None:
     say({"code": "error", "data": "Perforce password (P4PASSWD) invalid or unset.\n", "severity": 3, "generic": 34})
     sys.exit(1)
 if "fstat" in args:
+    if "P4_OPEN" not in os.environ:
+        say({"code": "error", "data": "Path '%s' is not under client's root '/elsewhere'.\n" % args[-1], "severity": 3, "generic": 34})
+        sys.exit(1)
     assert args[args.index("fstat") + 1:-1] == ["-Ro", "-T", "clientFile,action,change"] and args[-1].replace("\\", "/").endswith("/..."), args
     for path, change, action in json.loads(os.environ["P4_OPEN"]):
         say({"code": "stat", "clientFile": path, "action": action, "change": change})
@@ -20,7 +28,8 @@ if "fstat" in args:
 if "print" in args:
     _, to, what = args[args.index("print") + 1:]
     path, n = what.rsplit("#", 1)
-    if int(n) > max(len(x) for x in kept.values()):
+    there = [x for k, x in kept.items() if k != "from"] + [x for k, x in sum(kept.get("from", {}).values(), []) if k == path]
+    if path.startswith("//") and all(k != path for k, _ in sum(kept.get("from", {}).values(), [])) or int(n) > max(len(x) for x in there):
         say({"code": "error", "data": "no such revision\n", "severity": 2, "generic": 17})
         sys.exit(1)
     with open(to, "w") as f:
@@ -28,18 +37,26 @@ if "print" in args:
     os.chmod(to, 0o444)
     say({"code": "stat", "depotFile": path, "rev": n})
     sys.exit(0)
-rest = args[args.index("filelog") + 1:]
-if "-m" in rest:
-    assert rest[0] == "-L", rest
-    rest = rest[3:]
+rest, inherit = args[args.index("filelog") + 1:], False
+while rest[0][0] == "-":
+    assert rest[0] in ("-i", "-s", "-L", "-m"), rest
+    inherit |= rest[0] == "-i"
+    rest = rest[2 if rest[0] == "-m" else 1:]
+assert sum(len(x) + 3 for x in args) < 8000, "Windows starts no script with more"
+
+
+def tell(path, all_):
+    out = {"code": "stat", "depotFile": path.replace("@", "%40")}
+    for n, (change, user, action) in enumerate(all_):
+        out.update({"rev%d" % n: str(len(all_) - n), "change%d" % n: str(change), "action%d" % n: action, "user%d" % n: user, "client%d" % n: user + "-pc", "time%d" % n: "1798624800", "desc%d" % n: "user0 nobody\n... user0 nobody"})
+    say(out)
+
+
 for f in rest:
-    if f == "-i":
-        continue
     at = "/".join(f.replace("%40", "@").replace("\\", "/").split("/")[-2:])
     if at not in kept:
-        say({"code": "error", "data": "%s - no such file(s).\n" % f, "severity": 2, "generic": 17})
+        say({"code": "error", "data": os.environ.get("P4_NONE", "%s - no such file(s).\n") % f, "severity": 2, "generic": 17})
         continue
-    out = {"code": "stat", "depotFile": "//depot/main/ReviewKit/team/" + at}
-    for n, (change, user, action) in enumerate(kept[at]):
-        out.update({"rev%d" % n: str(len(kept[at]) - n), "change%d" % n: str(change), "action%d" % n: action, "user%d" % n: user, "client%d" % n: user + "-pc", "time%d" % n: "1798624800", "desc%d" % n: "user0 nobody\n... user0 nobody"})
-    say(out)
+    tell("//depot/main/ReviewKit/team/" + at, kept[at])
+    for path, all_ in kept.get("from", {}).get(at, []) if inherit else ():
+        tell(path, all_)

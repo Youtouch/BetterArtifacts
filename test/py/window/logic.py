@@ -58,7 +58,7 @@ def text(graphs, more=""):
     count = {}
     for what, name, _ in graphs:
         if what:
-            out.append('   %s(%d)="/Script/Engine.EdGraph\'%s:%s\'"' % (what, count.get(what, 0), ME, name))
+            out.append('   %s(%d)="/Script/Engine.EdGraph\'%s\'"' % (what, count.get(what, 0), name))
             count[what] = count.get(what, 0) + 1
     return "\r\n".join("\r\n".join(x.split("\n")) for x in out + [more.rstrip()] * bool(more) + ["End Object", ""])
 

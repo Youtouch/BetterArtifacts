@@ -62,15 +62,21 @@ def parts(text):
 
 def last(path):
     """/Script/Engine.Blueprint'"/Game/X/BP_Door.BP_Door_C"' -> BP_Door."""
-    name = re.split(r"[.:/]", re.sub(r"[\"']+$", "", str(path).strip()))[-1]
-    return re.sub(r"_C$", "", name.strip("\"'"))
+    return re.sub(r"_C$", "", re.split(r"[.:/'\"]", re.sub(r"[\"')]+$", "", str(path).strip()))[-1])
 
 
 class Thing:
     """One object of the text: its class, what is set on it, its pins and what is inside it."""
 
     def __init__(self, name):
-        self.name, self.cls, self.more, self.pins, self.inside = name, "", {}, [], {}
+        self.name, self.cls, self.more, self.said, self._pins, self.inside = name, "", {}, [], None, {}
+
+    @property
+    def pins(self):
+        """Read when somebody asks: most of the text is what Unreal made of the graphs to run them, which nobody does."""
+        if self._pins is None:
+            self._pins = [parts(m.group(1)) for m in (re.match(PIN, line) for line in self.said) if m]
+        return self._pins
 
     def get(self, name):
         return self.more.get(name, "")
@@ -96,9 +102,7 @@ def read(text):
             if len(stack) > 1:
                 stack.pop()
         elif line.startswith("CustomProperties Pin "):
-            m = re.match(PIN, line)
-            if m:
-                stack[-1].pins.append(parts(m.group(1)))
+            stack[-1].said.append(line)
         else:
             name, is_, value = line.partition("=")
             if is_:
@@ -135,7 +139,7 @@ def all_graphs(asset):
             g = found.get(last(asset.more[key]))
             if g:
                 add(g, "Construction Script" if g.name == "UserConstructionScript" else split_name(g.name))
-    return out
+    return out or [(g, split_name(g.name)) for g in asset.inside.values() if g.cls.endswith("Graph") and g.inside and not g.name.startswith("ExecuteUbergraph")]
 
 
 PURE = ("bIsPureFunc", "bDefaultsToPureFunc")

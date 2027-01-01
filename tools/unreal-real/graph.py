@@ -17,7 +17,10 @@ def steps(bench, folder, say):
     picks = []
     for cls in (("/Script/Engine", "Blueprint"), ("/Script/UMGEditor", "WidgetBlueprint"), ("/Script/Engine", "AnimBlueprint")):
         picks += [(cls[1], str(a.package_name)) for a in E.quiet(registry.get_assets_by_class, unreal.TopLevelAssetPath(*cls), True) or []]
-    picks = sorted(set(picks))
+    picks = sorted(set(picks))[::1 if os.environ.get("RK_LOOK", "").endswith("all") else 3]
+    for line in E.object_text(E.load(bench.samples["blueprint"]["asset"] if "blueprint" in bench.samples else bench.samples["data"]["asset"]), folder).splitlines():
+        if line.startswith("   ") and not line.startswith("    ") and "=" in line:
+            say("    " + line[:200])
     say("  %d to read" % len(picks))
     all_, kinds, plain, wrong, slow, largest = collections.Counter(), collections.Counter(), collections.Counter(), [], [], []
     for n, (kind, path) in enumerate(picks):

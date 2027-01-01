@@ -6,6 +6,7 @@ whoever reads them needs neither the asset nor the engine.
 """
 import json
 import os
+import time
 
 from . import earlier
 from . import setup as S
@@ -234,6 +235,8 @@ class Graphs:
 
     graphs, since_, showing, wanted, on_graph = None, (), None, True, None  # the graphs; [{ id, name, words, marks }], what they are compared with; which one of those is shown; whether source control was not asked yet; the page that the person is on
 
+    rest_graphs = 0.0  # until when they are not read again
+
     def read_graphs(self):
         """Its graphs as they are now, or as they were handed over. Whether they are others than before."""
         s, had = self.setup, self.graphs
@@ -243,7 +246,12 @@ class Graphs:
         if theirs:
             self.graphs, self.since_ = theirs
         elif not self.absent:
+            began = time.monotonic()
+            if had and began < self.rest_graphs:  # a very large one takes seconds to read: not with every press on a view
+                return False
             self.graphs = clean(quiet(E.graphs, self.carried.get(s["asset"], s["asset"]), os.path.join(self.dir, "graphs")) or [])
+            took = time.monotonic() - began
+            self.rest_graphs = began + 60 * took if took > 0.3 else 0.0
         if not any(g["nodes"] for g in self.graphs or []):
             self.graphs = None
         if self.graphs == had:
@@ -274,6 +282,7 @@ class Graphs:
 
     def give_graphs(self):
         """{ ending: text } for the files of a hand over."""
+        self.rest_graphs = 0.0
         self.read_graphs()
         text = json.dumps({"v": 1, "graphs": self.graphs, "since": [x for x in self.since_ if not x["id"].startswith("round-")]}, ensure_ascii=False, separators=(",", ":")) if self.graphs else ""
         return {".graphs.json": text} if 0 < len(text.encode("utf-8")) <= MOST_BYTES else {}

@@ -254,6 +254,8 @@ def steps(bench, say, engine, locked=False):
     yield
     p.told(not p.errors, "no error in the page", "; ".join(p.errors)[:600])
     left = [a.get_actor_label() for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if str(a.get_actor_label()).startswith("Review")]
+    ours = [n for n in E.unsaved() if "Review" in n]
+    p.told(not ours, "and nothing of ours is unsaved", "the tab is %s; unsaved: %s" % (p.window.blueprint and p.window.blueprint.get_path_name(), ours))
     p.told(not left, "nothing of ours is left in the level", str(left) if left else "")
     say("a review by two people: %d ok, %d wrong" % (p.good, p.bad))
     return p

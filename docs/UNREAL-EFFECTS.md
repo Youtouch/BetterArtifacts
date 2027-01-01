@@ -11,7 +11,7 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 > finding and trying values, writing them as one undo step, handing over; one asset of each of the 148 classes that Unreal and its own plugins bring along; a studio's [own additions](UNREAL-EXTEND.md); the window opens in the editor and its page answers; and a server
 > with two players that all stand still and move on by one frame together; gameplay values that are moved while they play, which all three have at once.
 > By pressing the buttons of the page, as people do: a review that one person hands over and another approves; four assets handed over at once and answered one after the other;
-> an approval that waits for a failed build; a shot caught from the running game; a project in Git, with an earlier version beside today's and the review submitted from the window; a text with edits that go into its file; and a live review on one machine, between two editors and with somebody who has only a browser. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
+> an approval that waits for a failed build; a shot caught from the running game; a project in Git, with an earlier version beside today's and the review submitted from the window; a text with edits that go into its file; and a live review on one machine, between two editors and with somebody who has only a browser; and a review beside a colleague in the same Multi-User session. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
 > playing and recording a sound; Windows and Mac; a real Perforce server; a live review from one computer to another. Those are only tested against stand-ins, on Windows and on a Mac too. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
 > needs, takes about a minute, and writes `ReviewKit/unreal-check.txt`, which names nothing of your project.
 > [An issue](https://github.com/Youtouch/BetterArtifacts/issues) with that text helps a lot.
@@ -22,7 +22,7 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 2. Restart the editor. It turns on the plugins it uses: Python Editor Script Plugin, Web Browser, Editor Scripting Utilities, Niagara and Sequencer Scripting.
 
 There is nothing to compile, no server and no account. With the folder in source control, everyone has it after their next
-sync. Made for Unreal 5.8. From 5.3 on it should open too, but before 5.8 Unreal can't say what an effect's values are today.
+sync. Made for Unreal 5.8. From 5.6 on it should open too, but it was only tried in 5.8 and 5.9, and before 5.8 Unreal can't say what an effect's values are today.
 
 ## Review an effect by itself
 
@@ -292,6 +292,10 @@ it, Apply lists them for you to type in. Values that live in other assets need n
 Nothing until Apply. What is under review and its cameras are temporary, and a material is tried on a copy in memory. A value tried in another asset is set without marking
 the asset changed, and put back when the review closes. The running game gets its own clock settings back after a shot,
 and you can stop it at any moment, also halfway through one.
+
+**With Unreal's Multi-User Editing,** the others in your session see nothing of a review: not the effect, not its cameras, not a value you only try.
+What you apply reaches them when you save the asset, as with any change to an asset there. Tried with two real editors in one session.
+
 Reviews are kept in `Saved/ReviewKit`. Nothing leaves your computer, unless you hand a review over, or make a code and someone joins with it.
 
 ## If something doesn't work

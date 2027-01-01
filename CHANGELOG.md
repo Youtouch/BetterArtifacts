@@ -102,6 +102,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- The review window's own tab was an unsaved asset in the project, which **Save All** would have saved and a Multi-User session passed on. It comes with the plugin now.
+- The guide said that the window should open from Unreal 5.3 on. It can't before 5.6, as Unreal lacks a call there.
 - Sending feedback a second time, or saving the web page again, failed on Windows once the first one was submitted to Perforce, which leaves files read-only. It is checked out now, or kept beside the first.
 - On Windows, a review's file could not be written while a virus scanner or source control was reading it. The window tries again for a moment now.
 - The question whether files may be submitted (`gate.py`) did not know a file again whose name Git or PowerShell wrote in their own way, as they do with letters other than English ones, and said nothing about it. It reads both now, and what it says can have any letters on Windows too, as can the Python reader of the Review Format.

@@ -44,7 +44,7 @@ class Window(Desk):
         lib = unreal.EditorUtilityLibrary
         if not quiet(lib.find_source_widget_by_name, self.blueprint, "Page"):
             if not hasattr(lib, "add_source_widget"):
-                raise Problem("The review window needs Unreal 5.3 or newer.")
+                raise Problem("The review window needs Unreal 5.6 or newer.")
             lib.add_source_widget(self.blueprint, unreal.WebBrowser, "Page", "None")
             unreal.BlueprintEditorLibrary.compile_blueprint(self.blueprint)
 

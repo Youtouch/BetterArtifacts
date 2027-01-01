@@ -3,7 +3,7 @@
 
 Starts the review inbox without making any folder: it answers only once ReviewKit/inbox exists in the project
 (a review agent makes it) and the person allowed it. Adds Tools > Feedback and Pages, for people without an agent, and
-the Review button, which opens the review window (Unreal 5.3 and later).
+the Review button, which opens the review window (Unreal 5.6 and later).
 """
 import unreal
 

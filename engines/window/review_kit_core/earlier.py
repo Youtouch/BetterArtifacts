@@ -7,6 +7,7 @@ import secrets
 import shutil
 import threading
 
+from .files import swap
 from .proof import NOTHING, answers, ask, plain
 
 MOST = 30
@@ -79,7 +80,7 @@ def fetch(file, id_, to, folder, kind, options=()):
             if raw is None or wrong or not os.path.exists(half):
                 return first_line(wrong[0] if wrong else "") or "Perforce didn't answer"
             os.chmod(half, 0o644)
-        os.replace(half, to)
+        swap(half, to)
         return ""
     except OSError as error:
         return error.strerror or type(error).__name__

@@ -9,7 +9,7 @@ import shutil
 
 from . import gate
 from .engine import ENGINE as E
-from .files import quiet
+from .files import quiet, swap
 from .kept import DIFFERS
 
 MOST = 100 * 1024 * 1024   # bytes of one review
@@ -64,7 +64,7 @@ def unpack(folder, handed):
             if not os.path.exists(there[0]):
                 os.makedirs(os.path.dirname(there[0]), exist_ok=True)
                 shutil.copyfile(came, there[0] + ".half")
-                os.replace(there[0] + ".half", there[0])
+                swap(there[0] + ".half", there[0])
             out[asset] = there[1]
     return out
 

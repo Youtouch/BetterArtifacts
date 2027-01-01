@@ -102,6 +102,8 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - Sixteen gallery examples have new artwork and updated credits.
 
 ### Fixed
+- Sending feedback a second time, or saving the web page again, failed on Windows once the first one was submitted to Perforce, which leaves files read-only. It is checked out now, or kept beside the first.
+- On Windows, a review's file could not be written while a virus scanner or source control was reading it. The window tries again for a moment now.
 - An effect that Unreal was still making programs for, as it does for sparks that are computed on the graphics chip, ran too late for the frames the window counted the first time it was opened, and stepping back from there took seconds. The window starts it again until it is ready, and says so.
 - Whoever flew around an effect, a model or a level under review in Unreal was thrown back to the review's camera with every new picture, so with every step. They stay where they are now, and a press on the camera takes them back. **Note from here** could not be used from another place for the same reason.
 - In a project that Git keeps, handing over said of every asset under it that you changed it too: Unreal calls all files checked out that Git has. It names only the ones you did change now.

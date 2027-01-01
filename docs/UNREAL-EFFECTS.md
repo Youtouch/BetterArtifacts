@@ -136,7 +136,17 @@ one part to the other. You see every node with its values and links, and the com
 - **Note on a node**, and the note comes back with its name, like `[apply-damage-3f2a]`.
 - **Work on it in Unreal** and go back to the view: it shows the graph as it is now, saved or not. What you hand over is the graph of that moment, so a colleague reads what you meant, whatever version their project has.
 - It is there to read: nodes are changed in Unreal's own editor. Pins that Unreal hides stay hidden, as do the gray events in a new Blueprint that do nothing. Above 4,000 nodes or 40 views the rest is named and not drawn. Of a Custom
-  expression you see how many lines its code has and that it changed, not the code. An effect's stack of modules is no graph of this kind: **Earlier ones**, then **Differences**, opens Unreal's own window for that.
+  expression you see how many lines its code has and that it changed, not the code.
+
+### What changed, in words
+
+**What changed** in the header lists what is different since the last submit, for an effect, a material, a model, a texture, a sound, an animation, a level sequence and nearly every other kind of asset: *Sparks, Spawn Rate: 120, was 90*.
+You need no window of Unreal's for it, which has one for some kinds only, and a colleague in a browser reads the same list.
+
+- The window asks Perforce or Git what was submitted last, and reads both files with Unreal. If you changed nothing since, it says what that submit changed. In a later round a reviewer also sees what is different since the round they answered.
+- An effect comes with its emitters, its modules and the numbers in them, in the order of the stack, and with what was added, taken out or turned off.
+- **What it can't tell:** points of a curve, keys of an animation and the triangles of a model are not listed one by one. It says that they changed, or how many there are. Of a texture it tells the settings, the size and the format; whether the picture itself changed
+  you see beside the earlier one. Names are the ones in Unreal's file, so now and then one reads a little differently from the editor. What only Unreal needs is left out, and if something of that kind slips through, tell us.
 
 A curve inside an asset (`Runtime Float Curve`) has a slider for each of its points, called by where it stands: *At 10*. The slopes that Unreal sets by itself follow, as they do in its curve editor.
 Where a point has the *smart* slope, Unreal may draw it a little differently once somebody touches the curve there. In a data table the texts that people read are there too, turned off: an edit keeps

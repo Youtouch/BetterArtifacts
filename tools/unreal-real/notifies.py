@@ -26,6 +26,8 @@ def notifies(bench, folder, say, small):
     yield
 
     def seen(what):
+        if not E.quiet(unreal.SystemLibrary.is_valid, asset):
+            return say("  %s: the animation is gone" % what)
         does = lambda e: e.get_editor_property("notify") or e.get_editor_property("notify_state_class")
         say("  %s: %s" % (what, [(track, str(does(e).get_notify_name()), round(lib.get_anim_notify_event_trigger_time(e), 3), round(lib.get_anim_notify_event_duration(e), 3), does(e).get_name(), str(does(e).get_outer().get_name()), [str(e.get_editor_property(k)) for k in fired.SAME])
                                  for track in map(str, lib.get_animation_notify_track_names(asset)) for e in lib.get_animation_notify_events_for_track(asset, track)]))
@@ -81,7 +83,34 @@ def notifies(bench, folder, say, small):
                 say("  into the project: %s" % stage.write(None, {name: 20}, "Apply review: walk"))
                 seen("  later now")
                 say("    unsaved: %s" % sorted(E.unsaved()))
-                unreal.SystemLibrary.execute_console_command(E.subsystem("UnrealEditorSubsystem").get_editor_world(), "TRANSACTION UNDO")
+                undo = lambda what: unreal.SystemLibrary.execute_console_command(E.subsystem("UnrealEditorSubsystem").get_editor_world(), "TRANSACTION " + what)
+                undo("UNDO")
+                yield
+                seen("  after an undo")
+                undo("REDO")
+                yield
+                seen("  and redone")
+                # the same with one that came from the disk, as a studio's own do
+                unreal.EditorAssetLibrary.save_loaded_asset(asset, False)
+                E.quiet(stage.close)
+                for _ in range(5):
+                    yield
+                say("  from the disk again: %s" % (unreal.EditorLoadingAndSavingUtils.reload_packages([asset.get_outermost()]),))
+                asset = unreal.load_asset("/Game/Notifies/A_Walk")
+                seen("  as it is there")
+                x = next(x for x in fired.events_of(asset) if x.effect and not x.long)
+                with E.step("Review: a try"):
+                    say("    told that it changes: %s" % asset.modify())
+                    say("    left: %s" % fired.move(asset, {x: 1.0}))
+                seen("  later")
+                undo("UNDO")
+                yield
+                seen("  after an undo")
+                with E.step("Review: only told"):
+                    asset.modify()
+                    lib.add_animation_notify_event(asset, "Review", 1.2, unreal.AnimNotify_PlaySound)
+                seen("  one more")
+                undo("UNDO")
                 yield
                 seen("  after an undo")
         finally:

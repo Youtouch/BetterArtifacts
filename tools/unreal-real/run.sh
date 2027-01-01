@@ -99,7 +99,6 @@ there() {
   local v=(); for x in $e; do v+=(--env "$x"); done
   sudo timeout -k 30 "${RK_LONGEST:-2400}" podman run --rm --init --user 1000:1000 --network none --sysctl net.ipv6.conf.all.disable_ipv6=0 --shm-size 2g "${v[@]}" --volume "$work:/work" --rootfs "$image" sh /work/both.sh "/${editor#"$image"/}" "$@"
 }
-if [ "${RK_LOOK:-}" = where ]; then sudo python3 "$here/near.py" "$image" < "$here/where.txt"; exit 0; fi
 # as nobody special (Unreal refuses to run as root), with no way out to the network and nothing of ours but the project
 set +e
 there "$project" "${draw[@]}" -unattended -nosplash -nosound -nopause -noxrstereo -log > "$work/words.txt" 2>&1

@@ -1160,7 +1160,7 @@ def set_in(asset):
         if name.startswith("_") or callable(getattr(type(asset), name, None)) or re.search("guid|hash|thumbnail|source_data|import_data|lighting", name):
             continue
         value = quiet(asset.get_editor_property, name)
-        if value is None or isinstance(value, (list, dict, unreal.Array, unreal.Map, unreal.Set)):
+        if value is None or type(value).__name__ in ("Array", "Map", "Set", "FixedArray", "list", "dict"):
             continue
         text = str(value.get_name()) if isinstance(value, unreal.Object) else str(value.name) if isinstance(value, unreal.EnumBase) else ("yes" if value else "no") if isinstance(value, bool) else \
             "%.6g" % value if isinstance(value, float) else str(value) if isinstance(value, (int, str, unreal.Name, unreal.Text)) else re.sub(r"^<Struct '\w+' \(0x[0-9A-F]+\) (.*)>$", r"\1", str(value))

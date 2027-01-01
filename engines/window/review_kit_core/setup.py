@@ -604,12 +604,14 @@ def flat_config(s, specs, options, media):
     return dict(out, view="single", stage={"width": max(200, round(wide * k)), "height": max(200, round(high * k))}, panels=[{"image": "{shot}", "part": "picture"}], controls={"sound": False, "move": False})
 
 
-def views_html(s):
+def views_html(s, logic=()):
+    """logic: the pages of its graphs, each one more view."""
     if s["source"] in FLAT:
         return ""
     cams = cameras_on(s)
     one = lambda c: '<div class="ue-cam" data-part="%s" data-mount="viewport" data-cam="%s"></div>' % (c["id"], c["id"])
     out = ['<section data-screen="%s">%s</section>' % (c["id"], one(c)) for c in cams]
+    out += ['<section data-screen="%s"><div class="ue-graph" data-part="%s" data-mount="graph" data-cam="%s"></div></section>' % ((p["id"],) * 3) for p in logic]
     if 1 < len(cams) <= 9:
         across = 2 if len(cams) <= 4 else 3
         out.append('<section data-screen="all" class="ue-grid" style="grid-template-columns:repeat(%d,1fr)">%s</section>' % (across, "".join(one(c) for c in cams)))
@@ -642,7 +644,7 @@ def page(s, data, options=None):
                  "cameras": [{"id": c["id"], "name": c["name"]} for c in cameras_on(s)] + [{"id": "all", "name": "All"}]}, **data)
     info.update({"beside": beside(s)} if data.get("live") and beside(s) else {})
     info.pop("media", None)  # the page's config has them
-    return dress(empty_page(s["name"], config), info, views_html(s))
+    return dress(empty_page(s["name"], config), info, views_html(s, (data.get("graphs") or {}).get("pages") or ()))
 
 
 def empty_page(title, config):
@@ -658,6 +660,6 @@ def dress(html, info, inside=""):
     # the older browser first, so it is ready when the kit adds its styles; the picture drawing right after the kit
     link = "<script>\n%s\n</script>\n" % file("link.js") if info.get("live") else ""
     html = html.replace("</head>", "<script>\n%s\n</script>\n%s<style>\n%s\n</style>\n</head>" % (file("older-browser.js"), link, file("window.css")), 1)
-    tail = "%s\n<script>window.RK_WINDOW=%s;</script>\n<script>\n%s\n</script>\n" % (inside, _script(dict({"engine": ENGINE["name"]}, **info)), file("window.js"))
+    tail = "%s\n<script>window.RK_WINDOW=%s;</script>\n<script>\n%s\n</script>\n%s" % (inside, _script(dict({"engine": ENGINE["name"]}, **info)), file("window.js"), "<script>\n%s\n</script>\n" % file("graph.js") if info.get("graphs") else "")
     at = html.rfind("</body>")
     return html[:at] + tail + html[at:] if at >= 0 else html + tail

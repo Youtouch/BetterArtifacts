@@ -697,8 +697,7 @@ class Handed:
         item = self.item
         if not item:
             return None
-        mine = [e["round"] for e in item["events"] if e["kind"] == "answer" and same(e["who"], LIVE.me())]
-        seen = max([r for r in mine if r < item["round"]] or [0]) if self.reviewing else item["round"] - 1
+        seen = self.seen_round() if self.reviewing else item["round"] - 1
         was, now = SHELF.facts(item, seen) if seen else None, SHELF.facts(item, item["round"])
         if now and item["state"] == "approved" and not self.absent and not self.carried:
             here = quiet(since.facts, self.setup, self.stage if self.in_level and not self.setup.get("compare") else None)
@@ -706,6 +705,10 @@ class Handed:
             if late:
                 return since.words(late, "it was approved")
         return since.words(since.between(was, now), "round %d" % seen) if was and now else None
+
+    def seen_round(self):
+        """The last round before this one that this person answered, or 0."""
+        return max([e["round"] for e in self.item["events"] if e["kind"] == "answer" and same(e["who"], LIVE.me()) and e["round"] < self.item["round"]] or [0])
 
     def on_since(self, m):
         """What changed, for the bar and as a list."""
@@ -906,7 +909,7 @@ class Handed:
                 if not self.item or not os.path.exists(os.path.join(place(), self.item["id"], *there.split("/"))):
                     with open(os.path.join(self.dir, x["id"], name), "rb") as f:
                         out[there] = f.read()
-        return out
+        return dict(out, **(quiet(self.give_graphs) or {}))
 
     def on_closed(self, m):
         item = self.item

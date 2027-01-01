@@ -30,7 +30,8 @@ const until = async (f, what, a, ms = 30000) => { for (const t = Date.now(); Dat
 const click = (sel) => inside((d, w, s) => { const e = d.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); return true; }, sel);
 const live = (d) => d.querySelector('.ue-status[data-kind=on]')?.textContent;
 const seen = (d, w, cam) => { const c = [...d.querySelectorAll(`.ue-cam[data-cam="${cam}"]`)].find((x) => x.offsetParent); return !!c && !c.classList.contains('ue-old') && c.querySelector('canvas').width === 1280; };
-const step = async (what, f) => { await f(); done.push(what); console.log('ok   ' + what); };
+const only = new RegExp(arg('only', ''));
+const step = async (what, f) => { if (!only.test(what)) return; await f(); done.push(what); console.log('ok   ' + what); };
 try {
   await page.goto(url, { waitUntil: 'load', timeout: 60000 });
   await step('the first page names what is selected', async () => { await until((d) => /Review NS_BulletTrail/.test(d.getElementById('sel-name')?.textContent), 'the selected effect'); await wait(1200); await shot('home'); });
@@ -110,11 +111,18 @@ try {
     await until((d) => /Not recorded/.test(d.querySelector('.ue-status').textContent), 'that it has to be recorded'); await until(live, 'the recording'); await wait(600); await shot('sound-next');
   });
   await step('gameplay values: the running game follows a slider', async () => {
-    await opened('data', 'DA_SoldierMovement'); await until(seen, 'a picture of the level', 'view'); await wait(400); await shot('data');
+    await opened('data', 'BP_SoldierMovement'); await until(seen, 'a picture of the level', 'view'); await wait(400); await shot('data');
     await page.click('#play'); await click('[data-panel="tweak"]'); await set('jump-speed', 760); await wait(2500); await shot('data-game');
     const at = () => page.evaluate(() => RKThings.run.x), a = await at(); await wait(400); if (await at() === a) throw new Error('the game stands still');
     await click('[data-ue="settings"]'); await until((d) => d.querySelectorAll('.ue-val').length === 5, 'the values'); await shot('data-setup'); await click('.ue-cancel');
     await page.click('#play'); await wait(600);
+  });
+  await step('the graph of a Blueprint: what is different since it was submitted, and the list of it', async () => {
+    await click('[data-screenpick="event-graph"]'); await until((d) => d.querySelectorAll('.ue-graph[data-cam="event-graph"] .ue-gnode').length > 12, 'its nodes'); await wait(400); await shot('graph');
+    const apart = await inside((d) => { const on = (e) => e.offsetParent && e.getBoundingClientRect(), all = [...d.querySelectorAll('.ue-graph[data-cam="event-graph"] .ue-gnode')].map(on).filter((r) => r && r.width), host = on(d.querySelector('.ue-graph[data-cam="event-graph"]')); return all.every((r) => r.left >= host.left - 1 && r.right <= host.right + 1 && r.top >= host.top - 1 && r.bottom <= host.bottom + 1); });
+    if (!apart) throw new Error('a node is out of sight');
+    await click('[data-ue="logic"]'); await until((d) => d.querySelectorAll('.ue-sheet .ue-changed li').length > 5, 'the list'); await wait(200); await shot('graph-list'); await click('.ue-sheet .ue-row button');
+    await click('[data-screenpick="view"]');
   });
   await step('any moment of the game: a count, then every frame of it from three places', async () => {
     await click('[data-ue="home"]'); await until((d) => d.getElementById('moment'), 'the first page'); await click('#moment'); await until((d) => d.getElementById('moment').textContent === 'Catch it now', 'that you say when'); await wait(600); await shot('moment-wait');

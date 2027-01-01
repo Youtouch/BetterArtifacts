@@ -303,6 +303,13 @@ class Engine:
         one that earlier() named. was: { name, by, when } of it, for the window's title. Raises Problem where there is none for this kind."""
         raise setup.Problem("This can't be shown here")
 
+    def graphs(self, asset, folder):
+        """The logic of an asset as it is now, saved or not: [{ name, nodes, links }], one for each graph, in the order a person looks for them.
+        node: { id: the same one tomorrow, t: its title, s: a second line, k: one of graphs.KINDS, x, y, in: [pin], out: [pin] }, with c: what somebody
+        wrote on it, off: True where it doesn't run, and w, h, color for a comment. pin: { id, n: its name, t: what goes through, g: the same in general, one of graphs.FLOWS, v: what is typed into it }.
+        link: [node, its out pin, node, its in pin], by their ids. folder: room for files on the way. None or []: it has none."""
+        return None
+
     opens = False  # whether open_it() does something
 
     def open_it(self, asset):

@@ -75,7 +75,7 @@ s.update(media={"today": {"file": "today.wav", "about": "0.81 s, mono"}})
 s["values"] = [S.clean_value(v) for v in ({"name": S.VOLUME, "kind": "float", "value": 1.0, "min": 0, "max": 2}, {"name": S.PITCH, "kind": "float", "value": 1.0, "min": 0.4, "max": 2},
                                           {"name": "Sound.Punch", "kind": "float", "value": 0.6, "min": 0, "max": 1}, {"name": "Sound.Tail", "kind": "float", "value": 0.35, "min": 0, "max": 1})]
 # gameplay values: the soldier runs and jumps with them (things.js draws it)
-s = setups["data"] = S.new_setup("data", "/Game/Characters/DA_SoldierMovement", "DA_SoldierMovement")
+s = setups["data"] = S.new_setup("data", "/Game/Characters/BP_SoldierMovement", "BP_SoldierMovement")
 s.update(frames=1, review=s["review"] + "-values", cameras=[cam("view", "Your view", "the game, or the viewport")])
 s["values"] = [S.clean_value(dict(v, name="%s.%s" % (s["asset"], v["name"]))) for v in (
     {"name": "Run.Speed", "kind": "float", "value": 520.0, "min": 150, "max": 900, "help": "How fast it runs, in centimetres a second"},
@@ -83,6 +83,41 @@ s["values"] = [S.clean_value(dict(v, name="%s.%s" % (s["asset"], v["name"]))) fo
     {"name": "Jump.Speed", "kind": "float", "value": 420.0, "min": 0, "max": 900, "help": "How hard it leaves the ground"},
     {"name": "Jump.Gravity", "kind": "float", "value": 1.0, "min": 0.3, "max": 3, "help": "1 is as on Earth. More is snappier"},
     {"name": "Jump.Double", "kind": "bool", "value": False, "help": "A second jump at the top of the first one"})]
+
+
+def logic(now):
+    """Its jump as a graph: as it is now, or as it was submitted, before there was a second jump."""
+    flow = {"!": "exec", "?": "bool", "#": "int", ".": "float", "v": "struct", "o": "object"}
+    names = {"!": "exec", "?": "bool", "#": "int", ".": "float", "v": "Vector", "o": "Sound Base"}
+
+    def node(id_, kind, x, y, title, second="", ins=(), outs=(), **more):  # a pin: what goes through it, its name, and after a | what is typed in
+        pin = lambda p, side: dict({"id": side + p.split("|")[0], "n": p[1:].split("|")[0], "t": names[p[0]], "g": flow[p[0]]}, **({"v": p.split("|")[1]} if "|" in p else {}))
+        return dict({"id": id_ * 4, "k": kind, "x": x, "y": y, "t": title, "s": second, "in": [pin(p, "i ") for p in ins], "out": [pin(p, "o ") for p in outs]}, **more)
+    link = lambda a, out, b, into: [a * 4, "o " + out, b * 4, "i " + into]
+    jump = [node("a1", "comment", -40, -90, "Jump" if not now else "Jump, and once more in the air", w=1500, h=560, color="#3f7fbf"),
+            node("b2", "event", 0, 0, "EnhancedInputAction IA_Jump", outs=("!Triggered", "!Started", "!Completed", "vAction Value")),
+            node("c3", "call", 860, 0, "Launch Character", "Target is Character", ("!", "oTarget", "vLaunch Velocity", "?XYOverride|false", "?ZOverride|%s" % ("true" if now else "false")), ("!",)),
+            node("d4", "pure", 560, 190, "Make Vector", "", (".X|0.0", ".Y|0.0", ".Z"), ("vReturn Value",)), node("e5", "get", 360, 290, "Jump Speed", outs=(".Jump Speed",)),
+            node("f6", "event", 0, 620, "Event On Landed", outs=("!", "oHit")), node("a7", "set", 380, 620, "Set Jumps Left", "", ("!", "#Jumps Left|%d" % (2 if now else 1)), ("!", "#"), c="Counted again on the ground")]
+    links = [link("e5", ".Jump Speed", "d4", ".Z"), link("d4", "vReturn Value", "c3", "vLaunch Velocity"), link("f6", "!", "a7", "!")]
+    if now:
+        jump += [node("b8", "flow", 520, 0, "Branch", "", ("!", "?Condition"), ("!true", "!false")), node("c9", "pure", 250, 150, "Can Jump Again", "Target is Soldier Movement", ("oTarget",), ("?Yes",)),
+                 node("da", "set", 1210, 0, "Set Jumps Left", "", ("!", "#Jumps Left"), ("!", "#")), node("eb", "pure", 980, 300, "Subtract", "", ("#A", "#B|1"), ("#",)), node("fc", "get", 800, 310, "Jumps Left", outs=("#Jumps Left",))]
+        links += [link("b2", "!Started", "b8", "!"), link("c9", "?Yes", "b8", "?Condition"), link("b8", "!true", "c3", "!"), link("c3", "!", "da", "!"), link("eb", "#", "da", "#Jumps Left"), link("fc", "#Jumps Left", "eb", "#A")]
+    else:
+        jump += [node("ad", "call", 1210, 0, "Play Sound at Location", "Target is Gameplay Statics", ("!", "oSound|S_Jump", "vLocation"), ("!",))]
+        links += [link("b2", "!Started", "c3", "!"), link("c3", "!", "ad", "!")]
+    again = [node("be", "ends", 0, 0, "Can Jump Again", outs=("!",)), node("cf", "ends", 520, 0, "Return Node", ins=("!", "?Yes")), node("d0", "pure", 260, 110, "Greater", "", ("#A", "#B|0"), ("?",)), node("e0", "get", 60, 130, "Jumps Left", outs=("#Jumps Left",))]
+    return [{"name": "Event Graph", "nodes": jump, "links": links}] + ([{"name": "Can Jump Again", "nodes": again, "links": [link("be", "!", "cf", "!"), link("e0", "#Jumps Left", "d0", "#A"), link("d0", "?", "cf", "?Yes")]}] if now else [])
+
+
+sys.path.insert(0, sys.argv[1])
+from review_kit_core import graphs as G  # noqa: E402
+has = G.Graphs()
+has.setup, has.graphs = s, G.clean(logic(True))
+has.bases = {"submitted": ({"id": "submitted", "name": "change 48213, Kim", "words": "The soldier can jump"}, G.clean(logic(False)))}
+has.compare_graphs()
+drawn = has.graphs_for_page()
 # a text to read and mark
 TEXT = """# The bullet trail
 
@@ -115,6 +150,6 @@ text_page = S.dress(S.empty_page("The bullet trail", {"format": S.FORMAT, "revie
 home = S.file("home.html").replace("/*RK-LINK*/", S.file("link.js"), 1)
 join = S.file("join.html").replace("/*RK-JOIN*/", S.file("join.js"), 1)
 sys.stdout.reconfigure(encoding="utf-8")
-pages = {k: S.page(s, {"live": True, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k in ("game", "moment") else {})}) for k, s in setups.items() if k != "text"}
+pages = {k: S.page(s, {"live": True, "graphs": drawn if k == "data" else None, "media": {"today": "RK-SOUND"}, **({"shots": {}, "versions": []} if k in ("game", "moment") else {})}) for k, s in setups.items() if k != "text"}
 pages["text"] = text_page
 json.dump({"home": home, "join": join, **pages, "setups": setups}, sys.stdout)

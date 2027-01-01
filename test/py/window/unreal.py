@@ -1014,6 +1014,9 @@ def _from_saved(path):
         with open(file, encoding="utf-8") as f:
             said = dict(re.findall(r"\('([^']+)', '([^']*)'\)", f.read()))
         it.users = {k: type(v)(float(said[k])) if k in said and isinstance(v, (int, float)) and not isinstance(v, bool) else v for k, v in today.users.items()}
+    if hasattr(it, "logic"):
+        with open(file, encoding="utf-8") as f:
+            it.logic = bytes.fromhex((f.read().split("\nLOGIC ") + [""])[1]).decode("utf-8")
     ASSETS[path] = it
     return it
 
@@ -2222,6 +2225,8 @@ def save(asset):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("%s %s" % (asset.path, sorted((k, str(v) if isinstance(v, (int, float, bool)) else str(vars(v))) for k, v in getattr(asset, "users", asset.props).items())))
+        if getattr(asset, "logic", ""):
+            f.write("\nLOGIC " + asset.logic.encode("utf-8").hex())
     STATE["dirty"].discard(asset.path)
 
 
@@ -2467,7 +2472,7 @@ class Exporter:
             names = held if isinstance(asset, WidgetBlueprint) else [n for n in getattr(asset, "own", held) if n != "character_movement"]
             pin = lambda n: 'VarType=(PinCategory="%s")' % ("mcdelegate" if isinstance(held.get(n), DelegateBase) else "real")
             with open(task.props["filename"], "wb") as f:
-                f.write("".join('NewVariables(%d)=(VarName="%s",VarGuid=00,%s)\r\n' % (i, n, pin(n)) for i, n in enumerate(names)).encode("utf-16"))
+                f.write((getattr(asset, "logic", "") + "".join('NewVariables(%d)=(VarName="%s",VarGuid=00,%s)\r\n' % (i, n, pin(n)) for i, n in enumerate(names))).encode("utf-16"))
             return True
         names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
         with open(task.props["filename"], "wb") as f:

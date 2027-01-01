@@ -15,7 +15,7 @@ from review_kit_core.files import quiet
 from review_kit_core.proof import section
 from review_kit_core.setup import Problem
 
-from . import editor, game, things
+from . import editor, game, graph, things
 from .editor import M, forward, open_level, rotator, subsystem, viewport_view
 from .stage import Stage, check_out
 
@@ -162,6 +162,10 @@ class Unreal(engine.Engine):
 
     def differences(self, old, new, was):
         editor.differences(old, new, was)
+
+    def graphs(self, asset, folder):
+        it = editor.load(asset)
+        return graph.graphs(editor.object_text(it, folder)) if isinstance(it, unreal.Blueprint) else None
 
     opens = True
 

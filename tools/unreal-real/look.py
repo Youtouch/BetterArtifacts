@@ -63,6 +63,9 @@ def look(bench, folder, say, only):
     if "peer" in only:
         import peer
         return (yield from peer.steps(bench, say, the_engine()))
+    if "batch" in only:
+        import batch
+        return (yield from batch.steps(bench, say, the_engine()))
     if "pair" in only or "guest" in only:
         import pair
         return (yield from (pair.host if "pair" in only else pair.guest)(bench, say, the_engine()))

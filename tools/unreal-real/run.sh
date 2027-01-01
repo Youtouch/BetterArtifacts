@@ -6,8 +6,9 @@
 set -euo pipefail
 image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")")
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
-cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
+cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
 mkdir -p "$work/out"
+case "${RK_LOOK:-}" in *batch*) mkdir -p "$work/ReviewKit"; (cd "$here/../.." && node tools/review.mjs tools/unreal-real/page.json "$work/ReviewKit/trail");; esac  # a page as an agent makes one
 if [ "${RK_DRAW:-0}" = 1 ]; then
   cat "$here/software.ini" >> "$work/Config/DefaultEngine.ini"
   draw=(-vulkan -sm5 -RenderOffscreen -AllowCPUDevices -ResX=1280 -ResY=720 -nothreadtimeout)

@@ -1,0 +1,6 @@
+{
+  "review": "trail-look", "round": 1, "title": "Trail look", "question": "Which one?",
+  "tokens": { "width": { "type": "number", "min": 0, "max": 10, "default": 3 } },
+  "options": [{ "id": "today", "label": "Today" }, { "id": "a", "label": "Wide", "tokens": { "width": 8 } }],
+  "panels": [{ "text": "{width} wide" }]
+}

@@ -126,8 +126,10 @@ def steps(bench, say, engine):
         yield from p.until("the camera %s" % cam, "rkt.press('[data-screenpick=\"%s\"]')" % cam, ok)
 
     # Ada flies to where the sparks come at her, and steps on
-    eye, was = s.stage.eye.actor, engine.view()["at"]
     far = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+    here = lambda: s.stage.view_of(s.stage.looking)["at"] if s.stage.looking else None
+    yield from p.wait("the viewport looks through the camera", lambda: not s.job and here() and far(engine.view()["at"], here()) < 5, 60)
+    eye, was = s.stage.eye.actor, here()
     eye.set_actor_location(unreal.Vector(was[0] + 120, was[1] - 60, was[2] + 30), False, True)
     for _ in range(5):
         yield

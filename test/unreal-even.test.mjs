@@ -9,7 +9,7 @@ const tab = (e, name) => [...e.d.querySelectorAll('[data-screenpick]')].find((x)
 const again = async (e, f, what) => { const n = e.loads; await f(); await e.until(() => e.loads > n && e.bar && !/Connecting/.test(e.bar), what, 20000); };
 
 test('a model in even light: three skies from the same side, nowhere near the level, and nothing of it is left', { skip, timeout: 120000 }, async () => {
-  const e = new Editor('even'); await e.py('c = unreal.StaticMesh("/Game/Props/SM_Crate", middle=(0, 0, 50))\nS["selected_assets"] = [c]\nreview_window.open_window()');
+  const e = new Editor('even'); await e.py('c = unreal.StaticMesh("/Game/Props/SM_Crate", middle=(0, 0, 50))\nS["selected_assets"] = [c]; S["exact"] = False\nreview_window.open_window()');
   await e.until(() => e.d.getElementById('sel') && !e.d.getElementById('sel').disabled, 'the first page'); e.click('#sel');
   await e.until(() => /Live in the viewport/.test(e.bar), 'the review', 20000); await stopAt(e, 9); assert.equal((await e.until(() => e.shows('front'), 'its picture')).even, undefined, 'the level has its own light');
   const before = await ours(e), [cam, was] = await e.py('c = W.session.setup["cameras"][0]; out = [c["view"], {k: W.session.setup[k] for k in ("at", "turn")}]');
@@ -30,5 +30,6 @@ test('a model in even light: three skies from the same side, nowhere near the le
   const there = await e.py('import copy, json\nfrom review_kit_core import team, setup as S\ns = S.from_other(json.loads(json.dumps(S.for_others(W.session.setup, W.session.stage.view_of))))\nteam.here(s, "/Game/Maps/Elsewhere")\nout = s["cameras"][-3:]');
   assert.deepEqual(there.map((c) => [c.stand, c.view.at]), cams.map((c) => [c.stand, c.view.at]));
   e.click('[data-ue="home"]'); await e.until(() => e.d.getElementById('list'), 'the first page'); assert.deepEqual(await ours(e), []); assert.ok(before.length);
+  assert.equal(await e.py('out = unreal.STATE["exact"]'), false, 'the viewport is as the person had it');
   assert.deepEqual(e.pageErrors, []); await e.end();
 });

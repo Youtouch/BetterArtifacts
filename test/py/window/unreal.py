@@ -1894,7 +1894,7 @@ class AutomationLibrary:
             if STATE["no_viewport"]:
                 return
             with open(filename, "wb") as f:
-                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **camera.camera_component.props["post_process_settings"]._light(), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
+                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **(camera.camera_component.props["post_process_settings"]._light() if STATE.get("exact", True) else {}), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
         STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
         TASKS.append(Task(2, do))
         return TASKS[-1]
@@ -2155,7 +2155,10 @@ class LevelEditorSubsystem:
         STATE["pilot"] = None
 
     def set_exact_camera_view(self, exact_camera_view, viewport_config_key="None"):
-        pass
+        STATE["exact"] = exact_camera_view
+
+    def get_exact_camera_view(self, viewport_config_key="None"):
+        return STATE.get("exact", True)
 
     def editor_invalidate_viewports(self):
         pass

@@ -93,6 +93,7 @@ ANY = {
     "get_emitter_names": "NiagaraSimCache",
     "get_end_time": "WidgetAnimation",
     "get_engine_version": "SystemLibrary",
+    "get_exact_camera_view": "LevelEditorSubsystem",
     "get_fov_angle": "PlayerCameraManager",
     "get_graph_input_default": "MetaSoundBuilderBase",
     "get_graph_input_names": "MetaSoundBuilderBase",

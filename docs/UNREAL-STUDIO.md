@@ -113,7 +113,11 @@ account is none, and with reviewers in steps all of them have to say yes. The sa
   ```
 
 - **On a build machine,** with the changed files: `--files=list.txt`, or `-` to read them from another program, like `git diff --name-only main... | python …/gate.py . -`.
-  Paths of the Perforce server work too.
+  Paths of the Perforce server work too, so this looks at one changelist, submitted or shelved, in a workspace that has its files:
+
+  ```
+  p4 files @=12345 | python Plugins/BetterArtifacts/Content/Python/review_kit_core/gate.py . -
+  ```
 
 ```
 NO   Content/FX/NS_Trail.uasset: changed since Kim approved it

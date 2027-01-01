@@ -1,0 +1,39 @@
+# The review window's Python and pages on Windows and on a Mac, where studios work: the same suites as in "Tests", on a stand-in for
+# Unreal. A real Unreal can't run there. Not a required check.
+name: Windows and Mac
+on:
+  pull_request:
+    paths: ['engines/unreal/**', 'engines/window/**', 'test/py/window/**', 'test/unreal-*.mjs', 'tools/engines.mjs', '.github/workflows/windows.yml']
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  window:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: npm ci
+      - name: Everything but the review window
+        if: always()
+        shell: bash
+        run: node --test --test-concurrency=3 $(ls test/*.test.mjs | grep -v /unreal-) 2>&1 | tail -n 400 | grep -vE "^# (Subtest|tests|suites)" | cut -c1-400
+        continue-on-error: true
+      - name: The review window
+        if: always()
+        shell: bash
+        run: node --test --test-concurrency=3 test/unreal-*.test.mjs

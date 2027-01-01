@@ -526,7 +526,7 @@ def left(bench, say, only):
                         for c in actor.get_components_by_class(unreal.NiagaraComponent):
                             c.set_force_solo(True)
                             c.reinitialize_system()
-                for _ in range(8):
+                for _ in range(1 + gone % 5 if "soon" in only else 8):
                     yield
                 gone += 1
                 if gone % 5 == 1:
@@ -534,9 +534,11 @@ def left(bench, say, only):
                 level.new_level("/Game/Check/L_Recall%d" % gone)
                 yield
                 continue
-            for f in (0, 1, 2, 3, 4, 5, 6) + (() if "forward" in only else (2,)):
+            for f in (0, 1, 2, 3)[:1 + gone % 4] if "soon" in only else (0, 1, 2, 3, 4, 5, 6) + (() if "forward" in only else (2,)):
                 for e in all_:
                     e.go(f, 60, {}, {})
+                yield
+            for _ in range(10 if "late" in only else 0):  # is it that it went back just now, or that the second one came just now
                 yield
             if "nosolo" in only:
                 for e in all_:

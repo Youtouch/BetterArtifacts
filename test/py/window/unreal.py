@@ -532,6 +532,10 @@ class MaterialInterface(Asset):
         return m
 
 
+class MaterialFunction(Asset):
+    pass
+
+
 class Material(MaterialInterface):
     def __init__(self, path, users, domain=None):
         super().__init__(path)

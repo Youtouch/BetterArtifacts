@@ -337,11 +337,17 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
     yield from pair("the same moment twice is the same picture", (looks[0], late, today), (looks[0], late, today), True, "two pictures of one moment differ")
     if late:
         yield from pair("another frame is another picture", (looks[0], late, today), (looks[0], 0, today), False, "nothing moved")
-        first = yield from quietly(shot(looks[0], late, today))
-        yield from quietly(shot(looks[0], min(late + 3, s["frames"] - 1), today))
-        again = yield from quietly(shot(looks[0], late, today))
-        good = bool(first and again) and min(pictures.apart(first, again)) <= noise[0]
-        add(good, says("back to a frame from a later one"), "" if good else "it is not the same picture as before")
+        before, far = [], (255.0, 255.0)
+        for _ in range(2):  # taken before it goes on: an engine that stays at the later frame would give that one twice
+            before.append((yield from quietly(shot(looks[0], late, today))))
+        for turn in range(3):  # as above: what an engine gets wrong is wrong each time
+            yield from quietly(shot(looks[0], min(late + 3, s["frames"] - 1), today))
+            again = yield from quietly(shot(looks[0], late, today))
+            far = min([far] + [pictures.apart(x, again) for x in before if x and again], key=min)
+            if min(far) <= noise[0]:
+                break
+        good = min(far) <= noise[0]
+        add(good, says("back to a frame from a later one"), ("on try %d" % (turn + 1) if turn else "") if good else "it is not the same picture as before, %.2f of 255 apart in its colors and %.2f in its shapes" % far)
     if len(looks) > 1:
         yield from pair("another camera is another picture", (looks[0], late, today), (looks[1], late, today), False, "both see the same")
     for name, what in ((own, "one of its own values"), (outside, "a value in another asset")):

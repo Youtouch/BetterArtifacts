@@ -159,6 +159,8 @@ def steps(bench, say, engine, locked=False):
     shots = s.n
     yield from p.ask("rkt.press('[data-act=\"step+\"]')")
     yield from p.wait("a picture of the next frame is taken", lambda: s.n > shots and not s.job, 60)
+    if s.n <= shots or s.job:
+        say("    pictures: %s before, %s now; on its way: %s; wanted: %s; the page is at %s; it waits for its effect: %s; at hand: %s" % (shots, s.n, s.job, s.want, s.now, s.stage.again(), sorted(s.have)))
     for _ in range(20):
         yield
     p.told(far(engine.view()["at"], there) < 5, "she is still where she flew", "%d cm from there" % far(engine.view()["at"], there))
@@ -212,7 +214,7 @@ def steps(bench, say, engine, locked=False):
             a.set_actor_scale3d(unreal.Vector(*[0.5 if n == axis else 20.5 for n in range(3)]))
             room.append(a)
     yield from p.ask("rkt.press('[data-screenpick][aria-pressed=\"true\"]')")
-    yield from p.wait("the viewport looks through the camera again", lambda: not s.job and not s.want and here() and far(engine.view()["at"], here()) < 5, 60)
+    yield from p.wait("the viewport looks through the camera again", lambda: not s.job and not s.want and here() and far(engine.view()["at"], here()) < 5 and seen(), 60)
     first, lit = [list(c.get_world_location().to_tuple()) for c in s.stage.source.parts][0], seen()
     s.stage.eye.actor.set_actor_location(unreal.Vector(middle[0] - 300.0, middle[1], middle[2]), False, True)
     yield from p.wait("she stands in the room", lambda: far(engine.view()["at"], middle) < 400, 30)

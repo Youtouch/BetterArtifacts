@@ -516,18 +516,23 @@ def left(bench, say, only):
                 for e in all_:
                     e.go(f, 60, {}, {})
                 yield
+            if "nosolo" in only:
+                for e in all_:
+                    for c in e.echo:
+                        c.set_force_solo(False)
             for f in (3, 4, 1):
                 for e in all_:
                     back(e, f)
                 yield
             for e in all_:
                 back(e, 5)
-            if "later" in only:
+            for _ in range(next((int(x[5:]) for x in only if x.startswith("turns")), 1 if "later" in only else 0)):
                 yield
             if "paused" in only:
                 for e in all_:
                     for c in e.echo:
                         c.set_paused(True)
+                yield
             if "cleared" in only:
                 for e in all_:
                     for c in e.echo:

@@ -493,6 +493,44 @@ def left(bench, say, only):
             p.review.close_review()
             yield
         return
+    if "recall" in only:  # a frame from before, shown in the very turn in which the level goes: which call is it that Unreal 5.8.4 can't take there
+        lib, how = unreal.NiagaraSimCacheFunctionLibrary, unreal.NiagaraSimCacheCreateParameters()
+
+        def back(e, f):
+            for c, cache in zip(e.echo, e.past[f]):
+                c.set_age_update_mode(unreal.NiagaraAgeUpdateMode.DESIRED_AGE)
+                c.set_desired_age(max(0.0, (f - 0.25) / 60.0))
+                c.set_sim_cache(cache, "noreset" not in only)
+                if "nopause" not in only:
+                    c.set_paused(False)
+                if "noadvance" not in only:
+                    c.advance_simulation(1, 1.0 / 60.0)
+                if "captured" in only:
+                    lib.capture_niagara_sim_cache_immediate(lib.create_niagara_sim_cache(c), how, c, False, 0.0)
+        began, gone = time.monotonic(), 0
+        while time.monotonic() - began < 900:
+            level.load_level(bench.samples["level"]["asset"])
+            yield
+            all_ = [E.Effect(asset, [x * 200.0, y * 200.0, 120.0], [0.0, 0.0, 0.0]) for x in range(8) for y in range(5)]
+            for f in (0, 1, 2, 3, 4, 5, 6, 2):
+                for e in all_:
+                    e.go(f, 60, {}, {})
+                yield
+            for f in (3, 4, 1):
+                for e in all_:
+                    back(e, f)
+                yield
+            for e in all_:
+                back(e, 5)
+            gone += 1
+            if gone % 5 == 1:
+                say("  forty, %s, time %d, %s: another level now" % (" ".join(sorted(only)), gone, "remembered" if all_[0].recalled else "come to"))
+            level.new_level("/Game/Check/L_Recall%d" % gone)
+            yield
+            for e in all_:
+                E.quiet(e.remove)
+        say("    that was %d times" % gone)
+        return
     if "many" in only:  # forty of it at once, so that what goes wrong once in forty times goes wrong
         for how in ("the second time round", "the first time round", "starting over", "with its counts"):  # as it plays in the viewport by itself
             for n in range(12):

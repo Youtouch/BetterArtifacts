@@ -35,7 +35,7 @@ def on(name):
 def host(bench, say, engine):
     from review_window import editor as E
     p = Person(say)
-    engine.ask = lambda *a, **k: True
+    engine.ask = lambda title, text, then: then(True)
     # one that both have, as with a project from source control: our own samples are made anew in each
     both = [str(a.get_path_name()).split(".")[0] for a in bench.others()]
     asset = (both + [bench.samples["effect"]["asset"]])[0]
@@ -82,7 +82,7 @@ def host(bench, say, engine):
 
 def guest(bench, say, engine):
     p = Person(say)
-    engine.ask = lambda *a, **k: True
+    engine.ask = lambda title, text, then: then(True)
     p.review.open_window()
     yield from p.until("the first page", "!!rkt.q('#join')", lambda x: x is True, 120)
     yield from p.wait("Ada's code", lambda: got("code") and True, 900)

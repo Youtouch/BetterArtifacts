@@ -13,7 +13,7 @@ def steps(bench, say, engine):
     from review_kit_core.files import results_folder
     from review_window import editor as E, game
     p = Person(say)
-    engine.ask = lambda *a, **k: True
+    engine.ask = lambda title, text, then: then(True)
     asset = bench.samples["effect"]["asset"]
     bar = "rkt.t('.ue-status')"
     has = lambda *w: lambda got: isinstance(got, str) and any(x in got for x in w)

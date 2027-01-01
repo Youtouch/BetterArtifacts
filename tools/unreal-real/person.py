@@ -94,7 +94,7 @@ def steps(bench, say, engine):
     from review_window import editor as E
     p = Person(say)
     engine = getattr(engine, "it", engine)
-    engine.ask = lambda *a, **k: True  # nobody is there to press Yes
+    engine.ask = lambda title, text, then: then(True)  # nobody is there to press Yes
     bar, pill = "rkt.t('.ue-status')", "rkt.t('.ue-team')"
     asset = bench.samples["effect"]["asset"]
     name = asset.rsplit("/", 1)[-1]
@@ -187,7 +187,9 @@ def steps(bench, say, engine):
     yield from p.ask("rkt.row('handed',%s)" % json.dumps(name))
     yield from p.until("it says that Kim approved it", pill, has("Approved by Kim"), 180)
     from review_kit_core import gate
-    say("    a submit now: %s" % gate.look(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), [gate.short(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), E.file_of_package(asset))]))
+    here = engine.project()["folder"]
+    from review_kit_core import rounds
+    say("    a submit now: %s" % gate.look(here, [gate.short(here, E.file_of_package(asset))], rounds.read_all(team.place())))
     E.subsystem("LevelEditorSubsystem").new_level("/Game/Person/L_Other")
     for _ in range(60):
         yield

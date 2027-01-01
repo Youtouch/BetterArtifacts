@@ -493,6 +493,32 @@ def left(bench, say, only):
             p.review.close_review()
             yield
         return
+    if "many" in only:  # forty of it at once, so that what goes wrong once in forty times goes wrong
+        for how in ("at rest", "no earlier frame", "going on", "going on, and remembered anew"):
+            for n in range(12):
+                level.load_level(bench.samples["level"]["asset"])
+                for _ in range(3):
+                    yield
+                all_ = [E.Effect(asset, [x * 200.0, y * 200.0, 120.0], [0.0, 0.0, 0.0]) for x in range(8) for y in range(5)]
+                for f in (1, 4, 8, 12) + (() if how == "no earlier frame" else (4, 7, 2)):
+                    for e in all_:
+                        e.go(f, 60, {}, {})
+                        if "going on" in how:
+                            for c in e.echo:
+                                c.set_paused(False)
+                        if "anew" in how:
+                            e.remember()
+                    yield
+                for _ in range(n % 4):
+                    yield
+                say("  forty, %s, time %d, %s: another level now" % (how, n + 1, "remembered" if all_[0].recalled else "come to"))
+                level.new_level("/Game/Check/L_Many%d" % (n + 100 * len(how)))
+                for _ in range(3):
+                    yield
+                for e in all_:
+                    E.quiet(e.remove)
+            say("    that was 12 times %s" % how)
+        return
     for n in range(40 if "load" in only else 24 if "busy" in only else 16 if "fresh" in only or "twin" in only else 8):
         level.load_level(bench.samples["level"]["asset"])
         for _ in range(5):

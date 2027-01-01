@@ -127,7 +127,7 @@ class Stage(engine.Stage):
         out.update(more, about=words)
         for id_, x in self.each.items():
             words, more = x.about()
-            out.setdefault("compare", {})[id_] = {"about": words}
+            out.setdefault("compare", {})[id_] = dict({"about": words}, **({"moments": more["moments"]} if "moments" in more else {}))
             out["lods"] = max(out.get("lods", s.get("lods", 1)), more.get("lods", 1))
         if fresh:
             frames, out["fps"] = max(x.length() for x in several)
@@ -161,7 +161,7 @@ class Stage(engine.Stage):
         for name in self.source.names(folder):
             got = self.read(name)
             if got:
-                out.append({"name": name, "kind": got[0], "value": got[1], "on": not isinstance(self.source, things.Thing) or self.source.ready(name, len(out))})
+                out.append(dict(self.source.limits(name) if isinstance(self.source, things.Thing) else {}, **{"name": name, "kind": got[0], "value": got[1], "on": not isinstance(self.source, things.Thing) or self.source.ready(name, len(out))}))
         return out
 
     def turn_to(self, version):
@@ -314,7 +314,7 @@ class Stage(engine.Stage):
         return left
 
     def counts(self):
-        return self.source.counted if isinstance(self.source, Effect) and self.source.counted else None
+        return getattr(self.source, "counted", None) or None
 
     def view_of(self, camera_id):
         c = next((c for c in self.setup["cameras"] if c["id"] == camera_id), None)

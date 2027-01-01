@@ -25,10 +25,10 @@ WHICH = {
     "screen": "Which of these screens reads best? Look at each on every size of screen, step through its animations, and mark what should change.",
     "picture": "Which of these textures is right? Zoom in, lay one over the other, and mark what should change.",
 }
-OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen."}  # what the names of its own values start with; for the rest that is "User."
+OWN = {"material": "Material.", "sound": "Sound.", "screen": "Screen.", "animation": "Moment."}  # what the names of its own values start with; for the rest that is "User."
 FLAT = ("sound", "picture")  # what is not in the level: the page has the sound or the picture itself
 SOURCES = ("effect", "sequence", "game", "animation", "model", "material", "screen", "level", "data") + FLAT
-GROUPS = {"material": "Material", "sound": "Sound", "screen": "Screen"}  # what the page calls its values
+GROUPS = {"material": "Material", "sound": "Sound", "screen": "Screen", "animation": "When_it_comes"}  # what the page calls its values
 PLACED = "placed for you"  # what a camera is from that nobody put there
 VOLUME, PITCH, WAVE = "Sound.Volume", "Sound.Pitch", "snd"
 ASKS = {
@@ -114,7 +114,7 @@ def full_name(name, own=None):
     name = re.sub(r"\s+", " ", name)
     if not re.fullmatch(r"[\w. \-]+", name):
         raise Problem("%s is not a value's name. Copy it from the parameters in %s" % (name or "An empty name", ENGINE["name"]))
-    if not own and re.match(r"(user|material|sound|screen)\.", name, flags=re.I):
+    if not own and re.match(r"(user|material|sound|screen|moment)\.", name, flags=re.I):
         return name
     own = own or "User."
     return name if name.lower().startswith(own.lower()) else own + name

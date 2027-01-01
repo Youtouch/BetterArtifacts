@@ -53,6 +53,9 @@ case "${RK_LOOK:-}" in *git*)  # the project is kept in Git, and Unreal is told 
   git init -q "$work"; printf '/*\n!/Content\n!/Config\n!/ReviewKit\n' > "$work/.git/info/exclude"; mkdir -p "$work/Content" "$work/ReviewKit" "$work/Saved/Config/LinuxEditor"
   printf '[user]\n name = Kim\n email = kim@example.com\n[safe]\n directory = *\n' > /tmp/.gitconfig; chmod a+r /tmp/.gitconfig
   printf '[SourceControl.SourceControlSettings]\nProvider=Git\n\n[GitSourceControl.GitSourceControlSettings]\nBinaryPath=%s\n' "$(command -v git)" > "$work/Saved/Config/LinuxEditor/SourceControlSettings.ini";; esac
+strict=; case "${RK_LOOK:-}" in *strict*)  # Python watches its own memory, and says who had asked for a piece that somebody else wrote over
+  strict=" PYTHONMALLOC=debug PYTHONTRACEMALLOC=12 PYTHONFAULTHANDLER=1"; RK_LONGEST=1800
+  printf 'bIsolateInterpreterEnvironment=False\n' > /tmp/strict.ini; sed -i '/^bDeveloperMode=True/r /tmp/strict.ini' "$work/Config/DefaultEngine.ini"; grep -q Isolate "$work/Config/DefaultEngine.ini";; esac
 project=/work/Check.uproject
 case "${RK_LOOK:-}" in *locked*)  # as in a studio: the plugin is the engine's own, every file of the project is read-only until it is checked out, and the folder has another name than ours
   RK_LONGEST=900; name="Été 東京 (main)"; mkdir "$work/$name"; mv "$work/Check.uproject" "$work/Config" "$work/Plugins" "$work/$name/"; project="/work/$name/Check.uproject"
@@ -62,7 +65,7 @@ case "${RK_LOOK:-}" in *locked*) find "$work/$name" -type f -exec chmod a-w {} +
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
 there() {
-  local e="HOME=/tmp LANG=C.UTF-8 RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK}"; [[ "${RK_LOOK:-}" != *concert* ]] || e="$e RK_THEIRS=colleague"
+  local e="HOME=/tmp LANG=C.UTF-8 RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK}$strict"; [[ "${RK_LOOK:-}" != *concert* ]] || e="$e RK_THEIRS=colleague"
   if [ "${RK_DRAW:-0}" = 1 ]; then
     sudo mkdir -p /work && sudo mount --bind "$work" /work
     # shellcheck disable=SC2086
@@ -107,6 +110,7 @@ if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   grep -vhE "LogVulkanRHI: Display|^\s*$" "$work/unreal.log" 2>/dev/null | grep -hE -m1 -B14 -A14 "Fatal error|Unhandled Exception|Assertion failed" | cut -c1-220 || true
   grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Refusing|error while loading|LogVulkanRHI: (Error|Warning)|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -15 || true
 fi
+[ -z "$strict" ] || { echo "--- Python of its own memory"; grep -hE -A60 "Debug memory block|Fatal Python error" "$work/words.txt" | grep -vE "^\[20" | cut -c1-200 | head -120 || true; }
 case "${RK_LOOK:-}" in *tabs*) echo "--- of our tab"; grep -hE "LogAssetTools|BetterArtifactsReview" "$work/unreal.log" 2>/dev/null | cut -c1-260 | sort -u | head -20 || true;; esac
 sudo rm -rf "$work"
 grep -q "the check is done" "$out/steps.txt" 2>/dev/null

@@ -1216,6 +1216,8 @@ def extended(folder, say):
 
 def sweep(bench, folder, say):
     """Assets that aren't ours: one of each class, and of each kind of Blueprint, that Unreal and its plugins bring along, opened as a person would."""
+    import sys
+    say("Python: malloc %r, its own settings are read: %s" % (os.environ.get("PYTHONMALLOC"), not sys.flags.ignore_environment))
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     registry.wait_for_completion()
     kinds, bad, had, began = {}, {}, E.unsaved(), time.monotonic()

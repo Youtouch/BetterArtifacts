@@ -81,7 +81,7 @@ def look(bench, folder, say, only):
         return (yield from (graph.materials if "material" in only else graph.steps)(bench, folder, say))
     if "room" in only:
         import room
-        return (yield from room.steps(bench, folder, say))
+        return (yield from (room.first if "first" in only else room.steps)(bench, folder, say))
     if "cost" in only:
         import cost
         return (yield from (cost.modes if "modes" in only else cost.staged if "staged" in only else cost.quality if "quality" in only else cost.steps)(bench, folder, say, SMALL))

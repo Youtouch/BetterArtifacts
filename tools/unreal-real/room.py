@@ -10,6 +10,61 @@ from review_kit_core import pictures, setup as S
 from review_window import editor as E, room as R
 from review_window.stage import Stage
 
+def first(bench, folder, say):
+    """Why the contract has a black picture under the overcast sky: what it does before, one thing after the other."""
+    n = [0]
+    for how in ("plain", "large", "late", "own", "look", "between", "all", "turned", "view"):
+        s = S.new_setup("model", bench.samples["model"]["asset"], "first")
+        s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+        if how == "turned":
+            s.update(at=[300.0, 0.0, 100.0], turn=[0.0, 30.0, 0.0])
+        if how == "view":  # the contract puts it where the person stands
+            s.update(at=list(E.viewport_view()["at"]))
+        stage = Stage(s)
+
+        def shot(c, frame, size):
+            stage.go(frame, {}, None, None)
+            for _ in range(3):
+                yield
+            n[0] += 1
+            file, began = os.path.join(folder, "first-%d.png" % n[0]), time.monotonic()
+            stage.picture(c["id"], file, size)
+            while not (stage.drawn() and os.path.exists(file) and os.path.getsize(file)) and time.monotonic() - began < 60:
+                yield
+            with open(file, "rb") as f:
+                rgb = pictures.pixels(f.read())[2:]
+            return [round(sum(x) / float(len(x)), 1) for x in rgb]
+        try:
+            stage.open()
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            s["cameras"] = stage.cameras()
+            stage.know(s)
+            eye, every = s["cameras"][0], how in ("all", "turned", "view")
+            if how == "look" or every:
+                stage.look(eye["id"])
+                stage.look(None)
+            size, frame = (640, 360) if how == "large" or every else (320, 180), 30 if how == "late" or every else 0
+            if how == "own" or every:
+                for f in (frame, frame, 0, frame + 3, frame):
+                    yield from shot(eye, f, size)
+            lit = [dict(c, on=True, **{"from": "even light"}) for c in stage.even(stage.view_of(eye["id"]), {"at": s["at"], "turn": s["turn"]})]
+            s["cameras"] += lit
+            stage.know(s)
+            for c in (lit[0], lit[2]):
+                stage.stand(c["stand"])
+                got = []
+                for _ in range(2):
+                    got.append((yield from shot(c, frame, size)))
+                look = stage.lens.actor.camera_component.get_editor_property("post_process_settings")
+                say("  %s, %s: %s; the camera at %s, the model at %s, its sky %s %s" % (how, c["name"], got, stage.lens.put, [x.get_actor_location().to_tuple() for x in [getattr(stage.source, "actor", None)] if x], look.ambient_cubemap and look.ambient_cubemap.get_name(), look.ambient_cubemap_intensity))
+                stage.stand(None)
+                if how == "between" or every:
+                    yield from shot(eye, frame, size)
+        finally:
+            E.quiet(stage.close)
+
+
 def steps(bench, folder, say):
     world, n = E.any_world(), [0]
     say("  the sky: %s" % E.quiet(E.load, R.SKY))

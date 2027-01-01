@@ -45,13 +45,13 @@ most = 0
 for _ in range(60):
     began = time.monotonic(); W.tick(); most = max(most, time.monotonic() - began); time.sleep(0.002)
 out = most`);
-  await e.py('team.SHELF.times.clear()');
-  assert.ok(await longest() < 0.02, 'no turn waits for the server');
+  await e.py('S["slow"] = 0.15; team.SHELF.times.clear()');
+  assert.ok(await longest() < 0.1, 'no turn waits for the server'); // one answer takes longer than that; a slow machine doesn't
   // it hangs
   await e.py('S["slow"] = 2.5; team.SLOW = 0.4; team.SHELF.times.clear()');
   await e.until(() => !e.d.getElementById('away').hidden, 'a word about it');
   assert.equal(rows(e).length, 40, 'they are still there');
-  assert.ok(await longest() < 0.02);
+  assert.ok(await longest() < 0.1);
   await e.py('S["slow"] = 0');
   await e.until(() => e.d.getElementById('away').hidden, 'it answers again');
   // it is away, and comes back with one more

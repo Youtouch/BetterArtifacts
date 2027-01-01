@@ -12,6 +12,7 @@ from person import TOOLS, Person
 
 AT = "/work/pair"
 FRAME = "+(/frame (\\d+)/.exec(rkt.t('.rk-time'))||[])[1]"
+STEP = "rkt.press('[data-act=\"step'+((%s)>50?'-':'+')+'\"]')" % FRAME  # it may have stopped on the last frame, and there is none after that
 LIVE = "(()=>{const l=window.ReviewKit&&ReviewKit.live&&ReviewKit.live();return l?[!!l.on,String(l.with||''),String(l.presenter||'')]:null})()"
 
 
@@ -65,7 +66,7 @@ def host(bench, say, engine, link=False):
         yield
     for n in range(3):
         before = yield from p.ask(FRAME)
-        yield from p.ask("rkt.press('[data-act=\"step+\"]')")
+        yield from p.ask(STEP)
         frame = yield from p.until("step %d" % (n + 1), FRAME, lambda x: isinstance(x, int) and x != before)
         put("frame", frame)
         began = time.monotonic()
@@ -111,7 +112,7 @@ def browser(p, say):
     yield from p.until("Kim presents", inside(LIVE), lambda l: isinstance(l, list) and l[2] == "Kim", 60)
     put("presents")
     before = yield from p.ask(inside(FRAME))
-    yield from p.ask(inside("rkt.press('[data-act=\"step+\"]')"))
+    yield from p.ask(inside(STEP))
     now = yield from p.until("Kim steps", inside(FRAME), lambda x: isinstance(x, int) and x != before)
     put("theirs", now)
     yield from p.wait("Ada closes", lambda: got("over"), 200)
@@ -154,7 +155,7 @@ def guest(bench, say, engine):
     yield from p.until("Kim presents", LIVE, lambda l: isinstance(l, list) and l[2] == "Kim", 60)
     put("presents")
     before = yield from p.ask(FRAME)
-    yield from p.ask("rkt.press('[data-act=\"step+\"]')")
+    yield from p.ask(STEP)
     now = yield from p.until("Kim steps", FRAME, lambda x: isinstance(x, int) and x != before)
     put("theirs", now)
     yield from p.wait("Ada closes", lambda: got("over"), 200)

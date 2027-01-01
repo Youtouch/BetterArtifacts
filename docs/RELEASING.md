@@ -26,7 +26,7 @@ builds and publishes the files on the GitHub release, with checksums and signed 
 | `betterartifacts-godot-X.Y.Z.zip` | the Godot add-on: unzip into a Godot project, then turn it on in Project Settings > Plugins |
 | `betterartifacts-unreal-X.Y.Z-UE5.8.zip` | the Unreal plugin for that engine version, `.uplugin` at the root: unzip into `<project>/Plugins/BetterArtifacts` |
 | `betterartifacts-unity-X.Y.Z.tgz` | the Unity package, with the empty review page its window fills in: Package Manager > Install package from tarball |
-| `betterartifacts-unreal-python-X.Y.Z.zip` | the Unreal plugin without its C++ menu, for any Unreal 5 and projects with no compiler: unzip into `<project>/Plugins` |
+| `betterartifacts-unreal-python-X.Y.Z.zip` | the Unreal plugin that most studios want: the review window, with nothing to compile. Unzip into `<project>/Plugins` ([for a studio](UNREAL-STUDIO.md)) |
 | `SHA256SUMS` | checksums of all of the above |
 
 Each file also has a build provenance attestation, signed by GitHub Actions, which proves it was built by this
@@ -62,7 +62,7 @@ These need accounts that only the maintainer can open; the files are ready for e
   screenshots taken in Godot.
 - **Fab** (Unreal, a seller account at fab.com): Publish > Listings > Create new listing, a free listing for a code
   plugin; under the Unreal Engine format, Add new format and upload `betterartifacts-unreal-X.Y.Z-UE5.8.zip`, one
-  zip per engine version (`node tools/engines.mjs dist --unreal 5.6,5.7,5.8` makes one for each). Fab builds the
+  zip per engine version (`node tools/engines.mjs dist --unreal 5.6,5.7,5.8,5.9` makes one for each). Fab builds the
   plugin for each version and sends a failed build back to draft. Fab sells under its own license terms, which the
   maintainer chooses and accepts. After the first approval, put the listing's address in `FabURL` in
   `engines/unreal/BetterArtifacts/BetterArtifacts.uplugin`. Fab's technical requirements change: read them again
@@ -71,7 +71,7 @@ These need accounts that only the maintainer can open; the files are ready for e
 
 ## Engine packages
 
-`node tools/engines.mjs [out] [--unreal 5.6,5.7,5.8] [--no-zip]` builds them from `engines/`:
+`node tools/engines.mjs [out] [--unreal 5.6,5.7,5.8,5.9] [--no-zip]` builds them from `engines/`:
 `out/engines/godot-addon` (what the `godot-addon` branch holds), the Godot zip, one Unreal zip per engine version
 (default: the `.uplugin`'s `EngineVersion`), the Unity `.tgz` and the Python-only Unreal zip. The release workflow runs it. `npm test` checks what each store asks
 for (layout, versions, license and copyright lines, icons), and `.github/workflows/engines.yml` runs the add-on in the

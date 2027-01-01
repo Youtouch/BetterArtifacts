@@ -287,7 +287,7 @@ class Home(Several):
                 if "data" not in also:
                     return None
                 return {"name": got["name"], "source": "data", "count": 1, "sheet": False, "also": []}
-            return {"name": got["title"], "source": source, "count": len(more.get("sheet") or more.get("compare") or more.get("group") or [0]), "sheet": bool(more.get("sheet")), "also": also, "what": (lambda i: i.title if i else "")(extend.kind_of(got)), "several": int(got.get("several") or 0)}
+            return {"name": got["title"], "source": source, "count": len(more.get("sheet") or more.get("compare") or more.get("group") or [0]), "sheet": bool(more.get("sheet")), "also": also, "what": (lambda i: i.title if i else "")(extend.kind_of(got)), "several": int(got.get("several") or 0), "opens": bool(got.get("opens")), "passed": got.get("passed")}
         except S.Problem:
             return None
         except Exception as error:

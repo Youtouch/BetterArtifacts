@@ -1,10 +1,10 @@
 # Review inside Unreal, for a studio
 
-For the technical artist or tools programmer who puts the [review window](UNREAL-EFFECTS.md) in for everybody. It takes one
+For the technical artist or tools programmer who puts the [review window](UNREAL-REVIEW.md) in for everybody. It takes one
 submit, and one more file if you want to set things for the whole team.
 
 > **Not tried with a graphics card yet.** The window has run in a real Unreal 5.8.4 for Linux that drew its pictures in software, and never on
-> Windows, on a graphics card or with a real Perforce server, which were only tested against stand-ins ([details](UNREAL-EFFECTS.md)). Before you
+> Windows, on a graphics card or with a real Perforce server, which were only tested against stand-ins ([details](UNREAL-REVIEW.md)). Before you
 > roll it out, press **Check this Unreal** at the bottom of the window in your own version of the engine. It takes about a minute, and
 > every line that says **NO** names something that doesn't work there.
 
@@ -92,7 +92,7 @@ yours, or a tool like n8n, Make or Zapier. It hasn't been tried with a real Jira
 
 The window's first page has **Waiting for you** on top, then every review that was handed over: *open*, *yours*, *approved* or
 *all*, with a search, and for how many days it waits. An approved one whose asset was saved again says so. What was
-[handed over together](UNREAL-EFFECTS.md#everything-of-one-piece-of-work-at-once), a whole changelist for example, is one line that says how many are approved.
+[handed over together](UNREAL-REVIEW.md#everything-of-one-piece-of-work-at-once), a whole changelist for example, is one line that says how many are approved.
 
 **Save an overview for producers** writes `ReviewKit/reviews.html`, one page that opens in any browser: what waits, for whom,
 since when, with links to your tracker. Waits of three days or more stand out. Approved ones say how long they took and in how many rounds, and the top line says it for all of them. A build machine can make it every morning, without Unreal:

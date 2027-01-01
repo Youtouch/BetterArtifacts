@@ -28,7 +28,7 @@ and marks.
 | Can we send one outside? | Yes: lock it with a passphrase, in the page maker or with `betterartifacts lock page.html`. A name can be drawn across the pictures. Both have limits: [what they protect](TRUST.md) |
 | Our partner reads Japanese | The buttons, hints and questions can be in Japanese, Chinese, French, German, Spanish or Portuguese ([how](LANGUAGES.md)). What comes back reads the same for you. |
 | Does it fit our tracker? | Notes become issues in Jira, Linear, Codecks and others, markers in Premiere, Resolve or Unreal's Sequencer, and layers in Photoshop or Blender ([all of them](connect/README.md)) |
-| Which engines? | [Unity, Unreal and Godot](ENGINES.md): values are read from your assets and the pick is written back in one undo step |
+| Which engines? | [Unity, Unreal and Godot](ENGINES.md): values are read from your assets and the pick is written back in one undo step. In Unreal, people review [anything inside the editor](UNREAL-REVIEW.md) |
 | What does it cost? | Nothing. Apache 2.0, and you may change it |
 | What if the project stops? | Your pages keep working: each holds everything it needs. The [feedback format](../spec/README.md) is open and documented |
 

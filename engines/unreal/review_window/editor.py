@@ -969,26 +969,64 @@ def picked_actors():
     return [] if playing() else list(subsystem("EditorActorSubsystem").get_selected_level_actors())[:MOST_PICKED]
 
 
+_picked = {"was": None, "later": None}  # what was selected when somebody asked before, and which of the two changed since
+
+
+def later(which):
+    """Somebody pressed Review on one of the two: "actors" in the level, or "assets" in the Content Browser."""
+    _picked.update(later=which, was=_selected_now(picked_actors(), picked_assets()))
+
+
+def _selected_now(actors, assets):
+    return [a.get_path_name() for a in actors], [a.path for a in assets]
+
+
+def picks():
+    """(things in the level, assets). Unreal keeps both selected, so what was picked last counts. Both, where nobody can tell which that was."""
+    actors, assets = picked_actors(), picked_assets()
+    if playing():
+        return actors, assets
+    was, now = _picked["was"], _selected_now(actors, assets)
+    if was != now:
+        if was:
+            _picked["later"] = "assets" if was[0] == now[0] else "actors" if was[1] == now[1] else None
+        _picked["was"] = now
+    if actors and assets and _picked["later"]:
+        return (actors, []) if _picked["later"] == "actors" else ([], assets)
+    return actors, assets
+
+
 def _asset_path(obj):
     return obj.get_path_name().split(".")[0].split(":")[0]
 
 
 def selection():
     """{ source, asset, name, title, at, turn, more } of what the person has selected, or else of the level that is open.
-    several: how many assets that could each be a review by themselves."""
+    several: how many assets that could each be a review by themselves. opens: True where only opening it tells what it shows.
+    passed: { name, closed } of what is selected and can't be reviewed by itself, where the level is offered instead."""
     from . import things
     got = _selection()
     also = ["data"] if got[0] != "data" and data_selected() else []
+    extra = {}
+    if got[0] == "level":
+        actors, assets = picks()
+        if actors:
+            extra["passed"] = {"name": actors[0].get_actor_label(), "closed": False}
+        elif assets and assets[0].path != got[1]:
+            extra["passed"] = {"name": assets[0].name, "closed": issubclass(assets[0].kind, unreal.World)}
+    elif got[0] == "effect":
+        extra["opens"] = any(a.path == got[1] and issubclass(a.kind, unreal.Blueprint) for a in picks()[1])
     alone = sum(1 for a in picked_assets() if things.of_kind(a.kind))
-    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also, several=alone, kinds=class_names(got[1], picked_assets()))
+    return dict(zip(("source", "asset", "name", "at", "turn", "more"), got), title=name_of(got), also=also, several=alone, kinds=class_names(got[1], picked_assets()), **extra)
 
 
 def data_selected():
     """The paths of what has gameplay values among the selected: data assets, tables, and Blueprints, also of an actor in the level."""
     from . import things
-    out = [a.path for a in picked_assets() if things.of_kind(a.kind) == "data" or issubclass(a.kind, unreal.Blueprint) and not issubclass(a.kind, unreal.WidgetBlueprint)]
+    actors, assets = picks()
+    out = [a.path for a in assets if things.of_kind(a.kind) == "data" or issubclass(a.kind, unreal.Blueprint) and not issubclass(a.kind, unreal.WidgetBlueprint)]
     if not out:
-        made_by = [a.get_class().get_path_name() for a in picked_actors()]
+        made_by = [a.get_class().get_path_name() for a in actors]
         out = [m.split(".")[0] for m in made_by if m.endswith("_C") and not m.startswith("/Engine/")]
     return list(dict.fromkeys(out))
 
@@ -1000,7 +1038,7 @@ def _data():
 
 def _selection():
     from . import things
-    picked = picked_actors()
+    picked, assets = picks()
     for a in picked:
         parts = list(a.get_components_by_class(unreal.NiagaraComponent))
         if not parts:
@@ -1018,7 +1056,6 @@ def _selection():
             source, asset, more = found
             p, r = a.get_actor_location(), a.get_actor_rotation()
             return source, _asset_path(asset), asset.get_name(), [p.x, p.y, p.z], [r.pitch, r.yaw, r.roll], more
-    assets = picked_assets()
     for asset in assets:
         got = of_asset(asset, assets)
         if got:

@@ -48,7 +48,7 @@ test('four things handed over at once, answered one after the other, and one lin
   assert.ok(a.d.getElementById('every').hidden, 'one thing has a review of its own');
   await a.py('S["selected_assets"] = list(unreal.ALL)');
   await a.until(() => a.d.getElementById('every').textContent === 'Hand over all 4', 'the way to hand all over');
-  assert.deepEqual(await offered(a), ['SM_CrateModel', 'M_WetMaterial', 'T_RustTexture', 'DA_GullGameplay values']);
+  assert.deepEqual(await offered(a), ['SM_CrateModel', 'M_WetMaterial', 'T_RustTexture', 'DA_GullAsset']);
   a.d.querySelectorAll('#s-list input')[1].click();
   assert.equal(a.d.getElementById('s-go').textContent, 'Hand over 3');
   a.d.querySelectorAll('#s-list input')[1].click();

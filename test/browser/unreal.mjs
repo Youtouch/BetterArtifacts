@@ -251,7 +251,7 @@ try {
   });
   await step('a colleague joins with a code and sees the same frame', async () => {
     await click('[data-ue="home"]'); await until((d) => d.querySelector('#list li button'), 'the list');
-    await inside((d) => { [...d.querySelectorAll('#list button')].find((b) => /Effect by itself/.test(b.textContent)).click(); return true; }); await until(live, 'the effect again');
+    await inside((d) => { [...d.querySelectorAll('#list button')].find((b) => /Effect/.test(b.textContent)).click(); return true; }); await until(live, 'the effect again');
     await click('[data-ue="live"]'); await inside((d, w) => { const f = d.querySelector('.ue-sheet form'); f.elements.me.value = 'Ada'; f.requestSubmit(); return true; });
     const code = await until((d) => d.querySelector('.ue-sheet textarea')?.value, 'the code'); await wait(300); await shot('invite');
     const second = await browser.newPage(); await second.setViewport({ width: 1600, height: 900 }); second.on('pageerror', (e) => errors.push('script error in the second window: ' + (e?.message || e)));

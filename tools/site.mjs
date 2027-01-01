@@ -110,7 +110,7 @@ try {
 // The review window for Unreal, to try without Unreal (tools/unreal-try/)
 try {
   mkdirSync(join(out, 'unreal'), { recursive: true });
-  writeFileSync(join(out, 'unreal', 'index.html'), tryPage().replace('</title>', () => `</title>\n${cardTags({ title: 'Try the Unreal review window', line: 'Step an effect frame by frame, catch a shot from the game, change values and leave notes.', path: 'unreal/' })}`));
+  writeFileSync(join(out, 'unreal', 'index.html'), tryPage().replace('</title>', () => `</title>\n${cardTags({ title: 'Try the Unreal review window', line: 'Click anything and press Review: a model, an animation, an effect, a sound, a screen. Change its values, step its frames and leave notes, in your browser', path: 'unreal/' })}`));
 } catch (e) { if (e.code !== 'NO_PYTHON') throw e; console.log('note: no Python here, so the page to try the Unreal review window is left out'); }
 mkdirSync(join(out, 'add-ons'), { recursive: true });
 writeFileSync(join(out, 'add-ons', 'template.html'), pageTemplate()); // for the Unity package installed from git, which can't have it

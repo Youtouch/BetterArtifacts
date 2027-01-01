@@ -7,10 +7,11 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ## 0.45.0 (2027-01-01)
 
-**The review window inside Unreal**, for Unreal 5.6 and later and made for 5.8 and 5.9: step through an effect frame by frame, from several
-places, change its values live, compare versions, note on any frame, hand it to colleagues and get it approved, alone or in a live review with
-others, with or without Unreal. It takes materials, models, textures, animations, sounds, screens, Blueprints, tables, levels and a studio's own
-kinds too. Nothing is compiled. [The guide](docs/UNREAL-EFFECTS.md), [for a studio](docs/UNREAL-STUDIO.md),
+**Review anything inside Unreal**, for Unreal 5.6 and later and made for 5.8 and 5.9. Click something in the editor and press **Review**: a model, an
+animation, a material, an effect, a sound, a texture, an interface screen, a Blueprint, a data table, an asset of a class that only your project has, the
+open level, or the running game. Look at it from several cameras and frame by frame, change its values live, compare versions, note on the
+picture, hand it to colleagues and get it approved, or look at it in a live review with others, with or without Unreal. Nothing is compiled.
+[The guide](docs/UNREAL-REVIEW.md), with [what has no review of its own](docs/UNREAL-REVIEW.md#what-has-no-review-of-its-own), [for a studio](docs/UNREAL-STUDIO.md),
 [try it in a browser](https://youtouch.github.io/BetterArtifacts/unreal/).
 
 It ran in a real Unreal 5.8.4 and 5.9 for Linux that drew in software. It has not run on a graphics card, with a real Unreal on Windows or a Mac,
@@ -28,6 +29,7 @@ it on yours in about a minute.
 - **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and
   `gate.py` answers a computer, a build machine or Epic's Submit Tool. An approval is for the file as it was looked at, so one that was saved again needs another.
 - **A Perforce server can refuse a submit without an approval by itself**: `trigger.py` is the question of `gate.py` for a trigger of the server, and needs no workspace. Nobody brings their own rule or approval along with the work, and an answer that its author submitted doesn't count. See [the studio's guide](docs/UNREAL-STUDIO.md#on-the-perforce-server-so-that-nobody-gets-around-it). Not tried on a real server yet.
+- **Review This** in the right click menu of every asset and of whatever stands in the level, in Unreal. Of the level and the Content Browser, which both keep their selection, the one that you picked in last counts, and what has no review of its own says so.
 - **What an effect costs**, in Unreal: how many particles it has on the frame you are on, by emitter, and on which frame there are the most, for today's values and the ones you try. A studio can set how many there may be: the limit `particles`, for a folder. The next round says what got more or less expensive since the last, for models, textures and materials too.
 - **Overdraw, shader complexity, wireframe and unlit**, in Unreal: one press in a review, and the viewport and its pictures show it that way, to step through and to note on. What others get stays as the game shows it.
 - **What an animation sets off**, in Unreal: its effects stand on the hand or the foot on every frame, going back too, its sounds are heard while it plays, and every notify is a mark on the timeline. An effect or a sound can come on
@@ -64,7 +66,7 @@ it on yours in about a minute.
 - The review window in Unreal follows the editor's language: French, Spanish, German, Portuguese, Japanese and Simplified Chinese. A machine translated it, the window says so, and a button goes back to English.
 - Review effects inside Unreal: a Review button opens a window beside the viewport. Step the real effect one frame at a time, change the camera and its values, or catch
   the next shot from the running game and see the same instant on every player's screen, with a server and clients or alone. Python only. Tried in a real Unreal 5.8.4 for Linux that drew in software, not on a graphics card or on Windows yet.
-  See docs/UNREAL-EFFECTS.md, and try it in a browser at /unreal/.
+  See docs/UNREAL-REVIEW.md, and try it in a browser at /unreal/.
 - Hand a review over inside Unreal to someone who looks later: they find it under **Waiting for you**, see it in their own viewport from your cameras, and approve it or ask for
   changes. Rounds, answers to each note, and *Changed since Kim approved it*. It travels with the project's files (Perforce, Git, others) or through a shared folder, with no server.
 - The first page of the window in Unreal lists the reviews that were handed over: whose turn it is and for how many days, a search, and approved ones that changed since.

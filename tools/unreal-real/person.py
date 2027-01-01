@@ -133,6 +133,7 @@ def steps(bench, say, engine, locked=False):
     # by the frame, on each camera
     yield from p.ask("ReviewKit.playing()&&rkt.press('[data-act=\"play\"]')")
     frame = "+(/frame (\\d+)/.exec(rkt.t('.rk-time'))||[])[1]"
+    yield from p.ask("(()=>{for(let i=%s;i>40;i--)rkt.press('[data-act=\"step-\"]');return 1})()" % frame)  # it may have stopped on the last frame, and there is none after that
     was = yield from p.ask(frame)
     yield from p.ask("rkt.press('[data-act=\"step+\"]')")
     yield from p.until("a step moves it by one frame", frame, lambda got: isinstance(got, int) and got == (was or 0) + 1)
@@ -176,6 +177,13 @@ def steps(bench, say, engine, locked=False):
     say("    it costs: %s" % str(got)[:400])
     yield from p.ask("rkt.press('.ue-sheet .ue-cancel')")
     yield from p.wait("the viewport is back on her frame", lambda: not s.counting and not s.want and not s.job and s.stage.source.frame == s.now["frame"], 30)
+    for _ in range(max(0, 12 - s.now["frame"])):  # she may have stopped it before its first particle
+        on = s.now["frame"]
+        yield from p.ask("rkt.press('[data-act=\"step+\"]')")
+        end = time.monotonic() + 10
+        while time.monotonic() < end and not (s.now["frame"] > on and not s.want):
+            yield
+    yield from p.wait("it has begun on the frame she is on", lambda: s.now["frame"] >= 12 and not s.want and not s.job, 60)
 
     def seen():
         file = max((f for f in s.have.values() if os.path.exists(f)), key=os.path.getmtime, default=None)

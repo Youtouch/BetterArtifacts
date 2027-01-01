@@ -235,7 +235,8 @@ class Engine:
     # ---------- what there is ----------
     def selected(self):
         """{ source, asset, name, title, at, turn, more } of what is selected, or else of the open level. Asked twice a second, also
-        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. kinds: the names of its class and of those it comes from, for a studio's own kinds (extend.py). several: how many things() would give, where it can tell. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
+        while a game runs, so nothing is loaded for it. also: ["data"] where it can be reviewed for its values too. kinds: the names of its class and of those it comes from, for a studio's own kinds (extend.py). several: how many things() would give, where it can tell. opens: True where only chosen() can tell what it shows.
+        passed: { name, closed } of what is selected but can't be reviewed by itself, where the level is offered instead; closed: it is a level that isn't open. more: { compare: [{ id, label, asset, about, values }] } or { sheet: [assets] }, and what the
         engine itself wants to find in the setup. Raises Problem with what to select."""
         raise NotImplementedError
 

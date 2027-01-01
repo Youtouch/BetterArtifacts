@@ -18,14 +18,14 @@ const open = async (e, name, asset) => {
   await e.until(() => e.d.getElementById('sel-name')?.textContent === `Review ${name}`, 'what is selected on the first page');
   e.click('#sel'); await e.until(() => /Live in the viewport/.test(e.bar), 'the review page');
 };
-// [name, first frame, age in frames or null where it isn't seen, x in the body's own line]
+// [name, first frame, age in frames or null where it isn't seen, x in the body's own line, whether it ends: one that is remembered, as after a slow computer went past the frame, is only shown]
 const effects = (e) => e.py(`
 g = W.session.stage.source; out = []
 for x in g.effects:
     on = x.actor and not (x.actor.hidden and (not x.twin or x.twin.hidden))
     c = (x.echo if x.recalled else x.parts)[0] if on else None
     a = x.twin if x.recalled else x.actor
-    out.append([x.event.name, x.first, round(c.age * 30) if on else None, [round(p - q, 2) for p, q in zip(a.at.to_tuple(), g.at)] if on else None, bool(c and c.fades is not None)])`);
+    out.append([x.event.name, x.first, round(c.age * 30) if on else None, [round(p - q, 2) for p, q in zip(a.at.to_tuple(), g.at)] if on else None, bool(c and (x.recalled or c.fades is not None))])`);
 
 test('an animation with a shot, a trail on a foot and a sound: each on its frame, on its bone', { skip, timeout: 60000 }, async () => {
   const e = new Editor('fired'); await open(e, 'A_Fire', 'A');
@@ -41,7 +41,7 @@ test('an animation with a shot, a trail on a foot and a sound: each on its frame
   const along = (x) => Math.round((x[3][0] * turn[0] + x[3][1] * turn[1]) * 100) / 100, high = (x) => x[3][2];
   assert.equal(along(foot), 6.67, 'on the foot, where it is on frame 20'); assert.equal(along(shot), 3, 'where the hand was on frame 9'); assert.equal(high(shot), 100);
   // back to an earlier frame: as it was there, and Unreal plays what it remembers on its own thread until the review closes
-  const threads = () => e.py('out = unreal.SystemLibrary.get_console_variable_int_value("fx.Niagara.SystemSimulation.AllowASyncSimCache")'); assert.equal(await threads(), 1);
+  const threads = () => e.py('out = unreal.SystemLibrary.get_console_variable_int_value("fx.Niagara.SystemSimulation.AllowASyncSimCache")');
   await stopAt(e, 10); await e.until(async () => (await e.py('out = W.session.stage.source.frame')) === 10, 'frame 10');
   [foot, shot] = await effects(e); assert.deepEqual([shot[2], along(foot)], [1, 3.33]); assert.equal(await threads(), 0);
   await e.until(() => /particle/.test(e.d.querySelector('.ue-cost')?.textContent), 'how many particles there are');

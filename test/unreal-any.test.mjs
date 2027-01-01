@@ -127,3 +127,32 @@ S["selected_assets"] = [SPLINE]`, 'BP_Fence');
   assert.equal(await e.py('out = len([a for a in unreal.EDITOR.actors if getattr(a, "made", None) is SPLINE.cls])'), 0, 'and it takes its actor away again');
   await e.end();
 });
+
+test('what was picked last counts, in the level or among the assets, and what has no review of its own says so', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('picked last'), is = (name, words) => e.until(() => e.d.getElementById('sel-name')?.textContent === `Review ${name}` && (!words || words.test(e.d.getElementById('sel-text').textContent)), `${name} on the first page`);
+  await e.py(`${STUDIO}
+CRATE = unreal.StaticMesh("/Game/Props/SM_Crate"); DOOR = unreal.Blueprint("/Combat/BP_Door").has({"Speed": 1.0}); HALL = unreal.World("L_Hall"); HALL.path = "/Game/Maps/L_Hall"
+class Crate(unreal.Actor): pass
+class Lamp(unreal.Actor): pass
+crate, lamp = Crate(unreal.EDITOR, "Crate by the door"), Lamp(unreal.EDITOR, "Street lamp"); crate.parts.append(unreal.StaticMeshComponent(crate, CRATE))
+S["selected_actors"], S["selected_assets"] = [crate], []
+review_window.open_window()`);
+  await is('SM_Crate', /It turns in the level/);
+  await e.py('S["selected_assets"] = [SURFACE]'); await is('Ice', /notes, earlier versions and an approval/); // the crate is still selected in the level
+  assert.equal(e.d.getElementById('sel').textContent, 'Review it');
+  await e.py('S["selected_actors"] = [lamp]'); // and now the asset still is
+  await e.until(() => /^Street lamp can't be reviewed by itself. The level that is open/.test(e.d.getElementById('sel-text').textContent), 'why it is the level');
+  await e.py('S["selected_assets"] = [DOOR]'); await is('BP_Door', /^It opens as what it shows/); // not "an effect", before anybody looked
+  await e.py('S["selected_actors"] = []; S["selected_assets"] = [HALL]');
+  await e.until(() => /^L_Hall isn't open. Open it to review it./.test(e.d.getElementById('sel-text').textContent), 'that it has to be open');
+  e.click('#sel'); await e.until(() => /L_Hall isn't open. This is the level that is open/.test(e.d.querySelector('.ue-status')?.parentNode.parentNode.textContent + e.d.body.textContent), 'the level, and why');
+  e.click('[data-ue="home"]'); await e.until(() => e.d.getElementById('sel-name'), 'the first page');
+  // the right click menu: for every kind of asset, and of the one that was clicked, whatever is selected in the level
+  await e.py('review_window.start()'); const entry = (menu) => e.py(`m = [x for x in unreal.ToolMenus.menus[${JSON.stringify(menu)}].entries][0]; out = [str(m.label), m.command]`);
+  const [label, command] = await entry('ContentBrowser.AssetContextMenu'); assert.equal(label, 'Review This');
+  await e.py('S["selected_assets"], S["selected_actors"] = [SURFACE], [crate]'); await is('SM_Crate');
+  await e.py(command); await e.until(() => e.w.ReviewKit?.config && e.bar, 'the review'); assert.equal(await setup(e, 'name'), 'Ice');
+  e.click('[data-ue="home"]'); await e.until(() => e.d.getElementById('sel-name'), 'the first page');
+  await e.py((await entry('LevelEditor.ActorContextMenu'))[1]); await e.until(() => e.w.ReviewKit?.config && e.bar, 'the other review'); assert.equal(await setup(e, 'name'), 'SM_Crate');
+  await e.end();
+});

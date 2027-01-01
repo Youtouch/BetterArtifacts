@@ -1,10 +1,10 @@
 # What the review window needs of an engine
 
-For whoever brings the [review window](UNREAL-EFFECTS.md) to another engine or editor. Unreal's add-on is the first one. The
+For whoever brings the [review window](UNREAL-REVIEW.md) to another engine or editor. Unreal's add-on is the first one. The
 review process itself doesn't know which engine it runs in: it asks for about forty small things, and this page says what they are.
 
 > **State of it:** a real Godot 4.6 editor keeps to the contract for effects, scenes and gameplay values, checked with every change to this
-> repository. Unreal's side keeps to it in a real Unreal 5.8.4 that draws in software, but for what is named in [the guide](UNREAL-EFFECTS.md), and to all of it on a stand-in for Unreal's Python. There is no window
+> repository. Unreal's side keeps to it in a real Unreal 5.8.4 that draws in software, but for what is named in [the guide](UNREAL-REVIEW.md), and to all of it on a stand-in for Unreal's Python. There is no window
 > for Unity or Godot yet.
 
 ## Who does what

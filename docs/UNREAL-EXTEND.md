@@ -1,7 +1,7 @@
 # Make the review window your studio's
 
 For the tools programmer or technical artist of a studio whose assets, values and rules aren't like everybody's. The
-[review window](UNREAL-EFFECTS.md) reviews any asset as it is. With a small Python file in your own project it also knows *your* kinds of asset.
+[review window](UNREAL-REVIEW.md) reviews the assets of any project as they are. With a small Python file in your own project it also knows *your* kinds of asset.
 
 > **How far it has been tried:** the two examples ran in a real Unreal 5.8.4 for Linux, drawn in software, with a weapon class made in the editor: its model and values, the studio's own values, a preview stepped by the frame,
 > the check, the rule for approvals, and an extension with a mistake in it. Not yet on Windows or in a studio's own project.

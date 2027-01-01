@@ -492,7 +492,7 @@ class Session(Handed, Kept, Cost, Graphs, Layout):
             return "%d side by side. The tabs or the number keys go from one to the next, on the same frame and camera." % len(S.compared(s))
         if s["source"] == "data":
             more = len(s["values"]) - n
-            return "%s Play while you change them: the game has them at once.%s" % ("%s has %d values here." % (s["name"], n) if n else "Unreal showed no values of it. Add them under Set up.".replace("Unreal", E.name), " %d more are under Set up." % more if more else "")
+            return "%s has %d values here. Play while you change them: the game has them at once.%s" % (s["name"], n, " %d more are under Set up." % more if more else "") if n else "%s showed no values of it. Leave notes, or add a value under Set up." % E.name
         if s["source"] == "level":
             return "Look through its cameras, and leave notes on what you see. Set up adds the view you have now."
         if s["source"] == "screen":

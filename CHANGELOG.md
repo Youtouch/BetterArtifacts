@@ -105,6 +105,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - The review window's own tab was an unsaved asset in the project, which **Save All** would have saved and a Multi-User session passed on. It comes with the plugin now.
 - The Unreal plugin asks for the plugins it needs in the editor alone. Without that, Unreal's web browser would have been switched on for the finished game too. And nothing of it starts where Unreal runs without an editor, as on a build machine that makes the game's content.
 - What you write in a review in Unreal is on disk within two seconds also while you go on writing. Before, that waited for a pause, so a crash could take more.
+- The first review of a session made Unreal write an error report of its own, as the window took back a setting of the viewport that nobody had made. It leaves the viewport's **Realtime** as it is now.
 - The guide said that the window should open from Unreal 5.3 on. It can't before 5.6, as Unreal lacks a call there.
 - Sending feedback a second time, or saving the web page again, failed on Windows once the first one was submitted to Perforce, which leaves files read-only. It is checked out now, or kept beside the first.
 - On Windows, a review's file could not be written while a virus scanner or source control was reading it. The window tries again for a moment now.

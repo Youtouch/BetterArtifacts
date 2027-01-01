@@ -36,7 +36,6 @@ ANY = {
     "editor_invalidate_viewports": "EditorLevelLibrary LevelEditorSubsystem",
     "editor_request_begin_play": "LevelEditorSubsystem",
     "editor_request_end_play": "LevelEditorSubsystem",
-    "editor_set_viewport_realtime": "LevelEditorSubsystem",
     "eject_pilot_level_actor": "EditorLevelLibrary LevelEditorSubsystem",
     "execute_javascript": "WebBrowser",
     "export_data_table_to_json_string": "DataTableFunctionLibrary",

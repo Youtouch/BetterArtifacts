@@ -48,13 +48,11 @@ fi
 [ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK="${RK_THEIRS:-guest}" "$a" /work/guest/Check.uproject "$@" $theirs -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
 exec "$@" $mine -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
 END
-case "${RK_LOOK:-}" in leave*|jpg|peer|person|batch|pair|git|heavy|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
+case "${RK_LOOK:-}" in leave*|jpg|peer|person|still*|batch|pair|git|heavy|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
 case "${RK_LOOK:-}" in *git*)  # the project is kept in Git, and Unreal is told so before it starts
   git init -q "$work"; printf '/*\n!/Content\n!/Config\n!/ReviewKit\n' > "$work/.git/info/exclude"; mkdir -p "$work/Content" "$work/ReviewKit" "$work/Saved/Config/LinuxEditor"
   printf '[user]\n name = Kim\n email = kim@example.com\n[safe]\n directory = *\n' > /tmp/.gitconfig; chmod a+r /tmp/.gitconfig
   printf '[SourceControl.SourceControlSettings]\nProvider=Git\n\n[GitSourceControl.GitSourceControlSettings]\nBinaryPath=%s\n' "$(command -v git)" > "$work/Saved/Config/LinuxEditor/SourceControlSettings.ini";; esac
-case "${RK_LOOK:-}" in *still*)  # the person has "Realtime" off in their viewports, as many do to spare the computer, and as Unreal does by itself over a remote desktop
-  RK_LONGEST=900; mkdir -p "$work/Saved/Config/LinuxEditor"; { echo '[/Script/UnrealEd.LevelEditorViewportSettings]'; for n in 0 1 2 3; do echo "+PerInstanceSettings=(ConfigName=\"FourPanes2x2.Viewport 1.Viewport$n\",ConfigSettings=(ViewportType=$([ $n = 1 ] && echo LVT_Perspective || echo LVT_OrthoXY),bIsRealtime=False))"; done; } > "$work/Saved/Config/LinuxEditor/EditorPerProjectUserSettings.ini";; esac
 project=/work/Check.uproject
 case "${RK_LOOK:-}" in *locked*)  # as in a studio: the plugin is the engine's own, every file of the project is read-only until it is checked out, and the folder has another name than ours
   RK_LONGEST=900; name="Été 東京 (main)"; mkdir "$work/$name"; mv "$work/Check.uproject" "$work/Config" "$work/Plugins" "$work/$name/"; project="/work/$name/Check.uproject"

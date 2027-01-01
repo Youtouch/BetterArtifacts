@@ -1783,9 +1783,6 @@ class LevelEditorSubsystem:
     def set_exact_camera_view(self, exact_camera_view, viewport_config_key="None"):
         pass
 
-    def editor_set_viewport_realtime(self, realtime, viewport_config_key="None"):
-        pass
-
     def editor_invalidate_viewports(self):
         pass
 

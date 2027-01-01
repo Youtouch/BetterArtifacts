@@ -47,6 +47,14 @@ def look(bench, folder, say, only):
             say("PIC %s %s" % (note.replace(" ", "-"), base64.b64encode(raw).decode()))
         return raw
 
+    if "still" in only:  # as Unreal does by itself over a remote desktop, and many a person to spare the computer
+        level.editor_set_viewport_realtime(False)
+        for _ in range(5):
+            yield
+        was = t()
+        for _ in range(20):
+            yield
+        say("the viewport is kept still: 20 turns take the level %.3f s on" % (t() - was))
     if "contract" in only:
         return (yield from some(bench, folder, say, only))
     if "late" in only:

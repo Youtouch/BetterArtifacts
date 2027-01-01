@@ -29,6 +29,8 @@ if [ "${RK_LOOK:-}" = cook ]; then  # files of their own, so that one can see wh
   printf '\n[/Script/UnrealEd.ProjectPackagingSettings]\nbUseZenStore=False\n' >> "$work/Config/DefaultGame.ini"
   sed 's/"Name": "BetterArtifacts", "Enabled": true/&, "TargetAllowList": ["Editor"]/' "$work/Check.uproject" > "$work/Only.uproject"; grep -q TargetAllowList "$work/Only.uproject"
 fi
+case "${RK_LOOK:-}" in *person*)  # as the guide says for a studio that wants nothing of it in the game
+  sed -i 's/"Name": "BetterArtifacts", "Enabled": true/&, "TargetAllowList": ["Editor"]/' "$work/Check.uproject"; grep -q TargetAllowList "$work/Check.uproject";; esac
 cat > "$work/both.sh" <<'END'
 #!/bin/sh
 if [ -n "$RK_THEIRS" ]; then

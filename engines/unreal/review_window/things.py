@@ -249,9 +249,7 @@ class Animation(Thing):
         out = {}
         for x in getattr(self, "effects", []):
             for f, parts in x.counted.items():
-                there = out.setdefault(str(int(f) + x.first), {})
-                for name, n in parts.items():
-                    there["%s, %s" % (x.event.label, name)] = there.get("%s, %s" % (x.event.label, name), 0) + n
+                out.setdefault(str(int(f) + x.first), {}).update({"%s: %s" % (x.event.name[len(fired.NAME):], name): n for name, n in parts.items()})
         return out
 
     def names(self, folder):

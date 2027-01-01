@@ -57,7 +57,7 @@ def slug(text, most=40):
 def short(name):
     """User.TrailWidth -> TrailWidth; Material.Tint -> Tint; /Game/FX/DA_Trail.Speed -> Speed; Assets/FX/Trail.asset#speed -> speed"""
     if effect_name(name):
-        return re.sub(r"^(User|Material|Sound|Screen)\.", "", name, flags=re.I)
+        return re.sub(r"^(User|Material|Sound|Screen|Moment)\.", "", name, flags=re.I)
     if "#" in name:
         return re.sub(r"^(resource|[\w/ ]*):", "", name.split("#", 1)[1])
     return name.rsplit("/", 1)[-1].split(".", 1)[-1]
@@ -435,7 +435,7 @@ def tokens_of(s):
         if s["source"] == "data" and len(parts) > 2 and "#" not in name:  # the row of a table, or the part that it is in
             group = words(parts[-2])
         called = v["called"] if v.get("called") else parts[-1] if s["source"] == "data" else re.sub(r"\.(Text|Percent)$", "", short(name)) if s["source"] == "screen" else short(name)
-        key, label = slug(short(name), 48 if s["source"] == "data" else 32), re.sub(r"\s", "_", words(called))
+        key, label = slug(short(name), 48 if s["source"] == "data" else 32), re.sub(r"\s", "_", short(name) if s["source"] == "animation" and effect_name(name) else words(called))
         tail = "@%s :%s ~%s" % (re.sub(r"\s", "_", group), label, src)
         if kind == "color":
             put(key, "color =%s %s" % (v["value"], tail), (name, None, kind), v.get("help"))

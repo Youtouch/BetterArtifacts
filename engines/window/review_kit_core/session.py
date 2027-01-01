@@ -810,6 +810,11 @@ class Session(Handed, Kept, Cost):
         else:
             self.tell("%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label"), 9000)
         if len(left) < len(changed):
+            if it.get("moments") or self.setup.get("moments"):  # its marks on the timeline are somewhere else now
+                quiet(self.settle)
+                self.save()
+                LIVE.changed(self)
+                self.reload, self.note = True, "%s is in the project, as one undo step. Save when you're happy with it." % pick.get("label")
             write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
 
     # ---------- a page for people without the engine ----------

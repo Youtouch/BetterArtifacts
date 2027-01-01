@@ -63,6 +63,8 @@ def look(bench, folder, say, only):
     if "peer" in only:
         import peer
         return (yield from peer.steps(bench, say, the_engine()))
+    if "chips" in only:
+        return (yield from chips(bench, folder, say))
     if "heavy" in only:
         return (yield from heavy(bench, say))
     if "git" in only:
@@ -663,6 +665,50 @@ def speed(bench, say):
     finally:
         WINDOW.step = step
         WINDOW.close()
+
+
+def chips(bench, folder, say):
+    """An effect whose sparks live on the graphics chip: is what is remembered of a frame really there, or only an empty promise?"""
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    for kind in ("NiagaraEmitter", "NiagaraSystem"):
+        names = [str(a.package_name) for a in registry.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Niagara", kind))]
+        say("  %d x %s: %s" % (len(names), kind, " ".join(names)[:1500]))
+    for n in ("NiagaraSystemFactoryNew", "NiagaraEmitterFactoryNew", "NiagaraEmitter", "NiagaraSystem", "NiagaraSimCache"):
+        thing = getattr(unreal, n, None)
+        say("  %s: %s" % (n, " ".join(m for m in dir(thing) if not m.startswith("_") and m not in dir(unreal.Object))[:700] if thing else "isn't there"))
+    factory = E.quiet(lambda: unreal.NiagaraSystemFactoryNew())
+    for p in ("system_to_copy", "emitters_to_add_to_new_system"):
+        try:
+            say("    %s: %s" % (p, str(factory.get_editor_property(p))[:200]))
+        except Exception as error:
+            say("    %s: NO %s" % (p, " ".join(str(error).split())[:160]))
+    for path in dict.fromkeys([str(a.get_path_name()).split(".")[0] for a in bench.others()] + [bench.samples["effect"]["asset"]]):
+        it = E.Effect(path, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+        try:
+            for f in range(61):
+                it.go(f, 60, {}, {})
+                if f % 5 == 0:
+                    yield
+            for _ in range(20):
+                yield
+            for f in (1, 30, 60):
+                for cache in it.past.get(f) or []:
+                    if not cache:
+                        say("  %s, frame %d: nothing" % (path.rsplit("/", 1)[-1], f))
+                        continue
+                    got = []
+                    for name in E.quiet(cache.get_emitter_names) or []:
+                        try:
+                            at = cache.read_position_attribute("Position", name, 0)
+                            got.append("%s %d" % (name, len(at)))
+                        except Exception as error:
+                            got.append("%s: %s" % (name, " ".join(str(error).split())[:120]))
+                    say("  %s, frame %d: valid %s, empty %s, %s" % (path.rsplit("/", 1)[-1], f, E.quiet(cache.is_cache_valid), E.quiet(cache.is_empty), "; ".join(got)))
+        except Exception as error:
+            say("  %s: NO %s" % (path.rsplit("/", 1)[-1], " ".join(str(error).split())[:200]))
+        finally:
+            E.quiet(it.remove)
+        yield
 
 
 def heavy(bench, say):

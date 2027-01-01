@@ -4489,3 +4489,19 @@ de Name
 pt Nome
 ja 名前
 zh 名称
+
+When it comes
+fr Quand ça arrive
+es Cuándo llega
+de Wann es kommt
+pt Quando vem
+ja タイミング
+zh 出现时间
+
+The frame that it comes on
+fr L'image à laquelle ça arrive
+es El fotograma en el que llega
+de Das Bild, auf dem es kommt
+pt O quadro em que vem
+ja 発生するフレーム
+zh 出现的帧

@@ -241,6 +241,9 @@ test('a window that opens before the browser is ready: the page is loaded again 
   const loads = e.loads; await e.until(async () => { await new Promise((r) => setTimeout(r, 30)); return true; }, 'a moment');
   for (let i = 0; i < 20; i++) { await e.ask({ tick: 3 }); await new Promise((r) => setTimeout(r, 30)); }
   assert.equal(e.loads, loads, 'and not again after that');
+  // the browser in the tab begins anew, as it does with another level: nothing else says so
+  await e.py('unreal.BROWSERS[-1].title = ""');
+  await e.until(() => e.loads > loads && /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the page again');
   await e.end();
 });
 

@@ -36,6 +36,13 @@ class Person:
                 return None
             return take(line, console)
         self.window.take = hear
+        tell, self.told_ = self.window.say, []
+
+        def say_(message):
+            if message.get("is") == "say":
+                self.told_.append(str(message.get("text"))[:200])
+            return tell(message)
+        self.window.say = say_
 
     def ask(self, script, wait=30):
         """What this comes to in the page."""
@@ -141,9 +148,11 @@ def steps(bench, say, engine):
         k, low, high, now = range_
         to = high if abs(high - now) > abs(low - now) else low
         yield from p.ask("rkt.type(rkt.q('.rk-range[data-k=\"%s\"]'),%r)" % (k, to))
-        yield from p.wait("the material in the viewport has it", lambda: any(isinstance(v["value"], (int, float)) and (s.stage.read(v["name"]) or (0, None))[1] not in (None, v["value"]) for v in s.setup["values"]))
+        yield from p.wait("the material in the viewport has it", lambda: [round(c.get_scalar_parameter_value("Glow"), 3) for c in s.stage.source.copies] if any(abs(c.get_scalar_parameter_value("Glow") - to) < 0.01 for c in s.stage.source.copies) else None)
+        say("    it was %s; the page has %s" % (now, (yield from p.ask("JSON.stringify(ReviewKit.versions().map(v=>v.tokens))"))))
         yield from p.ask("rkt.press('[data-ue=\"apply\"]')")
         yield from p.wait("Apply puts it into the project", lambda: paint in E.unsaved() or None)
+        say("    the window said: %s" % p.told_[-3:])
         unreal.EditorAssetLibrary.save_asset(paint, False)
 
         yield from p.ask("rkt.press('[data-ue=\"home\"]')")
@@ -178,7 +187,7 @@ def steps(bench, say, engine):
     yield from p.ask("rkt.row('handed',%s)" % json.dumps(name))
     yield from p.until("it says that Kim approved it", pill, has("Approved by Kim"), 180)
     from review_kit_core import gate
-    say("    a submit now: %s" % E.quiet(gate.look, unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), [gate.short(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), E.file_of_package(asset))]))
+    say("    a submit now: %s" % gate.look(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), [gate.short(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), E.file_of_package(asset))]))
     E.subsystem("LevelEditorSubsystem").new_level("/Game/Person/L_Other")
     for _ in range(60):
         yield

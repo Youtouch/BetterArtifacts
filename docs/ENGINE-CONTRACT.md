@@ -91,6 +91,12 @@ gets the file from Perforce or Git, takes its pictures on the same frames and ca
 An engine with a window of its own for what is different between two assets, like the nodes of two graphs, sets `compares` and opens it in `differences(old, new, was)`. The page then offers it for each
 earlier one, also to whoever only looks, and for gameplay values. Optional.
 
+### The logic of an asset
+
+`graphs(asset, folder)` gives the graphs of an asset that has some, as it is at this moment, saved or not: a list of `{ name, nodes, links }`. A node has an `id` that stays the same, a title `t`, a kind `k`, a place `x`, `y` and its pins `in` and
+`out`; a link is `[node, pin, node, pin]`. `review_kit_core/graphs.py` has the whole form. The core draws them as views of the review, cuts large ones into pages, compares them with an earlier file and with the last round, and hands
+them over, so whoever reads them needs no engine. Optional: without it there are no such views.
+
 ### Several at once
 
 `things()` gives everything that is selected, each in the form `selected()` has, to be handed over together with a review for each, and `things(files)` the

@@ -308,6 +308,25 @@ def steps(bench, say, engine, locked=False):
         yield from p.ask("rkt.press('[data-ue=\"home\"]')")
         yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
 
+    # the graphs of a Blueprint: a copy of one that comes with Unreal
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    theirs = next((str(a.package_name) for a in registry.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Engine", "Blueprint"), False) or [] if str(a.asset_name) == "BP_SkeletalMeshPreview"), None)
+    logic = "/Game/Person/BP_Logic"
+    if p.told(theirs and unreal.EditorAssetLibrary.duplicate_asset(theirs, logic), "there is a Blueprint with graphs", str(theirs)):
+        unreal.EditorAssetLibrary.sync_browser_to_objects([logic])
+        yield from p.until("the Blueprint is selected", "rkt.t('#sel-name')", has("BP_Logic"), 30)
+        yield from p.ask("rkt.press(rkt.q('#also')&&!rkt.q('#also').hidden?'#also':'#sel')")
+        yield from p.until("it opens", "[...document.querySelectorAll('[data-screenpick]')].map(b=>b.textContent)", lambda got: isinstance(got, list) and len(got) > 1, 120)
+        s = p.window.session
+        drawn = [x["id"] for x in s.graphs_for_page()["pages"]]
+        most = max(s.graphs_for_page()["pages"], key=lambda x: len(x["nodes"]))
+        yield from p.ask("document.querySelector('[data-screenpick=\"%s\"]').click()" % most["id"])
+        yield from p.until("its nodes are on the page", "document.querySelectorAll('.ue-graph[data-cam=\"%s\"] .ue-gnode').length" % most["id"], lambda got: got == len(most["nodes"]), 30)
+        say("    %d views of it: %s" % (len(drawn), (yield from p.ask("(()=>{const all=[...document.querySelectorAll('.ue-graph[data-cam=\"%s\"] .ue-gnode')].filter(n=>!n.classList.contains('ue-g-comment')),r=all.map(n=>n.getBoundingClientRect());let over=0;r.forEach((a,i)=>r.forEach((b,j)=>{if(j>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)over++}));return all.length+' nodes, '+document.querySelectorAll('.ue-graph[data-cam=\"%s\"] path').length+' wires, '+over+' pairs that touch'})()" % (most["id"], most["id"])))))
+        yield from p.wait("the editor heard which graph is in sight", lambda: s.on_graph == most["id"], 20)
+        yield from p.ask("rkt.press('[data-ue=\"home\"]')")
+        yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
+
     # Kim, later
     settle()
     LIVE.called("Kim")

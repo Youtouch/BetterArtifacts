@@ -30,7 +30,7 @@ def unquote(v):
 
 def words(v):
     """What a person reads of a text value, in any of the ways that Unreal writes one down."""
-    m = SAYS.search(v)
+    m = re.search(SAYS, v)
     return unquote('"%s"' % (m.group(1) if m.group(1) is not None else m.group(2))) if m else unquote(v)
 
 
@@ -85,7 +85,7 @@ def read(text):
     for line in text[:MOST_TEXT].splitlines():
         line = line.strip()
         if line.startswith("Begin Object"):
-            m = OBJECT.match(line)
+            m = re.match(OBJECT, line)
             name = m.group(2) if m else "?"
             it = stack[-1].inside.setdefault(name, Thing(name))
             if m and m.group(1):
@@ -95,7 +95,7 @@ def read(text):
             if len(stack) > 1:
                 stack.pop()
         elif line.startswith("CustomProperties Pin "):
-            m = PIN.match(line)
+            m = re.match(PIN, line)
             if m:
                 stack[-1].pins.append(parts(m.group(1)))
         else:

@@ -34,8 +34,8 @@ def size(node):
         return 18, 18
     ins, outs = node.get("in") or [], node.get("out") or []
     if node["k"] == "get":
-        return round(max(80, min(380, 7.0 * len(node["t"]) + 44))), 32
-    wide = max(7.2 * len(node["t"]) + 30, 6.0 * len(node.get("s") or "") + 30, max([_long(p) for p in ins] or [0]) + max([_long(p) for p in outs] or [0]) + 62, 96)
+        return round(max(80, min(400, 7.9 * len(node["t"]) + 44))), 32
+    wide = max(8.0 * len(node["t"]) + 30, 6.0 * len(node.get("s") or "") + 30, max([_long(p) for p in ins] or [0]) + max([_long(p) for p in outs] or [0]) + 62, 96)
     return round(min(440, wide)), HEAD + (14 if node.get("s") else 0) + ROW * max(len(ins), len(outs)) + 6
 
 
@@ -259,7 +259,7 @@ class Graphs:
     def compare_graphs(self, more=()):
         """more: what came compared already."""
         out = [dict(x, marks=compare(self.graphs, was)) for x, was in self.bases.values()] if self.graphs else []
-        self.since_ = [x for x in out if differs(x["marks"])] + [x for x in more if x["id"] not in self.bases]
+        self.since_ = [x for x in out if differs(x["marks"]) or x["id"].startswith("earlier-")] + [x for x in more if x["id"] not in self.bases]
 
     def handed_graphs(self, round_):
         from .team import SHELF
@@ -300,6 +300,17 @@ class Graphs:
         if self.wanted and not self.asking and not self.absent:
             self.wanted = False
             quiet(self.ask_graphs)
+
+    def graphs_since(self, asset, was):
+        """An earlier one that somebody chose is there: the graphs are compared with it too, and the page shows that. was: { name, by }"""
+        old = clean(quiet(E.graphs, asset, os.path.join(self.dir, "graphs")) or []) if self.graphs else None
+        if old is None:
+            return
+        id_, name = "earlier-%s" % (was.get("name") or "")[:40], ", ".join(v for v in (was.get("name"), was.get("by")) if v)
+        self.wanted = False
+        self.bases[id_] = ({"id": id_, "name": name, "words": str(was.get("words") or "")[:200]}, old)
+        self.compare_graphs([x for x in self.since_ if x["id"] not in self.bases])
+        self.say_to_page({"is": "graphs", "graphs": self.graphs_for_page(), "show": id_})
 
     def ask_graphs(self):
         """What was submitted last, to say what is different since."""

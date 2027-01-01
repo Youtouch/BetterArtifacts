@@ -47,6 +47,11 @@ def steps(bench, folder, say):
             if links != there:
                 wrong.append("%s: %d links of %d" % (path.rsplit("/", 1)[-1], links, there))
             all_.update({"read": 1, "graphs": len(got), "nodes": sum(len(g["nodes"]) for g in got), "links": links, "pages": len(pages), "with none": not got})
+            for page in pages:  # how well the sizes fit that we give the nodes: Unreal's own ones never touch where somebody cared
+                ids = set(page["nodes"])
+                boxes = [(n["x"], n["y"]) + G.size(n) for n in got[page["graph"]]["nodes"] if n["id"] in ids and n["k"] != "comment"]
+                all_["next to each other"] += len(boxes)
+                all_["touching"] += sum(1 for i, a in enumerate(boxes) for b in boxes[i + 1:] if a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]) if len(boxes) < 400 else 0
             slow.append((round(done - read, 2), round(read - at, 2), len(text) // 1024, path.rsplit("/", 1)[-1]))
             largest.append((len(pages), sum(len(g["nodes"]) for g in got), path.rsplit("/", 1)[-1]))
         except Exception as error:

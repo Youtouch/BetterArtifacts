@@ -66,6 +66,10 @@ test('what is different since it was submitted: on the nodes and links, and as a
   to(e, 'reload'); [...e.d.querySelectorAll('.ue-changed .ue-kind')].find((b) => b.textContent === 'Branch').click();
   assert.equal(e.d.querySelector('.rk-screens [aria-pressed="true"]').dataset.screenpick, 'event-graph'); assert.equal(e.d.querySelector('.ue-sheet'), null);
   await e.until(() => onPage(e).querySelector('.ue-gflash')?.dataset.label === 'Branch', 'the node itself');
+  // and any earlier one: Unreal's own window opens, and the graph is compared with it here too
+  e.click('[data-ue="earlier"]'); await e.until(() => e.d.querySelector('.ue-sheet .ue-file'), 'what there is'); e.d.querySelectorAll('.ue-sheet .ue-file')[0].click();
+  await e.until(() => /^Event GraphAs it was in [0-9a-f]{7,}, Kim$/.test(onPage(e)?.querySelector('.ue-tag').textContent), 'the last one, which is today\'s');
+  await e.until(() => badge() === 'No difference', 'that nothing is');
   // with work that nobody submitted, it is today's against the last one
   to(e, 'view'); await sleep(400); await e.py('BP.logic = BP.logic.replace("34.000000", "40.000000")'); to(e, 'event-graph');
   await e.until(() => e.pageErrors.length || [...onPage(e).querySelectorAll('q')].some((q) => q.textContent === '40.0'), 'the value of now');

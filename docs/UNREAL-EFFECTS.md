@@ -125,6 +125,19 @@ A Blueprint that comes from another one has the values of all of them, and of th
 component, and for Unreal's own (a camera arm, a light, a projectile's movement) the usual ones and whatever somebody set. In a data table a choice can be tuned when its rows are made
 in C++, and offers what some row already has.
 
+### Its graphs
+
+The event graph, the functions and the macros of a Blueprint, a Widget Blueprint or an Animation Blueprint are views of their own beside the picture (**View from** at the top). A large graph is cut into several, where nothing links
+one part to the other. You see every node with its values and links, and the comments.
+
+- **What is different** is marked: nodes and links that are new, changed or gone, the gone ones where they stood. The first time you look at a graph the window asks Perforce or Git what was submitted last. If you changed nothing since,
+  it shows what that submit changed. Somebody who reviews a later round sees what is different since the round they answered. The button with the number of differences has them as a list, like *Base Damage: 34.0, was 28.0*, and a press
+  on one goes to its node. Moving a node, or the way a wire takes, is no difference.
+- **Note on a node**, and the note comes back with its name, like `[apply-damage-3f2a]`.
+- **Work on it in Unreal** and go back to the view: it shows the graph as it is now, saved or not. What you hand over is the graph of that moment, so a colleague reads what you meant, whatever version their project has.
+- It is there to read: nodes are changed in Unreal's own editor. Pins that Unreal hides stay hidden, as do the gray events in a new Blueprint that do nothing. Above 4,000 nodes or 40 views the rest is named and not drawn. The graph of a material isn't
+  shown yet; **Earlier ones**, then **Differences**, opens Unreal's own window for that.
+
 A curve inside an asset (`Runtime Float Curve`) has a slider for each of its points, called by where it stands: *At 10*. The slopes that Unreal sets by itself follow, as they do in its curve editor.
 Where a point has the *smart* slope, Unreal may draw it a little differently once somebody touches the curve there. In a data table the texts that people read are there too, turned off: an edit keeps
 the key a text is translated by, so your translators see that it changed. The name of a sound or the address of an asset is not one of them. For a text without a key, the rows have to be made in C++.

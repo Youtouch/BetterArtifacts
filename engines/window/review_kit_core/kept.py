@@ -86,7 +86,7 @@ class Kept:
         if not there:
             raise S.Problem("%s can't open an earlier one of these beside today's." % E.name)
         if differ:
-            was = {k: str(m.get(k) or "")[:80] for k in ("name", "by", "when")}
+            was = {k: str(m.get(k) or "")[:80] for k in ("name", "by", "when", "words")}
             self.asking = earlier.Asked(lambda: "" if os.path.exists(there[0]) else earlier.fetch(file, id_, there[0], folder, it.name, reach),
                                         {"then": lambda got: self.show_differences(got, there[1], asset, was, it.name)})
             return self.tell("Getting it from %s" % it.name, 6000)
@@ -123,6 +123,7 @@ class Kept:
     def show_differences(self, wrong, old, asset, was, name):
         if wrong or wrong is None:
             raise S.Problem("%s has it, but it didn't come: %s." % (name, wrong or "no answer"))
+        quiet(self.graphs_since, old, was)
         E.differences(old, asset, was)
         self.tell("%s shows what is different, in a window of its own." % E.name, 5000)
 

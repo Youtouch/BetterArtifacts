@@ -133,7 +133,7 @@
   }
   window.RKGraphs = {
     count: () => changes().length,
-    set(g) { G = U.graphs = g || { stage: G.stage, pages: [], graphs: [], since: [], left: [] }; again(); },
+    set(g, show) { G = U.graphs = g || { stage: G.stage, pages: [], graphs: [], since: [], left: [] }; const at = G.since.findIndex((x) => x.id === show); if (at >= 0) which = at; again(); },
     list(close) {
       const body = el('div'), p = el('p'), s = since(); body.append(p);
       if (G.since.length > 1) {
@@ -156,11 +156,11 @@
   };
   if (LIVE) {
     let on = '';
-    let told = -1;
+    let told = null;
     setInterval(() => { // the editor hears which one is in sight: somebody may have worked on it since
       let now = ''; for (const h of hosts) if (h.ctx.active() && h.host.offsetParent) now = h.cam;
-      const b = document.querySelector('[data-ue="logic"]'), n = changes().length;
-      if (b && n !== told) { told = n; b.hidden = !n; b.textContent = n + (n === 1 ? ' difference' : ' differences'); }
+      const b = document.querySelector('[data-ue="logic"]'), n = G.since.length ? changes().length : -1;
+      if (b && n !== told) { told = n; b.hidden = n < 0; b.textContent = n < 1 ? 'No difference' : n + (n === 1 ? ' difference' : ' differences'); }
       if (now !== on) { on = now; window.RKLink.tell('graphs', { id: on }); }
     }, 250);
   }

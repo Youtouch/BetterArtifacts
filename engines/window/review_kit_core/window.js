@@ -275,7 +275,7 @@
     sent(m) { whoSent(m.told); },
     checks(m) { status(fine, 'on'); checked(m.checks); checkList(m.checks); },
     capture(m) { progress(m); },
-    graphs(m) { if (window.RKGraphs) window.RKGraphs.set(m.graphs); },
+    graphs(m) { if (window.RKGraphs) window.RKGraphs.set(m.graphs, m.show); },
     since(m) { changes = m; const b = bar && bar.querySelector('.ue-since'); if (!b) return; b.hidden = !m.count; b.textContent = m.count + ' changed'; b.title = 'What changed since ' + m.since; },
   };
   if (LIVE) window.RKLink.on(answers);

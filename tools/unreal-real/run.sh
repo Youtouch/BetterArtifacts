@@ -94,6 +94,7 @@ if [ -d "$work/guest" ]; then echo "--- the second editor"; cat "$work/guest/out
 [ ! -f "$work/server.txt" ] || { echo "--- between them"; grep -hoE "LogConcert[A-Za-z]*: .*" "$work/server.txt" "$work/unreal.log" "$work/guest/unreal.log" 2>/dev/null | cut -c1-200 | grep -vE "(added|saved) package" | sort -u | head -70; }
 echo "--- the check"; cat "$out/check.txt" 2>/dev/null || echo "There is no report"
 grep -hE "LogEditorTransaction|LogPluginManager: (Error|Warning)" "$work/unreal.log" 2>/dev/null | cut -c1-160 | sed 's/^\[[^]]*\]\[[^]]*\]//' | sort | uniq -c | head -12 || true
+echo "--- what Unreal itself complained of (its own checks, which a studio's crash reports list)"; grep -hE "Ensure condition failed" "$work"/unreal.log "$work"/guest/unreal.log 2>/dev/null | sed -E 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-240 | sort | uniq -c | head -12 || true
 echo "--- the contract"; cat "$out/contract.txt" 2>/dev/null || echo "It never came to it"
 echo "--- of our own code"; cut -c1-1500 "$out/heard.txt" 2>/dev/null || echo "Nobody listened"
 # how long each part of Unreal was heard, to see what it is busy with: its names for them and times only

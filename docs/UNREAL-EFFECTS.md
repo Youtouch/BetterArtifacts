@@ -11,7 +11,7 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 > finding and trying values, writing them as one undo step, handing over; one asset of each of the 148 classes that Unreal and its own plugins bring along; a studio's [own additions](UNREAL-EXTEND.md); the window opens in the editor and its page answers; and a server
 > with two players that all stand still and move on by one frame together; gameplay values that are moved while they play, which all three have at once.
 > By pressing the buttons of the page, as people do: a review that one person hands over and another approves; four assets handed over at once and answered one after the other;
-> an approval that waits for a failed build; a shot caught from the running game; a text with edits that go into its file; and a live review between two editors on one machine. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
+> an approval that waits for a failed build; a shot caught from the running game; a text with edits that go into its file; and a live review on one machine, between two editors and with somebody who has only a browser. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
 > playing and recording a sound; Windows and Mac; a real Perforce server; a live review from one computer to another. Those are only tested against stand-ins. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
 > needs, takes about a minute, and writes `ReviewKit/unreal-check.txt`, which names nothing of your project.
 > [An issue](https://github.com/Youtouch/BetterArtifacts/issues) with that text helps a lot.

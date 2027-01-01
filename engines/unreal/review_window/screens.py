@@ -89,6 +89,11 @@ class Drawing:
 
     def is_task_done(self):
         if not self.over and self.moved.done():
+            if self.screen.fresh:  # a new screen's first drawing can be its ground alone, on a computer that is busy
+                self.screen.fresh = False
+                self.screen.panel.request_render_update()
+                self.moved = E.Moved()
+                return False
             self.over = self.screen.save(self.file)
         return self.over
 
@@ -103,7 +108,7 @@ def _color(v):
 
 
 class Screen(Thing):
-    turns = False
+    turns, fresh = False, False
 
     def spawn(self):
         self.remove()
@@ -131,7 +136,7 @@ class Screen(Thing):
             self.widget = unreal.new_object(self.cls, actor)
             self.panel.set_widget(self.widget)
         self.size, self.middle, self.animation, self.last = 1.0, list(FAR), None, time.monotonic()
-        self.parts_ = None
+        self.parts_, self.fresh = None, True
 
     def taken_back(self):
         """Whether somebody pressed undo on what was written here. Unreal gives the designer its old values back then, and goes on

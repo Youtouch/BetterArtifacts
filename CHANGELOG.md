@@ -107,6 +107,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 - What you write in a review in Unreal is on disk within two seconds also while you go on writing. Before, that waited for a pause, so a crash could take more.
 - The first review of a session made Unreal write an error report of its own, as the window took back a setting of the viewport that nobody had made. It leaves the viewport's **Realtime** as it is now.
 - Unreal 5.6 and 5.7 could crash right after a picture that the window took with a camera of its own: for each view of a caught shot, and for an effect whenever the viewport gave no picture. Such a camera asked Unreal for one more picture that nobody needed, and was gone by the time it was drawn. In 5.8 it only cost time.
+- The first picture of an interface screen could show its ground alone, on a computer that was busy. Seen once, in a real 5.7.
 - The guide said that the window should open from Unreal 5.3 on. It can't before 5.6, as Unreal lacks a call there.
 - Sending feedback a second time, or saving the web page again, failed on Windows once the first one was submitted to Perforce, which leaves files read-only. It is checked out now, or kept beside the first.
 - On Windows, a review's file could not be written while a virus scanner or source control was reading it. The window tries again for a moment now.

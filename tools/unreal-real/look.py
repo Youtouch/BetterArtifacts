@@ -567,9 +567,7 @@ def left(bench, say, only):
                 gone += 1
                 if gone % 5 == 1:
                     say("  forty, %s, time %d: another level now" % (" ".join(sorted(only)), gone))
-                if "slept" in only:
-                time.sleep(0.05)
-            level.new_level("/Game/Check/L_Recall%d" % gone)
+                level.new_level("/Game/Check/L_Recall%d" % gone)
                 yield
                 continue
             for f in (0, 1, 2, 3)[:1 + gone % 4] if "soon" in only else (0, 1, 2, 3, 4, 5, 6) + (() if "forward" in only else (2,)):

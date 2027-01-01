@@ -104,6 +104,32 @@ def quality(bench, folder, say, small):
     say("  at the end: sg.EffectsQuality %s, fx.Niagara.QualityLevel %s" % (read("sg.EffectsQuality"), read("fx.Niagara.QualityLevel")))
 
 
+def staged(bench, folder, say, small):
+    """The same through the window's own stage, as a person has it who picks As on Low and goes back."""
+    for path in [bench.samples["effect"]["asset"]] + [str(a.get_path_name()).split(".")[0] for a in bench.others()][:2]:
+        s = S.new_setup("effect", path, "levels")
+        s["at"] = [0.0, 0.0, 120.0]
+        stage = Stage(s)
+        try:
+            stage.open()
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            for way in (None, "low", None, "low", "medium", "high", "low", "high", None):
+                stage.see(way)
+                turns, began = 0, time.monotonic()
+                stage.go(45, {}, None, None)
+                while stage.again() and time.monotonic() - began < 15:
+                    yield
+                    turns += 1
+                    stage.go(45, {}, None, None)
+                got = stage.counts() or {}
+                say("  %s %s: %s on frame 45, %d up to there, after %d turns; the editor has %s" % (path.rsplit("/", 1)[-1], way or "as it is", sum((got.get("45") or {}).values()), sum(sum(x.values()) for x in got.values()), turns, stage.quality()))
+                yield
+        finally:
+            E.quiet(stage.close)
+        say("  closed: %s" % stage.quality())
+
+
 def steps(bench, folder, say, small):
     for name, wanted in (("NiagaraSimCache", ""), ("MaterialEditingLibrary", "statist"), ("MaterialStatistics", "num"), ("Texture", "size"), ("Texture2D", "size"), ("SkeletalMeshEditorSubsystem", "num"), ("StaticMeshEditorSubsystem", "num"),
                          ("AutomationLibrary", "view"), ("NiagaraSystem", ""), ("NiagaraComponent", "partic"), ("NiagaraPythonEmitter", ""), ("ViewModeIndex", ""), ("SceneCaptureComponent2D", "show"), ("EditorStaticMeshLibrary", "num")):

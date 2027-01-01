@@ -266,11 +266,12 @@ class Stage(engine.Stage):
                 other.remove()  # they are made again when it is their turn
             self.source.spawn()  # a Blueprint reads its assets when it is made
         turn = quiet(unreal.SystemLibrary.get_frame_count) or 0
-        if self.renew and turn - self.since > 1:
+        if self.renew:
+            if turn - self.since < 2:
+                return  # nothing of it may stand there until the editor has the new quality
             for other in self.all_of_it(True):
                 other.remove()
             self.renew, self.since = self.renew - 1, turn
-            self.source.spawn()
         self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
         if self.setup["source"] == "data":
             return  # the game goes on by itself
@@ -298,6 +299,8 @@ class Stage(engine.Stage):
         if self.level is None:
             self.level = now
         level, self.level = (self.level, None) if level is None else (level, self.level)
+        for other in self.all_of_it(True):
+            other.remove()  # one that stands there keeps the old one alive for the next
         unreal.SystemLibrary.execute_console_command(subsystem("UnrealEditorSubsystem").get_editor_world(), "%s %d" % (QUALITY, level))
         self.renew, self.since = 2 if level > now else 1, quiet(unreal.SystemLibrary.get_frame_count) or 0
 

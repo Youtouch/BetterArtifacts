@@ -537,11 +537,19 @@ def left(bench, say, only):
                     c.set_component_tick_enabled(False)
                 if "captured" in only:
                     lib.capture_niagara_sim_cache_immediate(lib.create_niagara_sim_cache(c), how, c, False, 0.0)
-        began, gone, told = time.monotonic(), 0, []
+        began, gone, told, heard, keep = time.monotonic(), 0, [], [], []
         say("  the level editor tells: %s" % " ".join(n for k in ("LevelEditorSubsystem", "UnrealEditorSubsystem", "EditorActorSubsystem", "AssetEditorSubsystem", "EditorUtilitySubsystem", "EditorAssetSubsystem") for n in dir(getattr(unreal, k, None)) if n.startswith("on_")))
         say("  multi: %s" % " ".join(n for k in dir(unreal) if "SimCache" in k for n in [k] + [m for m in dir(getattr(unreal, k)) if "capture" in m]))
         while time.monotonic() - began < 900:
+            if gone == 0 and "torn" in only and not heard:  # Unreal says that the level is about to go: its other threads get a moment to finish what they are at
+                def changed(*args):
+                    heard.append([str(x)[:60] for x in args])
+                    time.sleep(0.05)
+                keep.append(changed)
+                level.on_map_changed.add_callable(changed)
+                heard.append("listening")
             if gone == 2:
+                say("  heard: %s" % heard[:12])
                 say("  its turns are on afterwards: %s" % sorted(set(told)))
             level.load_level(bench.samples["level"]["asset"])
             yield
@@ -559,7 +567,9 @@ def left(bench, say, only):
                 gone += 1
                 if gone % 5 == 1:
                     say("  forty, %s, time %d: another level now" % (" ".join(sorted(only)), gone))
-                level.new_level("/Game/Check/L_Recall%d" % gone)
+                if "slept" in only:
+                time.sleep(0.05)
+            level.new_level("/Game/Check/L_Recall%d" % gone)
                 yield
                 continue
             for f in (0, 1, 2, 3)[:1 + gone % 4] if "soon" in only else (0, 1, 2, 3, 4, 5, 6) + (() if "forward" in only else (2,)):
@@ -592,6 +602,8 @@ def left(bench, say, only):
             gone += 1
             if gone % 5 == 1:
                 say("  forty, %s, time %d, %s: another level now" % (" ".join(sorted(only)), gone, "remembered" if all_[0].recalled else "come to"))
+            if "slept" in only:
+                time.sleep(0.05)
             level.new_level("/Game/Check/L_Recall%d" % gone)
             yield
             for e in all_:

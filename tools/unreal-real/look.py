@@ -556,7 +556,7 @@ def left(bench, say, only):
                 for e in all_:
                     for c in e.echo:
                         c.set_force_solo(False)
-            for f in () if "forward" in only else (3, 4, 1):
+            for f in () if "forward" in only else (2, 3, 4) if "upward" in only else (3, 4, 1):  # upward: each later than the one before, as it plays
                 for e in all_:
                     back(e, f)
                 yield

@@ -43,8 +43,7 @@ def before(bench, say, engine):
     # a note on an effect
     yield from opened(p, effect)
     yield from p.ask("ReviewKit.playing()&&rkt.press('[data-act=\"play\"]')")
-    yield from p.ask("ReviewKit.open({format:'betterartifacts.feedback/1.3',review:ReviewKit.config.id,round:1,reviewer:'Ada',state:{v:1,marks:[{id:'m1',kind:'pin',opt:'today',x:300,y:200,label:%s,t:0.15,color:'#ffb020'}]}})" % json.dumps(NOTE))
-    yield from p.ask("rkt.press('[data-act=\"step+\"]')")
+    yield from p.until("a note is written", "(()=>{const t=rkt.q('.rk-pbody textarea');if(!t)return 'no place for it: '+[...document.querySelectorAll('[data-panel]')].map(b=>b.dataset.panel).join();rkt.type(t,%s);return 'ok'})()" % json.dumps(NOTE), ok, 30)
     yield from p.until("the note is in the review", "JSON.stringify(ReviewKit.feedback())", has(NOTE))
     said = time.monotonic()
     yield from p.wait("the editor has it on disk", lambda: NOTE in open(os.path.join(p.window.session.dir, "kept.feedback.json"), encoding="utf-8").read())

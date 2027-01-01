@@ -163,6 +163,31 @@ def steps(bench, say, engine, locked=False):
     yield from p.ask("rkt.press('[data-screenpick][aria-pressed=\"true\"]')")
     yield from p.wait("a press on the camera takes her back", lambda: far(engine.view()["at"], was) < 5, 30)
 
+    # what it costs, and where it is drawn over itself
+    yield from p.until("the page says how many particles this frame has", "rkt.t('.ue-cost')", has("particle"))
+    yield from p.ask("rkt.press('.ue-cost')")
+    yield from p.until("it says in which part, and where the most are", "rkt.t('.ue-sheet')", has("At most"))
+    yield from p.ask("rkt.press('.ue-all')")
+    got = yield from p.until("the frames that nobody was on are counted", "rkt.t('.ue-sheet')", has("Counted on every frame"))
+    say("    it costs: %s" % str(got)[:400])
+    yield from p.ask("rkt.press('.ue-sheet .ue-cancel')")
+    yield from p.wait("the viewport is back on her frame", lambda: not s.counting and not s.want and not s.job and s.stage.source.frame == s.now["frame"], 30)
+
+    def seen():
+        file = max((f for f in s.have.values() if os.path.exists(f)), key=os.path.getmtime, default=None)
+        if file:
+            with open(file, "rb") as f:
+                raw = f.read()
+            return (len(raw), round(pictures.brightness(raw) or -1, 1)) if raw[:4] == b"\x89PNG" else (len(raw), None)
+    mode, lit = lambda: str(E.quiet(unreal.AutomationLibrary.get_editor_active_viewport_view_mode)), seen()
+    usual = mode()
+    for name_ in ("Overdraw", "Shader complexity", "Wireframe", "As in the game"):
+        yield from p.ask("(rkt.press('[data-ue=\"ways\"]'),[...document.querySelectorAll('.ue-ways button')].find(b=>b.textContent.includes('%s')).click(),1)" % name_)
+        yield from p.until("the page shows it as: %s" % name_, "rkt.t('[data-ue=\"ways\"]')", lambda got, w=name_: got == w)
+        yield from p.wait("a picture of that comes", lambda: s.have and not s.job and not s.want, 60)
+        now, how = seen(), mode()
+        p.told((how == usual) == (name_ == "As in the game") and (now == lit or name_ != "As in the game"), "the viewport and the picture go with it", "%s; the picture %s, as in the game %s" % (how, now, lit))
+
     # over to Kim
     yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)
     yield from p.until("the form opens", "!!rkt.q('.ue-sheet form')", lambda got: got is True)

@@ -13,7 +13,7 @@ from .engine import ENGINE as E
 from .files import file_url, quiet
 from .home import Home, tidy
 from .link import MARK, Pieces, call, in_address
-from .team import SHELF
+from .team import SHELF, keep_lists
 from .together import LIVE
 
 
@@ -169,6 +169,7 @@ class Desk:
         self.session.tick()
         LIVE.tick(self.session)
         SHELF.tick()
+        quiet(keep_lists)
         if self.session.home:
             return self.go_on(getattr(self.session, "then", None))
         if self.session.reload:

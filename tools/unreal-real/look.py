@@ -474,8 +474,10 @@ def left(bench, say, only):
     level, asset = E.subsystem("LevelEditorSubsystem"), bench.samples["effect"]["asset"]
     if "page" in only:  # as in the one that crashed: the review opens in the window, and another level comes just after its effect did
         from person import Person
-        p = Person(say)
-        for n in range(20):
+        p, began = Person(say), time.monotonic()
+        for n in range(60 if "long" in only else 20):
+            if "long" in only and time.monotonic() - began > 700:
+                return
             level.load_level(bench.samples["level"]["asset"])
             for _ in range(5):
                 yield
@@ -486,7 +488,11 @@ def left(bench, say, only):
             yield from p.ask("rkt.press('#sel')")
             there = lambda: getattr(getattr(getattr(p.window.session, "stage", None), "source", None), "actor", None)
             yield from p.wait("its effect", lambda: bool(there()), 120)
-            for _ in range(n % 4):
+            if "long" in only:  # as in the second that crashed: somebody had been on it for a while, and all its frames were counted
+                stage = p.window.session.stage
+                yield from p.wait("its picture and its counts", lambda: p.window.session.have and len(stage.counts() or {}) > 30 and not p.window.session.job, 40)
+                say("    on frame %s, which it %s; the page %s" % (stage.source.frame, "remembers" if stage.source.recalled else "came to", (yield from p.ask("rkt.t('.ue-status')"))))
+            for _ in range(n % 4 if "long" not in only else n * 7 % 31):
                 yield
             say("  page, time %d: another level now" % (n + 1))
             level.new_level("/Game/Check/L_Other%d" % n)
@@ -496,6 +502,29 @@ def left(bench, say, only):
             p.review.close_review()
             yield
         return
+    if "events" in only:  # what Unreal tells a script when another level comes, and whether the one before is still there then
+        def hear(n):
+            def told(*got):
+                try:
+                    actors = [a for a in unreal.EditorLevelLibrary.get_all_level_actors() if a]
+                    say("    %s %s; %d in the level, ours %s" % (n, [str(x)[:60] for x in got], len(actors), [str(a.get_actor_label()) for a in actors if "Review" in str(a.get_actor_label())]))
+                except Exception as error:
+                    say("    %s %s; %s" % (n, got, error))
+            return told
+        for owner in ("LevelEditorSubsystem", "EditorActorSubsystem", "UnrealEditorSubsystem", "EditorUtilitySubsystem", "AssetEditorSubsystem"):
+            it = E.quiet(E.subsystem, owner)
+            say("  %s: %s" % (owner, [n for n in dir(it) if n.startswith("on_")]))
+            for n in [n for n in dir(it) if n.startswith("on_") and "camera" not in n]:
+                told = hear(n)
+                for f in [eval("lambda %s: told(%s)" % (x, x), {"told": told}) for x in ("", "a", "a, b", "a, b, c", "a, b, c, d")]:
+                    try:
+                        getattr(it, n).add_callable(f)
+                        break
+                    except Exception as error:
+                        why = str(error)
+                else:
+                    say("    %s: %s" % (n, why[:200]))
+        only = [x for x in only if x != "events"] + ["back"]
     for n in range(40 if "load" in only else 24 if "busy" in only else 16 if "fresh" in only or "twin" in only else 8):
         level.load_level(bench.samples["level"]["asset"])
         for _ in range(5):

@@ -143,6 +143,7 @@ if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   echo "--- what Unreal's log says of us, or as its reason (at most 45 lines)"
   # a crash: the lines before it, and where it was
   grep -hE -A45 "Ensure condition failed|Assertion failed" "$work/unreal.log" 2>/dev/null | sed -E 's/^\[[^]]*\]\[[^]]*\]//; s/0x[0-9a-f]{12,} //; s/LogOutputDevice: Error: //' | grep -vE "^\s*$|libc.so|CommonUnixMain" | cut -c1-230 | head -90 || true
+  echo "--- the functions beside those without a name"; grep -hE -A45 "Assertion failed|Unhandled Exception" "$work/unreal.log" 2>/dev/null | sudo python3 "$here/near.py" "$image" || true
   echo "  --"
   grep -vhE "LogVulkanRHI: Display|^\s*$" "$work/unreal.log" 2>/dev/null | grep -hE -m1 -B14 -A14 "Fatal error|Unhandled Exception|Assertion failed" | cut -c1-220 || true
   grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Refusing|error while loading|LogVulkanRHI: (Error|Warning)|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -15 || true

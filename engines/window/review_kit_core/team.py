@@ -1055,6 +1055,35 @@ def rows(me):
     return sorted(sorted(out, key=lambda r: r["since"], reverse=True), key=lambda r: not r["todo"])[:500]
 
 
+LISTS = ("Review_waits_for_you", "Review_in_review", "Review_changes_asked", "Review_approved")
+_listed = [None, None]  # when the shelf was read for them, and what they were
+
+
+def lists(me):
+    """{ one of LISTS: its assets }: where each asset stands, for the engine's own asset browser. The newest review of an asset counts."""
+    out, seen = {name: [] for name in LISTS}, set()
+    for i in sorted(SHELF.items.values(), key=lambda i: i["last"], reverse=True):
+        asset, old = i["handed"]["asset"], i["state"] == "approved" and SHELF.old.get(i["id"], (0, False))[1]
+        if not asset or asset in seen:
+            continue
+        seen.add(asset)
+        if i["state"] == "closed" or old and not same(i["from"], me):
+            continue
+        out[LISTS[0] if todo(i, me) else LISTS[2] if i["state"] == "changes" or old else LISTS[3] if i["state"] == "approved" else LISTS[1]].append(asset)
+    return {name: sorted(assets) for name, assets in out.items()}
+
+
+def keep_lists():
+    """Tells the engine, where something is new. Nothing of it reaches anybody else."""
+    at = (SHELF.ended, sum(SHELF.touched.values()), LIVE.me())
+    if _listed[0] == at or SHELF.ended < 0 or studio.off("lists"):
+        return
+    _listed[0], now = at, lists(LIVE.me())
+    if now != _listed[1]:
+        _listed[1] = now
+        quiet(E.keep_lists, now)
+
+
 def save_overview(known=None):
     """One page about all of them, for people without the engine. Where source control can tell who submitted the answers, it is
     asked first: this returns the question that is out then, and wants to be called again with what came of it."""

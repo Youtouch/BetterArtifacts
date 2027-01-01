@@ -280,6 +280,33 @@ class _Kind:
         return "/Script/Studio." + self.name
 
 
+class CollectionShareType:
+    LOCAL, PRIVATE, SHARED = 1, 2, 3
+
+
+class AssetTagsSubsystem:
+    """Unreal's collections: STATE["collections"] has them, { name: [the kind, { the assets }] }."""
+
+    def collection_exists(self, name):
+        return name in STATE.setdefault("collections", {})
+
+    def create_collection(self, name, share_type):
+        assert not set(name) & set('\\/:*?"<>|, .&!~@#(){}[]=;^%$`'), "Unreal takes no such name"
+        STATE.setdefault("collections", {})[name] = [share_type, set()]
+        return True
+
+    def get_assets_in_collection(self, name):
+        return Array([AssetData(ASSETS[p]) for p in sorted(STATE["collections"][name][1])])
+
+    def add_asset_data_to_collection(self, name, asset_data):
+        STATE["collections"][name][1].add(asset_data.package_name)
+        return True
+
+    def remove_asset_data_from_collection(self, name, asset_data):
+        STATE["collections"][name][1].discard(asset_data.package_name)
+        return True
+
+
 class AssetData:
     """What Unreal knows of an asset without loading it. get_asset() loads it: STATE["loaded"] counts that."""
 
@@ -287,6 +314,9 @@ class AssetData:
         self._asset = asset
         self.package_name, self.asset_name = asset.path, asset.name_
         self.asset_class_path = TopLevelAssetPath("/Script/Engine", type(asset).__name__)
+
+    def is_valid(self):
+        return True
 
     def get_tag_value(self, tag_name):
         made = getattr(self._asset, "parent_class", None)  # of a Blueprint: what it was made from
@@ -942,6 +972,10 @@ def not_in_play(f):
 
 
 class EditorAssetLibrary:
+    @staticmethod
+    def find_asset_data(asset_path):
+        return AssetData(ASSETS[asset_path])
+
     @staticmethod
     @not_in_play
     def does_asset_exist(asset_path):

@@ -213,6 +213,31 @@ def steps(bench, say, engine, locked=False):
     for a in room:
         a.destroy_actor()
 
+    # a reference beside it: three pictures as the frames of a clip, and a clip that the page records, if Unreal's browser can
+    n = len(s.setup["shots"])
+    MAKE = """window._made=null;(async()=>{try{const files=new DataTransfer();%s;
+      const f=rkt.q('.ue-sheet form');f.elements.file.files=files.files;f.elements.file.dispatchEvent(new Event('change',{bubbles:true}));f.querySelector('.ue-main').click();window._made='sent '+files.files.length}catch(e){window._made='failed: '+e}})(),1"""
+    PICTURES = """for(const [i,c] of ['#f00','#0f0','#00f'].entries()){const cv=document.createElement('canvas');cv.width=640;cv.height=360;const g=cv.getContext('2d');g.fillStyle=c;g.fillRect(0,0,640,360);files.items.add(new File([await new Promise(r=>cv.toBlob(r,'image/png'))],'flash.'+(i+8)+'.png',{type:'image/png'}))}"""
+    CLIP = """const cv=document.createElement('canvas');cv.width=320;cv.height=180;const g=cv.getContext('2d'),rec=new MediaRecorder(cv.captureStream(30),{mimeType:'video/webm'}),parts=[];rec.ondataavailable=e=>parts.push(e.data);
+      const over=new Promise(r=>{rec.onstop=r});rec.start();for(let i=0;i<30;i++){g.fillStyle=i<15?'#f00':'#00f';g.fillRect(0,0,320,180);await new Promise(r=>setTimeout(r,60))}rec.stop();await over;files.items.add(new File(parts,'range.webm',{type:'video/webm'}))"""
+    for name_, make in (("three pictures", PICTURES), ("a clip", CLIP)):
+        if name_ == "a clip":
+            can = yield from p.ask("[!!window.MediaRecorder&&MediaRecorder.isTypeSupported('video/webm'),document.createElement('video').canPlayType('video/webm'),document.createElement('video').canPlayType('video/mp4; codecs=\"avc1.42E01E\"')]")
+            say("    Unreal's browser: records .webm %s, plays .webm %r, plays .mp4 %r" % tuple(can if isinstance(can, list) and len(can) == 3 else ("?", can, "?")))
+            if not (isinstance(can, list) and can[0] and can[1]):
+                break
+        yield from p.ask("(rkt.press('[data-ue=\"compare\"]'),rkt.press('[data-ue=\"reference\"]'),1)")
+        yield from p.until("the form for a reference", "!!rkt.q('.ue-sheet [name=\"file\"]')", lambda got: got is True)
+        yield from p.ask(MAKE % make)
+        yield from p.until("the page sent %s" % name_, "window._made||rkt.t('.ue-sheet .ue-wrong')", has("sent"), 60)
+        n += 1
+        yield from p.wait("%s beside it, as a version" % name_, lambda want=n: len(s.setup["shots"]) == want, 120)
+        say("    it is: %s" % ({k: s.setup["shots"][-1].get(k) for k in ("label", "frames", "reference")} if s.setup["shots"] else None))
+        yield from p.until("the page is there with it", "ReviewKit.versions().length", lambda got, want=n: got == want + 1, 60)
+        yield from p.ask("(ReviewKit.show(ReviewKit.versions()[ReviewKit.versions().length-1].id),1)")
+        yield from p.until("and shows its picture", "(()=>{const c=[...document.querySelectorAll('.ue-cam canvas')].find(x=>x.offsetParent&&!x.parentNode.classList.contains('ue-old'));if(!c)return 0;return [c.width,[...c.getContext('2d').getImageData(20,20,1,1).data].slice(0,3)]})()", lambda got, want=640 if n == 1 else 320: isinstance(got, list) and got[0] == want and max(got[1]) > 150, 60)
+        yield from p.ask("(ReviewKit.show(ReviewKit.versions()[0].id),1)")
+
     # over to Kim
     yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)
     yield from p.until("the form opens", "!!rkt.q('.ue-sheet form')", lambda got: got is True)

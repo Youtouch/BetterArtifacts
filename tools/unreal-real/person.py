@@ -252,6 +252,13 @@ def steps(bench, say, engine, locked=False):
             say("    " + got[0])
     p.review.close_review()
     yield
+    now = lambda: unreal.SystemLibrary.get_game_time_in_seconds(E.any_world())
+    for _ in range(20):
+        yield
+    was = now()
+    for _ in range(40):
+        yield
+    say("    after the review, 40 turns take the level %.2f s on" % (now() - was))
     p.told(not p.errors, "no error in the page", "; ".join(p.errors)[:600])
     left = [a.get_actor_label() for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if str(a.get_actor_label()).startswith("Review")]
     ours = [n for n in E.unsaved() if "Review" in n]

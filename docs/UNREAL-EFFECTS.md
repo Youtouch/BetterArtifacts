@@ -32,6 +32,7 @@ plays by itself in the level, as a copy that is never saved.
 - **← →** step one game frame. The viewport shows the real effect at that frame. Going back shows the very sparks that were
   there: the window remembers each frame as it goes by, since most effects roll their dice anew each time they start.
 - **View from** changes the camera on the same frame. Cameras in the level are used; without any, four are placed for you.
+- **Fly around it** in the viewport as you always do. You stay where you flew while you step on, and a press on the camera takes you back to it.
 - **Tweak** has the effect's own values. A slider changes the effect at once.
 - When you stop, a picture of that moment arrives in the window, to pin a note on or draw on.
 

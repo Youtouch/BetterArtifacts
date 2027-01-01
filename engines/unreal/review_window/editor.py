@@ -601,7 +601,7 @@ class Eye:
     """A camera of the review's own. It takes the place and lens of a camera in the level, so that one is never touched."""
 
     def __init__(self, label):
-        self.label, self.actor = label, None
+        self.label, self.actor, self.put = label, None, None
 
     def at(self, view):
         if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
@@ -609,10 +609,18 @@ class Eye:
             quiet(self.actor.set_actor_label, self.label, False)
             quiet(at_once, self.actor.camera_component)
         self.actor.set_actor_location_and_rotation(vector(view["at"]), rotator(*view["turn"]), False, True)
+        self.put = view["at"], view["turn"]
         lens = self.actor.camera_component
         quiet(lens.set_constraint_aspect_ratio, False)
         lens.set_field_of_view(float(view.get("fov") or 90.0))
         return self.actor
+
+    def flown(self):
+        """Whether the person flew on from where it was put: a viewport takes the camera along that it looks through."""
+        if not self.actor or not quiet(unreal.SystemLibrary.is_valid, self.actor):
+            return False
+        now, (at, turn) = actor_view(self.actor), self.put
+        return any(abs(a - b) > 0.5 for a, b in zip(now["at"], at)) or any(abs((a - b + 180) % 360 - 180) > 0.1 for a, b in zip(now["turn"], turn))
 
     def remove(self):
         if self.actor:

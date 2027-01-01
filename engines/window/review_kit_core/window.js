@@ -264,6 +264,7 @@
     document.addEventListener('click', (e) => { // the window is small: who opens the values has found the way around, and gets the room
       const tab = e.target.closest && e.target.closest('[data-panel]');
       if (tab) document.documentElement.classList.toggle('ue-values', tab.dataset.panel === 'tweak');
+      if (e.target.closest && e.target.closest('[data-screenpick]')) tell('back');
     });
     together();
     status('Connecting to the editor', '');

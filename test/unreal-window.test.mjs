@@ -23,6 +23,14 @@ test('an effect by itself: every frame, camera and value on the page is the one 
   const side = await e.until(() => { const p = e.shows('side'); return p?.effects[0]?.frame === 6 && p; }, 'the same frame from the side');
   assert.notDeepEqual(side.at, one.at);
   await e.until(async () => (await e.py('out = S["pilot"] and S["pilot"].at.list()'))?.join() === side.at.join(), 'the viewport looks through that camera again after the picture');
+  // who flies around it stays there while they step on, and a press on the camera takes them back
+  const stands = async () => (await e.py('out = S["pilot"] and S["pilot"].at.list()'))?.join();
+  await e.py('S["pilot"].at = unreal.Vector(10, 20, 30)');
+  e.click('[data-act="step-"]');
+  assert.deepEqual((await e.until(() => { const p = e.shows('side'); return p?.effects[0]?.frame === 5 && p; }, 'the next picture')).at, side.at, 'the page has the camera\'s picture');
+  await e.until(async () => await stands() === '10,20,30', 'the viewport where the person flew');
+  e.click('[data-screenpick="side"]');
+  await e.until(async () => await stands() === side.at.join(), 'the viewport back at the camera');
   // a slider changes the effect itself
   slide(e, 'width', 6);
   await e.until(() => e.shows('side')?.effects[0]?.values['User.Width'] === 6, 'the picture with the new width');

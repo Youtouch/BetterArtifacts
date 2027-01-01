@@ -107,7 +107,8 @@ def steps(bench, say, engine, locked=False):
     engine = getattr(engine, "it", engine)
     engine.ask = lambda title, text, then: then(True)  # nobody is there to press Yes
     bar, pill = "rkt.t('.ue-status')", "rkt.t('.ue-team')"
-    asset = bench.samples["effect"]["asset"]
+    import cost
+    asset = cost.scaled("/Game/Levels", bench.samples["effect"]["asset"], say) or bench.samples["effect"]["asset"]  # a studio's own, with less on lower qualities
     name = asset.rsplit("/", 1)[-1]
     has = lambda *w: lambda got: isinstance(got, str) and any(x in got for x in w)
     ok = lambda got: got == "ok"
@@ -189,6 +190,19 @@ def steps(bench, say, engine, locked=False):
         now, how = seen(), mode()
         alike = bool(now and lit and None not in (now[1], lit[1]) and abs(now[1] - lit[1]) < 1)
         p.told((how == usual) == alike == (name_ == "As in the game"), "the viewport and the picture go with it", "%s; the picture %s, as in the game %s; by a camera of our own: %s" % (how, now, lit, s.plain))
+
+    # as players have it whose effects quality is lower, which this effect has fewer particles for
+    level = lambda: E.quiet(unreal.SystemLibrary.get_console_variable_int_value, "sg.EffectsQuality")
+    many = lambda: sum(sum(parts.values()) for f, parts in (s.stage.counts() or {}).items() if int(f) <= s.now["frame"])
+    frame, had, full = s.now["frame"], level(), None
+    yield from p.wait("its particles up to this frame are counted", lambda: not s.job and not s.want and s.stage.source.frame == frame and many(), 60)
+    full = many()
+    for name_ in ("As on Low", "As on High", "As on Low", "As in the game"):
+        low = name_ == "As on Low"
+        yield from p.ask("(rkt.press('[data-ue=\"ways\"]'),[...document.querySelectorAll('.ue-ways button')].find(b=>b.textContent.includes('%s')).click(),1)" % name_)
+        yield from p.until("the page shows it %s" % name_, "rkt.t('[data-ue=\"ways\"]')", lambda got, w=name_: got == w)
+        yield from p.wait("the same frame of it stands there", lambda: not s.job and not s.want and not s.stage.again() and s.stage.source.frame == frame and s.have and many(), 60)
+        p.told((many() < full) == low and (level() == 0 if low else level() == had if name_ == "As in the game" else level() == 2), "it has the particles of that quality", "%d up to frame %d, and %d as it was; the editor's quality is %s, and was %s" % (many(), frame, full, level(), had))
 
     # the same effect in the dark: a closed room stands in the level for a moment, and she looks at it in there
     room, middle = [], [was[0] + 6000.0, was[1], was[2] + 1000.0]

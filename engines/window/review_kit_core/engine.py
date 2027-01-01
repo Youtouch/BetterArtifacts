@@ -55,7 +55,8 @@ class Stage:
         raise NotImplementedError
 
     def ways(self):
-        """[{ id, name, hint }]: other ways in which the editor can show what is under review, like where it is drawn over itself."""
+        """[{ id, name, hint }]: other ways in which the editor can show what is under review, like where it is drawn over itself. quality: True
+        where it is how players have it with other settings, so that counts() says something else."""
         return []
 
     def see(self, way):
@@ -140,8 +141,11 @@ class Stage:
         """After "saved": the person wants them in the project, so that is what the project has from now on."""
 
     def again(self):
-        """Whether the engine wasn't ready to show what go() asked for, and go() has to be called again: every second, until this is False."""
+        """Whether the engine wasn't ready to show what go() asked for, and go() has to be called again: every second, until this is False.
+        soon: True where it will be ready in the editor's next turns, so that nobody waits a second for it."""
         return False
+
+    soon = False
 
     def waits(self):
         """Why the running game doesn't have the values of the last go() yet, and what to do for it, or why again() is True. Else ""."""

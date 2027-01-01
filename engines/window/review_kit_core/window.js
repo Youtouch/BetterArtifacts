@@ -194,9 +194,11 @@
   let costKey = '', costSheet = null;
   const many = (n) => n.toLocaleString('en-US'), sum = (parts) => Object.keys(parts).reduce((n, k) => n + parts[k], 0);
   const mostOf = (c, count) => Object.keys(c.frames).reduce((b, f) => { const n = count(c.frames[f]); return n > b.n ? { n, f: +f } : b; }, { n: -1, f: 0 });
+  const qualityOf = (id) => ((U.ways || []).find((x) => x.id === id && x.quality) || { id: '' }).id; // how players have it with other settings: that costs something else
+  const costKeyOf = (opt, vals, q) => [opt, vals, q == null ? qualityOf(U.way) : q].join('|');
   function costNow(v, f) {
-    const c = costs.get(v.opt + '|' + v.vals), parts = c && c.frames[f], b = bar && bar.querySelector('.ue-cost');
-    const key = parts ? [v.opt, v.vals, f, Object.keys(c.frames).length].join('|') : c ? costKey : '';
+    const c = costs.get(costKeyOf(v.opt, v.vals)), parts = c && c.frames[f], b = bar && bar.querySelector('.ue-cost');
+    const key = parts ? [v.opt, v.vals, U.way, f, Object.keys(c.frames).length].join('|') : c ? costKey : '';
     if (!b || key === costKey) return;
     costKey = key; b.hidden = !c;
     if (!c) return;
@@ -205,7 +207,7 @@
     if (costSheet && costSheet.isConnected && !v.ctx.playing) costList();
   }
   function costList() {
-    const v = Array.from(views).find((x) => x.ctx.active()), c = v && costs.get(v.opt + '|' + v.vals); if (!c) return;
+    const v = Array.from(views).find((x) => x.ctx.active()), c = v && costs.get(costKeyOf(v.opt, v.vals)); if (!c) return;
     const f = at(v), here = c.frames[f] || {}, most = mostOf(c, sum), seen = Object.keys(c.frames).length, names = [];
     for (const k of Object.keys(c.frames)) for (const n of Object.keys(c.frames[k])) if (names.indexOf(n) < 0) names.push(n);
     const body = el('div', '', '<p></p><table class="ue-costs"><thead><tr><th>Part</th><th>This frame</th><th>Most</th><th></th></tr></thead><tbody></tbody></table><div class="ue-others"></div><p class="ue-hint"></p><p class="ue-row"><button type="button" class="ue-all">Play it through</button><button type="button" class="ue-cancel">Close</button></p>');
@@ -221,8 +223,9 @@
     const p = body.querySelector('p'), over = c.limit && most.n > c.limit;
     p.textContent = over ? 'More particles than your studio allows: ' + many(most.n) + ' on frame ' + most.f + ', and the limit is ' + many(c.limit) + '.' : 'At most ' + many(most.n) + ' particles, on frame ' + most.f + '.' + (c.limit ? ' The limit is ' + many(c.limit) + '.' : '');
     if (over) p.className = 'ue-over';
-    const others = window.ReviewKit.versions().map((x) => [x, x.id !== v.opt && costs.get(x.id + '|' + valuesKey(x.tokens))]).filter((x) => x[1]);
-    for (const x of others) { const d = el('p', '', '<b data-verbatim></b><span></span>'), m = mostOf(x[1], sum); d.firstChild.textContent = x[0].label; d.lastChild.textContent = 'At most ' + many(m.n) + ' particles, on frame ' + m.f; body.querySelector('.ue-others').append(d); }
+    const others = window.ReviewKit.versions().map((x) => [x, x.id !== v.opt && costs.get(costKeyOf(x.id, valuesKey(x.tokens)))])
+      .concat([{ id: '', name: 'As you have it' }].concat((U.ways || []).filter((x) => x.quality)).filter((x) => x.id !== qualityOf(U.way)).map((x) => [{ label: x.name, said: true }, costs.get(costKeyOf(v.opt, v.vals, x.id))])).filter((x) => x[1]);
+    for (const x of others) { const d = el('p', '', '<b data-verbatim></b><span></span>'), m = mostOf(x[1], sum); d.firstChild.textContent = x[0].label; if (x[0].said) delete d.firstChild.dataset.verbatim; d.lastChild.textContent = 'At most ' + many(m.n) + ' particles, on frame ' + m.f; body.querySelector('.ue-others').append(d); }
     body.querySelector('.ue-hint').textContent = seen < FRAMES ? 'Counted on ' + seen + ' of ' + FRAMES + ' frames so far.' : 'Counted on every frame.';
     const all = body.querySelector('.ue-all'); all.hidden = seen >= FRAMES; all.onclick = () => { all.disabled = true; tell('cost'); };
     const form = open('What it costs', body); costSheet = form; form.onsubmit = (e) => e.preventDefault(); form.querySelector('.ue-cancel').onclick = close;
@@ -230,7 +233,7 @@
 
   const answers = {
     cost(m) {
-      const k = m.option + '|' + m.vals, had = costs.get(k), c = { limit: m.limit, frames: Object.assign(had ? had.frames : {}, m.frames) };
+      const k = costKeyOf(m.option, m.vals, m.quality || ''), had = costs.get(k), c = { limit: m.limit, frames: Object.assign(had ? had.frames : {}, m.frames) };
       costs.set(k, c); costKey = '';
       if (costs.size > 60) costs.delete(costs.keys().next().value);
     },

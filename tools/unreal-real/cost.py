@@ -104,6 +104,89 @@ def quality(bench, folder, say, small):
     say("  at the end: sg.EffectsQuality %s, fx.Niagara.QualityLevel %s" % (read("sg.EffectsQuality"), read("fx.Niagara.QualityLevel")))
 
 
+def scaled(folder, asset, say):
+    """A copy of an effect with an effect type of its own, as studios set them up: a quarter of the particles on Low, half on Medium."""
+    tools, lib = unreal.AssetToolsHelpers.get_asset_tools(), unreal.EditorAssetLibrary
+    for n in ("NiagaraEffectType", "NiagaraEffectTypeFactoryNew", "NiagaraEmitterScalabilitySettings", "NiagaraEmitterScalabilitySettingsArray", "NiagaraPlatformSet"):
+        say("  %s: %s" % (n, "there" if hasattr(unreal, n) else "isn't there"))
+    try:
+        kind = tools.create_asset("FXT_Levels", folder, unreal.NiagaraEffectType, unreal.NiagaraEffectTypeFactoryNew())
+        all_, each = unreal.NiagaraEmitterScalabilitySettingsArray(), []
+        for mask, scale in ((1, 0.25), (2, 0.5)):
+            one = unreal.NiagaraEmitterScalabilitySettings()
+            one.import_text("(Platforms=(QualityLevelMask=%d),bScaleSpawnCount=True,SpawnCountScale=%s)" % (mask, scale))
+            say("  a setting: %s" % one.export_text()[:200])
+            each.append(one)
+        all_.set_editor_property("settings", each)
+        kind.set_editor_property("emitter_scalability_settings", all_)
+        lib.save_loaded_asset(kind)
+        system = lib.duplicate_asset(asset, folder + "/NS_Levels")
+        system.set_editor_property("effect_type", kind)
+        lib.save_loaded_asset(system)
+        say("  made %s with %s" % (system.get_path_name(), system.get_editor_property("effect_type")))
+        return str(system.get_path_name()).split(".")[0]
+    except Exception as e:
+        say("  can't be made: %s" % str(e)[:500])
+        return None
+
+
+def staged(bench, folder, say, small):
+    """The same through the window's own stage, as a person has it who picks As on Low and goes back."""
+    lib, world, path = unreal.SystemLibrary, E.subsystem("UnrealEditorSubsystem").get_editor_world(), bench.samples["effect"]["asset"]
+    names = ("sg.EffectsQuality", "fx.Niagara.QualityLevel", "fx.Niagara.GlobalSpawnCountScale", "fx.NiagaraGlobalSpawnCountScale", "r.EmitterSpawnRateScale", "fx.Niagara.Scalability.Enabled")
+
+    def one(level, before, between, how):
+        """before: turns between the setting and the start; between: frames in one turn."""
+        lib.execute_console_command(world, "sg.EffectsQuality %d" % level)
+        for _ in range(before):
+            yield
+        it = E.Effect(path, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+        try:
+            for f in range(46):
+                it.go(f, 60, {}, {})
+                if between and f % between == between - 1:
+                    yield
+            say("  %s, level %d: %d, %d up to there; %s" % (how, level, sum((it.counted.get("45") or {}).values()), sum(sum(x.values()) for x in it.counted.values()), " ".join("%s=%s" % (n.split(".", 1)[1], E.quiet(lib.get_console_variable_float_value, n)) for n in names)))
+        finally:
+            E.quiet(it.remove)
+    for how, before, between in (("as measured before", 1, 6), ("all frames in one turn", 1, 0), ("three turns later, all in one", 3, 0), ("three turns later, six to a turn", 3, 6), ("at once", 0, 0)):
+        for level in (3, 3, 0, 0, 3, 3):
+            yield from one(level, before, between, how)
+    made = scaled("/Game/Levels", bench.samples["effect"]["asset"], say)
+    for level in (3, 3, 0, 0, 1, 1, 3, 3) if made else ():
+        lib.execute_console_command(world, "sg.EffectsQuality %d" % level)
+        yield
+        it = E.Effect(made, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+        for f in range(46):
+            it.go(f, 60, {}, {})
+            if f % 6 == 5:
+                yield
+        say("  one that has less on lower levels, level %d: %d, %d up to there" % (level, sum((it.counted.get("45") or {}).values()), sum(sum(x.values()) for x in it.counted.values())))
+        E.quiet(it.remove)
+    for path in [x for x in [made] if x] + [bench.samples["effect"]["asset"]] + [str(a.get_path_name()).split(".")[0] for a in bench.others()][:1]:
+        s = S.new_setup("effect", path, "levels")
+        s.update(at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+        stage = Stage(s)
+        try:
+            stage.open()
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            for way in (None, "low", None, "low", "medium", "high", "low", "high", None):
+                stage.see(way)
+                turns, began = 0, time.monotonic()
+                stage.go(45, {}, None, None)
+                while stage.again() and time.monotonic() - began < 15:
+                    yield
+                    turns += 1
+                    stage.go(45, {}, None, None)
+                got = stage.counts() or {}
+                say("  %s %s: %s on frame 45, %d up to there, after %d turns; the editor has %s" % (path.rsplit("/", 1)[-1], way or "as it is", sum((got.get("45") or {}).values()), sum(sum(x.values()) for x in got.values()), turns, stage.quality()))
+                yield
+        finally:
+            E.quiet(stage.close)
+        say("  closed: %s" % stage.quality())
+
+
 def steps(bench, folder, say, small):
     for name, wanted in (("NiagaraSimCache", ""), ("MaterialEditingLibrary", "statist"), ("MaterialStatistics", "num"), ("Texture", "size"), ("Texture2D", "size"), ("SkeletalMeshEditorSubsystem", "num"), ("StaticMeshEditorSubsystem", "num"),
                          ("AutomationLibrary", "view"), ("NiagaraSystem", ""), ("NiagaraComponent", "partic"), ("NiagaraPythonEmitter", ""), ("ViewModeIndex", ""), ("SceneCaptureComponent2D", "show"), ("EditorStaticMeshLibrary", "num")):

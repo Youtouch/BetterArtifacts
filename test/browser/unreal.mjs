@@ -134,7 +134,7 @@ try {
   });
   await step('a reference: three pictures as one clip, and a clip that the browser recorded', async () => {
     const more = async (f, n) => { await inside((d, w) => { w.OLD = 1; return true; }); await f(); await until((d, w, n) => !w.OLD && !!d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit.versions().length === n, 'the version with it', n, 90000); };
-    const color = (at) => inside((d, w, at) => { const all = w.ReviewKit.versions(), id = all[all.length - 1].id; w.ReviewKit.show(id); const c = [...d.querySelectorAll('.ue-cam canvas')].find((x) => x.offsetParent && !x.parentNode.classList.contains('ue-old')); if (!c || c.width !== at) return null; const p = c.getContext('2d').getImageData(20, 20, 1, 1).data; return [...p].slice(0, 3); }, at);
+    const color = (at) => inside((d, w, at) => { const all = w.ReviewKit.versions(), id = all[all.length - 1].id; w.ReviewKit.show(id); const c = [...d.querySelectorAll(`.rk-frame[data-opt="${id}"] .ue-cam canvas`)].find((x) => x.offsetParent && !x.parentNode.classList.contains('ue-old')); if (!c || c.width !== at) return null; const p = c.getContext('2d').getImageData(20, 20, 1, 1).data; return [...p].slice(0, 3); }, at);
     const n = await inside((d, w) => w.ReviewKit.versions().length);
     await click('[data-ue="compare"]'); await until((d) => d.querySelector('[data-ue="compare"] + .ue-menu:not([hidden])'), 'the menu'); await wait(200); await shot('compare');
     await click('[data-ue="reference"]'); await until((d) => d.querySelector('.ue-sheet [name="file"]'), 'the form'); await wait(200); await shot('reference-form');

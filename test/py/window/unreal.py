@@ -1274,7 +1274,7 @@ class NiagaraSimCache(Object):
 
     def _count(self, emitter_name):
         n = int(round(self.kept[0] * 60)) if self.kept else 0
-        return {"Sparks": max(0, min(n, 80 - n)) * self.times, "Smoke": 12 if n >= 10 else 0}[str(emitter_name)]
+        return {"Sparks": max(0, min(n, 80 - n)) * self.times // (3 if self.short else 1), "Smoke": 12 if n >= 10 and self.level > 1 else 0}[str(emitter_name)]
 
     def get_emitter_names(self):
         return Array([Name("Sparks"), Name("Smoke")] if self.kept else [])
@@ -1294,6 +1294,7 @@ class NiagaraSimCacheFunctionLibrary:
         if not niagara_component.active or STATE.get("no_cache") or STATE.get("slow", {}).get(niagara_component.asset.path):
             return None
         sim_cache.kept = (niagara_component.age, list(niagara_component.trail), niagara_component.dice)
+        sim_cache.level, sim_cache.short = niagara_component.level, niagara_component.short
         sim_cache.times = int(round(niagara_component.values.get("User.Width", 3.0) / 3.0))
         return sim_cache
 
@@ -1305,6 +1306,9 @@ class NiagaraComponent(Component):
         super().__init__(outer)
         self.asset, self.values, self.age, self.paused, self.active, self.trail, self.life = asset, dict(asset.users), 0.0, False, True, [], 0.4
         self.cache, self.dice = None, _roll()
+        self.level = SystemLibrary.get_console_variable_int_value("sg.EffectsQuality")
+        self.short = STATE.get("quality of the last", self.level) != self.level  # as in 5.8.4: the first one after any change has too few of them
+        STATE["quality of the last"] = self.level
         world.effects.append(self)
 
     def get_asset(self):
@@ -1936,6 +1940,20 @@ class HitResult(StructBase):
 
 class SystemLibrary:
     @staticmethod
+    def get_frame_count():
+        return STATE.get("turns", 0)
+
+    @staticmethod
+    def get_console_variable_int_value(variable_name):
+        return STATE.setdefault("console", {"sg.EffectsQuality": 3}).get(variable_name, 0)
+
+    @staticmethod
+    def execute_console_command(world_context_object, command, specific_player=None):
+        name, value = command.split()
+        STATE.setdefault("console", {})[name] = int(value)
+        STATE["console at"] = STATE.get("turns", 0)  # effects have it from a later turn on
+
+    @staticmethod
     def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self=True, trace_color=None, trace_hit_color=None, draw_time=5.0):
         """Everything with a mesh is a ball here, as large as the longest side of it."""
         import math
@@ -2495,6 +2513,7 @@ def engine_tick(real=1 / 30.0):
     for t in TASKS:
         t.tick()
     TASKS[:] = [t for t in TASKS if not t.over]
+    STATE["turns"] = STATE.get("turns", 0) + 1
     for f in list(TICKS):
         f(real)
 

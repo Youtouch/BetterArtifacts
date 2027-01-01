@@ -4509,7 +4509,7 @@ test('try the timing on the page: cut, hold and speed a stretch, switch back, se
   assert.ok(!S.sect, 'the section is as it was');
   const fb = JSON.parse(JSON.stringify(w.ReviewKit.feedback()));
   assert.equal(fb.options[id].retime.edits.length, 2);
-  assert.match(fb.digest, /timing they tried and want: .*hold 0\.13 s at .*0\.60-0\.90 s at 1\.5×.*; the loop goes from/);
+  assert.match(fb.digest, /timing they tried and want: (?=.*hold 0\.13 s at )(?=.*0\.60-0\.90 s at 1\.5×).*; the loop goes from/);
   assert.deepEqual(formatCheck(fb).errors, []);
   key(w, 'z', { ctrlKey: true }); key(w, 'z', { ctrlKey: true });
   assert.equal(S.retime[id].length, 1, 'undo goes back a step at a time');

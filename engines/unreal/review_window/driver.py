@@ -3,6 +3,7 @@
 import math
 import os
 import time
+import warnings
 
 import unreal
 
@@ -131,7 +132,11 @@ class Unreal(engine.Engine):
 
     def keep_lists(self, lists):
         """As Unreal's own collections, of the kind that only this person has."""
-        tags = unreal.get_engine_subsystem(unreal.AssetTagsSubsystem)
+        with warnings.catch_warnings(action="ignore", category=DeprecationWarning):  # 5.8 calls these old, and names others for them that Python doesn't have
+            self.collect(unreal.get_engine_subsystem(unreal.AssetTagsSubsystem), lists)
+
+    @staticmethod
+    def collect(tags, lists):
         for name, assets in lists.items():
             there = {str(x.package_name) for x in tags.get_assets_in_collection(name)} if tags.collection_exists(name) else None
             if there is None:

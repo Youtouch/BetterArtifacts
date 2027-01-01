@@ -2,7 +2,7 @@
 // from test/py/window/editor.mjs that have nothing in common but the files source control brings, or a shared folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -36,6 +36,25 @@ async function editor(name_, more = '') {
 }
 const pages = (e) => e.files('team').map((id) => [id, e.files('team', id)]);
 const name = (e, n) => e.py(`from review_kit_core.together import LIVE; LIVE.called("${n}"); S["user"] = "${n.toLowerCase()}.lee"`);
+
+test('a review that an older version of the plugin wrote goes on in this one, as a studio updates one computer after the other', { skip, timeout: 60000 }, async () => {
+  const id = 'ns-trail-20270101-15a72c', from = join(root, 'test/fixtures/unreal-team-0.42.2', id), all = readdirSync(from);  // as 0.42.2 wrote it: handed over by Ada, answered by Kim
+  const bring = (e, files) => { const to = join(e.project, 'ReviewKit/team', id); mkdirSync(to, { recursive: true }); for (const f of files) cpSync(join(from, f), join(to, f)); };
+  const first = async (e, who, list) => {
+    await name(e, who); await e.py(EFFECT + 'S["selected_assets"] = []\nreview_window.open_window()');
+    (await e.until(() => row(e, list, /NS_Trail/), `the review in ${who}'s list`, 15000)).click();
+    await e.until(() => /Live in the viewport/.test(e.bar) && pill(e), 'the review');
+  };
+  const b = await editor('older-lead'), a = await editor('older-artist');
+  bring(b, all.filter((f) => /-handed\./.test(f))); await first(b, 'Kim', 'todo');
+  assert.equal(pill(b), 'From Ada'); assert.equal(b.w.ReviewKit.config.question, 'Too long?');
+  b.w.ReviewKit.open({ format: 'betterartifacts.feedback/1.3', review: b.w.ReviewKit.config.review, round: 1, reviewer: 'Kim', comments: { overall: 'Shorter' } });
+  await answer(b, 'changes-required');
+  bring(a, all); await first(a, 'Ada', 'todo');
+  assert.equal(pill(a), 'Kim asks for changes');
+  await a.until(() => a.w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the notes of an answer that the older one wrote');
+  for (const e of [a, b]) { assert.deepEqual(e.pageErrors, []); await e.end(); }
+});
 
 test('an artist hands an effect over, the lead asks for changes later, and approves the next round', { skip, timeout: 90000 }, async () => {
   const a = await editor('team-artist'), b = await editor('team-lead'), depot = join(a.project, '..', 'depot-1');

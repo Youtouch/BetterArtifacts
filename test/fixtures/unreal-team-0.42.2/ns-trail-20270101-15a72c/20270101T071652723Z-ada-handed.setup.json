@@ -1,0 +1,129 @@
+{
+ "source": "effect",
+ "asset": "/Game/FX/NS_Trail",
+ "name": "NS_Trail",
+ "review": "ns-trail",
+ "round": 1,
+ "frames": 60,
+ "fps": 60,
+ "seed": 1,
+ "at": [
+  300.0,
+  0.0,
+  150.0
+ ],
+ "turn": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "cameras": [
+  {
+   "id": "shooter",
+   "name": "Shooter",
+   "from": "placed for you",
+   "view": {
+    "at": [
+     220.0,
+     12.0,
+     162.0
+    ],
+    "turn": [
+     -1.0108397000611842,
+     -1.010997052330402,
+     0.0
+    ],
+    "fov": 80.0
+   }
+  },
+  {
+   "id": "side",
+   "name": "Side",
+   "from": "placed for you",
+   "view": {
+    "at": [
+     600.0,
+     430.0,
+     230.0
+    ],
+    "turn": [
+     -10.53918372862823,
+     -90.0,
+     0.0
+    ],
+    "fov": 90.0
+   }
+  },
+  {
+   "id": "target",
+   "name": "Target",
+   "from": "placed for you",
+   "view": {
+    "at": [
+     960.0,
+     90.0,
+     175.0
+    ],
+    "turn": [
+     -2.149384605372357,
+     -172.23483398157467,
+     0.0
+    ],
+    "fov": 80.0
+   }
+  },
+  {
+   "id": "muzzle",
+   "name": "Muzzle",
+   "from": "placed for you",
+   "view": {
+    "at": [
+     360.0,
+     180.0,
+     165.0
+    ],
+    "turn": [
+     -4.763641690726178,
+     -90.0,
+     0.0
+    ],
+    "fov": 60.0
+   }
+  }
+ ],
+ "values": [
+  {
+   "name": "User.Width",
+   "kind": "float",
+   "on": true,
+   "value": 3.0,
+   "min": 0.0,
+   "max": 9.0
+  },
+  {
+   "name": "User.Color",
+   "kind": "color",
+   "on": true,
+   "value": "#ffbc59"
+  },
+  {
+   "name": "User.Smoke",
+   "kind": "bool",
+   "on": true,
+   "value": true
+  },
+  {
+   "name": "User.Drift",
+   "kind": "vec3",
+   "on": true,
+   "value": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": -1.0,
+   "max": 1.0
+  }
+ ],
+ "shots": []
+}

@@ -1,0 +1,59 @@
+{
+ "format": "betterartifacts.feedback/1.3",
+ "kit": "betterartifacts/review-kit@0.42.2",
+ "review": "ns-trail",
+ "round": 1,
+ "title": "NS_Trail",
+ "question": "Does this effect read well? Step through it, change the camera, try other values, and mark what feels wrong.",
+ "status": "draft",
+ "updatedAt": "2027-01-01T07:16:52.714Z",
+ "stage": [
+  1920,
+  1080
+ ],
+ "pick": null,
+ "overall": "",
+ "options": {},
+ "reviewer": "Ada",
+ "digest": "REVIEW ns-trail r1: NS_Trail (from Ada)\nQ: Does this effect read well? Step through it, change the camera, try other values, and mark what feels wrong.\n(no feedback yet)",
+ "state": {
+  "v": 1,
+  "cur": "today",
+  "cmp": "",
+  "view": "single",
+  "marks": [],
+  "verdicts": {},
+  "ratings": {},
+  "pick": null,
+  "guides": {
+   "aspect": "",
+   "safe": 0,
+   "thirds": false,
+   "grid": 0,
+   "center": false
+  },
+  "retime": {},
+  "setv": {},
+  "checks": {},
+  "team": {},
+  "notes": {},
+  "overall": "",
+  "seq": 0,
+  "opts": [
+   {
+    "id": "today",
+    "tokens": {
+     "width": 3,
+     "color": "#ffbc59",
+     "smoke": true,
+     "drift-x": 0,
+     "drift-y": 0,
+     "drift-z": 1
+    },
+    "own": [],
+    "layout": {}
+   }
+  ],
+  "at": 1798787812714
+ }
+}

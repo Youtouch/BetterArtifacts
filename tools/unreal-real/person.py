@@ -133,6 +133,7 @@ def steps(bench, say, engine, locked=False):
     # by the frame, on each camera
     yield from p.ask("ReviewKit.playing()&&rkt.press('[data-act=\"play\"]')")
     frame = "+(/frame (\\d+)/.exec(rkt.t('.rk-time'))||[])[1]"
+    yield from p.ask("(()=>{for(let i=%s;i>40;i--)rkt.press('[data-act=\"step-\"]');return 1})()" % frame)  # it may have stopped on the last frame, and there is none after that
     was = yield from p.ask(frame)
     yield from p.ask("rkt.press('[data-act=\"step+\"]')")
     yield from p.until("a step moves it by one frame", frame, lambda got: isinstance(got, int) and got == (was or 0) + 1)

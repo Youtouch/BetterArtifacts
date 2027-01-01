@@ -523,6 +523,7 @@ class Effect:
                 c.set_sim_cache(cache, True)
                 c.set_paused(False)
                 c.advance_simulation(1, 1.0 / fps)  # Unreal 5.7 draws nothing of it otherwise. The moment stays the one that it holds
+                c.set_component_tick_enabled(False)  # it has nothing to do until the next frame is asked for. Unreal 5.8.4 crashes now and then when the level goes while it sets the age of an effect back
 
     def go(self, frame, fps, values, kinds, flight=None):
         """The effect exactly `frame` frames after it starts. Where Unreal can't remember a frame, going back starts it again."""

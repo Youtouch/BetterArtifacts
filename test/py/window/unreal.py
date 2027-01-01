@@ -1577,6 +1577,9 @@ class NiagaraComponent(Component):
         self.active = self.wanted <= sim_cache.kept[0] + 1e-6
         self.age, self.trail, self.dice = 0.0, [], None  # Unreal 5.7 draws nothing of it until it is moved on by hand once
 
+    def set_component_tick_enabled(self, enabled):
+        self.ticks = bool(enabled)
+
     def advance_simulation(self, tick_count, tick_delta_seconds):
         if self.paused or STATE.get("slow", {}).get(self.asset.path):
             return  # as in Unreal: a paused effect does not move, and neither does one that isn't ready

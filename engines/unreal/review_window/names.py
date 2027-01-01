@@ -191,6 +191,7 @@ ANY = {
     "set_auto_destroy": "NiagaraComponent",
     "set_background_color": "WidgetComponent",
     "set_bool_parameter": "AudioComponent FXSystemComponent",
+    "set_component_tick_enabled": "ActorComponent",
     "set_constraint_aspect_ratio": "CameraComponent",
     "set_current_time": "LevelSequenceEditorBlueprintLibrary",
     "set_desired_age": "NiagaraComponent",

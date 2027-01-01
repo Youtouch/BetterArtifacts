@@ -132,8 +132,7 @@ class Unreal(engine.Engine):
 
     def keep_lists(self, lists):
         """As Unreal's own collections, of the kind that only this person has."""
-        with warnings.catch_warnings():  # 5.8 calls these old, and names others for them that Python doesn't have
-            warnings.simplefilter("ignore", DeprecationWarning)
+        with warnings.catch_warnings(action="ignore", category=DeprecationWarning):  # 5.8 calls these old, and names others for them that Python doesn't have
             self.collect(unreal.get_engine_subsystem(unreal.AssetTagsSubsystem), lists)
 
     @staticmethod

@@ -303,7 +303,7 @@
       + (U.opens && !REMOTE && !HOST ? button('openit', 'Open it', 'In its own editor in ' + ENGINE) : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
       + ((U.ways || []).length ? '<span class="ue-way">' + button('ways', 'As in the game', 'How the viewport shows it, and the pictures: overdraw, shader complexity and more') + '<span class="ue-menu ue-ways" hidden></span></span>' : '')
-      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><button type="button" class="ue-logic" data-ue="logic" title="What is different in its graphs" hidden></button><button type="button" class="ue-cost" data-ue="cost" title="What it costs: its particles by part, and on which frame there are the most" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
+      + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><button type="button" class="ue-logic" data-ue="logic" title="What is different in it" hidden></button><button type="button" class="ue-cost" data-ue="cost" title="What it costs: its particles by part, and on which frame there are the most" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
         + '<span class="ue-drop">' + button('menu', 'Share', 'Show it to others') + '<span class="ue-menu" hidden>'
         + (REVIEWING ? '' : button('hand', '<b>Hand it over</b><small>A colleague looks when they have time, and approves it or asks for changes</small>', ''))
@@ -342,7 +342,7 @@
       if (id === 'checks') return checkList(checks);
       if (id === 'since') return changes && sinceList(changes);
       if (id === 'cost') return costList();
-      if (id === 'logic') { const f = open('What is different in its graphs', window.RKGraphs.list(close)); f.onsubmit = (x) => x.preventDefault(); return; }
+      if (id === 'logic') { if (window.RKGraphs.asks()) tell('facts', {}); const f = open('What is different in it', window.RKGraphs.list(close)); f.onsubmit = (x) => x.preventDefault(); return; }
       if (id === 'ways') { const w = bar.querySelector('.ue-ways'); w.hidden = !w.hidden; if (!w.hidden) w.firstChild.focus(); return; }
       if (id === 'line') return tell('line');
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });

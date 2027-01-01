@@ -29,6 +29,8 @@ def bulk(text):
 
 
 def steps(bench, folder, say):
+    if "told" in os.environ.get("RK_LOOK", ""):
+        return (yield from told(bench, folder, say))
     for kind in OWN:
         if kind not in bench.samples:
             continue
@@ -58,9 +60,6 @@ def steps(bench, folder, say):
             say("    a call: %s" % {k: v[:120] for k, v in x.more.items()})
             say("      its pins: %s" % [{k: v[:60] for k, v in p.items()} for p in x.pins[:3]])
             break
-    yield from deeper(bench, folder, say, top)
-    if "deep" in os.environ.get("RK_LOOK", ""):
-        return
     # one of every kind that Unreal brings along
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     first = {}
@@ -95,47 +94,63 @@ def steps(bench, folder, say):
     say("  wrong: %s" % wrong)
 
 
-def shape(text, deep=0, most=60):
-    """The names in a value and how long each is, never what they are."""
-    if not text.startswith("("):
-        return len(text)
-    got = graph.parts(text[1:-1])
-    return {k: shape(v, deep + 1) if deep < 2 else len(v) for k, v in list(got.items())[:most]} if got else "list of %d" % len(text)
 
-
-def deeper(bench, folder, say, top):
-    """Where the numbers of an effect's modules are: they stand in no property that the text has under a name of its own."""
-    for deep, x in tree(top):
-        if x.cls == "NiagaraScript" and x.get("RapidIterationParameters"):
-            say("    %s: %s" % (x.name, {k: shape(x.get(k)) for k in x.more}))
-            yield
-    asset = E.load(bench.samples["effect"]["asset"])
-    say("  other ways to text: %s" % [n for n in dir(unreal) if re.search("json|stringif|textdump|dumpasset|clipboard", n, re.I)][:60])
-    for n in ("JsonObjectGraphFunctionLibrary",):
-        it = getattr(unreal, n, None)
-        say("  %s: %s" % (n, [f for f in dir(it) if not f.startswith("_")][:60] if it else "not there"))
-        for f in ("stringify", "write_package_to_temp_file", "write_blueprint_class_to_temp_file"):
-            if it and hasattr(it, f):
-                say("    %s" % " ".join((getattr(it, f).__doc__ or "").split())[:900])
-    options = getattr(unreal, "JsonStringifyOptions", None)
-    say("  options: %s" % ([f for f in dir(options()) if not f.startswith("_")] if options else "none"))
-    for cls in ("JsonStringifyFlags",):
-        say("  %s: %s" % (cls, [f for f in dir(getattr(unreal, cls, None)) if f.isupper()]))
-    yield
-    lib = getattr(unreal, "JsonObjectGraphFunctionLibrary", None)
-    if lib:
-        for what in (lambda: lib.stringify([asset], options()), lambda: lib.write_package_to_temp_file(asset, options())):
+def told(bench, folder, say):
+    """What a review makes of it: every part with its values, for our own samples, and how many of them each kind of Unreal's has."""
+    from review_kit_core import graphs as G
+    from review_window import facts
+    from review_window.driver import Unreal
+    engine = Unreal()
+    read = lambda path: G.clean(G.listed(engine.facts(path, folder)))
+    for kind in OWN:
+        if kind not in bench.samples:
+            continue
+        path = bench.samples[kind]["asset"]
+        at = time.monotonic()
+        got = engine.facts(path, folder) or []
+        say("  %s: %d parts, %d values, %.3f s" % (kind, len(got), sum(len(v) for _, v in got), time.monotonic() - at))
+        for part, values in got[:26]:
+            say("      %s: %s" % (part, "; ".join("%s = %s" % x for x in values[:12])[:330]))
+        yield
+    # one value of each changed: is it told, and nothing else?
+    for kind, change in (("picture", lambda a: a.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)), ("model", lambda a: a.set_editor_property("light_map_resolution", 128)),
+                         ("material", lambda a: unreal.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(a, "Roughness", 0.9)), ("sound", lambda a: a.set_editor_property("volume", 0.5)),
+                         ("effect", lambda a: a.set_editor_property("warmup_tick_count", 7)), ("sequence", lambda a: unreal.MovieSceneSequenceExtensions.set_playback_end(a, 77)),
+                         ("animation", lambda a: a.set_editor_property("rate_scale", 1.5))):
+        if kind not in bench.samples:
+            continue
+        name = "/Game/Check/Said_%s" % kind
+        try:
+            unreal.EditorAssetLibrary.duplicate_asset(bench.samples[kind]["asset"], name)
+            was = read(name)
+            change(E.load(name))
+            marks = G.compare(read(name), was)
+            names = {n["id"]: n["t"] for g in was for n in g["nodes"]}
+            say("    %s changed: %s" % (kind, {names.get(k, k): v for k, v in marks["changed"].items()} or {k: len(v) for k, v in marks.items()}))
+        except Exception as error:
+            say("    %s changed: NO %s: %s" % (kind, type(error).__name__, str(error)[:200]))
+        yield
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    some, rows, wrong = collections.defaultdict(list), [], []
+    for d in registry.get_all_assets():
+        cls = str(d.asset_class_path.asset_name)
+        if len(some[cls]) < 12:
+            some[cls].append(str(d.package_name))
+    for n, (cls, paths) in enumerate(sorted(some.items())):
+        if cls in ("World", "ObjectRedirector", "MapBuildDataRegistry", "Landmass"):
+            continue
+        counts, longest = [], 0.0
+        for path in paths:
             try:
                 at = time.monotonic()
-                got = what()
-                text = got if isinstance(got, str) else str(got)
-                if len(text) < 1000 and os.path.exists(text):
-                    text = open(text, encoding="utf-8", errors="replace").read()
-                say("    %d KB in %.2f s" % (len(text) // 1024, time.monotonic() - at))
-                for m in list(re.finditer(r"SpawnRate", text))[:6]:
-                    say("      ... %s" % re.sub(r"\s+", " ", text[max(0, m.start() - 160):m.end() + 200]))
-                names = collections.Counter(re.findall(r'"([A-Za-z_]\w+)":', text))
-                say("      names: %s" % dict(names.most_common(90)))
+                got = engine.facts(path, folder) or []
+                longest = max(longest, time.monotonic() - at)
+                counts.append((len(got), sum(len(v) for _, v in got)))
+                if got != (engine.facts(path, folder) or []):
+                    wrong.append("%s: not the same twice" % cls)
             except Exception as error:
-                say("    NO %s: %s" % (type(error).__name__, str(error)[:400]))
+                wrong.append("%s: %s: %s" % (cls, type(error).__name__, str(error)[:120]))
             yield
+        rows.append("%s %s, %.2f s" % (cls, " ".join("%d/%d" % c for c in counts[:5]), longest))
+    say("  parts and values of up to five of each kind: %s" % "; ".join(rows))
+    say("  wrong: %s" % wrong[:40])

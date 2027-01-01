@@ -132,11 +132,20 @@
     window.ReviewKit.show(v.id, { screen: x.page.id });
     setTimeout(() => { for (const h of hosts) if (h.cam === x.page.id) { const n = x.id && h.host.querySelector('[data-part="' + parts.of.get(x.id) + '"]'); if (n) { n.classList.add('ue-gflash'); setTimeout(() => n.classList.remove('ue-gflash'), 1800); } } }, 60);
   }
+  let open_ = null;
   window.RKGraphs = {
     count: () => changes().length,
-    set(g, show) { G = U.graphs = g || { stage: G.stage, pages: [], graphs: [], since: [], left: [] }; const at = G.since.findIndex((x) => x.id === show); if (at >= 0) which = at; again(); },
+    asks: () => !!G.asks && !G.since.length && !G.told,
+    set(g, show) { G = U.graphs = g || { stage: G.stage, pages: [], graphs: [], since: [], left: [] }; const at = G.since.findIndex((x) => x.id === show); if (at >= 0) which = at; again(); if (open_ && open_.body.isConnected) open_.body.replaceWith(window.RKGraphs.list(open_.close)); },
     list(close) {
-      const body = el('div'), p = el('p'), s = since(); body.append(p);
+      const body = el('div'), p = el('p'), s = since(); body.append(p); open_ = { body, close };
+      const row = el('p', 'ue-row'), b = el('button', '', 'Close'); b.type = 'button'; b.onclick = close; row.append(b);
+      if (!s) {
+        if (!G.told || G.told === 'asking') p.textContent = 'Asking what was submitted before…';
+        else if (G.told === 'nothing') p.textContent = 'There is nothing before it to compare with.';
+        else { p.dataset.verbatim = ''; p.textContent = said('As it was in ' + G.told); }
+        body.append(row); return body;
+      }
       if (G.since.length > 1) {
         const pick = el('select'); G.since.forEach((x, i) => { const o = el('option', '', x.name); o.value = i; o.selected = x === s; pick.append(o); });
         pick.onchange = () => { which = +pick.value; again(); const next = window.RKGraphs.list(close); body.replaceWith(next); };
@@ -147,11 +156,11 @@
       for (const x of changes().slice(0, 300)) {
         const li = el('li'), kind = el('b', 'ue-gword ue-gw-' + x.kind, x.kind), name = el('button', 'ue-kind', x.name), w = el('span'); name.type = 'button'; name.dataset.verbatim = '';
         x.words.forEach((t) => w.append(el('div', '', t)));
-        if (x.page) { name.title = 'Go to it'; name.onclick = () => { close(); go(x); }; } else name.disabled = true;
+        if (x.page) { name.title = 'Go to it'; name.onclick = () => { close(); go(x); }; } else { name.disabled = true; name.className += ' ue-gpart'; }
         li.append(kind, name, w); if (x.page) { const g = el('small', '', x.page.name); g.dataset.verbatim = ''; li.append(g); } ul.append(li);
       }
       if (G.left.length) { const more = el('p', 'ue-hint', 'Too much for one review: these graphs are not drawn.'); body.append(more); const names = el('p', 'ue-hint', G.left.join(', ')); names.dataset.verbatim = ''; body.append(names); }
-      const row = el('p', 'ue-row'), b = el('button', '', 'Close'); b.type = 'button'; b.onclick = close; row.append(b); body.append(row);
+      body.append(row);
       return body;
     },
   };
@@ -160,8 +169,8 @@
     let told = null;
     setInterval(() => { // the editor hears which one is in sight: somebody may have worked on it since
       let now = ''; for (const h of hosts) if (h.ctx.active() && h.host.offsetParent) now = h.cam;
-      const b = document.querySelector('[data-ue="logic"]'), n = G.since.length ? changes().length : -1;
-      if (b && n !== told) { told = n; b.hidden = n < 0; b.textContent = n < 1 ? 'No difference' : n + (n === 1 ? ' difference' : ' differences'); }
+      const b = document.querySelector('[data-ue="logic"]'), n = G.since.length ? changes().length : G.asks ? -2 : -1;
+      if (b && n !== told) { told = n; b.hidden = n === -1; b.textContent = n === -2 ? 'What changed' : n < 1 ? 'No difference' : n + (n === 1 ? ' difference' : ' differences'); }
       if (now !== on) { on = now; window.RKLink.tell('graphs', { id: on }); }
     }, 250);
   }

@@ -313,6 +313,14 @@ class Engine:
         link: [node, its out pin, node, its in pin], by their ids. folder: room for files on the way. None or []: it has none."""
         return None
 
+    tells = False  # whether facts() knows something
+
+    def facts(self, asset, folder):
+        """All that is set in an asset other than it comes with the engine, for who wants to know in words what changed in it:
+        [(part, [(name, value)])], each of them as a person knows it, like ("Sparks, Spawn Rate", [("Spawn Rate", "50")]). The same names tomorrow.
+        What graphs() tells is left out. folder: room for files on the way. None or []: nothing is known."""
+        return None
+
     opens = False  # whether open_it() does something
 
     def open_it(self, asset):

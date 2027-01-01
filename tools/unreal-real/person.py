@@ -130,11 +130,9 @@ def steps(bench, say, engine):
     here = lambda: s.stage.view_of(s.stage.looking)["at"] if s.stage.looking else None
     yield from p.wait("the viewport looks through the camera", lambda: not s.job and here() and far(engine.view()["at"], here()) < 5, 60)
     eye, was = s.stage.eye.actor, here()
-    eye.set_actor_location(unreal.Vector(was[0] + 120, was[1] - 60, was[2] + 30), False, True)
-    for _ in range(5):
-        yield
-    there = engine.view()["at"]
-    p.told(far(there, was) > 100, "she flies away from the camera", "%d cm" % far(there, was))
+    there = [was[0] + 120, was[1] - 60, was[2] + 30]
+    eye.set_actor_location(unreal.Vector(*there), False, True)
+    yield from p.wait("she flies away from the camera", lambda: far(engine.view()["at"], there) < 5, 30)
     shots = s.n
     yield from p.ask("rkt.press('[data-act=\"step+\"]')")
     yield from p.wait("a picture of the next frame is taken", lambda: s.n > shots and not s.job, 60)

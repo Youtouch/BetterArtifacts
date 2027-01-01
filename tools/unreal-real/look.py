@@ -73,6 +73,9 @@ def look(bench, folder, say, only):
     if "said" in only:
         import said
         return (yield from said.steps(bench, folder, say))
+    if "inspect" in only:
+        import inspect_
+        return (yield from inspect_.steps(bench, folder, say, SMALL))
     if "graph" in only:
         import graph
         return (yield from (graph.materials if "material" in only else graph.steps)(bench, folder, say))

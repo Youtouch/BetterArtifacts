@@ -373,7 +373,7 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
             return got
         for c in lit[:1] + lit[-1:] if len(lit) > 1 else lit:
             seen = yield from there_and_back(c["id"], c["stand"])
-            add(bool(seen) and not pictures.black(seen), says("a picture there: %s" % c["name"]), "")
+            add(bool(seen) and not pictures.black(seen), says("a picture there: %s" % c["name"]), "" if seen and not pictures.black(seen) else "it is black" if seen else "none came")
         yield from pair("and in its own place the picture from before", (looks[0], late, today), (looks[0], late, today), True, "it is another one")
     def counted():
         got = plain(stage.counts())

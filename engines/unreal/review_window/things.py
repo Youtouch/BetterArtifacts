@@ -345,12 +345,12 @@ def weight_of(asset):
 
 
 def largest_texture(material):
-    """(wide, high) of the largest picture that a material uses: what the others lie on as well, as most of them share their places."""
+    """(wide, high, name) of the largest picture that a material uses: what the others lie on as well, as most of them share their places."""
     lib = _library()
     ask = getattr(lib, "get_material_used_textures", None) or getattr(lib, "get_used_textures", None)
-    all_ = [(quiet(t.blueprint_get_size_x) or 0, quiet(t.blueprint_get_size_y) or 0) for t in (quiet(ask, material) or [] if ask and material else []) if isinstance(t, unreal.Texture2D)]
-    got = max(all_, key=lambda x: x[0] * x[1], default=(0, 0))
-    return list(got) if min(got) > 0 else None
+    all_ = [(quiet(t.blueprint_get_size_x) or 0, quiet(t.blueprint_get_size_y) or 0, t.get_name()) for t in (quiet(ask, material) or [] if ask and material else []) if isinstance(t, unreal.Texture2D)]
+    got = max(all_, key=lambda x: x[0] * x[1], default=(0, 0, ""))
+    return list(got) if min(got[:2]) > 0 else None
 
 
 def _is_instance(asset):

@@ -79,7 +79,7 @@ Four cameras are placed around it. The level's own cameras wait under **Set up**
 ### How a model is made
 
 - **Texture layout**, beside the cameras of a static mesh, shows how each of its parts lies in its texture, and how dense the texture is there, like *10.2 px/cm*. Where parts lie over each other it is brighter. **By density** colors a part green where it has as much
-  as most, blue where it has less and red where it has more. Press a part's name to hide it. Notes and drawing work as on any picture, and a colleague has the layout that you meant, without Unreal too.
+  as most, blue where it has less and red where it has more. Press a part's name to hide it, or to go to the texture that it lies on, if that is another one. Notes and drawing work as on any picture, and a colleague has the layout that you meant, without Unreal too.
 - Your studio can say [how dense it should be](UNREAL-STUDIO.md#one-settings-file-for-everybody): `"limits": { "density": [5, 12] }`. Outside of that the review says which part it is before somebody approves it.
 - **As in the game** in the bar has more ways for what has a surface: **Form only** is gray with its normal maps, **Surface by part** has its color, roughness, metal and normals beside each other, and **Collision for shots** and **Collision for characters** show what
   Unreal tests against.

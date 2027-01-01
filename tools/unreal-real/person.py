@@ -125,6 +125,25 @@ def steps(bench, say, engine):
     for cam in (cams or [])[:3] if isinstance(cams, list) else []:
         yield from p.until("the camera %s" % cam, "rkt.press('[data-screenpick=\"%s\"]')" % cam, ok)
 
+    # Ada flies to where the sparks come at her, and steps on
+    far = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+    here = lambda: s.stage.view_of(s.stage.looking)["at"] if s.stage.looking else None
+    yield from p.wait("the viewport looks through the camera", lambda: not s.job and here() and far(engine.view()["at"], here()) < 5, 60)
+    eye, was = s.stage.eye.actor, here()
+    eye.set_actor_location(unreal.Vector(was[0] + 120, was[1] - 60, was[2] + 30), False, True)
+    for _ in range(5):
+        yield
+    there = engine.view()["at"]
+    p.told(far(there, was) > 100, "she flies away from the camera", "%d cm" % far(there, was))
+    shots = s.n
+    yield from p.ask("rkt.press('[data-act=\"step+\"]')")
+    yield from p.wait("a picture of the next frame is taken", lambda: s.n > shots and not s.job, 60)
+    for _ in range(20):
+        yield
+    p.told(far(engine.view()["at"], there) < 5, "she is still where she flew", "%d cm from there" % far(engine.view()["at"], there))
+    yield from p.ask("rkt.press('[data-screenpick][aria-pressed=\"true\"]')")
+    yield from p.wait("a press on the camera takes her back", lambda: far(engine.view()["at"], was) < 5, 30)
+
     # over to Kim
     yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)
     yield from p.until("the form opens", "!!rkt.q('.ue-sheet form')", lambda got: got is True)

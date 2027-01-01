@@ -9,8 +9,9 @@ materials, sounds, textures, interface screens, levels, gameplay values, texts a
 > **How far it has been tried.** In a real Unreal 5.8.4 for Linux, on a machine without a graphics card, where Unreal draws in
 > software: stepping effects, animations, models, sequences and interface screens by the frame, with pictures of one moment that are the same to the last pixel;
 > finding and trying values, writing them as one undo step, handing over; one asset of each of the 148 classes that Unreal and its own plugins bring along; a studio's [own additions](UNREAL-EXTEND.md); the window opens in the editor and its page answers; and a server
-> with two players that all stand still and move on by one frame together; gameplay values that are moved while they play, which all three have at once;
-> a review that one person hands over and another approves, by pressing the buttons of the page; and a live review between two editors on one machine. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
+> with two players that all stand still and move on by one frame together; gameplay values that are moved while they play, which all three have at once.
+> By pressing the buttons of the page, as people do: a review that one person hands over and another approves; four assets handed over at once and answered one after the other;
+> an approval that waits for a failed build; a shot caught from the running game; a text with edits that go into its file; and a live review between two editors on one machine. Most of it also ran in Unreal 5.9. **Not tried yet:** a graphics card, with Lumen, Nanite and ray tracing;
 > playing and recording a sound; Windows and Mac; a real Perforce server; a live review from one computer to another. Those are only tested against stand-ins. If you try it, press **Check this Unreal** at the bottom of the window. It tries everything the window
 > needs, takes about a minute, and writes `ReviewKit/unreal-check.txt`, which names nothing of your project.
 > [An issue](https://github.com/Youtouch/BetterArtifacts/issues) with that text helps a lot.
@@ -31,6 +32,7 @@ plays by itself in the level, as a copy that is never saved.
 - **← →** step one game frame. The viewport shows the real effect at that frame. Going back shows the very sparks that were
   there: the window remembers each frame as it goes by, since most effects roll their dice anew each time they start.
 - **View from** changes the camera on the same frame. Cameras in the level are used; without any, four are placed for you.
+- **Fly around it** in the viewport as you always do. You stay where you flew while you step on, and a press on the camera takes you back to it.
 - **Tweak** has the effect's own values. A slider changes the effect at once.
 - When you stop, a picture of that moment arrives in the window, to pin a note on or draw on.
 

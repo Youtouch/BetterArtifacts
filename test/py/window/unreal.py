@@ -2061,7 +2061,8 @@ class SourceControl:
     def query_file_states(files, silent=False):
         out = [SourceControlState(STATE["others"].get(f)) for f in files]
         for f, state in zip(files, out):
-            state.is_checked_out = state.is_modified = f in STATE["mine"]
+            state.is_modified = f in STATE["mine"]
+            state.is_checked_out = state.is_modified or STATE["provider"].startswith("Git")  # as Unreal says it of every file in Git
         return out
 
     @staticmethod

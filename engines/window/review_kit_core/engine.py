@@ -67,7 +67,8 @@ class Stage:
         raise NotImplementedError
 
     def look(self, camera, again=False):
-        """The editor's own view through a camera, by its id. None gives the view back to the person."""
+        """The editor's own view through a camera, by its id. None gives the view back to the person. again: a picture was taken, which can
+        have moved the view. Somebody who had flown away from the camera meanwhile stays where they were."""
 
     def picture(self, camera, file, size):
         """Starts a picture through a camera into a .png. The person's own view and selection don't show in it."""

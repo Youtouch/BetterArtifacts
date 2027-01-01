@@ -63,6 +63,9 @@ def look(bench, folder, say, only):
     if "peer" in only:
         import peer
         return (yield from peer.steps(bench, say, the_engine()))
+    if "git" in only:
+        import store
+        return (yield from store.steps(bench, say, the_engine()))
     if "batch" in only:
         import batch
         return (yield from batch.steps(bench, say, the_engine()))
@@ -415,7 +418,7 @@ def leave(bench, say, only):
     """Another level is opened while an effect is there, again and again: does the editor live through it? It did not once. control: an
     effect as anybody puts one in a level. solo: the same, with what we ask of ours. ahead: a review that only goes on. back: one that goes back. fresh: none to
     three turns after it came. twin: none to three turns after it went back for the first time. busy: in the very turn of a
-    step, which the page asks for all the time while it plays. load: forty times, on a machine that is busy with something else."""
+    step, which the page asks for all the time while it plays. page: in the window itself. load: forty times, on a machine that is busy with something else."""
     import subprocess
     others = [subprocess.Popen(["sh", "-c", "while :; do :; done"]) for _ in range(2 * (os.cpu_count() or 4) if "load" in only else 0)]
     try:
@@ -427,6 +430,30 @@ def leave(bench, say, only):
 
 def left(bench, say, only):
     level, asset = E.subsystem("LevelEditorSubsystem"), bench.samples["effect"]["asset"]
+    if "page" in only:  # as in the one that crashed: the review opens in the window, and another level comes just after its effect did
+        from person import Person
+        p = Person(say)
+        for n in range(20):
+            level.load_level(bench.samples["level"]["asset"])
+            for _ in range(5):
+                yield
+            unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
+            p.review.open_window()
+            if not (yield from p.until("the first page", "rkt.t('#sel-name')", lambda x: asset.rsplit("/", 1)[-1] in str(x), 120)):
+                return
+            yield from p.ask("rkt.press('#sel')")
+            there = lambda: getattr(getattr(getattr(p.window.session, "stage", None), "source", None), "actor", None)
+            yield from p.wait("its effect", lambda: bool(there()), 120)
+            for _ in range(n % 4):
+                yield
+            say("  page, time %d: another level now" % (n + 1))
+            level.new_level("/Game/Check/L_Other%d" % n)
+            say("    it is there")
+            for _ in range(5):
+                yield
+            p.review.close_review()
+            yield
+        return
     for n in range(40 if "load" in only else 24 if "busy" in only else 16 if "fresh" in only or "twin" in only else 8):
         level.load_level(bench.samples["level"]["asset"])
         for _ in range(5):

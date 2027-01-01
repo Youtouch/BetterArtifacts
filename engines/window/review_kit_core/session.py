@@ -67,6 +67,7 @@ class Session(Handed, Kept):
             self.setup["review"] += "-values"
         self.stage, self.pieces = extend.stage(self.setup), []
         self.want, self.now, self.shots, self.job, self.run, self.catcher = None, None, [], None, None, None
+        self.back = False  # whether the view goes to its camera, wherever the person is
         self.pin = False  # whether the page opens with Note in hand
         self.beat, self.reload, self.home, self.n, self.new, self.plain = 0.0, False, False, 0, None, False
         self.tried = {}  # the recordings for other values, for someone who joins later
@@ -500,6 +501,12 @@ class Session(Handed, Kept):
             return
         self.want, self.shots = m, []
 
+    def on_back(self, m):
+        """A camera was pressed: whoever flew away from it in the viewport is back there, also where it is the same one."""
+        if self.in_level and not self.remote and self.now:
+            self.back = True
+            self.want = self.want or self.now
+
     def on_shoot(self, m):
         shots = [x for x in m.get("shots") or [] if isinstance(x, dict)][:24]
         if self.flat:
@@ -904,6 +911,9 @@ class Session(Handed, Kept):
         self.put(m)
         self.waiting_for()
         if len(cams) == 1:  # all of them at once: the viewport stays where it is, the page shows the pictures
+            if self.back:
+                self.back = False
+                self.stage.look(None)
             self.stage.look(cams[0], again=bool(m.get("again")))
 
     def put(self, x):

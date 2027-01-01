@@ -305,6 +305,7 @@
       homeState(); say({ is: 'handing', done: true, wrong: [] }); say2(`${ids.length} handed over to ${steps.map(and).join(', then ')}. In Unreal they're submitted with the project's files. Here a made-up colleague answers in a moment.`);
     },
     result: () => say2('In Unreal this opens the page of that run.'),
+    back: () => {}, // its viewport has no camera to fly
     openit: () => say2('In Unreal this opens it in its own editor.'),
     beside: (m) => { doc[at] = m.doc; if (shots[m.id]) openGame(m.id); else openAlone(m.id); },
     'home:latest': () => { homeState(); say2('Up to date.'); },

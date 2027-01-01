@@ -77,9 +77,24 @@ def steps(bench, say, engine):
     yield from p.ask("rkt.press('#sel')")
     yield from p.until("the level is a review", bar, has("viewport"), 90)
     stood = engine.view()  # the review's first camera is where the person stood then, so they walk on a little
-    engine.go_to(None, dict(stood, at=[stood["at"][0] - 150, stood["at"][1] + 90, stood["at"][2] + 40]))
-    for _ in range(10):
+    there = [stood["at"][0] - 150, stood["at"][1] + 90, stood["at"][2] + 40]
+    eye = p.window.session.stage.eye.actor if p.window.session.stage.looking else None
+    if eye:  # the viewport looks through a camera of the review's own, and who flies takes that along
+        eye.set_actor_location(unreal.Vector(*there), False, True)
+    else:
+        engine.go_to(None, dict(stood, at=there))
+    where = lambda a: [round(getattr(a.get_actor_location(), k)) for k in "xyz"] if a else None
+    stage = p.window.session.stage
+    for n in range(10):
+        if n in (0, 1, 2, 9):
+            say("    %d: looks through %r, its camera is at %s, the viewport at %s, held: %s" % (n, stage.looking, where(stage.eye.actor), engine.view()["at"], where(E.quiet(E.subsystem("LevelEditorSubsystem").get_pilot_level_actor))))
         yield
+    if engine.view()["at"] == stood["at"]:  # as with the mouse: the viewport itself, and then what it holds
+        E.subsystem("UnrealEditorSubsystem").set_level_viewport_camera_info(unreal.Vector(*there), unreal.Rotator(0, -10, 30))
+        for n in range(4):
+            say("    moved itself, %d: its camera is at %s, the viewport at %s" % (n, where(stage.eye.actor), engine.view()["at"]))
+            yield
+    say("    from %s to %s" % (stood["at"], engine.view()["at"]))
     yield from p.ask("rkt.press('[data-ue=\"menu\"]')")
     yield from p.until("Note from here", "rkt.press('[data-ue=\"spot\"]')", ok)
     yield from p.until("a picture of where the person stands", "[...document.querySelectorAll('[data-screenpick]')].map(b=>b.dataset.screenpick+' '+b.textContent.trim()).join()", lambda x: str(x).count(",") >= 1, 60)

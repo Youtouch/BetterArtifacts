@@ -255,7 +255,8 @@ class Stage(engine.Stage):
         moves = self.setup["source"] == "sequence"
         if camera_id == self.looking and not again and not moves:
             return
-        actor = self.eye.at(view)
+        flown = camera_id == self.looking and not moves and self.eye.flown()  # they look at it from somewhere else meanwhile, and stay there
+        actor = self.eye.actor if flown else self.eye.at(view)
         if camera_id != self.looking or again:
             level.pilot_level_actor(actor)
             quiet(level.set_exact_camera_view, True)

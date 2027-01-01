@@ -1,7 +1,8 @@
 # Copyright 2026 the BetterArtifacts authors. Licensed under the Apache License, Version 2.0.
-"""The graphs of a Blueprint, out of Unreal's own text of it: the form that it copies to the clipboard and exports.
+"""The graphs of a Blueprint or a material, out of Unreal's own text of it: the form that it copies to the clipboard and exports.
 
 A script can't reach the nodes themselves. The text has each with its place, pins, values and links, so nothing has to be opened."""
+import hashlib
 import re
 
 OBJECT = re.compile(r'^\s*Begin Object(?: Class=(\S+))? Name="([^"]*)"')
@@ -296,3 +297,114 @@ def graphs(text):
         if made and not all(n["k"] == "ends" and not links for n in made.values()):
             out.append({"name": name, "nodes": list(made.values()), "links": [list(x) for x in sorted(links)]})
     return out
+
+
+# ---------- materials: every expression is an object of its own, and says itself what its inputs hang on ----------
+
+NOISE = re.compile(r"^(MaterialExpression|Material$|Function$|GraphNode|SubgraphExpression|b(Collapsed|CommentBubble|RealtimePreview|NeedToUpdatePreview|IsParameterExpression|ShowOutputNameOnPin|ShowMaskColorsOnPin|HidePreviewWindow|ShaderInputData|Show\w*)|MenuCategories|Outputs|FunctionInputs|FunctionOutputs|AttributeSetTypes|Desc$|Text$|ExpressionGUID|Group$|SortPriority|ParameterName$|Code$|Description$|NodeColor|NodeGuid|VariableGuid|DeclarationGuid|Id$|InputsAre|SliderM)")
+ROOT = ("MaterialDomain", "BlendMode", "ShadingModel", "TwoSided", "OpacityMaskClipValue")
+OUTS = {"TextureSample": ("RGB", "R", "G", "B", "A", "RGBA"), "TextureSampleParameter2D": ("RGB", "R", "G", "B", "A", "RGBA"), "VectorParameter": ("RGB", "R", "G", "B", "A", "RGBA"), "VertexColor": ("RGB", "R", "G", "B", "A"), "ParticleColor": ("RGB", "R", "G", "B", "A")}
+
+
+def short_value(v):
+    """(R=0.500000,G=0.500000,B=0.500000,A=1.000000) -> 0.5, 0.5, 0.5, 1. An asset by its name."""
+    v = unquote(v)
+    if v.startswith("("):
+        inside = parts(v[1:-1])
+        return ", ".join(re.sub(r"\.?0+$", "", x) if re.fullmatch(r"-?\d+\.\d+", x) else last(x) for x in inside.values()) if inside and len(inside) < 7 else ""
+    return last(v) if "'" in v or v.startswith("/") else re.sub(r"(\.\d*?[1-9])0+$|\.0+$", lambda m: m.group(1) or "", v) if re.fullmatch(r"-?\d+\.\d+", v) else v
+
+
+def hangs_on(value):
+    """(the name of an expression, which of its outputs) for an input that is linked."""
+    got = parts(value.strip()[1:-1]) if value.startswith("(") and "Expression=" in value else {}
+    to = unquote(got.get("Expression", ""))
+    return (re.split(r"[.:']", to.rstrip("'\""))[-1], int(got.get("OutputIndex", "0") or 0)) if to and to != "None" else None
+
+
+def expression_title(x):
+    """(title, second line, kind) of an expression."""
+    c, name = x.cls.replace("MaterialExpression", ""), unquote(x.get("ParameterName"))
+    if c == "Comment":
+        return words(x.get("Text")) or "Comment", "", "comment"
+    if c == "Reroute":
+        return "", "", "knot"
+    if c.startswith("NamedReroute"):
+        return unquote(x.get("Name")) or "Named Reroute", "Named Reroute", "get"
+    if name and name != "None":
+        return name, split_name(c), "set"
+    if c == "MaterialFunctionCall":
+        return last(x.get("MaterialFunction")) or "Material Function", "Material Function", "call"
+    if c in ("FunctionInput", "FunctionOutput"):
+        return unquote(x.get("InputName") or x.get("OutputName")) or split_name(c), split_name(c), "ends"
+    if c == "Custom":
+        return unquote(x.get("Description")) or "Custom", "HLSL", "macro"
+    return split_name(c), "", "event" if c.startswith(("Texture", "RuntimeVirtual")) else "flow" if "Switch" in c else "pure"
+
+
+def material(text):
+    """The graph of a material or a material function, in the same form."""
+    it = read(text)
+    found = {}
+
+    def collect(o):
+        for x in o.inside.values():
+            if x.cls.startswith("MaterialExpression"):
+                found[x.name] = x
+            collect(x)
+    collect(it)
+    if not found:
+        return []
+    num = lambda x, name: float(re.match(r"-?[\d.]+", x.get(name) or "0").group(0)) if re.match(r"-?[\d.]+", x.get(name) or "0") else 0.0
+    letters = lambda name: hashlib.md5(name.encode("utf-8")).hexdigest()
+    nodes, links, used = {}, [], {}
+
+    def inputs(x, into):
+        out = []
+        for k, v in into.items():
+            to = hangs_on(v)
+            if to and to[0] in found:
+                out.append({"id": "i " + k, "n": split_name(re.sub(r"\(\d+\)$", "", k)) if not k.startswith("Inputs(") else unquote(parts(v.strip()[1:-1]).get("InputName", "")) or k, "t": "", "g": ""})
+                links.append((to, x, "i " + k))
+        return out
+
+    def listed(x):  # FunctionInputs(0)=(…,Input=(Expression=…,InputName="UV")) and a Custom's Inputs(0)=(InputName="UV",Input=(Expression=…))
+        out = {}
+        for k, v in x.more.items():
+            if k.startswith(("FunctionInputs(", "Inputs(")) and v.startswith("("):
+                inner = parts(v[1:-1])
+                here = parts(inner.get("Input", "")[1:-1]) if inner.get("Input", "").startswith("(") else {}
+                name = unquote(inner.get("InputName") or here.get("InputName") or "") or k
+                out[name] = inner.get("Input", v)
+        return out
+    for name, x in found.items():
+        text_, second, kind = expression_title(x)
+        node = nodes[name] = {"id": letters(name), "t": text_, "s": second, "k": kind, "x": num(x, "MaterialExpressionEditorX"), "y": num(x, "MaterialExpressionEditorY")}
+        if kind == "comment":
+            node.update(w=num(x, "SizeX") or 400.0, h=num(x, "SizeY") or 100.0)
+            c = x.within("CommentColor")
+            if c:
+                node["color"] = "#%02x%02x%02x" % tuple(max(0, min(255, round((max(0.0, min(1.0, float(c.get(k) or 0))) ** (1 / 2.2)) * 255))) for k in "RGB")
+            continue
+        if x.get("Desc"):
+            node["c"] = unquote(x.get("Desc"))
+        node["in"] = inputs(name, dict({k: v for k, v in x.more.items() if not k.startswith(("FunctionInputs(", "Inputs(", "FunctionOutputs("))}, **listed(x)))
+        if x.get("Code"):
+            code = unquote(x.get("Code"))
+            node["in"].append({"id": "= Code", "n": "Code", "t": "", "g": "", "v": "%d lines, %s" % (code.count("\n") + 1, letters(code)[:4])})
+        for k, v in x.more.items():
+            if "Expression=" not in v and not re.match(NOISE, k) and "(" not in k and short_value(v) and len(node["in"]) < 12:
+                node["in"].append({"id": "= " + k, "n": split_name(k), "t": "", "g": "", "v": short_value(v)[:200]})
+    top = next((x for x in it.inside.values() if x.cls.endswith("EditorOnlyData")), None)
+    if it.cls.startswith("Material") and not it.cls.startswith("MaterialFunction"):
+        root = nodes[""] = {"id": letters("the material itself"), "t": it.name, "s": "Material", "k": "ends", "x": num(it, "EditorX"), "y": num(it, "EditorY")}
+        root["in"] = inputs("", dict(top.more if top else {}, **it.more)) + [{"id": "= " + k, "n": split_name(k), "t": "", "g": "", "v": short_value(it.get(k))} for k in ROOT if it.get(k)]
+    for (a, n), b, into in links:
+        outs = OUTS.get(found[a].cls.replace("MaterialExpression", ""), ())
+        made = [unquote(parts(parts(v[1:-1]).get("Output", "")[1:-1]).get("OutputName", "")) for k, v in sorted(found[a].more.items()) if k.startswith("FunctionOutputs(")]
+        names = made or outs
+        used.setdefault(a, {})[n] = names[n] if n < len(names) else "" if n == 0 else str(n)
+    for a, outs in used.items():
+        nodes[a]["out"] = [{"id": "o %d" % n, "n": name, "t": "", "g": ""} for n, name in sorted(outs.items())]
+    lines = sorted({(nodes[a]["id"], "o %d" % n, nodes[b]["id"], into) for (a, n), b, into in links})
+    return [{"name": "Material graph", "nodes": list(nodes.values()), "links": [list(x) for x in lines]}]

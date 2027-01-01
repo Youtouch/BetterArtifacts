@@ -72,7 +72,7 @@ def look(bench, folder, say, only):
         return (yield from (notifies.collections if "collections" in only else notifies.notifies)(bench, folder, say, SMALL))
     if "graph" in only:
         import graph
-        return (yield from graph.steps(bench, folder, say))
+        return (yield from (graph.materials if "material" in only else graph.steps)(bench, folder, say))
     if "room" in only:
         import room
         return (yield from room.steps(bench, folder, say))

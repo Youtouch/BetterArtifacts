@@ -250,6 +250,12 @@ def _library():
     return unreal.MaterialEditingLibrary
 
 
+def weight_of(asset):
+    """{ instructions, samplers } of the program that draws each of its pixels, as the material's own editor says it."""
+    got = quiet(_library().get_statistics, asset)
+    return {k: quiet(got.get_editor_property, name) or 0 for k, name in (("instructions", "num_pixel_shader_instructions"), ("samplers", "num_samplers"))} if got else {}
+
+
 def _is_instance(asset):
     return isinstance(asset, unreal.MaterialInstanceConstant)
 
@@ -355,7 +361,10 @@ class Material(Thing):
 
     def about(self):
         parent = quiet(self.asset.get_editor_property, "parent") if _is_instance(self.asset) else None
-        return "An instance of %s" % parent.get_name() if parent else "", {}
+        w = weight_of(self.asset)
+        words = ["An instance of %s" % parent.get_name()] if parent else []
+        words += ["{:,} shader instructions, {} texture samplers".format(w["instructions"], w["samplers"])] if w.get("instructions") else []
+        return ", ".join(words), {}
 
     def measure(self):
         self.middle, self.size = list(self.at), 87.0

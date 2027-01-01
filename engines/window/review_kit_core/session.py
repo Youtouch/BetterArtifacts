@@ -283,7 +283,7 @@ class Session(Handed, Kept, Cost):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, ways=(quiet(self.stage.ways) or []) if self.in_level and not self.remote else [], way=self.way, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
                      opens=E.opens and self.setup["source"] == "data" and not self.absent, differs=E.compares and self.setup["source"] in DIFFERS and not self.absent and not self.setup.get("sheet") and bool(quiet(E.control)))
         if self.flat:
             about["media"] = self.media(inside=False)
@@ -790,6 +790,8 @@ class Session(Handed, Kept, Cost):
             raise S.Problem("That is %d pictures. Take out some cameras, versions or frames first; %d is the most." % (len(jobs), MOST_PICTURES))
         room = os.path.join(self.dir, "page")
         shutil.rmtree(room, ignore_errors=True)
+        if self.way:
+            self.show_as(None)
         self.run = {"jobs": jobs, "at": 0, "versions": versions, "room": room, "files": {}, "size": PAGE_SIZE, "end": lambda r: self.write_page(self.kept_files(versions))}
         self.shots, self.want = [], None
         self.progress()

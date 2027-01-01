@@ -4082,3 +4082,99 @@ de Die Grenze ist {0}.
 pt O limite é {0}.
 ja 上限は {0} です。
 zh 上限是 {0}。
+
+As in the game
+fr Comme dans le jeu
+es Como en el juego
+de Wie im Spiel
+pt Como no jogo
+ja ゲームと同じ表示
+zh 与游戏中相同
+
+With its light and its materials
+fr Avec sa lumière et ses matériaux
+es Con su luz y sus materiales
+de Mit Licht und Materialien
+pt Com sua luz e seus materiais
+ja ライトとマテリアルつきで
+zh 带光照和材质
+
+How the viewport shows it, and the pictures: overdraw, shader complexity and more
+fr Comment la vue le montre, et les images : superposition, complexité des shaders et plus
+es Cómo lo muestra la ventana gráfica, y las imágenes: sobredibujado, complejidad de shaders y más
+de Wie das Ansichtsfenster und die Bilder es zeigen: Overdraw, Shader-Komplexität und mehr
+pt Como a viewport o mostra, e as imagens: overdraw, complexidade de shader e mais
+ja ビューポートと画像での見せ方: オーバードロー、シェーダーの複雑さなど
+zh 视口和图片的显示方式：过度绘制、着色器复杂度等
+
+Overdraw
+fr Superposition
+es Sobredibujado
+de Overdraw
+pt Overdraw
+ja オーバードロー
+zh 过度绘制
+
+How often each spot is drawn over itself
+fr Combien de fois chaque point est redessiné
+es Cuántas veces se dibuja encima cada punto
+de Wie oft jede Stelle übereinander gezeichnet wird
+pt Quantas vezes cada ponto é desenhado por cima
+ja 各点が何回重ねて描かれるか
+zh 每个位置被重复绘制多少次
+
+Shader complexity
+fr Complexité des shaders
+es Complejidad de shaders
+de Shader-Komplexität
+pt Complexidade de shader
+ja シェーダーの複雑さ
+zh 着色器复杂度
+
+What each spot costs to draw: green is cheap, red and white are expensive
+fr Ce que coûte le dessin de chaque point : le vert est bon marché, le rouge et le blanc sont chers
+es Lo que cuesta dibujar cada punto: el verde es barato, el rojo y el blanco son caros
+de Was das Zeichnen jeder Stelle kostet: Grün ist billig, Rot und Weiß sind teuer
+pt O que custa desenhar cada ponto: verde é barato, vermelho e branco são caros
+ja 各点の描画の重さ: 緑は軽く、赤と白は重い
+zh 每个位置的绘制开销：绿色便宜，红色和白色昂贵
+
+Wireframe
+fr Fil de fer
+es Malla de alambre
+de Drahtgitter
+pt Aramado
+ja ワイヤーフレーム
+zh 线框
+
+Its triangles
+fr Ses triangles
+es Sus triángulos
+de Seine Dreiecke
+pt Seus triângulos
+ja 三角形
+zh 它的三角形
+
+Unlit
+fr Sans lumière
+es Sin luz
+de Unbeleuchtet
+pt Sem luz
+ja ライトなし
+zh 无光照
+
+Its colors without any light
+fr Ses couleurs sans aucune lumière
+es Sus colores sin ninguna luz
+de Seine Farben ganz ohne Licht
+pt Suas cores sem nenhuma luz
+ja 光を当てない素の色
+zh 不带任何光照的颜色
+
+{0} shader instructions, {1} texture samplers
+fr {0} instructions de shader, {1} échantillonneurs de texture
+es {0} instrucciones de shader, {1} muestreadores de textura
+de {0} Shader-Anweisungen, {1} Textur-Sampler
+pt {0} instruções de shader, {1} amostradores de textura
+ja シェーダー命令 {0}、テクスチャサンプラー {1}
+zh {0} 条着色器指令，{1} 个纹理采样器

@@ -14,7 +14,7 @@ from review_kit_core.files import quiet
 from review_kit_core.proof import section
 from review_kit_core.setup import Problem
 
-from . import editor, game
+from . import editor, game, things
 from .editor import M, forward, open_level, rotator, subsystem, viewport_view
 from .stage import Stage, check_out
 
@@ -227,8 +227,12 @@ class Unreal(engine.Engine):
         if isinstance(asset, unreal.StaticMesh):
             lib = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
             return {"triangles": quiet(asset.get_num_triangles, 0), "vertices": quiet(lib.get_number_verts, asset, 0), "materials": quiet(lib.get_number_materials, asset)}
+        if isinstance(asset, unreal.SkeletalMesh):
+            return {"vertices": quiet(unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem).get_num_verts, asset, 0), "materials": len(quiet(asset.get_editor_property, "materials") or [])}
         if isinstance(asset, unreal.Texture2D):
-            return {"texture": max(quiet(asset.blueprint_get_size_x) or 0, quiet(asset.blueprint_get_size_y) or 0)}
+            return {"texture": max(quiet(asset.blueprint_get_size_x) or 0, quiet(asset.blueprint_get_size_y) or 0), "memory": (quiet(asset.blueprint_get_memory_size) or 0) / 1048576.0}
+        if isinstance(asset, unreal.MaterialInterface):
+            return things.weight_of(asset)
         if isinstance(asset, unreal.SoundBase):
             return {"seconds": quiet(asset.get_editor_property, "duration")}
         return {}

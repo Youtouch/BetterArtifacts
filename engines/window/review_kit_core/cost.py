@@ -2,11 +2,16 @@
 """What a moment costs, for what is made of particles: how many there are on each frame, in which part of the effect, and where the most are.
 
 The engine counts while the review steps and plays (Stage.counts), so this costs nothing of its own. "Play it through" counts the frames that
-nobody has been on yet, a few at each turn of the editor. A studio sets how many there may be ("limits": { "particles": 800 })."""
+nobody has been on yet, a few at each turn of the editor. A studio sets how many there may be ("limits": { "particles": 800 }).
+
+And the editor's own ways to show what costs (Stage.ways), like where something is drawn over itself: the viewport shows it, and so do the
+pictures to note on. What goes out to others, a page or a kept look, is always as the game shows it."""
 import time
 
 from . import setup as S
 from . import studio
+from .files import quiet
+from .together import LIVE
 
 BUDGET = 0.012   # seconds of one turn of the editor
 LONGEST = 2.0    # seconds, where somebody waits for the answer
@@ -17,6 +22,21 @@ class Cost:
     """The part of a Session that counts."""
     counting = None        # what "Play it through" is at: { the page's own words, "at": the next frame }
     told = (None, {}, 0.0)  # the version and its values, what the page knows of its frames, and when that was
+
+    way = None             # how it is shown, where that isn't as the game shows it
+
+    def on_way(self, m):
+        way = m.get("id") if m.get("id") in [x["id"] for x in quiet(self.stage.ways) or []] else None
+        if way != self.way and not self.run:
+            self.show_as(way)
+
+    def show_as(self, way):
+        self.way, self.have = way, {}
+        self.stage.see(way)
+        self.say_to_page({"is": "way", "id": way})
+        self.say_to_page({"is": "forget"})
+        LIVE.other_effect(self)
+        self.want = self.want or self.now
 
     def limit_of(self, asset):
         most = (studio.of(asset, "limits") or {}).get("particles")

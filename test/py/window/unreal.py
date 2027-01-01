@@ -316,16 +316,18 @@ class Blueprint(Asset):
         return self
 
 
-class StaticMesh(Asset):
+class _Mesh(Asset):
     def __init__(self, path, lods=1, verts=24, nanite=False, middle=(0, 0, 50), reach=(50, 50, 50)):
         super().__init__(path)
         self.lods, self.verts, self.nanite, self.middle, self.reach = lods, verts, nanite, middle, reach
 
+
+class StaticMesh(_Mesh):
     def get_num_triangles(self, lod_index):
         return self.verts // 2
 
 
-class SkeletalMesh(StaticMesh):
+class SkeletalMesh(_Mesh):
     pass
 
 
@@ -397,7 +399,20 @@ class MaterialInstanceDynamic(Object):
         self.users[parameter_name] = value
 
 
+class MaterialStatistics:
+    """A program of 30 instructions, and 8 more for each value that it has."""
+    def __init__(self, values):
+        self.props = {"num_pixel_shader_instructions": 30 + 8 * values, "num_samplers": 2}
+
+    def get_editor_property(self, name):
+        return self.props[name]
+
+
 class MaterialEditingLibrary:
+    @staticmethod
+    def get_statistics(material):
+        return MaterialStatistics(len(MaterialEditingLibrary._all(material)))
+
     @staticmethod
     def _all(m):
         out = {}
@@ -491,6 +506,9 @@ class Texture2D(Asset):
         super().__init__(path)
         self.size, self.color = (width, height), color
         self.props.update(srgb=True, compression_settings=compression_settings or TextureCompressionSettings.TC_DEFAULT)
+
+    def blueprint_get_memory_size(self):
+        return self.size[0] * self.size[1] * 4
 
     def blueprint_get_size_x(self):
         return self.size[0]
@@ -1565,14 +1583,26 @@ def picture(start, seen):
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 64, 36, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(row * 36)) + part(b"IEND", b"") + text
 
 
+class ViewModeIndex(EnumBase):
+    VMI_BRUSH_WIREFRAME, VMI_UNLIT, VMI_LIT, VMI_SHADER_COMPLEXITY, VMI_QUAD_OVERDRAW = 0, 2, 3, 8, 9
+
+
 class AutomationLibrary:
+    @staticmethod
+    def get_editor_active_viewport_view_mode():
+        return STATE.get("view mode", ViewModeIndex.VMI_LIT)
+
+    @staticmethod
+    def set_editor_active_viewport_view_mode(view_mode):
+        STATE["view mode"] = view_mode
+
     @staticmethod
     def take_high_res_screenshot(res_x, res_y, filename, camera=None, mask_enabled=False, capture_hdr=False, comparison_tolerance=None, comparison_notes="", delay=0.0, force_game_view=True):
         def do():
             if STATE["no_viewport"]:
                 return
             with open(filename, "wb") as f:
-                f.write(picture(b"\x89PNG", see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label)))
+                f.write(picture(b"\x89PNG", dict(see(EDITOR, camera.at, camera.camera_component.field_of_view, camera.label), **({"mode": STATE["view mode"]} if STATE.get("view mode", 3) != 3 else {}))))
         STATE["pilot"] = None  # it takes the viewport's camera and doesn't give it back
         TASKS.append(Task(2, do))
         return TASKS[-1]
@@ -1785,6 +1815,11 @@ class EditorValidatorSubsystem:
         if errors is None:
             return DataValidationResult.NOT_VALIDATED, [], []
         return DataValidationResult.INVALID if errors else DataValidationResult.VALID, [Text(e) for e in errors], [Text(w) for w in warnings]
+
+
+class SkeletalMeshEditorSubsystem:
+    def get_num_verts(self, mesh, lod_index):
+        return mesh.verts
 
 
 class StaticMeshEditorSubsystem:

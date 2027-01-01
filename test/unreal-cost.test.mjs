@@ -36,7 +36,42 @@ test('an effect under review: its particles by frame and part, the frame with th
   assert.deepEqual(e.pageErrors, []); await e.end();
 });
 
+test('where it is drawn over itself: the viewport and the pictures show it that way, what goes out does not, and the person has their view back', { skip, timeout: 90000 }, async () => {
+  const e = new Editor('ways'); await e.py('import unreal; unreal.STATE["view mode"] = unreal.ViewModeIndex.VMI_UNLIT'); await openEffect(e); await stopAt(e, 20);
+  const mode = () => e.py('out = unreal.STATE["view mode"]'), button = () => e.d.querySelector('[data-ue="ways"]');
+  const pick = (name) => { e.click('[data-ue="ways"]'); [...e.d.querySelectorAll('.ue-ways button')].find((b) => b.firstChild.textContent === name).click(); };
+  const last = () => e.py('import glob, json, os\nall_ = sorted(glob.glob(os.path.join(W.session.dir, "shots", "*.png")))\nraw = open(all_[-1], "rb").read() if all_ else b"{}"\nout = json.loads(raw[raw.index(b"{"):])');
+  assert.deepEqual([...button().parentNode.querySelectorAll('b')].map((b) => b.textContent), ['As in the game', 'Overdraw', 'Shader complexity', 'Wireframe', 'Unlit']);
+  await e.until(async () => (await last()).effects?.[0].frame === 20, 'a picture as it always is'); assert.equal((await last()).mode, 2);
+  pick('Overdraw'); await e.until(() => button().textContent === 'Overdraw', 'that it is on'); assert.equal(await mode(), 9); assert.equal(e.d.querySelector('.ue-ways').hidden, true);
+  await e.until(async () => (await last()).mode === 9, 'a new picture of the same frame'); assert.equal((await last()).effects[0].frame, 20);
+  // it stays on when the page comes again, and while it steps
+  const loads = e.loads; await e.py('W.session.save(); W.session.reload = True'); await e.until(() => e.loads > loads && button()?.textContent === 'Overdraw', 'the page again');
+  await stopAt(e, 21); await e.until(async () => (await last()).effects?.[0].frame === 21 && (await last()).mode === 9, 'the next frame');
+  // what others get is as the game shows it
+  e.click('[data-ue="look"]'); await e.until(async () => await mode() === 2, 'the usual view for a kept look'); await e.until(() => button().textContent === 'As in the game', 'that it says so');
+  await e.until(async () => (await e.py('out = len([x for x in W.session.setup["shots"] if x.get("kept")])')) === 1, 'the kept look');
+  pick('Shader complexity'); await e.until(async () => await mode() === 8, 'another way');
+  e.click('[data-ue="home"]'); await e.until(async () => await mode() === 2, 'the view that the person had before');
+  assert.deepEqual(e.pageErrors, []); await e.end();
+});
+
 test('an engine that can\'t count says nothing, and nothing of it is on the page', { skip, timeout: 60000 }, async () => {
   const e = new Editor('uncounted'); await e.py('import unreal; unreal.STATE["no_cache"] = True'); await openEffect(e);
   await stopAt(e, 5); assert.equal(badge(e), ''); assert.deepEqual(e.pageErrors, []); await e.end();
+});
+
+test('what a material, a texture and a character cost, and the limits of the studio for them', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('weights'); mkdirSync(join(e.project, 'ReviewKit'), { recursive: true });
+  writeFileSync(join(e.project, 'ReviewKit/settings.json'), JSON.stringify({ folders: { '/Game': { limits: { instructions: 40, samplers: 4, memory: 2, vertices: 100 } } } }));
+  const [found, weights] = await e.py(`import unreal, review_window
+from review_kit_core import studio
+from review_kit_core.engine import ENGINE
+base = unreal.Material("/Game/M/M_Master", {"Roughness": 0.4, "Glow": 1.0})
+all_ = ["/Game/M/MI_Metal", "/Game/M/T_Metal", "/Game/M/SK_Soldier"]
+made = [unreal.MaterialInstanceConstant(all_[0], base, {"Tint": unreal.LinearColor(1, 0, 0, 1)}), unreal.Texture2D(all_[1], 1024, 1024), unreal.SkeletalMesh(all_[2], verts=900)]
+out = [studio.look_over(all_)["bad"], [ENGINE.measured(p) for p in all_]]`);
+  assert.ok(weights[0].instructions > 40 && weights[0].samplers === 2, JSON.stringify(weights)); assert.ok(weights[1].memory > 0.001); assert.ok(weights[2].vertices > 100);
+  assert.deepEqual(found.map((x) => x.replace(/^\S+ has [\d.,]+/, 'It has N')), ['It has N shader instructions. The limit is 40.', 'It has N MB in memory. The limit is 2.', 'It has N vertices. The limit is 100.']);
+  await e.end();
 });

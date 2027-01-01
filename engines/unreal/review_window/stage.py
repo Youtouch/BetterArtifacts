@@ -16,6 +16,14 @@ from .editor import After, Effect, Eye, load, Level, Moved, Sequence, actor_view
 from .game import Lens, OwnEyes
 
 
+WAYS = (  # of Unreal's own view modes, the ones that Epic's guide to the cost of effects looks at, and the two that a model is looked at in
+    ("overdraw", "Overdraw", "How often each spot is drawn over itself", "VMI_QUAD_OVERDRAW"),
+    ("complexity", "Shader complexity", "What each spot costs to draw: green is cheap, red and white are expensive", "VMI_SHADER_COMPLEXITY"),
+    ("wireframe", "Wireframe", "Its triangles", "VMI_BRUSH_WIREFRAME"),
+    ("unlit", "Unlit", "Its colors without any light", "VMI_UNLIT"),
+)
+
+
 class Stage(engine.Stage):
     """Everything the review has in the level. go() for a moment, look() for a camera, picture() for a file, close() to leave no trace."""
 
@@ -26,6 +34,7 @@ class Stage(engine.Stage):
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
         self.eye, self.lens = Eye("Review: eye"), Eye("Review: lens")
         self.looking, self.home, self.props, self.late = None, None, {}, False
+        self.usually = None  # the view mode that the person had before see()
         self.files = {}  # asset -> (whether it has changes nobody saved, when its file was written)
         self.kinds = {v["name"]: v["kind"] for v in setup["values"]}
 
@@ -226,6 +235,21 @@ class Stage(engine.Stage):
         self.moved = Moved()
         quiet(subsystem("LevelEditorSubsystem").editor_invalidate_viewports)
 
+    def ways(self):
+        if self.setup["source"] in S.FLAT or self.setup["source"] in ("screen", "data"):  # not drawn by the viewport, or by the game
+            return []
+        return [{"id": id_, "name": name, "hint": hint} for id_, name, hint, mode in WAYS if hasattr(unreal.ViewModeIndex, mode)]
+
+    def see(self, way):
+        lib, mode = unreal.AutomationLibrary, next((getattr(unreal.ViewModeIndex, x[3]) for x in WAYS if x[0] == way), None)
+        if mode is not None and self.usually is None:
+            self.usually = quiet(lib.get_editor_active_viewport_view_mode) or unreal.ViewModeIndex.VMI_LIT
+        if mode is not None or self.usually is not None:
+            quiet(lib.set_editor_active_viewport_view_mode, self.usually if mode is None else mode)
+        if mode is None:
+            self.usually = None
+        self.moved = Moved()
+
     def counts(self):
         return self.source.counted if isinstance(self.source, Effect) and self.source.counted else None
 
@@ -321,6 +345,7 @@ class Stage(engine.Stage):
         if not self.source or self.setup["source"] in S.FLAT:  # nothing was put in the level
             quiet(self.restore)
             return
+        self.see(None)
         self.look(None)
         for source in list(self.each.values()) or [self.source]:
             quiet(source.remove)

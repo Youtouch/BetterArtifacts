@@ -25,7 +25,7 @@ test('an editor in Japanese has the window in Japanese, says who translated it, 
   // a review
   await openEffect(e, /ビューポートでライブ表示中/); await settle();
   assert.equal(e.d.querySelector('[data-ue="settings"]').textContent, '設定'); assert.equal(e.d.querySelector('[data-ue="apply"]').textContent, '適用');
-  const left = {};
+  const left = {}; e.click('[data-ue="ways"]'); await settle(); assert.deepEqual(english(e, e.d.querySelector('.ue-way')), []); e.click('[data-ue="ways"]');
   for (const id of ['hand', 'settings', 'cost', 'share', 'line']) {
     if (id !== 'settings' && id !== 'cost') e.click('[data-ue="menu"]'); await settle(); left.menu ||= id === 'settings' || id === 'cost' ? null : english(e, e.d.querySelector('.ue-menu'));
     if (id === 'share') { e.click('[data-ue="menu"]'); continue; }
@@ -54,6 +54,6 @@ test('a language that the window does not have is English, and nothing is said a
 test('the browser version of the window answers all that the window asks', () => {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), editor = read('tools/unreal-try/editor.js');
   const asked = new Set(['window.js', 'home.html'].flatMap((f) => [...read(`engines/window/review_kit_core/${f}`).matchAll(/\btell\('([a-z]+)'/g)].map((m) => m[1])));
-  const only = ['bring', 'task', 'thing']; // it never offers these: no files come, and it has no tracker and no level
+  const only = ['bring', 'task', 'thing', 'way']; // it never offers these: no files come, and it has no tracker, no level and no view modes
   assert.ok(asked.size > 30); assert.deepEqual([...asked].filter((k) => !only.includes(k) && !new RegExp(`^    (?:'home:)?${k}'?: `, 'm').test(editor)), []);
 });

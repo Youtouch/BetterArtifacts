@@ -258,6 +258,7 @@
       const link = window.ReviewKit.liveOver((s) => { if (current.get(m.id) === turn && !(window.RKLink.slow() && s.indexOf('{"t":"ptr"') === 0)) tell('live', { id: m.id, s }); }, m.hosting);
       links.set(m.id, link);
     },
+    way(m) { waysNow(m.id); },
     forget() { pics.clear(); if (film) film.waits = null; still = performance.now(); wantKey = ''; }, // something else in the level changed
     status(m) { status(m.text || fine, m.kind); },
     say(m) { window.ReviewKit.say(m.text, m.ms || 6000); },
@@ -289,6 +290,7 @@
       + (BEFORE || U.differs && !REMOTE && !HOST ? button('earlier', 'Earlier ones', BEFORE ? 'What your source control has of it, beside today\'s, on the same frame and camera' : 'What your source control has of it, and what is different today') : '')
       + (U.opens && !REMOTE && !HOST ? button('openit', 'Open it', 'In its own editor in ' + ENGINE) : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
+      + ((U.ways || []).length ? '<span class="ue-way">' + button('ways', 'As in the game', 'How the viewport shows it, and the pictures: overdraw, shader complexity and more') + '<span class="ue-menu ue-ways" hidden></span></span>' : '')
       + (HOST ? '' : '<button type="button" class="ue-task" data-ue="task" hidden></button><button type="button" class="ue-checks" data-ue="checks" hidden></button><button type="button" class="ue-since" data-ue="since" hidden></button><button type="button" class="ue-cost" data-ue="cost" title="What it costs: its particles by part, and on which frame there are the most" hidden></button><span class="ue-beside" hidden><button type="button" data-ue="before" aria-label="The one before">‹</button><span></span><button type="button" data-ue="after" aria-label="The next one">›</button></span><span class="ue-team" hidden></span>')
       + (HOST ? button('live', '', '') : (U.source === 'picture' || PAGE || REVIEWING ? '' : button('settings', 'Set up', FLAT ? 'The values that may change' : SCREEN ? 'Sizes of screen, and the values that may change' : 'Frames, cameras and the values that may change'))
         + '<span class="ue-drop">' + button('menu', 'Share', 'Show it to others') + '<span class="ue-menu" hidden>'
@@ -300,7 +302,7 @@
         + button('line', '<b>Line for the changelist</b><small>Which review it was, and who approved it</small>', '')
         + '</span></span>'
         + (REVIEWING ? button('answer', 'Answer', 'Approve it, or say what has to change', 'ue-main') : U.source === 'picture' || (PAGE && !U.writes) ? '' : button('apply', 'Apply', U.source === 'text' ? 'Put your edits into the file. Nothing else in it changes' : 'Put this version\'s values into the project. You see what changes first, and it is one undo step', 'ue-main'))));
-    statusEl = bar.querySelector('.ue-status');
+    statusEl = bar.querySelector('.ue-status'); waysNow(U.way || null);
     document.body.append(bar);
     document.documentElement.classList.add('ue-live');
     if (REVIEWING) document.documentElement.classList.add('ue-answers'); // one button to answer with, not two
@@ -327,6 +329,7 @@
       if (id === 'checks') return checkList(checks);
       if (id === 'since') return changes && sinceList(changes);
       if (id === 'cost') return costList();
+      if (id === 'ways') { const w = bar.querySelector('.ue-ways'); w.hidden = !w.hidden; if (!w.hidden) w.firstChild.focus(); return; }
       if (id === 'line') return tell('line');
       if (id === 'home') return tell('home', { doc: window.ReviewKit.feedback() });
       if (id === 'film') return startFilm();
@@ -348,9 +351,16 @@
       tell('settings');
     });
   }
-  const menu = () => bar.querySelector('.ue-menu');
+  function waysNow(id) { // the ways in which the editor can show it, and the one that is on
+    const box = bar && bar.querySelector('.ue-ways'), b = bar && bar.querySelector('[data-ue="ways"]'); if (!box) return;
+    const all = [{ id: null, name: 'As in the game', hint: 'With its light and its materials' }].concat(U.ways), on = all.find((x) => x.id === id) || all[0];
+    U.way = id; b.textContent = on.name; b.dataset.on = on.id ? '1' : ''; box.textContent = '';
+    for (const x of all) { const o = el('button', '', '<b></b><small></small>'); o.type = 'button'; o.children[0].textContent = x.name; o.children[1].textContent = x.hint; o.setAttribute('aria-pressed', String(x === on)); o.onclick = () => { box.hidden = true; b.focus(); tell('way', { id: x.id }); }; box.append(o); }
+  }
+  const menu = () => bar.querySelector('.ue-drop .ue-menu');
   function drop(on) { const m = menu(); if (!m || m.hidden === !on) return; m.hidden = !on; bar.querySelector('[data-ue="menu"]').setAttribute('aria-expanded', String(on)); if (on) (Array.from(m.children).find((x) => !x.hidden) || m).focus(); }
-  addEventListener('pointerdown', (e) => { if (bar && !(e.target.closest && e.target.closest('.ue-drop'))) drop(false); }, true);
+  addEventListener('pointerdown', (e) => { if (bar && !(e.target.closest && e.target.closest('.ue-drop'))) drop(false); const w = bar && bar.querySelector('.ue-ways'); if (w && !(e.target.closest && e.target.closest('.ue-way'))) w.hidden = true; }, true);
+  addEventListener('keydown', (e) => { const w = bar && bar.querySelector('.ue-ways'); if (e.key === 'Escape' && w && !w.hidden) { w.hidden = true; bar.querySelector('[data-ue="ways"]').focus(); e.stopPropagation(); } }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar && menu() && !menu().hidden) { drop(false); bar.querySelector('[data-ue="menu"]').focus(); e.stopPropagation(); } }, true);
   const made = () => (U.source === 'sound' ? versions().reduce((o, v) => { const n = !asRecorded(v.tokens) && recs.get(recKey(v.tokens)); if (n) o[v.id] = n; return o; }, {}) : {}); // the recordings with other values
   const versions = () => (window.ReviewKit.versions ? window.ReviewKit.versions() : []); // a page from before it had them

@@ -2511,6 +2511,8 @@ class Exporter:
     @staticmethod
     def run_asset_export_task(task):
         asset, how = task.props["object"], task.props["exporter"]
+        if asset is None:
+            os._exit(139)  # as Unreal 5.8.4 does
         if isinstance(how, (SoundExporterWAV, TextureExporterPNG)):
             if type(asset) not in (SoundWave, Texture2D) or getattr(asset, "channels", 1) > 2 or asset.props.get("compression_settings") == TextureCompressionSettings.TC_HDR:
                 return False

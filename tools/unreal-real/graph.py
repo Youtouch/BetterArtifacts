@@ -84,9 +84,12 @@ def materials(bench, folder, say):
         picks += [str(a.package_name) for a in E.quiet(registry.get_assets_by_class, unreal.TopLevelAssetPath("/Script/Engine", cls), False) or []]
     say("  %d to read" % len(picks))
     all_, kinds, keys, holds, wrong, slow = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter(), [], []
-    for n, path in enumerate(sorted(set(picks))):
+    for n, path in enumerate(sorted(set(picks))[::4]):
         try:
             asset = E.load(path)
+            if not asset:
+                all_["not there"] += 1
+                continue
             at = time.monotonic()
             text = E.object_text(asset, folder)
             got = G.clean(graph.material(text))

@@ -2521,6 +2521,10 @@ class Exporter:
             return True
         if not STATE["t3d"]:
             return False
+        if isinstance(asset, Material) and getattr(asset, "logic", ""):
+            with open(task.props["filename"], "wb") as f:
+                f.write(asset.logic.encode("utf-16"))
+            return True
         if isinstance(asset, WidgetBlueprint) or getattr(asset, "cls", None):
             held = asset.variables if isinstance(asset, WidgetBlueprint) else asset.cls.defaults.props
             names = held if isinstance(asset, WidgetBlueprint) else [n for n in getattr(asset, "own", held) if n != "character_movement"]

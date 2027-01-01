@@ -101,3 +101,16 @@ test('handed over: a colleague sees the graph that was meant, with what is diffe
   assert.deepEqual(nodes(b).filter((n) => n[1]), [['Apply Damage', 'changed']]);
   for (const e of [a, b]) { assert.deepEqual(e.pageErrors, []); await e.end(); }
 });
+
+test('a material: its expressions, with what hangs on which input, in the page for others too', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('graphs-material');
+  await e.py(`import logic\nM = unreal.Material("/Game/M/M_Paint", {"Roughness": 0.4})\nM.logic = logic.paint()\nS["selected_assets"] = [M]\nreview_window.open_window()`);
+  await e.until(() => e.d.getElementById('sel-name')?.textContent === 'Review M_Paint', 'the first page'); e.click('#sel');
+  await e.until(() => /Live in the viewport/.test(e.bar), 'the review');
+  assert.ok(views(e).includes('Material graph'), views(e).join()); to(e, 'material-graph');
+  assert.deepEqual(nodes(e).map((n) => n[0]).sort(), ['Glow', 'M_Paint', 'Multiply', 'Roughness', 'Roughness', 'Texture Sample', 'Tint']);
+  assert.equal(onPage(e).querySelectorAll('.ue-gwires path').length, 6);
+  assert.match(onPage(e).querySelector('[data-label="M_Paint"]').textContent, /Base Color.*Roughness.*Emissive Color.*Blend Mode/);
+  const html = await e.py('out = W.session.page_for("Sam", "Ada")'); assert.match(html, /"Material graph"/);
+  assert.deepEqual(e.pageErrors, []); await e.end();
+});

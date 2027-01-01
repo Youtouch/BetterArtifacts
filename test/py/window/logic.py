@@ -101,3 +101,20 @@ def rifle(now=True, large=False):
         link(a, "then", b, "execute")
         rows += [a, b]
     return text([("UbergraphPages", "EventGraph", event + rows), ("FunctionGraphs", "UserConstructionScript", [build]), ("FunctionGraphs", "Reload", [enter, put]), ("", "ExecuteUbergraph_BP_Rifle", [made])])
+
+
+def paint(rough=0.4):
+    """A material with a layered roughness, as Unreal writes one: every expression an object of its own."""
+    def one(cls, name, at, *more):
+        return ('   Begin Object Class=/Script/Engine.MaterialExpression%s Name="MaterialExpression%s_%s" ExportPath="x"\n   End Object' % (cls, cls, name),
+                '   Begin Object Name="MaterialExpression%s_%s" ExportPath="x"\n%s\n      MaterialExpressionEditorX=%d\n      MaterialExpressionEditorY=%d\n      MaterialExpressionGuid=%s\n      Material="/Script/Engine.Material\'M_Paint\'"\n   End Object'
+                % (cls, name, "\n".join("      " + x for x in more), at[0], at[1], guid(cls, name)))
+    on = lambda cls, name, more="": '(Expression="/Script/Engine.MaterialExpression%s\'M_Paint:MaterialExpression%s_%s\'"%s)' % (cls, cls, name, more)
+    all_ = [one("TextureSample", "0", (-900, 0), 'Texture="/Script/Engine.Texture2D\'/Game/Materials/T_Scratches.T_Scratches\'"'), one("ScalarParameter", "0", (-900, 300), "DefaultValue=%f" % rough, 'ParameterName="Roughness"'),
+            one("Multiply", "0", (-500, 200), "A=" + on("TextureSample", "0", ",OutputIndex=1,Mask=1,MaskR=1"), "B=" + on("ScalarParameter", "0")), one("VectorParameter", "0", (-500, -100), "DefaultValue=(R=0.600000,G=0.100000,B=0.050000,A=1.000000)", 'ParameterName="Tint"'),
+            one("Custom", "0", (-500, 500), 'Code="float3 a = Tint;\\r\\nreturn a * 2;"', 'Description="Glow"', 'Inputs(0)=(InputName="Tint",Input=%s)' % on("VectorParameter", "0")), one("Comment", "0", (-960, 150), "SizeX=900", "SizeY=260", 'Text="Roughness"')]
+    data = ('   Begin Object Class=/Script/Engine.MaterialEditorOnlyData Name="M_PaintEditorOnlyData" ExportPath="x"\n   End Object',
+            '   Begin Object Name="M_PaintEditorOnlyData" ExportPath="x"\n      BaseColor=%s\n      Roughness=%s\n      EmissiveColor=%s\n      ExpressionCollection=(Expressions=("/Script/Engine.MaterialExpressionMultiply\'M_Paint:MaterialExpressionMultiply_0\'"))\n   End Object'
+            % (on("VectorParameter", "0", ",Mask=1,MaskR=1,MaskG=1,MaskB=1"), on("Multiply", "0"), on("Custom", "0")))
+    return "\r\n".join("\n".join(['Begin Object Class=/Script/Engine.Material Name="M_Paint" ExportPath="x"'] + [a for a, _ in all_ + [data]] + [b for _, b in all_ + [data]]
+                                 + ["   BlendMode=BLEND_Masked", "   EditorOnlyData=\"/Script/Engine.MaterialEditorOnlyData'M_PaintEditorOnlyData'\"", "End Object", ""]).split("\n"))

@@ -69,6 +69,12 @@ With every hand over goes a list of how it is: the values, `marks()` with a few 
 place and a look for everything in it. Two of them side by side say what changed, so no engine has to open an older version for that. `under()` says which of them a spot of a picture shows, and `go_to()` puts one of them in front of the
 person. All three are optional.
 
+### What it costs, other ways to show it, and other places
+`Stage.counts()` says how many particles each part of the thing under review has on the frames that were seen, and the window makes the count in the
+bar, the table and the limit from it. `Stage.ways()` names the engine's own views of what costs, like overdraw, and `see(way)` switches to one and back.
+`Stage.stand(place)` puts the thing somewhere else in the level, for the kinds named in `Stage.STANDS`; each place is a camera of the review with a
+`stand`, so nothing else changes. All of them are optional: without one, the window leaves its button out.
+
 ### When the engine isn't ready
 
 An engine that still has to compile or load something says so in `again()`. The core then calls `go()` once a second until it is ready, takes no picture before that, and shows the person what `waits()`

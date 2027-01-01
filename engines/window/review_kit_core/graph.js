@@ -105,7 +105,7 @@
     h.host.append(sheet, tag);
     h.scale = k;
   }
-  window.ReviewKit.mount('graph', (host, tokens, ctx) => {
+  if (G.pages.length) window.ReviewKit.mount('graph', (host, tokens, ctx) => {
     const h = { host, ctx, cam: host.dataset.cam }; hosts.add(h); draw(h);
     return { update() {}, destroy() { hosts.delete(h); } };
   });

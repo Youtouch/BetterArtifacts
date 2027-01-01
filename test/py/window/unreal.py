@@ -2534,6 +2534,11 @@ class Exporter:
             with open(task.props["filename"], "wb") as f:
                 f.write((getattr(asset, "logic", "") + "".join('NewVariables(%d)=(VarName="%s",VarGuid=00,%s)\r\n' % (i, n, pin(n)) for i, n in enumerate(names))).encode("utf-16"))
             return True
+        if not hasattr(asset, "users"):  # anything else: its plain numbers and words
+            own = {"".join(x.capitalize() for x in k.split("_")): v for k, v in sorted((getattr(asset, "props", None) or {}).items()) if isinstance(v, (bool, int, float, str))}
+            with open(task.props["filename"], "wb") as f:
+                f.write(("Begin Object Class=/Script/Engine.%s Name=\"%s\"\r\n%sEnd Object\r\n" % (type(asset).__name__, asset.get_name(), "".join("   %s=%s\r\n" % (k, '"%s"' % v if isinstance(v, str) else v) for k, v in own.items()))).encode("utf-16"))
+            return True
         names = "".join('SortedParameterOffsets(%d)=(Name="%s",Offset=%d)\r\n' % (i, n, i * 4) for i, n in enumerate(task.props["object"].users))
         with open(task.props["filename"], "wb") as f:
             f.write(("Begin Object Class=/Script/Niagara.NiagaraSystem\r\n" + names + "End Object\r\n").encode("utf-16"))

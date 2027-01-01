@@ -1670,6 +1670,9 @@ class EditorActorSubsystem:
             a.parts.append(StaticMeshComponent(a, object_to_use.mesh))
         if isinstance(object_to_use, NiagaraSystem):
             a.parts.append(NiagaraComponent(a, object_to_use, EDITOR))
+        if getattr(object_to_use, "grumbles", False):  # the actor is there, and its construction script had something to say
+            a.made = object_to_use.cls
+            raise RuntimeError("EditorActorSubsystem: Accessed None trying to read property Manager")
         return a
 
     @not_in_play

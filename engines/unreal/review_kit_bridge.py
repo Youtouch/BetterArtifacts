@@ -350,8 +350,36 @@ def set_cells(table, cells):
         raise ValueError(f"Unreal could not fill {table.get_name()} again")
 
 
+def _text_names(text):
+    """The names at the first level of a struct's text: (Damage=2.0,Kick=(X=1.0),Says="a, b=c") has Damage, Kick and Says."""
+    flat, deep = "", 0
+    for piece in re.findall(r'"(?:[^"\\]|\\.)*"|[()]|[^"()]+', text):
+        deep -= piece == ")"
+        flat += piece if deep == 1 and piece not in "()" and piece[0] != '"' else ""
+        deep += piece == "("
+    return re.findall(r"(?:^|,)\s*(\w+)=", flat)
+
+
+def made_names(struct):
+    """{ a name as people gave it: as Unreal has it inside } of a struct that was made in the editor, which Python knows only as a struct.
+    Unreal adds a number and an id to each: Damage is Damage_2_01A2CE4E51F17166A078914FC2DF9F51, and it is only found by that."""
+    out = {}
+    try:
+        for whole in _text_names(struct.export_text() or ""):
+            made = re.fullmatch(r"(MemberVar_\d+|.+(?=_\d+_))(?:_\d+)?_[0-9A-F]{32}", whole)  # MemberVar_0 is one that nobody has named yet
+            short = made.group(1) if made else whole
+            out[whole if short in out else short] = whole
+    except Exception:
+        pass
+    return out
+
+
 def _own_name(obj, name):
     """A property as this object knows it: Unreal's Python has max_walk_speed for its own, and MaxAmmo as it is for a Blueprint's."""
+    if type(obj) is unreal.StructBase:
+        for short, whole in made_names(obj).items():
+            if _bare(name) in (_bare(short), _bare(whole)):
+                return whole
     for n in dict.fromkeys((_snake(name), name, name.replace("_", " "))):
         try:
             obj.get_editor_property(n)

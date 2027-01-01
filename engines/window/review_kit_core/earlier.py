@@ -2,13 +2,14 @@
 """An asset's file as it was before: which ones the project's source control has, and one of them again, to lie beside today's.
 Plain Python, like proof.py. It only reads: nothing is checked out, and the file in the project stays as it is."""
 import datetime
+import hashlib
 import os
+import re
 import secrets
-import shutil
 import threading
 
 from .files import swap
-from .proof import NOTHING, answers, ask, plain
+from .proof import ask, first_line, p4, plain, plain_again
 
 MOST = 30
 WAIT = 180.0  # seconds: a file can be hundreds of megabytes
@@ -23,10 +24,6 @@ def day(seconds):
         return ""
 
 
-def first_line(text):
-    return next((" ".join(x.split())[:100] for x in str(text or "").splitlines() if x.strip()), "")
-
-
 def history(file, folder, kind, options=()):
     """[{ id, name, by, when, words }] of what was submitted of this file, newest first. None when there is nobody to ask."""
     if kind.startswith("Git"):
@@ -36,22 +33,47 @@ def history(file, folder, kind, options=()):
             return None
         rows = [(x.strip().split(cut) + [""] * 5)[:5] for x in raw.decode("utf-8", "replace").split(end)[1:]]
         return [{"id": i, "name": n, "by": by, "when": day(at), "words": first_line(words)} for i, n, by, at, words in rows if i]
-    p4 = shutil.which("p4") if kind.startswith("Perforce") else None
-    raw = p4 and ask([p4, "-G", "-d", folder] + list(options) + ["filelog", "-L", "-m", str(MOST), plain(file)], folder)
-    if raw is None:
+    if not kind.startswith("Perforce"):
         return None
-    out = []
-    for got in answers(raw):
-        if got.get("code") == "error":
-            if NOTHING.search(got.get("data", "")):
-                continue
-            return None
-        n = 0
-        while got.get("depotFile") and "rev%d" % n in got and not out[MOST - 1:]:
-            if "delete" not in got.get("action%d" % n, "") and got.get("action%d" % n) not in ("purge", "archive"):
-                out.append({"id": got["rev%d" % n], "name": "#" + got["rev%d" % n], "by": got.get("user%d" % n, ""), "when": day(got.get("time%d" % n)), "words": first_line(got.get("desc%d" % n))})
+    said, wrong = p4(["filelog", "-i", "-s", "-L", "-m", str(MOST), plain(file)], folder, options)
+    if wrong:
+        return None
+    out, own = [], ""
+    for got in said:
+        path, n = got.get("depotFile", ""), 0
+        own = own or path
+        while path and "rev%d" % n in got:
+            rev, how = got["rev%d" % n], got.get("action%d" % n, "")
+            # What another stream has of it, or what it was called before: only what somebody made there, as the rest is a copy
+            if "delete" not in how and how not in ("purge", "archive") and (path == own or how in ("add", "edit")):
+                out.append((int(got.get("change%d" % n) or 0), {"id": rev if path == own else "%s#%s" % (path, rev), "name": "#" + rev + ("" if path == own else ", " + elsewhere(path, own)),
+                                                                "by": got.get("user%d" % n, ""), "when": day(got.get("time%d" % n)), "words": first_line(got.get("desc%d" % n))}))
             n += 1
-    return out
+    return [x for _, x in sorted(out, key=lambda x: -x[0])][:MOST]
+
+
+def elsewhere(path, own):
+    """How another file of the server is told from this one: by its stream, or by its name where that is another."""
+    a, b = plain_again(path).split("/"), plain_again(own).split("/")
+    if a[-1] != b[-1]:
+        return a[-1].rsplit(".", 1)[0]
+    while len(a) > 3 and len(b) > 3 and a[-1] == b[-1]:
+        a, b = a[:-1], b[:-1]
+    return "/".join(a)
+
+
+def called(id_):
+    """What the file was called then, without its ending, where that can be another name than today's."""
+    return plain_again(id_.rsplit("#", 1)[0]).rsplit("/", 1)[-1].rsplit(".", 1)[0] if id_.startswith("//") else ""
+
+
+def place(asset, id_):
+    """(the asset, a few letters) by which the engine says where the earlier file has to lie: with the name that the file had then, as some
+    have it inside too."""
+    if not id_.startswith("//"):
+        return asset, id_[:12]
+    at, name = asset.rsplit("/", 1) if "/" in asset else ("", asset)
+    return "%s/%s" % (at, name.replace(name.split(".")[0], called(id_))) if name else asset, hashlib.sha256(id_.encode("utf-8")).hexdigest()[:12]
 
 
 def fetch(file, id_, to, folder, kind, options=()):
@@ -72,13 +94,11 @@ def fetch(file, id_, to, folder, kind, options=()):
             with open(half, "wb") as f:
                 f.write(raw)
         else:
-            p4 = shutil.which("p4")
-            if not p4 or not str(id_).isdigit():
+            if not re.fullmatch(r"\d+|//[^#\0-\x1f]+#\d+", str(id_)) or "..." in id_ or "*" in id_:
                 return "it isn't there"
-            raw = ask([p4, "-G", "-d", folder] + list(options) + ["print", "-o", half, "%s#%s" % (plain(file), id_)], folder, WAIT)
-            wrong = [x.get("data", "") for x in answers(raw or b"") if x.get("code") == "error"]
-            if raw is None or wrong or not os.path.exists(half):
-                return first_line(wrong[0] if wrong else "") or "Perforce didn't answer"
+            _, wrong = p4(["print", "-o", half, id_ if id_.startswith("//") else "%s#%s" % (plain(file), id_)], folder, options, WAIT)
+            if wrong or not os.path.exists(half):
+                return wrong or "it isn't there any more"
             os.chmod(half, 0o644)
         swap(half, to)
         return ""

@@ -17,7 +17,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   compare. For the author and for whoever reviews.
 - **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and
   `gate.py` answers a computer, a build machine or Epic's Submit Tool. An approval is for the file as it was looked at, so one that was saved again needs another.
-- **Earlier ones**, in Unreal: what Perforce or Git has of an asset, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
+- **Earlier ones**, in Unreal: what Perforce or Git has of an asset, with what was made of it in the Perforce stream it came from or under another name, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
 - A note from a colleague brings the picture it was made on, in Unreal: sparks that fall in other places on the author's computer, or a value that was changed since, no longer make it hard to see what was
   meant. On every review page, a colleague's note shows the pictures they attached to it; those were kept in the file and not shown.
 - Notes that know their spot in the level, in Unreal: **Note from here** makes a picture of where you stand to note on, and **Show it in the level** takes whoever reads the note there and selects what it is on.
@@ -103,6 +103,9 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
 
 ### Fixed
 - A review of a Blueprint or an interface screen with an event dispatcher crashed Unreal 5.8: its Python gives out a dispatcher that it has thrown away already, and ends when it is asked for the same one again. The window leaves them alone now, as they are no values.
+- A Blueprint whose construction script reports an error when it is put into the level, like one that misses another actor there, can be reviewed in Unreal. Until now the window gave up on it and left its copy in the level until the editor closed.
+- The values in a struct that was made in Unreal's editor have the names people gave them, and no longer the letters that Unreal adds inside (*Damage*, not *Damage_2_01A2CE…*).
+- Perforce is asked as its command reference says. A server that couldn't be reached was taken for one with nothing in it, so `gate.py` without a list let everything through and an answer was called *not submitted yet*. Now both say that Perforce didn't answer. Long lists of files no longer go over what Windows takes at once, a server that answers in another language than English is understood, and `p4` is found on a Mac when Unreal was started from the Dock.
 - Stepping an effect back showed the scene without the effect in Unreal 5.7. It shows the frame from before now, as in 5.8 and 5.9.
 - What changed in a very large level, in Unreal: beyond 20,000 things the list left some out and could call others new or gone that were neither. It counts all of them now, and what a hand over writes down for a large level takes a sixth of the room.
 - A review with values from a studio's extension, opened by a colleague who hasn't got that extension yet, says which of them can't be tried there and why. It named an address that means nothing to anybody.

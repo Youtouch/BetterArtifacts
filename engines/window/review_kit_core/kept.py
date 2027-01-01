@@ -81,7 +81,7 @@ class Kept:
         if not id_:
             self.asking = earlier.Asked(lambda: earlier.history(file, folder, it.name, reach), {"then": lambda got: self.say_earlier(got, version, it.name)})
             return self.tell("Asking %s" % it.name, 3000)
-        there = E.earlier(self.carried.get(asset, asset), id_[:12])
+        there = E.earlier(*earlier.place(self.carried.get(asset, asset), id_))
         if not there:
             raise S.Problem("%s can't open an earlier one of these beside today's." % E.name)
         if differ:
@@ -90,7 +90,7 @@ class Kept:
                                         {"then": lambda got: self.show_differences(got, there[1], asset, was, it.name)})
             return self.tell("Getting it from %s" % it.name, 6000)
         self.on_keep(m)
-        label, words = str(m.get("label") or id_[:12])[:60], str(m.get("words") or "")[:200]
+        label, words = str(m.get("label") or earlier.place("", id_)[1])[:60], str(m.get("words") or "")[:200]
         self.asking = earlier.Asked(lambda: "" if os.path.exists(there[0]) else earlier.fetch(file, id_, there[0], folder, it.name, reach),
                                     {"then": lambda got: self.keep_earlier(got, there[1], version, of, label, words, it.name)})
         self.tell("Getting it from %s" % it.name, 6000)

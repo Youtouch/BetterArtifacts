@@ -14,7 +14,7 @@ import shutil
 import time
 
 from . import setup as S
-from . import pictures, waves
+from . import graphs, pictures, waves
 from .kept import EARLIER
 
 KINDS = {"effect": "an effect", "sequence": "a sequence", "animation": "an animation", "model": "a model", "material": "a material", "screen": "an interface screen", "level": "the open level", "sound": "a sound", "picture": "a texture", "data": "gameplay data"}
@@ -226,7 +226,7 @@ def review(engine, bench, source, x, one, add, true):
         s.update({k: v for k, v in (one(says("what there is to know about it"), lambda: plain(stage.settle(True))) or {}).items() if k != "compare"})
         stage.know(s)
         if source == "data":
-            yield from data(stage, bench, s, outside, one, add, says, true)
+            yield from data(engine, stage, bench, s, outside, one, add, says, true)
         elif source in S.FLAT:
             yield from flat(stage, bench, source, one, says, true)
         else:
@@ -366,13 +366,26 @@ def moving(stage, bench, source, s, own, outside, one, add, says, true, view):
         yield from pair("and back is the picture from before", (looks[0], late, today), (looks[0], late, today), True, "it is another one")
 
 
-def data(stage, bench, s, address, one, add, says, true):
+def data(engine, stage, bench, s, address, one, add, says, true):
     """Values that no picture has to show: the running game has them."""
     found = one(says("its values, found without typing"), lambda: true([S.clean_value(plain(v)) for v in stage.values(None, bench.folder)], "none"), len) or []
     v = next((v for v in found if v["name"] == address), None)
     one(says("each by its full address"), lambda: true(not [v for v in found if S.effect_name(v["name"])] and v, "values() has no %s" % S.short(address)))
     if not v:
         return
+    try:
+        logic = engine.graphs(s["asset"], bench.folder)
+    except Exception as error:
+        logic = add(False, says("its graphs of nodes"), "%s: %s" % (type(error).__name__, error))
+    if logic:
+        def whole():
+            clean = graphs.clean(plain(logic))
+            true(all(g["nodes"] for g in clean) and [len(g["links"]) for g in clean] == [len(g["links"]) for g in logic], "a graph without a node, or a link to a node that isn't there")
+            pins = {(n["id"], p["id"]) for g in clean for n in g["nodes"] for side in ("in", "out") for p in n.get(side) or []}
+            true(all((a, p) in pins and (b, q) in pins for g in clean for a, p, b, q in g["links"]), "a link to a pin that isn't there")
+            true(not graphs.differs(graphs.compare(clean, graphs.clean(plain(engine.graphs(s["asset"], bench.folder))))), "asked twice, they are not the same")
+            return "%d, with %d nodes" % (len(clean), sum(len(g["nodes"]) for g in clean))
+        one(says("its graphs of nodes"), whole, str)
     s["values"], s["cameras"] = found, one(says("something to look at while it changes"), lambda: true(cameras_are(stage.cameras()), "no camera")) or []
     stage.know(s)
     other = v["max"] if v["max"] != v["value"] else v["min"]

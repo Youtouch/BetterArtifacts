@@ -76,7 +76,8 @@
     const page = G.pages.find((p) => p.id === h.cam); h.host.textContent = '';
     if (!page) return;
     const c = content(page), b = boxOf(c.nodes.concat(c.ghosts)), wide = b[2] - b[0] + 2 * PAD, high = b[3] - b[1] + 2 * PAD + 30, k = Math.min(G.stage[0] / wide, G.stage[1] / high, 1.5);
-    const sheet = el('div', 'ue-gsheet'), x = (G.stage[0] - wide * k) / 2 - (b[0] - PAD) * k, y = (G.stage[1] - high * k) / 2 - (b[1] - PAD - 30) * k;
+    const sheet = el('div', 'ue-gsheet'); sheet.dataset.verbatim = '';
+    const x = (G.stage[0] - wide * k) / 2 - (b[0] - PAD) * k, y = (G.stage[1] - high * k) / 2 - (b[1] - PAD - 30) * k;
     sheet.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
     const fresh = new Set(), starts = new Set(), ends = new Set(), marks = c.marks;
     if (marks) for (const m of marks.fresh) if (m[0] === page.graph) { const l = m[1]; fresh.add(l.join('|')); starts.add(l[0] + '|' + l[1]); ends.add(l[2] + '|' + l[3]); }

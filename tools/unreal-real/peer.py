@@ -76,9 +76,13 @@ def steps(bench, say, engine):
     say("    the first page offers: %s" % (yield from p.ask("[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>(b.id||'')+': '+b.textContent.trim().slice(0,40))")))
     yield from p.ask("rkt.press('#sel')")
     yield from p.until("the level is a review", bar, has("viewport"), 90)
+    stood = E.view()  # the review's first camera is where the person stood then, so they walk on a little
+    E.go_to(None, dict(stood, at=[stood["at"][0] - 150, stood["at"][1] + 90, stood["at"][2] + 40]))
+    for _ in range(10):
+        yield
     yield from p.ask("rkt.press('[data-ue=\"menu\"]')")
     yield from p.until("Note from here", "rkt.press('[data-ue=\"spot\"]')", ok)
-    yield from p.until("a picture of where the person stands", "[...document.querySelectorAll('[data-screenpick]')].map(b=>b.dataset.screenpick+' '+b.textContent.trim()).join()", lambda x: "spot" in str(x).lower() or "here" in str(x).lower(), 60)
+    yield from p.until("a picture of where the person stands", "[...document.querySelectorAll('[data-screenpick]')].map(b=>b.dataset.screenpick+' '+b.textContent.trim()).join()", lambda x: str(x).count(",") >= 1, 60)
     say("    the page: %s" % (yield from p.ask(told())))
     p.review.close_review()
     yield

@@ -494,26 +494,63 @@ def jpg(folder, say):
             W.export_to_disk(target, out, options())
             R.release_render_target2d(target)
         return go
-    fresh = R.import_file_as_texture2d(world, png)
-    say("  drawn at once: %s, %s" % (tried("fresh", draw(fresh)), like("fresh")))
-    for _ in range(5):
+
+    def another(n, high=720):
+        """A picture that Unreal has never seen, so that nothing it remembers helps."""
+        import random
+        import struct
+        luck = random.Random(time.time() + n)
+        colors = [bytes(luck.randrange(256) for _ in range(3)) for _ in range(40)]
+        rows = b"".join(b"\0" + b"".join(colors[(x // 2 + y // 24) % 40] * 32 for x in range(40)) for y in range(high))
+        part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", z.crc32(kind + data))
+        path = os.path.join(folder, "new-%d.png" % n)
+        with open(path, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 1280, high, 8, 2, 0, 0, 0)) + part(b"IDAT", z.compress(rows)) + part(b"IEND", b""))
+        return path
+    late = "Editor.AsyncTextureCompilation"
+    do = lambda text: unreal.SystemLibrary.execute_console_command(world, text)
+    was = unreal.SystemLibrary.get_console_variable_int_value(late)
+    say("  %s is %s" % (late, was))
+
+    def how(what, path, out):
+        if "sync" in what:
+            do(late + " 0")
+        try:
+            t = R.import_file_as_texture2d(world, path)
+            if "srgb" in what:
+                t.set_editor_property("srgb", True)
+            if "flush" in what:
+                do("FlushRenderingCommands")
+            if "draw" in what:
+                return draw(t)(out)
+            if "again" in what:
+                for _ in range(50):
+                    try:
+                        return W.export_to_disk(t, out, options())
+                    except Exception:
+                        time.sleep(0.01)
+            W.export_to_disk(t, out, options())
+        finally:
+            if "sync" in what:
+                do("%s %d" % (late, was))
+    n = 0
+    for what in ("plain", "sync", "sync+srgb", "srgb", "sync+flush", "sync+again", "sync+draw", "srgb+draw"):
+        got = []
+        for _ in range(4):
+            n += 1
+            path = another(n)
+            got.append(tried("new-%d" % n, lambda out: how(what, path, out)))
+            yield
+        say("  %-12s %s" % (what, "; ".join(g[:60] for g in got)))
+    from review_kit_core.engine import ENGINE
+    got = [ENGINE.smaller(another(n + k)) for k in range(1, 5)]
+    say("  as the window does it: %s" % [f[-4:] for f in got])
+    t = R.import_file_as_texture2d(world, another(n + 9))
+    for turn in range(40):
+        if tried("later", lambda out: W.export_to_disk(t, out, options()))[:2] != "NO":
+            break
         yield
-    say("  drawn 5 turns later: %s, %s" % (tried("old", draw(fresh)), like("old")))
-    say("  the same, straight: %s, %s" % (tried("straight", lambda out: W.export_to_disk(fresh, out, options())), like("straight")))
-    for cvar in ("Editor.AsyncTextureCompilation", "Editor.AsyncAssetCompilation"):
-        was = E.quiet(unreal.SystemLibrary.get_console_variable_int_value, cvar)
-        unreal.SystemLibrary.execute_console_command(world, cvar + " 0")
-        t = R.import_file_as_texture2d(world, png)
-        say("  with %s 0 (it was %s): %s, %s" % (cvar, was, tried("sync", lambda out: W.export_to_disk(t, out, options())), like("sync")))
-        unreal.SystemLibrary.execute_console_command(world, "%s %s" % (cvar, was))
-    for what in ("finish", "flush"):
-        t = R.import_file_as_texture2d(world, png)
-        if what == "finish":
-            E.quiet(t.modify)
-            E.quiet(t.set_editor_property, "srgb", True)
-        else:
-            unreal.SystemLibrary.execute_console_command(world, "FlushRenderingCommands")
-        say("  after %s: %s" % (what, tried(what, lambda out: W.export_to_disk(t, out, options()))))
+    say("  left alone, it can be written %d turns later" % turn)
     jpg_ = os.path.join(folder, "shot.jpg")
     E.quiet(unreal.AutomationLibrary.take_high_res_screenshot, 1280, 720, jpg_)
     end = time.monotonic() + 40

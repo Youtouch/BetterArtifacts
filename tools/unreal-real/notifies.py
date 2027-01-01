@@ -97,3 +97,52 @@ def notifies(bench, folder, say, small):
             say("    gone: %s" % tags.destroy_collection("ReviewWaiting"))
         except Exception as error:
             say("  a collection NO %s" % str(error)[:300])
+
+
+def poses(bench, folder, say, small):
+    """Where a hand or a foot is on each frame: from the pose that stands in the level, and from the animation itself."""
+    from review_window import things
+    path = bench.samples["animation"]["asset"]
+    ext = getattr(unreal, "AnimPoseExtensions", None)
+    say("  poses: %s" % (" ".join(n for n in dir(ext) if not n.startswith("_")) if ext else "no AnimPoseExtensions"))
+    say("  how to ask: %s" % " ".join((getattr(unreal, "AnimPoseEvaluationOptions").__doc__ or "").split("Editor Properties")[-1].split())[:900])
+    thing = things.Animation(path, [0.0, 0.0, 0.0], [0.0, 30.0, 0.0], {})
+    try:
+        thing.spawn()
+        body = thing.body
+        names = [str(n) for n in body.get_all_socket_names()]
+        say("  sockets and bones: %d, %s" % (len(names), names[:80]))
+        bones = [n for n in names if n.lower() in ("hand_r", "foot_l", "ball_l", "head", "pelvis")][:3] or names[-3:]
+        frames, fps = thing.length()
+        for f in (0, 5, 12, 5):
+            thing.go(f, fps, {}, {})
+            at_once = [body.get_socket_location(b).to_tuple() for b in bones]
+            for _ in range(4):
+                yield
+            later = [body.get_socket_location(b).to_tuple() for b in bones]
+            say("  frame %d, in the level: at once %s, later %s" % (f, [[round(x, 1) for x in t] for t in at_once], [[round(x, 1) for x in t] for t in later]))
+            if ext:
+                try:
+                    how = unreal.AnimPoseEvaluationOptions()
+                    pose = ext.get_anim_pose_at_time(thing.asset, f / float(fps), how)
+                    for b, seen in zip(bones, later):
+                        inside = ext.get_bone_pose(pose, b, unreal.AnimPoseSpaces.WORLD)
+                        out = inside.multiply(body.get_world_transform()) if hasattr(inside, "multiply") else unreal.MathLibrary.compose_transforms(inside, body.get_world_transform())
+                        turned = body.get_socket_rotation(b)
+                        say("    %s from the animation: %s, turned %s; in the level turned %s" % (b, [round(x, 1) for x in out.translation.to_tuple()], [round(x, 1) for x in out.rotation.rotator().to_tuple()], [round(x, 1) for x in turned.to_tuple()]))
+                except Exception as error:
+                    say("    from the animation NO %s" % str(error)[:300])
+    finally:
+        E.quiet(thing.remove)
+    # a montage: its sections, and a pose of it
+    try:
+        factory = unreal.AnimMontageFactory()
+        say("  a maker of montages: %s" % " ".join(n for n in dir(factory) if not n.startswith("_"))[:600])
+        factory.set_editor_property("source_animation", unreal.load_asset(path))
+        montage = unreal.AssetToolsHelpers.get_asset_tools().create_asset("AM_Walk", "/Game/Notifies", unreal.AnimMontage, factory)
+        say("  a montage: %s, %.3f s, sections %s" % (montage, montage.get_play_length(), [(str(montage.get_section_name(i)), montage.get_section_start_and_end_time(i) if hasattr(montage, "get_section_start_and_end_time") else None) for i in range(montage.get_num_sections())]))
+        if ext:
+            pose = ext.get_anim_pose_at_time(montage, 0.2, unreal.AnimPoseEvaluationOptions())
+            say("    a pose of it: %s" % ext.get_bone_pose(pose, bones[0], unreal.AnimPoseSpaces.WORLD))
+    except Exception as error:
+        say("  a montage NO %s" % str(error)[:300])

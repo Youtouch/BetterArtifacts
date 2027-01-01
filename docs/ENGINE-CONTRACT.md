@@ -65,6 +65,8 @@ runs too, and `also: ["data"]` offers the values of something that can be looked
 
 ### What changed since
 
+`keep_lists({ name: [assets] })` is told where the team's reviews stand whenever that changes, for an engine whose asset browser can show lists of its own.
+
 With every hand over goes a list of how it is: the values, `marks()` with a few letters for each file behind the asset, and for a level `standing()`, with a name, a
 place and a look for everything in it. Two of them side by side say what changed, so no engine has to open an older version for that. `under()` says which of them a spot of a picture shows, and `go_to()` puts one of them in front of the
 person. All three are optional.

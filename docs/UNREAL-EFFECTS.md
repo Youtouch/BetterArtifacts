@@ -234,6 +234,7 @@ they should look at, and press the button. They find it under **Waiting for you*
 - **One after the other.** Write `Kim, Lee > Sam`, and Sam is asked once Kim and Lee have approved it. Until then it isn't on Sam's list. When somebody asks for changes it is the author's turn, and the next round starts with the first ones again, or with whoever you write.
 - **A note marked High holds the approval back.** Give a note a priority under **Label**. As long as one of yours is High, **Approve** can't be chosen, and the author is told of each High note that has no answer from them before
   they hand over the next round. Approve with changes stays possible.
+- **The Content Browser shows it too**, while the review window is open: in its **Collections** are *Review - waits for you*, *Review - in review*, *Review - changes asked* and *Review - approved*, to filter by or to look through. They are local collections, so only you have them, and no asset changes.
 - **You see where it stands** on the first page and over the review: *Waiting for Kim*, *Kim asks for changes*, *Approved by Kim*. The answer opens beside your own notes.
 - **Hand it over again** after your changes and it is round 2. The reader sees each of their notes with what you answered to it, and the rounds before under **History**.
 - **Changed since Kim approved it** appears when the asset, or anything it uses, was saved after the approval.

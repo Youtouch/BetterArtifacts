@@ -254,12 +254,19 @@ def steps(bench, say, engine, locked=False):
         say("    its frames: %d files of %s bytes" % (len(sizes), sizes[:3]))
         yield from p.ask("(ReviewKit.show(ReviewKit.versions()[0].id),1)")
 
+    def stands():
+        """Where it stands by Unreal's own collections, as the Content Browser shows them."""
+        tags = unreal.get_engine_subsystem(unreal.AssetTagsSubsystem)
+        return [n for n in E_team.LISTS if tags.collection_exists(n) and asset in [str(x.package_name) for x in tags.get_assets_in_collection(n)]]
+    from review_kit_core import team as E_team
+
     # over to Kim
     yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)
     yield from p.until("the form opens", "!!rkt.q('.ue-sheet form')", lambda got: got is True)
     say("    it says: %s" % str((yield from p.ask("rkt.t('.ue-sheet form')")))[:500])
     yield from p.ask("(()=>{const f=rkt.q('.ue-sheet form');rkt.form(f,{to:'Kim',note:'Is the tail too long up close?',me:'Ada'});rkt.send(f)})()")
     yield from p.wait("the review is in the project's files", lambda: events("handed"), 120)
+    yield from p.wait("the Content Browser has it among what is in review", lambda: stands() == [E_team.LISTS[1]], 40)
     yield from p.until("Ada's page says who has it", pill, has("Kim"))
     yield from p.ask("rkt.press('[data-ue=\"home\"]')")
     yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda got: got is True)
@@ -295,6 +302,7 @@ def steps(bench, say, engine, locked=False):
         yield
     p.review.open_window()
     yield from p.until("Kim finds it under what waits", "rkt.t('#todo')", has(name), 90)
+    yield from p.wait("and the Content Browser among what waits for Kim", lambda: stands() == [E_team.LISTS[0]], 40)
     yield from p.ask("rkt.row('todo',%s)" % json.dumps(name))
     yield from p.until("it opens live for Kim", bar, has("Live in the viewport"), 180)
     yield from p.until("it says who it is from", pill, has("From Ada"))
@@ -316,6 +324,7 @@ def steps(bench, say, engine, locked=False):
     yield from p.ask("(()=>{const b=[...document.querySelectorAll('#which button')].find(x=>/Approved/.test(x.textContent));b&&b.click();return 'ok'})()")
     yield from p.until("Ada finds it among the approved ones", "rkt.t('#handed')", has(name), 30)
     yield from p.ask("rkt.row('handed',%s)" % json.dumps(name))
+    yield from p.wait("the Content Browser has it among the approved ones", lambda: stands() == [E_team.LISTS[3]], 40)
     yield from p.until("it says that Kim approved it", pill, has("Approved by Kim"), 180)
     from review_kit_core import gate
     here = engine.project()["folder"]

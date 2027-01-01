@@ -129,6 +129,20 @@ class Unreal(engine.Engine):
     def marks(self, asset):
         return editor.marks(asset)
 
+    def keep_lists(self, lists):
+        """As Unreal's own collections, of the kind that only this person has."""
+        tags = unreal.get_engine_subsystem(unreal.AssetTagsSubsystem)
+        for name, assets in lists.items():
+            there = {str(x.package_name) for x in tags.get_assets_in_collection(name)} if tags.collection_exists(name) else None
+            if there is None:
+                if not assets or not tags.create_collection(name, unreal.CollectionShareType.LOCAL):
+                    continue
+                there = set()
+            for asset in there ^ set(assets):
+                data = editor.quiet(unreal.EditorAssetLibrary.find_asset_data, asset)
+                if data and data.is_valid():
+                    (tags.remove_asset_data_from_collection if asset in there else tags.add_asset_data_to_collection)(name, data)
+
     def standing(self):
         return editor.standing()
 

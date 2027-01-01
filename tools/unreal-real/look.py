@@ -494,23 +494,25 @@ def left(bench, say, only):
             yield
         return
     if "many" in only:  # forty of it at once, so that what goes wrong once in forty times goes wrong
-        for how in ("at rest", "no earlier frame", "going on", "going on, and remembered anew"):
+        for how in ("the second time round", "the first time round", "starting over", "with its counts"):  # as it plays in the viewport by itself
             for n in range(12):
                 level.load_level(bench.samples["level"]["asset"])
                 for _ in range(3):
                     yield
                 all_ = [E.Effect(asset, [x * 200.0, y * 200.0, 120.0], [0.0, 0.0, 0.0]) for x in range(8) for y in range(5)]
-                for f in (1, 4, 8, 12) + (() if how == "no earlier frame" else (4, 7, 2)):
+                frames = {"the first time round": list(range(0, 12 + n)), "starting over": [0, 3, 6, 9, 12, 0, 1] * 3}.get(how, list(range(14)) * 2 + list(range(n)))
+                for k, f in enumerate(frames):
                     for e in all_:
+                        if how == "starting over" and f == 0:
+                            e.applied = None
                         e.go(f, 60, {}, {})
-                        if "going on" in how:
-                            for c in e.echo:
-                                c.set_paused(False)
-                        if "anew" in how:
-                            e.remember()
-                    yield
-                for _ in range(n % 4):
-                    yield
+                    if k < len(frames) - 1 or n % 3 == 1:  # in the very turn of a step, in the next one, or two later
+                        yield
+                    if k == len(frames) - 1 and n % 3 == 2:
+                        yield
+                        yield
+                if how == "with its counts":
+                    E.quiet(lambda: [e.recall(5, 60, {}, {}) for e in all_])
                 say("  forty, %s, time %d, %s: another level now" % (how, n + 1, "remembered" if all_[0].recalled else "come to"))
                 level.new_level("/Game/Check/L_Many%d" % (n + 100 * len(how)))
                 for _ in range(3):

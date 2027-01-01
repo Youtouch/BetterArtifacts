@@ -58,6 +58,8 @@ test('an earlier one comes beside today\'s, on the same frame, and today\'s stay
   await e.until(() => e.d.querySelectorAll('.ue-sheet .ue-file').length === 2, 'the list again');
   e.d.querySelectorAll('.ue-sheet .ue-file')[0].click();
   await e.until(async () => await e.py('out = bool(W.session.guest and W.session.run)'), 'that it is being drawn');
+  await assert.rejects(e.py('W.session.on_look({"versions": [{"id": "today2"}]})'), /Pictures are still being taken/);
+  assert.deepEqual(await e.py('from review_kit_core.engine import ENGINE; out = ENGINE.control().not_submitted(["/Game/FX/NS_Trail"])'), [], 'what is in Git as it is here is nobody\'s change');
   await e.py('W.session.on_stop({})');
   await e.until(async () => await e.py('out = W.session.guest is None and W.session.stage.source.path == "/Game/FX/NS_Trail" and len(W.session.setup["shots"]) == 1'), 'today\'s again');
   await e.end();

@@ -63,6 +63,7 @@ class Kept:
         """Earlier ones: what source control has of the asset on screen. With one of its ids: that one, as a kept look."""
         differ, id_ = bool(m.get("differ")), str(m.get("id") or "")
         if (not differ and id_ or not E.compares) and (self.flat and self.toplay or self.setup["source"] not in EARLIER or not self.can_keep()):
+            self.free_to_keep()
             raise S.Problem("Nothing can be kept of this one now.")
         if self.setup["source"] not in DIFFERS or self.absent:
             raise S.Problem("There is no earlier one of this.")
@@ -97,6 +98,12 @@ class Kept:
     def can_keep(self):
         return not (self.game or self.remote or self.run or self.setup.get("sheet"))
 
+    def free_to_keep(self):
+        if self.run:
+            raise S.Problem("Pictures are still being taken. Wait for them, or press Stop.")
+        if not self.can_keep():
+            raise S.Problem("Nothing can be kept of this one now.")
+
     def asked_earlier(self):
         """Every tick: whether source control has answered, and whether an earlier file has been seen."""
         if self.asking and self.asking.done:
@@ -121,8 +128,7 @@ class Kept:
     def keep_earlier(self, wrong, asset, version, of, label, words, name):
         if wrong or wrong is None:
             raise S.Problem("%s has it, but it didn't come: %s." % (name, wrong or "no answer"))
-        if not self.can_keep():
-            raise S.Problem("Nothing can be kept of this one now.")
+        self.free_to_keep()
         s = self.setup
         it = E.stage(dict({k: v for k, v in s.items() if k != "compare"}, asset=asset))
         if not self.flat:
@@ -162,8 +168,7 @@ class Kept:
 
     def keep_looks(self, versions, label, sounds, size, then, round_=0, media=None, words=""):
         """Takes every picture of these versions, one at a time, and then puts them in the review. then(the new ones)"""
-        if not self.can_keep():
-            raise S.Problem("Nothing can be kept of this one now.")
+        self.free_to_keep()
         if len(looks(self.setup)) + len(versions) > MOST_KEPT:
             raise S.Problem("%d looks are kept already. Take some out under Set up first." % len(looks(self.setup)))
         n = 1 + self.setup.get("looks", 0)  # a number is never used twice: colleagues may still have the pictures of one that is gone

@@ -3842,3 +3842,11 @@ de Aus den Prüfungen des Projekts, den Grenzen in ReviewKit/settings.json und d
 pt Das verificações do projeto, dos limites em ReviewKit/settings.json e do que builds e testes disseram. As verificações rodam quando alguém aperta Verificar e quando uma revisão é entregue.
 ja プロジェクト自身のチェック、ReviewKit/settings.json の上限、ビルドとテストの結果によるものです。チェックは、誰かが「チェックする」を押したときと、レビューを渡すときに行われます。
 zh 来自项目自身的检查、ReviewKit/settings.json 中的限制，以及构建和测试的结果。有人按下“检查”或移交评审时会进行检查。
+
+Pictures are still being taken. Wait for them, or press Stop.
+fr Des images sont encore en cours de capture. Attendez-les, ou appuyez sur Arrêter.
+es Todavía se están tomando imágenes. Espera a que terminen o pulsa Detener.
+de Es werden noch Bilder gemacht. Warte darauf, oder drücke Stopp.
+pt As imagens ainda estão sendo capturadas. Espere por elas ou aperte Parar.
+ja 画像をまだ撮影しています。終わるまで待つか、「停止」を押してください。
+zh 仍在拍摄图片。请等待完成，或按“停止”。

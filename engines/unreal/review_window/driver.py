@@ -44,7 +44,8 @@ class SourceControl(engine.Control):
         for a in assets:
             packages += [p for p in editor.uses(a) if p not in packages]
         states = quiet(self.it.query_file_states, packages[:MOST_ASKED], True) or []
-        return [p.rsplit("/", 1)[-1] for p, s in zip(packages, states) if s.is_valid and (s.is_added or s.is_modified or s.is_checked_out or not s.is_source_controlled)]
+        mine = lambda s: s.is_checked_out and not self.pushes  # Unreal calls every file checked out that Git has
+        return [p.rsplit("/", 1)[-1] for p, s in zip(packages, states) if s.is_valid and (s.is_added or s.is_modified or mine(s) or not s.is_source_controlled)]
 
     def wrong(self, went_well):
         return "" if went_well else str(self.it.last_error_msg()) or "it gave no reason"

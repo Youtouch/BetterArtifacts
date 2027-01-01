@@ -66,10 +66,16 @@ def steps(bench, say, engine):
     yield from p.until("the page sees what was changed outside", "JSON.stringify(ReviewKit.versions().map(v=>v.tokens))", lambda t: isinstance(t, str) and t.count("%g" % round(glow + 0.5, 3)) >= 1, 90)
     say("    the two: %s" % (yield from p.ask("JSON.stringify(ReviewKit.versions().map(v=>[v.label,v.tokens]))")))
 
-    # a note from here, and the checks
+    # the level, and a note from where the person stands
+    yield from p.ask("rkt.press('[data-ue=\"home\"]')")
+    yield from p.until("back on the first page", "!!rkt.q('#todo')", lambda x: x is True)
+    unreal.EditorAssetLibrary.sync_browser_to_objects([])
+    say("    the first page offers: %s" % (yield from p.ask("[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>(b.id||'')+': '+b.textContent.trim().slice(0,40))")))
+    yield from p.ask("rkt.press('#level')")
+    yield from p.until("the level is a review", bar, has("viewport"), 90)
     yield from p.ask("rkt.press('[data-ue=\"menu\"]')")
     yield from p.until("Note from here", "rkt.press('[data-ue=\"spot\"]')", ok)
-    yield from p.until("a picture of where the person stands", "JSON.stringify((ReviewKit.config.screens||[]).map(x=>x.label||x.id)).length+' '+[...document.querySelectorAll('[data-screenpick]')].map(b=>b.dataset.screenpick).join()", lambda x: "spot" in str(x) or "here" in str(x), 60)
+    yield from p.until("a picture of where the person stands", "[...document.querySelectorAll('[data-screenpick]')].map(b=>b.dataset.screenpick+' '+b.textContent.trim()).join()", lambda x: "spot" in str(x).lower() or "here" in str(x).lower(), 60)
     say("    the page: %s" % (yield from p.ask(told())))
     p.review.close_review()
     yield

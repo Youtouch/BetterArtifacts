@@ -38,7 +38,7 @@ def host(bench, say, engine):
     engine.ask = lambda *a, **k: True
     # one that both have, as with a project from source control: our own samples are made anew in each
     both = [str(a.get_path_name()).split(".")[0] for a in bench.others()]
-    asset = next((a for a in both if "Explosion" in a or "Fountain" in a), bench.samples["effect"]["asset"])
+    asset = (both + [bench.samples["effect"]["asset"]])[0]
     say("  the effect is %s" % asset)
     unreal.EditorAssetLibrary.sync_browser_to_objects([asset])
     p.review.open_window()

@@ -56,6 +56,8 @@ def look(bench, folder, say, only):
     if "tune" in only:
         import tune
         return (yield from tune.steps(dict(bench.samples, folder=folder), say))
+    if "jpg" in only:
+        return (yield from jpg(folder, say))
     if "peer" in only:
         import peer
         return (yield from peer.steps(bench, say, the_engine()))
@@ -402,6 +404,50 @@ def shapes(folder, say):
         say("    unsaved: %s" % sorted(E.unsaved() - had))
     except Exception as error:
         say("  a world in parts: NO, %s: %s: %s" % (what, type(error).__name__, " ".join(str(error).split())[:300]))
+
+
+def jpg(folder, say):
+    """How a picture that is there can become a tenth of its size: the ways there may be, and what each comes to."""
+    png = os.path.join(folder, "jpg.png")
+    E.quiet(unreal.AutomationLibrary.take_high_res_screenshot, 1280, 720, png)
+    end = time.monotonic() + 90
+    while time.monotonic() < end and not (os.path.exists(png) and os.path.getsize(png)):
+        yield
+    for _ in range(10):
+        yield
+    say("the picture: %s bytes" % (os.path.exists(png) and os.path.getsize(png)))
+    world, R, W = E.any_world(), unreal.RenderingLibrary, unreal.ImageWriteBlueprintLibrary
+    options = lambda: unreal.ImageWriteOptions(format=unreal.DesiredImageFormat.JPG, compression_quality=82, overwrite_file=True, async_=False)
+
+    def tried(name, f):
+        out = os.path.join(folder, name + ".jpg")
+        try:
+            at = time.monotonic()
+            f(out)
+            return "%s bytes, %.2f s" % (os.path.getsize(out) if os.path.exists(out) else None, time.monotonic() - at)
+        except Exception as error:
+            return "NO %s" % " ".join(str(error).split())[:160]
+    t = R.import_file_as_texture2d(world, png)
+    say("  imported: %s, %s by %s" % (t, t and E.quiet(t.blueprint_get_size_x), t and E.quiet(t.blueprint_get_size_y)))
+    for n in range(12):
+        got = tried("later-%d" % n, lambda out: W.export_to_disk(t, out, options()))
+        say("  %d turns later: %s" % (n, got))
+        if not got.startswith("NO"):
+            break
+        yield
+
+    def drawn(out):
+        target = R.create_render_target2d(world, 1280, 720, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+        canvas, size, context = R.begin_draw_canvas_to_render_target(world, target)
+        canvas.draw_texture(t, unreal.Vector2D(0, 0), size, unreal.Vector2D(0, 0), unreal.Vector2D(1, 1), unreal.LinearColor(1, 1, 1, 1), unreal.BlendMode.BLEND_OPAQUE)
+        R.end_draw_canvas_to_render_target(world, context)
+        W.export_to_disk(target, out, options())
+        R.release_render_target2d(target)
+    say("  drawn into another: %s" % tried("drawn", drawn))
+    say("  exported by its exporter: %s" % tried("exporter", lambda out: R.export_texture2d(world, t, folder, "exporter.jpg")))
+    fresh = R.import_file_as_texture2d(world, png)
+    say("  a fresh one, drawn at once: %s" % tried("fresh", lambda out: drawn.__call__(out) if fresh else None))
+    yield
 
 
 def the_engine():

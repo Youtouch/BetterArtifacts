@@ -7,7 +7,7 @@ a mark on the timeline.
 """
 import unreal
 
-from .editor import Effect, quiet, rotator, vector
+from .editor import Effect, quiet, rotator, subsystem, vector
 
 MOST = 12  # effects of one animation that are put into the level
 NAME = "Moment."  # what the names of their values start with
@@ -107,6 +107,16 @@ class Fired(Effect):
                 for c in self.parts:
                     quiet(c.deactivate)  # it makes nothing new, and what there is lives on
         self.go(frame - first, fps, {}, {}, follow)
+
+
+def hear(event, noises):
+    """Its sound, once, as loud as the notify has it. noises: the ones that play, to be stopped with the review."""
+    does, world = event.does, subsystem("UnrealEditorSubsystem").get_editor_world()
+    part = quiet(unreal.GameplayStatics.create_sound2d, world, _get(does, "sound"), float(_get(does, "volume_multiplier", 1.0)), float(_get(does, "pitch_multiplier", 1.0)), 0.0, None, False, True)
+    if part:  # None without a sound device
+        quiet(part.set_ui_sound, True)  # it plays while no game runs
+        quiet(part.play, 0.0)
+        noises[:] = noises[-15:] + [part]
 
 
 def transform_of(event, pose, body):

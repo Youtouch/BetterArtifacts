@@ -149,7 +149,7 @@
       return;
     }
     if (key !== wantKey || playing !== (want && want.playing)) {
-      want = { option: v.opt, vals: v.vals, of: of(v.opt), values: v.tokens, frame: f, cameras: cams, playing, key };
+      want = { option: v.opt, vals: v.vals, of: of(v.opt), values: v.tokens, frame: f, cameras: cams, playing, key, sound: playing && !!v.ctx.sound() };
       wantKey = key; still = now;
       tell('at', want);
     } else if (!playing && still && now - still > 180) { // stopped here: ask for a picture to draw on, of every version in sight

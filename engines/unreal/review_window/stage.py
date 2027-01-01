@@ -33,6 +33,7 @@ class Stage(engine.Stage):
     def __init__(self, setup):
         super().__init__(setup)
         self.level, self.renew, self.since = None, 0, 0  # the quality of effects that the editor had before see(); how often an effect has to start until it has the new one; the editor's turn when it did last
+        self.silent = None       # where the editor's own sound was off before the first one was heard
         self.moved, self.way = None, None  # since the last go(); how it is shown, where that isn't as the game shows it
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
@@ -320,6 +321,16 @@ class Stage(engine.Stage):
         self.moved = Moved()
         return left
 
+    def passes(self, before, frame, values):
+        if not hasattr(self.source, "passes"):
+            return
+        if self.silent is None:  # the editor is silent outside Play unless this is on
+            self.silent, settings = [], flats.settings_of("LevelEditorMiscSettings")
+            if settings and quiet(settings.get_editor_property, "bEnableRealTimeAudio") is False:
+                quiet(settings.set_editor_property, "bEnableRealTimeAudio", True)
+                self.silent = [settings]
+        self.source.passes(before, frame, values)
+
     def counts(self):
         return getattr(self.source, "counted", None) or None
 
@@ -421,6 +432,9 @@ class Stage(engine.Stage):
         self.look(None)
         for source in self.all_of_it(True):
             quiet(source.remove)
+        for settings in self.silent or []:
+            quiet(settings.set_editor_property, "bEnableRealTimeAudio", False)
+        self.silent = None
         self.eye.remove()
         self.lens.remove()
         quiet(self.restore)

@@ -70,3 +70,16 @@ test('a montage: what the animation inside it sets off, when it does there, and 
   assert.deepEqual(await e.py('out = [v["name"] for v in W.session.setup["values"]]'), [], 'it is changed in the animation it belongs to');
   await stopAt(e, 20); await e.until(async () => (await effects(e)).every((x) => x[2] !== null), 'both effects'); assert.deepEqual(e.pageErrors, []); await e.end();
 });
+
+test('its sound is heard when it plays past it, and not once the page is muted', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('fired sound'); await open(e, 'A_Fire', 'A');
+  await e.py('H.props["sound"] = unreal.SoundWave("/Game/Sounds/SW_Shot"); S.pop("heard", None); unreal.MISC.props["bEnableRealTimeAudio"] = False\nreview_window.close_review(); review_window.open_window()');
+  await e.until(() => e.d.getElementById('sel-name')?.textContent === 'Review A_Fire', 'the first page'); e.click('#sel'); await e.until(() => /Live in the viewport/.test(e.bar), 'the review page');
+  const mute = e.d.querySelector('[data-act="mute"]'); assert.ok(mute && !mute.hidden, 'a button that mutes it');
+  if (!e.w.ReviewKit.playing()) e.click('[data-act="play"]');
+  await e.until(async () => (await e.py('out = S["heard"][0].get_name() if S.get("heard") else None')) === 'SW_Shot', 'the sound'); assert.ok(await e.py('out = S["heard"][2]') > 0, 'the editor lets it be heard');
+  mute.click(); await e.py('S.pop("heard")'); await e.py('S["passed"] = W.session.stage.source.frame'); await new Promise((r) => setTimeout(r, 2200));
+  assert.equal(await e.py('out = bool(S.get("heard"))'), false, 'muted, though it came by again');
+  await e.py('review_window.close_review()'); assert.equal(await e.py('out = unreal.MISC.props["bEnableRealTimeAudio"]'), false, 'the editor is silent again, as it was');
+  assert.deepEqual(e.pageErrors, []); await e.end();
+});

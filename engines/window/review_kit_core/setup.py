@@ -634,6 +634,8 @@ def beside(s):
 def page(s, data, options=None):
     """The whole review page as text. data becomes window.RK_WINDOW: live, or the pictures of a saved page."""
     config = dict(config_of(s, options, data.get("media")), **(s.get("extra") or {} if data.get("live") and not data.get("web") else {}))  # what colleagues said in earlier rounds stays in the studio
+    if s.get("sounds") and data.get("live") and not data.get("web"):  # the engine plays them, and the page has the button that mutes them
+        config["controls"] = dict(config.get("controls") or {}, sound=True)
     if s.get("checklist"):
         config["checklist"] = s["checklist"]
     info = dict({"compare": bool(compared(s)), "name": s["name"], "frames": s["frames"], "fps": s["fps"], "source": s["source"], "flat": s["source"] in FLAT, "moment": bool(s.get("moment")), "sheet": bool(s.get("sheet")),

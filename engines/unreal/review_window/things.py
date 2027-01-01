@@ -232,6 +232,9 @@ class Animation(Thing):
     def remove(self):
         for x in getattr(self, "effects", []):
             x.remove()
+        for x in getattr(self, "noises", []):
+            quiet(x.stop)
+        self.noises = []
         Thing.remove(self)
 
     def show(self, on):
@@ -251,6 +254,12 @@ class Animation(Thing):
             for f, parts in x.counted.items():
                 out.setdefault(str(int(f) + x.first), {}).update({"%s: %s" % (x.event.name[len(fired.NAME):], name): n for name, n in parts.items()})
         return out
+
+    def passes(self, before, frame, values):
+        """Its sounds between two frames, as it plays."""
+        for x in self.events:
+            if x.sound and before < self.first(x, values) <= frame:
+                fired.hear(x, self.noises)
 
     def names(self, folder):
         return [x.name for x in self.events if x.whole]
@@ -311,7 +320,7 @@ class Animation(Thing):
         frames, fps = self.length()
         effects, sounds = sum(bool(x.effect) for x in self.events), sum(x.sound for x in self.events)
         words = ["%d %s%s" % (n, what, "" if n == 1 else "s") for n, what in ((effects, "effect"), (sounds, "sound"), (len(self.events) - effects - sounds, "other moment")) if n]
-        return ", ".join(["%.2f s, %d frames at %d a second" % (self.seconds(), frames, fps)] + words), {"moments": [{"t": round((self.first(x) + 0.5) / fps, 4), "label": x.label} for x in self.events]}
+        return ", ".join(["%.2f s, %d frames at %d a second" % (self.seconds(), frames, fps)] + words), {"sounds": bool(sounds), "moments": [{"t": round((self.first(x) + 0.5) / fps, 4), "label": x.label} for x in self.events]}
 
     def cameras(self):
         front, far = self.turn[1] + 90, self.size * 3.4  # Unreal's characters look along their own right

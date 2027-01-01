@@ -3890,6 +3890,7 @@ de Hol den neuesten Stand des Projekts und öffne es dann noch einmal.
 pt Pegue a versão mais recente do projeto e abra de novo.
 ja プロジェクトの最新を取得してから、もう一度開いてください。
 zh 获取项目的最新内容，然后再打开一次。
+<<<<<<< HEAD
 
 1 thing
 fr 1 objet
@@ -3946,3 +3947,5 @@ de verschoben, ist jetzt ein anderes
 pt movido, agora é outro
 ja 移動、別のものになりました
 zh 已移动，现在是另一个
+=======
+>>>>>>> origin/main

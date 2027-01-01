@@ -51,6 +51,10 @@ LOG = []
 SAVED = []
 
 
+class StructBase:
+    """What a struct that was made in the editor is, to Python."""
+
+
 class EditorAssetLibrary:
     @staticmethod
     def load_asset(path):

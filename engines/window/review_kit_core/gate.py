@@ -85,23 +85,28 @@ def approved(item, path, now):
     return True, item["words"][:1].lower() + item["words"][1:]
 
 
+def wanted(path):
+    """What the settings say about an approval of this file: "must", "warn" or None."""
+    how = None if APART.search("/" + path) or path.startswith("ReviewKit/") else studio.of(asset_of(path), "approval")
+    return how if how in HOW else None
+
+
 def look(project, paths, items, place=None):
     """[{ path, how, ok, words }] of the files that a folder's "approval" is about. paths: as short() gives them. place: the team's folder, where
     the results of builds and tests are too."""
     out = []
     for path in paths:
-        how = None if APART.search("/" + path) or path.startswith("ReviewKit/") else studio.of(asset_of(path), "approval")
-        file = os.path.join(project, *path.split("/"))
-        if how not in HOW or not os.path.isfile(file):  # one that is being deleted has nothing to look at
+        how, file = wanted(path), os.path.join(project, *path.split("/"))
+        if not how or not os.path.isfile(file):  # one that is being deleted has nothing to look at
             continue
         about = sorted((i for i in items if any(path in e["seen"] for e in i["events"])), key=lambda i: i["last"], reverse=True)
         now = letters(file) if about else ""
-        wanted = studio.of(asset_of(path), "results") or []
+        tests = studio.of(asset_of(path), "results") or []
         said = [approved(i, path, now) for i in about]
         ok, words = next((x for x in said if x[0]), said[0] if said else (False, "nobody was asked to review it"))
         lacks = []
         if ok:  # what builds and tests say, and then the studio's own rules
-            lacks = results.lacks(results.of(place, path) if place else [], wanted, now) if wanted else []
+            lacks = results.lacks(results.of(place, path) if place else [], tests, now) if tests else []
             lacks += extend.lacks(asset_of(path), about[next(n for n, x in enumerate(said) if x[0])])
         if lacks:
             ok, words = False, "%s, but %s" % (words, "; ".join(lacks))
@@ -172,9 +177,15 @@ def main(args):
         print("NO   %s" % extend.unread_rules()[0])
         return 1
     from .team import place
-    found = look(project, paths_of(project, files), R.read_all(place()), place())
+    return say(look(project, paths_of(project, files), R.read_all(place()), place()))
+
+
+def say(found, more=()):
+    """Prints what look() found, and returns what the program ends with. more: what else there is to say."""
     for x in found:
         print("%s %s: %s" % ("ok  " if x["ok"] else "NO  " if x["how"] == "must" else "note", x["path"], x["words"]))
+    for x in more:
+        print("     %s." % x)
     bad = sum(1 for x in found if not x["ok"] and x["how"] == "must")
     print("%d of %d files %s and %s it." % (bad, len(found), "needs an approval" if bad == 1 else "need an approval", "doesn't have" if bad == 1 else "don't have") if bad else "Nothing here waits for an approval." if not found else "Nothing here lacks an approval.")
     return 1 if bad else 0

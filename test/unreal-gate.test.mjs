@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { skip, py, root, EFFECT, Editor, openEffect } from './py/window/editor.mjs';
 
 const GATE = join(root, 'engines/window/review_kit_core/gate.py');
@@ -98,4 +98,8 @@ test('names in any letters, as Git, PowerShell and a Windows console write them'
   const list = join(e.project, 'list.txt'); writeFileSync(list, Buffer.from('\ufeff' + name + '\r\n', 'utf16le'));
   assert.deepEqual(ask(['--files=' + list]), [1, said]);
   await e.end();
+});
+
+test('a Perforce server asks by itself, from a trigger: without a workspace, and by what is in the depot already', { skip, timeout: 60000 }, () => {
+  assert.match(execFileSync(py, [join(root, 'test/py/trigger.py'), join(root, 'engines/window')], { encoding: 'utf8', timeout: 50000 }), /all good/);
 });

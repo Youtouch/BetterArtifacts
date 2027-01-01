@@ -17,6 +17,7 @@ own, by the [Review Format](spec/CHANGELOG.md), and stay compatible across all 1
   compare. For the author and for whoever reviews.
 - **Nothing goes in without an approval**, in Unreal, for the folders where a studio wants it (`"approval": "must"` in `ReviewKit/settings.json`): Unreal says it when somebody submits from the editor, and
   `gate.py` answers a computer, a build machine or Epic's Submit Tool. An approval is for the file as it was looked at, so one that was saved again needs another.
+- **A Perforce server can refuse a submit without an approval by itself**: `trigger.py` is the question of `gate.py` for a trigger of the server, and needs no workspace. Nobody brings their own rule or approval along with the work, and an answer that its author submitted doesn't count. See [the studio's guide](docs/UNREAL-STUDIO.md#on-the-perforce-server-so-that-nobody-gets-around-it). Not tried on a real server yet.
 - **Earlier ones**, in Unreal: what Perforce or Git has of an asset, with what was made of it in the Perforce stream it came from or under another name, and any of them beside today's as a version, on the same frame and camera. Nothing is checked out, and the file in the project stays as it is.
 - A note from a colleague brings the picture it was made on, in Unreal: sparks that fall in other places on the author's computer, or a value that was changed since, no longer make it hard to see what was
   meant. On every review page, a colleague's note shows the pictures they attached to it; those were kept in the file and not shown.

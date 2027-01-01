@@ -328,6 +328,8 @@ TRIES = 4  # frames: some effects take a moment to start
 
 
 SOON, LATE = 2.0, 60.0  # seconds that an effect gets to start by itself, and after its editor was opened
+SLOW = 30.0  # seconds that one gets which runs, but has nothing to show yet: its programs for the graphics chip are still being made
+_slow = {}  # an effect -> since when that is so
 _woken = {}  # an effect -> when its own editor was opened to get it ready
 
 
@@ -455,8 +457,13 @@ class Effect:
         self.past[self.far] = got
         if any(got):
             self.keeps = True
+            _slow.pop(self.path, None)
         elif self.keeps is None and self.far >= TRIES:
-            self.keeps, self.past = False, {}
+            since = _slow.setdefault(self.path, time.monotonic())
+            if time.monotonic() - since < SLOW:
+                self.asleep = self.asleep or time.monotonic()  # it is started again in a moment: counted on from here, each frame would show too early a one
+            else:
+                self.keeps, self.past = False, {}
 
     def recall(self, frame, fps, values, kinds):
         """As it was on a frame that has been seen."""
@@ -498,6 +505,9 @@ class Effect:
                 c.set_paused(True)
             if self.keeps is not False:
                 self.remember()
+                if self.asleep:
+                    self.frame = frame
+                    return
         self.frame = frame
         if back != self.recalled:
             self.recalled = back

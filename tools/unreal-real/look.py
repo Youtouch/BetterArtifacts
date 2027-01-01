@@ -63,6 +63,10 @@ def look(bench, folder, say, only):
     if "peer" in only:
         import peer
         return (yield from peer.steps(bench, say, the_engine()))
+    if "chips" in only:
+        return (yield from chips(bench, folder, say))
+    if "heavy" in only:
+        return (yield from heavy(bench, say))
     if "git" in only:
         import store
         return (yield from store.steps(bench, say, the_engine()))
@@ -661,6 +665,118 @@ def speed(bench, say):
     finally:
         WINDOW.step = step
         WINDOW.close()
+
+
+def chips(bench, folder, say):
+    """An effect whose sparks live on the graphics chip: is what is remembered of a frame really there, or only an empty promise?"""
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    for kind in ("NiagaraEmitter", "NiagaraSystem"):
+        names = [str(a.package_name) for a in registry.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Niagara", kind))]
+        say("  %d x %s: %s" % (len(names), kind, " ".join(names)[:1500]))
+    for n in ("NiagaraSystemFactoryNew", "NiagaraEmitterFactoryNew", "NiagaraEmitter", "NiagaraSystem", "NiagaraSimCache"):
+        thing = getattr(unreal, n, None)
+        say("  %s: %s" % (n, " ".join(m for m in dir(thing) if not m.startswith("_") and m not in dir(unreal.Object))[:700] if thing else "isn't there"))
+    factory = E.quiet(lambda: unreal.NiagaraSystemFactoryNew())
+    for p in ("system_to_copy", "emitters_to_add_to_new_system"):
+        try:
+            say("    %s: %s" % (p, str(factory.get_editor_property(p))[:200]))
+        except Exception as error:
+            say("    %s: NO %s" % (p, " ".join(str(error).split())[:160]))
+    for path in dict.fromkeys([str(a.get_path_name()).split(".")[0] for a in bench.others()] + [bench.samples["effect"]["asset"]]):
+        it = E.Effect(path, [0.0, 0.0, 120.0], [0.0, 0.0, 0.0])
+        try:
+            began, turns = time.monotonic(), 0
+            it.go(0, 60, {}, {})
+            it.go(5, 60, {}, {})
+            while it.asleep and time.monotonic() - began < 60:  # as the window does: once more every second
+                turns += 1
+                until = time.monotonic() + 1
+                while time.monotonic() < until:
+                    yield
+                it.go(5, 60, {}, {})
+            say("  %s: active %s, remembered %s after %d more starts and %.1f s" % (path.rsplit("/", 1)[-1], [E.quiet(c.is_active) for c in it.parts], it.keeps, turns, time.monotonic() - began))
+            for f in range(6, 61):
+                it.go(f, 60, {}, {})
+                if f % 5 == 0:
+                    yield
+            back = []
+            for f in (30, 59, 2):
+                at = time.perf_counter()
+                it.go(f, 60, {}, {})
+                back.append("%.1f" % (1000 * (time.perf_counter() - at)))
+                yield
+            say("    back to 30, 59 and 2: %s ms" % ", ".join(back))
+            for f in (1, 30, 60):
+                for cache in it.past.get(f) or []:
+                    if not cache:
+                        say("  %s, frame %d: nothing" % (path.rsplit("/", 1)[-1], f))
+                        continue
+                    got = []
+                    for name in E.quiet(cache.get_emitter_names) or []:
+                        try:
+                            at = cache.read_position_attribute("Position", name, 0)
+                            got.append("%s %d" % (name, len(at)))
+                        except Exception as error:
+                            got.append("%s: %s" % (name, " ".join(str(error).split())[:120]))
+                    say("  %s, frame %d: valid %s, empty %s, %s" % (path.rsplit("/", 1)[-1], f, E.quiet(cache.is_cache_valid), E.quiet(cache.is_empty), "; ".join(got)))
+        except Exception as error:
+            say("  %s: NO %s" % (path.rsplit("/", 1)[-1], " ".join(str(error).split())[:200]))
+        finally:
+            E.quiet(it.remove)
+        yield
+
+
+def heavy(bench, say):
+    """Ten seconds of each effect that Unreal brings along, by the frame: how long one step takes, what the remembered frames weigh, and how
+    long it takes to go back to one. The last rounds have twenty of the longest one at once, as a weapon has with its flash, shells and trail."""
+    import gc
+
+    def weight():
+        with open("/proc/self/status") as f:
+            return next(int(line.split()[1]) // 1024 for line in f if line.startswith("VmRSS"))
+    ms = lambda took: "%.1f ms, the longest %.1f" % (1000 * sum(took) / max(1, len(took)), 1000 * max(took or [0]))
+    systems = list(dict.fromkeys([str(a.get_path_name()).split(".")[0] for a in bench.others()] + [bench.samples["effect"]["asset"]]))
+    say("  effects: %s" % " ".join(s.rsplit("/", 1)[-1] for s in systems))
+    found = []
+
+    def one(path, copies=1, frames=600):
+        its = [E.Effect(path, [200.0 * n, 0.0, 120.0], [0.0, 0.0, 0.0]) for n in range(copies)]
+        try:
+            gc.collect()
+            before, took, back = weight(), [], []
+            end = time.monotonic() + 60
+            for f in range(frames):
+                at = time.perf_counter()
+                for it in its:
+                    it.go(f, 60, {}, {})
+                took.append(time.perf_counter() - at)
+                if f % 4 == 0:
+                    yield
+                if time.monotonic() > end:
+                    break
+            after, far = weight(), len(took) - 1
+            for f in (far // 2, 3, far - 1, far // 3, 0, far - 10 if far > 10 else 1):
+                at = time.perf_counter()
+                for it in its:
+                    it.go(f, 60, {}, {})
+                back.append(time.perf_counter() - at)
+                yield
+            kept = sum(1 for c in its[0].past.values() if any(c))
+            say("  %s%s: %d frames, a step %s; %d frames remembered, %d MB more; back to one %s%s" % (
+                path.rsplit("/", 1)[-1], " x %d" % copies if copies > 1 else "", len(took), ms(took), kept, after - before, ms(back), "" if not its[0].asleep else "; it never started"))
+            found.append((sum(took) / len(took), path))
+        except Exception as error:
+            say("  %s: NO %s: %s" % (path.rsplit("/", 1)[-1], type(error).__name__, " ".join(str(error).split())[:200]))
+        finally:
+            for it in its:
+                E.quiet(it.remove)
+        for _ in range(10):
+            yield
+    for path in systems[:40]:
+        yield from one(path)
+    for copies in (5, 20):
+        if found:
+            yield from one(max(found)[1], copies)
 
 
 def settle(bench, folder, say):

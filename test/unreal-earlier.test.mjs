@@ -111,12 +111,25 @@ for frame in (6, 20, 6, 1, 20, 21, 12, 30):
     source.go(frame, 60, {}, {}); out.append(now())
 source.go(30, 60, {"User.Width": 7.0}, {"User.Width": "float"}); out.append(now())
 S["no_cache"] = True
+from review_window import editor; editor.SLOW = 0
 source.go(30, 60, {"User.Width": 8.0}, {"User.Width": "float"}); source.go(4, 60, {"User.Width": 8.0}, {"User.Width": "float"}); out.append(now())`);
   assert.deepEqual(seen.map((x) => x[0]), [6, 20, 6, 1, 20, 21, 12, 30, 30, 4], 'each frame asked for');
   assert.equal(new Set(seen.slice(0, 8).map((x) => x[1])).size, 1, 'one throw of the dice for all of them');
   assert.notEqual(seen[8][1], seen[0][1], 'other values are another run');
   assert.notEqual(seen[9][1], seen[8][1], 'where Unreal remembers nothing, it starts again');
   await e.end();
+});
+
+test('an effect that runs before its programs are there is started again until they are, so that each frame is the right one', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('slow');
+  await e.py('S["slow"] = {"/Game/FX/NS_Trail": 3}');
+  await openEffect(e, /getting this effect ready|Live in the viewport/);
+  await e.until(async () => await e.py('out = W.session.stage.source.keeps'), 'that it is remembered', 20000);
+  await stopAt(e, 9);
+  await e.until(() => e.shows('shooter')?.effects[0]?.frame === 9, 'a picture of frame 9, not of an earlier one');
+  assert.ok(said(e, /Unreal is getting this effect ready/), 'and it is said meanwhile');
+  assert.equal(await e.py('from review_window import editor; out = len(editor._slow)'), 0);
+  assert.deepEqual(e.pageErrors, []); await e.end();
 });
 
 test('an effect that Unreal has not made ready: its own editor is opened for a moment, and closed again', { skip, timeout: 60000 }, async () => {

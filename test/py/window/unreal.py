@@ -1256,7 +1256,7 @@ class NiagaraSimCacheFunctionLibrary:
 
     @staticmethod
     def capture_niagara_sim_cache_immediate(sim_cache, create_parameters, niagara_component, advance_simulation=False, advance_delta_time=0.01666):
-        if not niagara_component.active or STATE.get("no_cache"):
+        if not niagara_component.active or STATE.get("no_cache") or STATE.get("slow", {}).get(niagara_component.asset.path):
             return None
         sim_cache.kept = (niagara_component.age, list(niagara_component.trail), niagara_component.dice)
         return sim_cache
@@ -1291,6 +1291,8 @@ class NiagaraComponent(Component):
 
     def reinitialize_system(self):
         self.active = self.asset.path not in STATE.get("asleep", ())  # one that Unreal has not compiled doesn't start
+        slow = STATE.setdefault("slow", {})  # { one whose programs are still being made: after how many starts they are there }
+        slow[self.asset.path] = max(0, slow.get(self.asset.path, 0) - 1)
         self.age, self.trail, self.dice = 0.0, [], _roll()  # the seed makes no difference to the particles, as in Unreal
 
     def set_age_update_mode(self, age_update_mode):
@@ -1307,8 +1309,8 @@ class NiagaraComponent(Component):
         self.age, self.trail, self.dice = sim_cache.kept[0], list(sim_cache.kept[1]), sim_cache.kept[2]
 
     def advance_simulation(self, tick_count, tick_delta_seconds):
-        if self.paused:
-            return  # as in Unreal: a paused effect does not move
+        if self.paused or STATE.get("slow", {}).get(self.asset.path):
+            return  # as in Unreal: a paused effect does not move, and neither does one that isn't ready
         for _ in range(tick_count):
             self.age += tick_delta_seconds
             self.trail.append(self.get_world_location().list())

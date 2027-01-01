@@ -304,3 +304,17 @@ gc.garbage.clear()`);
   assert.deepEqual(loops, []);
   await e.end();
 });
+
+test('the window leaves no unsaved asset in the project: its tab comes with the plugin, and only an Unreal that can\'t read it makes one', { skip, timeout: 60000 }, async () => {
+  const e = new Editor('own-tab');
+  await e.py(EFFECT + 'review_window.open_window()');
+  await e.until(() => /NS_Trail/.test(e.d.getElementById('sel-name')?.textContent), 'the first page');
+  assert.deepEqual(await e.py('out = sorted(S["dirty"])'), []);
+  assert.equal(await e.py('out = W.blueprint.path'), '/BetterArtifacts/ReviewWindow');
+  await e.end();
+  const old = new Editor('own-tab-old');
+  await old.py('unreal.ASSETS.pop("/BetterArtifacts/ReviewWindow", None)\n' + EFFECT + 'review_window.open_window()');
+  await old.until(() => /NS_Trail/.test(old.d.getElementById('sel-name')?.textContent), 'the first page there too');
+  assert.equal(await old.py('out = W.blueprint.path'), '/Game/ReviewKit/BetterArtifactsReview');
+  await old.end();
+});

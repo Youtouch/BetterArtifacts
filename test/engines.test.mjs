@@ -75,6 +75,21 @@ test('engines: the Godot demo review is bound to its scene, and apply writes it 
   assert.ok(existsSync(join(pages, 'index.html')));
 });
 
+test('engines: where Unreal runs without an editor, as on a build machine, the plugin starts nothing', () => {
+  const run = (line) => execFileSync('python3', ['-c', `
+import sys, types
+from types import SimpleNamespace as N
+came = []
+sys.modules["unreal"] = N(SystemLibrary=N(get_command_line=lambda: sys.argv[2]), log=print, log_warning=print)
+for name in ("review_kit_bridge", "review_kit_panel", "review_window"):
+    sys.modules[name] = N(start=lambda name=name: came.append(name), start_inbox=lambda create, name=name: came.append(name))
+exec(open(sys.argv[1], encoding="utf-8").read())
+print(" ".join(came))`, join(root, PLUGIN, 'Content/Python/init_unreal.py'), line], { encoding: 'utf8' }).trim();
+  assert.equal(run('"C:/My Game/Game.uproject" -log'), 'review_kit_bridge review_kit_panel review_window');
+  assert.equal(run('"C:/My Game/Game.uproject" -run=Cook -TargetPlatform=Windows'), '');
+  assert.equal(run('Game.uproject -Run=pythonscript -script=x.py'), '');
+});
+
 test('engines: the Unreal plugin is laid out the way Fab asks for a code plugin', () => {
   const p = JSON.parse(read(`${PLUGIN}/BetterArtifacts.uplugin`));
   assert.equal(p.FileVersion, 3);
@@ -89,6 +104,8 @@ test('engines: the Unreal plugin is laid out the way Fab asks for a code plugin'
     assert.ok(existsSync(join(root, PLUGIN, 'Source', m.Name, `${m.Name}.Build.cs`)), `${m.Name}.Build.cs`);
   }
   assert.ok(p.Plugins.some((d) => d.Name === 'PythonScriptPlugin' && d.Enabled));
+  // the Web Browser brings a whole browser into a finished game, unless it is asked for the editor alone
+  for (const d of p.Plugins) assert.deepEqual(d.TargetAllowList, ['Editor'], `${d.Name}: nothing of it goes into the studio's game`);
   for (const dir of ['Source', 'Content', 'Config', 'Resources']) assert.ok(existsSync(join(root, PLUGIN, dir)), dir);
   for (const dir of ['Binaries', 'Intermediate', 'Saved']) assert.ok(!existsSync(join(root, PLUGIN, dir)), `${dir} is never committed or shipped`);
   // Fab: the copyright notice is the first line of every source file.

@@ -2253,6 +2253,10 @@ class EditorUtilityWidgetBlueprint(Asset):
         self.widgets = {}
 
 
+if len(sys.argv) > 1 and os.path.exists(os.path.join(sys.argv[1], "..", "ReviewWindow.uasset")):  # the window's own tab, as the plugin has it
+    EditorUtilityWidgetBlueprint("/BetterArtifacts/ReviewWindow").widgets["Page"] = WebBrowser
+
+
 class EditorUtilityWidgetBlueprintFactory:
     pass
 
@@ -2271,7 +2275,11 @@ class AssetEditorSubsystem:
 
 class AssetTools:
     def create_asset(self, asset_name, package_path, asset_class, factory):
-        return asset_class("%s/%s" % (package_path, asset_name))
+        if package_path.startswith("/Temp"):
+            return None  # as in Unreal: nothing can be made there
+        made = asset_class("%s/%s" % (package_path, asset_name))
+        STATE["dirty"].add(made.path)
+        return made
 
     def diff_assets(self, old_asset, new_asset, old_revision, new_revision):
         assert isinstance(old_revision, RevisionInfo) and isinstance(new_revision, RevisionInfo)

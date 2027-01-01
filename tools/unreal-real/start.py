@@ -98,6 +98,18 @@ class Run:
                 while not check.done:
                     check.tick()
                     yield
+            if os.environ["RK_LOOK"] == "made":
+                import made
+                yield from made.steps(say)
+                return say("the check is done")
+            if os.environ["RK_LOOK"] == "colleague":  # in the other one's project, so nothing is made here
+                import concert
+                yield from concert.kim(say)
+                return say("the check is done")
+            if os.environ["RK_LOOK"] == "lost" and os.path.exists(os.path.join(OUT, "lost.json")):
+                import lost
+                yield from lost.after(say, E.it)
+                return say("the check is done")
             samples = bench.Bench(os.path.join(OUT, "contract"), say)
             for only in os.environ["RK_LOOK"].split("+"):  # several after one another
                 say("--- " + only)

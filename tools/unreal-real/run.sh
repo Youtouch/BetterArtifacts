@@ -6,22 +6,49 @@
 set -euo pipefail
 image=$(realpath "$1") plugin=$(realpath "$2") here=$(realpath "$(dirname "$0")")
 mkdir -p "$3"; out=$(realpath "$3"); work=$(mktemp -d)
-cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$here/store.py" "$here/day.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
+cp -r "$here/project/." "$work"; mkdir -p "$work/Plugins"; cp -r "$plugin" "$work/Plugins/BetterArtifacts"; cp "$here/start.py" "$here/bench.py" "$here/look.py" "$here/heard.py" "$here/person.py" "$here/tune.py" "$here/pair.py" "$here/peer.py" "$here/batch.py" "$here/store.py" "$here/day.py" "$here/concert.py" "$here/tabs.py" "$here/made.py" "$here/lost.py" "$work/"; cp -r "$here/../../engines/unreal/examples" "$work/"
 mkdir -p "$work/out"
+case "${RK_LOOK:-}" in made|cook) export RK_DRAW=0;; esac  # nothing to draw, and an older Unreal may not draw in software
 case "${RK_LOOK:-}" in *batch*) mkdir -p "$work/ReviewKit"; (cd "$here/../.." && node tools/review.mjs tools/unreal-real/page.json "$work/ReviewKit/trail");; esac  # a page as an agent makes one
 if [ "${RK_DRAW:-0}" = 1 ]; then
   cat "$here/software.ini" >> "$work/Config/DefaultEngine.ini"
   draw=(-vulkan -sm5 -RenderOffscreen -AllowCPUDevices -ResX=1280 -ResY=720 -nothreadtimeout)
 else draw=(-nullrhi); fi
-case "${RK_LOOK:-}" in *pair*)  # a second editor beside the first, with a copy of the project: a live review needs two
+if [[ "${RK_LOOK:-}" = *concert* ]]; then  # Unreal's Multi-User Editing: its server, and two editors that join the same session by themselves
+  sudo python3 "$here/needs.py" "$image" MultiUserClient
+  sed -i 's/"Name": "BetterArtifacts", "Enabled": true }/&, { "Name": "MultiUserClient", "Enabled": true }/' "$work/Check.uproject"; grep -q MultiUserClient "$work/Check.uproject"
+fi
+case "${RK_LOOK:-}" in *pair*|*concert*)  # a second editor beside the first, with a copy of the project: a live review needs two
   mkdir "$work.guest"; cp -r "$work/." "$work.guest"; mv "$work.guest" "$work/guest"; mkdir -p "$work/pair" /tmp/guest; chmod a+rwX /tmp/guest;;
 esac
+if [ "${RK_LOOK:-}" = cook ]; then  # files of their own, so that one can see what came into the game
+  printf '\n[/Script/UnrealEd.ProjectPackagingSettings]\nbUseZenStore=False\n' >> "$work/Config/DefaultGame.ini"
+  sed 's/"Name": "BetterArtifacts", "Enabled": true/&, "TargetAllowList": ["Editor"]/' "$work/Check.uproject" > "$work/Only.uproject"; grep -q TargetAllowList "$work/Only.uproject"
+fi
 cat > "$work/both.sh" <<'END'
 #!/bin/sh
-[ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK=guest "$a" /work/guest/Check.uproject "$@" -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
-exec "$@" -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
+if [ -n "$RK_THEIRS" ]; then
+  HOME=/tmp/guest "$(dirname "$1")/UnrealMultiUserServer" -CONCERTSERVER=Studio -UDPMESSAGING_TRANSPORT_UNICAST=127.0.0.1:7001 -Messaging -log > /work/server.txt 2>&1 &
+  join="-Messaging -CONCERTAUTOCONNECT -CONCERTRETRYAUTOCONNECTONERROR -CONCERTSERVER=Studio -CONCERTSESSION=Review -UDPMESSAGING_TRANSPORT_STATIC=127.0.0.1:7001"
+  theirs="$join -UDPMESSAGING_TRANSPORT_UNICAST=127.0.0.1:7003 -CONCERTDISPLAYNAME=Kim"; mine="$join -UDPMESSAGING_TRANSPORT_UNICAST=127.0.0.1:7002 -CONCERTDISPLAYNAME=Ada"
+fi
+if [ "$RK_LOOK" = cook ]; then  # Unreal makes the content of a finished game, for a server and for a player, as a build machine does
+  for to in LinuxServer Linux Only; do  # Only: with "for the editor only" beside the plugin in the project's file
+    at=$to project=$2; [ $to != Only ] || { at=Linux; project=/work/Only.uproject; rm -rf /work/Saved/Cooked/Linux; }
+    echo "$to begins at $(date +%T)" >> /work/out/steps.txt
+    timeout -k 20 900 "$1" "$project" -run=Cook -TargetPlatform=$at -cookall -unattended -nullrhi -nosplash -nosound -abslog=/work/cook-$to.log > /work/cook-$to.txt 2>&1
+    echo "$to ended with $? at $(date +%T)" >> /work/out/steps.txt
+    mkdir -p /work/made; cp -r "/work/Saved/Cooked/$at" /work/made/$to
+  done
+  exit 0
+fi
+if [ "$RK_LOOK" = lost ]; then  # the first editor ends itself the hard way, and a second one opens the same project
+  "$@" -ExecCmds="py /work/start.py" -abslog=/work/first.log; echo "the first editor ended with $?" >> /work/out/steps.txt
+fi
+[ -d /work/guest ] && { a=$1; shift; project=$1; shift; HOME=/tmp/guest RK_OUT=/work/guest/out RK_LOOK="${RK_THEIRS:-guest}" "$a" /work/guest/Check.uproject "$@" $theirs -ExecCmds="py /work/guest/start.py" -abslog=/work/guest/unreal.log > /work/guest/words.txt 2>&1 & set -- "$a" "$project" "$@"; }
+exec "$@" $mine -ExecCmds="py /work/start.py" -abslog=/work/unreal.log
 END
-case "${RK_LOOK:-}" in leave*|jpg|peer|person|batch|pair|git|heavy|chips) RK_LONGEST=900;; day) RK_LONGEST=1500;; esac  # these take minutes, so one that hangs says where
+case "${RK_LOOK:-}" in leave*|jpg|peer|person|batch|pair|git|heavy|chips|concert|lost) RK_LONGEST=900;; day) RK_LONGEST=1500;; cook) RK_LONGEST=3200;; esac  # these take minutes, so one that hangs says where
 case "${RK_LOOK:-}" in *git*)  # the project is kept in Git, and Unreal is told so before it starts
   git init -q "$work"; printf '/*\n!/Content\n!/Config\n!/ReviewKit\n' > "$work/.git/info/exclude"; mkdir -p "$work/Content" "$work/ReviewKit" "$work/Saved/Config/LinuxEditor"
   printf '[user]\n name = Kim\n email = kim@example.com\n[safe]\n directory = *\n' > /tmp/.gitconfig; chmod a+r /tmp/.gitconfig
@@ -35,7 +62,7 @@ case "${RK_LOOK:-}" in *locked*) find "$work/$name" -type f -exec chmod a-w {} +
 editor=$(sudo find "$image" -path '*/Engine/Binaries/Linux/UnrealEditor' -print -quit)
 [ -n "$editor" ] || { echo "There is no editor in this image"; exit 1; }
 there() {
-  local e="HOME=/tmp LANG=C.UTF-8 RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK}"
+  local e="HOME=/tmp LANG=C.UTF-8 RK_OUT=/work/out RK_DRAW=${RK_DRAW:-0} RK_MOST=${RK_MOST:-1500} ${RK_LOOK:+RK_LOOK=$RK_LOOK}"; [[ "${RK_LOOK:-}" != *concert* ]] || e="$e RK_THEIRS=colleague"
   if [ "${RK_DRAW:-0}" = 1 ]; then
     sudo mkdir -p /work && sudo mount --bind "$work" /work
     # shellcheck disable=SC2086
@@ -53,8 +80,18 @@ set -e
 cp "$work"/out/*.txt "$out/" 2>/dev/null || true
 [ -f "$work/Intermediate/PythonStub/unreal.py" ] && cp "$work/Intermediate/PythonStub/unreal.py" "${RK_LISTING:-/dev/null}" || true
 echo "The editor ended with $code"
+if [ "${RK_LOOK:-}" = cook ]; then
+  set +eo pipefail; cat "$out/steps.txt"
+  for to in LinuxServer Linux Only; do
+    echo "--- a game for $to"; grep -hE "LogCook: Display: Cook by the book total|Success - |Failure - |Warning/Error Summary" "$work/cook-$to.log" 2>/dev/null | cut -c1-200 | tail -4
+    echo "  what it says of us, and its errors"; grep -hiE "BetterArtifacts|review_?(kit|window)|Log[A-Za-z]+: (Error|Warning)" "$work/cook-$to.log" 2>/dev/null | sed 's/^\[[^]]*\]\[[^]]*\]//' | cut -c1-260 | sort | uniq -c | head -20
+    (cd "$work/made/$to" 2>/dev/null && { echo "  files: $(find . -type f | wc -l), $(du -sm . | cut -f1) MB, ours:"; find . -ipath '*BetterArtifacts*' -type f -printf '    %p %s\n'; echo "  by folder:"; find . -type f | cut -d/ -f2-5 | sed 's,/[^/]*\.[a-z]*$,,' | sort | uniq -c | sort -rn | head -14; echo "  files that name us, and how:"; grep -rlai betterartifacts . | while read -r f; do echo "    $f: $(grep -aoE "[A-Za-z0-9_./]*BetterArtifacts[A-Za-z0-9_./]*" "$f" | sort -u | head -8 | tr '\n' ' ')"; done; }) || echo "  nothing was made"
+  done
+  sudo rm -rf "$work"; exit 0
+fi
 echo "--- how far it came"; cat "$out/steps.txt" 2>/dev/null || echo "It never came to our own code"
 if [ -d "$work/guest" ]; then echo "--- the second editor"; cat "$work/guest/out/steps.txt" 2>/dev/null || echo "It never came to our own code"; fi
+[ ! -f "$work/server.txt" ] || { echo "--- between them"; grep -hoE "LogConcert[A-Za-z]*: .*" "$work/server.txt" "$work/unreal.log" "$work/guest/unreal.log" 2>/dev/null | cut -c1-200 | grep -vE "(added|saved) package" | sort -u | head -70; }
 echo "--- the check"; cat "$out/check.txt" 2>/dev/null || echo "There is no report"
 grep -hE "LogEditorTransaction|LogPluginManager: (Error|Warning)" "$work/unreal.log" 2>/dev/null | cut -c1-160 | sed 's/^\[[^]]*\]\[[^]]*\]//' | sort | uniq -c | head -12 || true
 echo "--- the contract"; cat "$out/contract.txt" 2>/dev/null || echo "It never came to it"
@@ -67,5 +104,6 @@ if ! grep -q "the check is done" "$out/steps.txt" 2>/dev/null; then
   grep -vhE "LogVulkanRHI: Display|^\s*$" "$work/unreal.log" 2>/dev/null | grep -hE -m1 -B14 -A14 "Fatal error|Unhandled Exception|Assertion failed" | cut -c1-220 || true
   grep -hE "LogPython: (Error|Warning)|Review( Kit)?:|Refusing|error while loading|LogVulkanRHI: (Error|Warning)|timed out" "$work/unreal.log" "$work/words.txt" 2>/dev/null | cut -c1-240 | sort -u | tail -15 || true
 fi
+case "${RK_LOOK:-}" in *tabs*) echo "--- of our tab"; grep -hE "LogAssetTools|BetterArtifactsReview" "$work/unreal.log" 2>/dev/null | cut -c1-260 | sort -u | head -20 || true;; esac
 sudo rm -rf "$work"
 grep -q "the check is done" "$out/steps.txt" 2>/dev/null

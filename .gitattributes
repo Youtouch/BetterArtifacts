@@ -3,3 +3,4 @@
 *.bat text eol=crlf
 examples/cutscene-timing/notes.edl -text
 examples/team-review/boss-bar-team-r1.issues.csv -text
+*.uasset binary

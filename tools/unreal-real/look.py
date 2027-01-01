@@ -67,6 +67,16 @@ def look(bench, folder, say, only):
         return (yield from chips(bench, folder, say))
     if "heavy" in only:
         return (yield from heavy(bench, say))
+    if "tabs" in only:
+        import tabs
+        return (yield from tabs.steps(say))
+    if "concert" in only:
+        import concert
+        say("  there is: %s" % [n for n in dir(unreal) if "MultiUser" in n])
+        return (yield from concert.ada(bench, say, the_engine()))
+    if "lost" in only:
+        import lost
+        return (yield from lost.before(bench, say, the_engine()))
     if "day" in only:
         import day
         return (yield from day.steps(bench, say, the_engine()))

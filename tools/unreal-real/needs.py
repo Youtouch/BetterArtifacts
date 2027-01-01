@@ -2,6 +2,7 @@
 """needs.py <folder of the image> <plugin>: what a plugin of Unreal's needs to be switched on and this image hasn't got."""
 import json
 import os
+import re
 import sys
 
 plugins, libraries = {}, set()
@@ -24,7 +25,7 @@ def look(name, by):
     if name not in plugins:
         return print("  %s, which %s asks for, isn't there" % (name, by))
     with open(plugins[name], encoding="utf-8-sig") as f:
-        it = json.load(f)
+        it = json.loads(re.sub(r",(\s*[]}])", r"\1", f.read()), strict=False)  # Unreal allows a comma too many
     gone = [m["Name"] for m in it.get("Modules", []) if m["Name"] not in libraries and m.get("Type") not in ("Program", "DeveloperTool")]
     if gone or it.get("SupportedTargetPlatforms") or it.get("SupportedPrograms"):
         print("  %s: not built: %s; for: %s %s" % (name, gone, it.get("SupportedTargetPlatforms"), it.get("SupportedPrograms")))

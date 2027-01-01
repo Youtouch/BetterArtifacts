@@ -15,7 +15,7 @@ from .editor import destroy, load, put_in_level, quiet, vector
 DEEP, APART = -200000.0, 100000.0  # cm
 SKY = "/Engine/EditorMaterials/AssetViewer/EpicQuadPanorama_CC+EV1"
 LIGHTS = (("clear", "Clear sky", 3.0, 0.27), ("cloudy", "Cloudy", 1.1, 1.6), ("overcast", "Overcast", 0.0, 2.4))  # the lamp, the sky
-LAMP = {"mobility": unreal.ComponentMobility.MOVABLE, "intensity_units": unreal.LightUnits.UNITLESS, "indirect_lighting_intensity": 0.0, "use_inverse_squared_falloff": False,
+LAMP = {"intensity_units": unreal.LightUnits.UNITLESS, "indirect_lighting_intensity": 0.0, "use_inverse_squared_falloff": False,
         "light_falloff_exponent": 0.001, "outer_cone_angle": 80.0, "inner_cone_angle": 79.0, "cast_shadows": True, "use_temperature": False}
 EVEN = {"auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL, "auto_exposure_apply_physical_camera_exposure": False, "auto_exposure_bias": 0.0,
         "bloom_intensity": 0.0, "vignette_intensity": 0.0, "ambient_occlusion_intensity": 0.0}
@@ -63,6 +63,8 @@ class Room:
         actor = put_in_level(what, [a + b for a, b in zip(self.at, at)], turn)
         self.actors.append(actor)
         quiet(actor.set_actor_label, "Review: even light", False)
+        for c in actor.get_components_by_class(unreal.SceneComponent):
+            quiet(c.set_mobility, unreal.ComponentMobility.MOVABLE)  # or Unreal writes "Preview" into shadows that nobody has built
         return actor
 
     @staticmethod

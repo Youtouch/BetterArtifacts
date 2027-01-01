@@ -151,7 +151,7 @@
   "SceneCaptureComponent": {"b": ["SceneComponent"], "m": {"clear_hidden_components": [[], 0, "None"], "hide_component": [["component"], 0, "None"]}, "p": []},
   "SceneCaptureComponent2D": {"b": ["SceneCaptureComponent"], "m": {"capture_scene": [[], 0, "None"]}, "p": []},
   "SceneCaptureSource": {"b": ["EnumBase"], "m": {}, "p": ["SCS_FINAL_COLOR_LDR"]},
-  "SceneComponent": {"b": ["ActorComponent"], "m": {"get_socket_location": [["socket_name"], 0, "Vector"], "get_socket_transform": [["socket_name", "transform_space"], 1, "Transform"], "get_world_location": [[], 0, "Vector"], "get_world_rotation": [[], 0, "Rotator"], "get_world_transform": [[], 0, "Transform"], "set_visibility": [["new_visibility", "propagate_to_children"], 1, "None"], "set_world_location_and_rotation": [["new_location", "new_rotation", "sweep", "teleport"], 0, "HitResult"]}, "p": []},
+  "SceneComponent": {"b": ["ActorComponent"], "m": {"get_socket_location": [["socket_name"], 0, "Vector"], "get_socket_transform": [["socket_name", "transform_space"], 1, "Transform"], "get_world_location": [[], 0, "Vector"], "get_world_rotation": [[], 0, "Rotator"], "get_world_transform": [[], 0, "Transform"], "set_mobility": [["new_mobility"], 0, "None"], "set_visibility": [["new_visibility", "propagate_to_children"], 1, "None"], "set_world_location_and_rotation": [["new_location", "new_rotation", "sweep", "teleport"], 0, "HitResult"]}, "p": []},
   "ScopedEditorTransaction": {"b": ["object"], "m": {"__init__": [["desc"], 0, "None"], "cancel": [[], 0, "None"]}, "p": []},
   "SkeletalMesh": {"b": ["SkinnedAsset"], "m": {}, "p": []},
   "SkeletalMeshActor": {"b": ["Actor"], "m": {}, "p": ["hidden"]},

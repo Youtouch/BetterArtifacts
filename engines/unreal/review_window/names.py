@@ -209,6 +209,7 @@ ANY = {
     "set_label": "ToolMenuEntry",
     "set_level_viewport_camera_info": "EditorLevelLibrary LevelEditorSubsystem UnrealEditorSubsystem",
     "set_material": "PrimitiveComponent StaticMesh",
+    "set_mobility": "SceneComponent",
     "set_only_owner_see": "PrimitiveComponent",
     "set_paused": "AudioComponent NiagaraComponent",
     "set_play_rate": "SkeletalMeshComponent",

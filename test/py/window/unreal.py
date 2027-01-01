@@ -1328,6 +1328,9 @@ class SceneComponent(ActorComponent):
     def set_world_location_and_rotation(self, new_location, new_rotation, sweep, teleport):
         self.at, self.turn = new_location, new_rotation
 
+    def set_mobility(self, new_mobility):
+        self.mobility = new_mobility
+
     def get_socket_location(self, socket_name):
         return self.get_world_location()
 
@@ -1752,7 +1755,7 @@ class CameraActor(Actor):
 
 
 class SpotLightComponent(Component):
-    can = ("mobility", "intensity_units", "intensity", "attenuation_radius", "cast_shadows", "indirect_lighting_intensity", "use_inverse_squared_falloff", "light_falloff_exponent", "outer_cone_angle", "inner_cone_angle", "use_temperature")
+    can = ("intensity_units", "intensity", "attenuation_radius", "cast_shadows", "indirect_lighting_intensity", "use_inverse_squared_falloff", "light_falloff_exponent", "outer_cone_angle", "inner_cone_angle", "use_temperature")
 
 
 class SpotLight(Actor):

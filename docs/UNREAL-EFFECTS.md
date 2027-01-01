@@ -46,7 +46,7 @@ plays by itself in the level, as a copy that is never saved.
   The page has one more camera for that place, which looks at it from the same side as the one you had, on the same frame and with the same values. Go from one to the other beside **View from**, where **All** has the places side by side.
   A note belongs to the place it was made in, and a colleague gets the places with the review. Up to five more at a time; **Set up** takes one out. It works for models, animations and materials too, and nothing of it is saved in the level.
 - **Compare**, then **In even light**, puts it in a closed room far below the level, where sun, sky and exposure are the same on every computer, whatever level is open. There are three: *Clear sky*, *Cloudy* and *Overcast*. The lit side is
-  as bright in each, and the shadow side is darker the clearer the sky is, so you judge a model's or a material's own colors and not the level's light. **All** has them side by side. Nothing of it is saved in the level.
+  as bright in each, and the shadow side is darker the clearer the sky is. What it reflects is the sky of Unreal's own asset viewer. So you judge a model's or a material's own colors and not the level's light. **All** has them side by side. Nothing of it is saved in the level.
 
 A new value starts the effect again, so its sparks fall in other places then. On a colleague's computer they do too, and
 a note there brings along the picture it was made on. For the same sparks everywhere, tick **Determinism** in the emitter's

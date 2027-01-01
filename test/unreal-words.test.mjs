@@ -27,7 +27,7 @@ test('an editor in Japanese has the window in Japanese, says who translated it, 
   assert.equal(e.d.querySelector('[data-ue="settings"]').textContent, '設定'); assert.equal(e.d.querySelector('[data-ue="apply"]').textContent, '適用');
   const left = {}; e.click('[data-ue="ways"]'); await settle(); assert.deepEqual(english(e, e.d.querySelector('.ue-way')), []); e.click('[data-ue="ways"]');
   for (const id of ['hand', 'settings', 'cost', 'share', 'line']) {
-    if (id !== 'settings' && id !== 'cost') e.click('[data-ue="menu"]'); await settle(); left.menu ||= id === 'settings' || id === 'cost' ? null : english(e, e.d.querySelector('.ue-drop .ue-menu'));
+    if (id !== 'settings' && id !== 'cost') e.click('[data-ue="menu"]'); await settle(); left.menu ||= id === 'settings' || id === 'cost' ? null : english(e, e.d.querySelector('[data-ue="menu"] + .ue-menu'));
     if (id === 'share') { e.click('[data-ue="menu"]'); continue; }
     e.click(`[data-ue="${id}"]`); const f = await e.until(() => e.d.querySelector('.ue-sheet form'), id); await settle(); left[id] = english(e, f); e.click('.ue-sheet .ue-cancel'); await settle();
   }
@@ -56,4 +56,9 @@ test('the browser version of the window answers all that the window asks', () =>
   const asked = new Set(['window.js', 'home.html'].flatMap((f) => [...read(`engines/window/review_kit_core/${f}`).matchAll(/\btell\('([a-z]+)'/g)].map((m) => m[1])));
   const only = ['bring', 'task', 'thing', 'way']; // it never offers these: no files come, and it has no tracker, no level and no view modes
   assert.ok(asked.size > 30); assert.deepEqual([...asked].filter((k) => !only.includes(k) && !new RegExp(`^    (?:'home:)?${k}'?: `, 'm').test(editor)), []);
+});
+
+test('no two functions of the window have one name: the later one would take the place of the other without a word', () => {
+  const names = [...readFileSync(new URL('../engines/window/review_kit_core/window.js', import.meta.url), 'utf8').matchAll(/^ {2}(?:async )?function (\w+)/gm)].map((m) => m[1]);
+  assert.ok(names.length > 30); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
 });

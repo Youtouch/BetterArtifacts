@@ -18,6 +18,7 @@ MOST_KEPT = 24
 EARLIER = ("effect", "animation", "model", "material", "screen", "sound", "picture")  # an asset with a file of its own
 DIFFERS = EARLIER + ("data", "sequence")  # what the engine may have a window for, with the differences between two of them
 MOST_PICTURES = 4000
+MOST_BYTES = 12 << 20  # of one picture of a reference
 KEPT_SIZE, SENT_SIZE = (1280, 720), (960, 540)
 
 
@@ -194,6 +195,62 @@ class Kept:
         self.run = {"jobs": jobs, "at": 0, "room": room, "files": {}, "size": size, "end": lambda r: self.kept_all(r, new, versions[0]["id"], then)}
         self.shots, self.want = [], None
         self.progress()
+
+    # ---------- a reference ----------
+    bringing = None  # { what the page said about it, its pictures so far }
+
+    def on_reference(self, m):
+        """A picture or a clip from elsewhere, as one more version: the page sends its frames one after the other. selected: the texture that is selected."""
+        if not self.can_keep() or self.flat:
+            return
+        if m.get("selected"):
+            raws = [self.texture_selected()]
+        else:
+            at, of = int(S.number(m.get("at"))), max(1, min(self.setup["frames"], int(S.number(m.get("of"), 1))))
+            try:
+                raw = base64.b64decode(str(m.get("data")).split(",", 1)[1], validate=True)
+            except (IndexError, ValueError):
+                raise S.Problem("That is no picture.") from None
+            if raw[:3] != b"\xff\xd8\xff" or len(raw) > MOST_BYTES:
+                raise S.Problem("That is no picture.")
+            self.bringing = [] if at == 0 else self.bringing
+            if self.bringing is None or len(self.bringing) != at:
+                self.bringing = None  # one of them got lost
+                raise S.Problem("The reference didn't come whole. Try it again.")
+            self.bringing.append(raw)
+            if len(self.bringing) < of:
+                return
+            raws, self.bringing = self.bringing, None
+        self.free_to_keep()
+        if len(looks(self.setup)) >= MOST_KEPT:
+            raise S.Problem("%d looks are kept already. Take some out under Set up first." % len(looks(self.setup)))
+        self.on_keep(m)
+        specs, _ = S.tokens_of(self.setup)
+        stay, of = str(m.get("version") or "today"), self.version_of(str(m.get("version") or ""))
+        x = {"id": "kept-%d" % (1 + self.setup.get("looks", 0)), "kept": True, "reference": True, "label": " ".join(str(m.get("label") or "").split())[:60] or "Reference", "summary": "A reference, and not from %s." % E.name,
+             "tokens": {k: t for k, t in (m.get("tokens") if isinstance(m.get("tokens"), dict) else {}).items() if k in specs and k not in ("shot", S.WAVE)}, "files": {}, "frames": len(raws)}
+        if S.compared(self.setup) and of:
+            x["of"] = of
+        for i, raw in enumerate(raws):
+            name = "reference-%03d%s" % (i, ".jpg" if raw[:2] == b"\xff\xd8" else ".png")
+            put(os.path.join(self.dir, x["id"], name), raw)
+            x["files"]["reference-%03d" % i] = name
+        self.put_kept([x], stay, lambda new: setattr(self, "note", "%s is beside it now. Press S for side by side, W to wipe across, or L to lay one over the other." % new[0]["label"]))
+
+    def texture_selected(self):
+        got = quiet(E.chosen, "picture")
+        if not got or got.get("source") != "picture" or (got.get("more") or {}).get("sheet"):
+            raise S.Problem("Select one texture in the Content Browser first.")
+        stage = E.stage(dict(S.new_setup("picture", got["asset"], got.get("name") or "Reference"), at=[0.0, 0.0, 0.0], turn=[0.0, 0.0, 0.0]))
+        try:
+            stage.open()
+            piece = stage.pieces()[0]
+            raw = (stage.media(piece["id"], os.path.join(self.dir, "keeping-reference")) or {}).get("raw")
+        finally:
+            quiet(stage.close)
+        if not raw:
+            raise S.Problem("That texture has no picture to show.")
+        return raw
 
     def keep_file(self, x, v, made, got=None):
         """A sound or a texture is one file: the recording made for these values, or the one from the project."""

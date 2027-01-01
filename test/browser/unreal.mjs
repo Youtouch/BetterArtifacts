@@ -132,6 +132,32 @@ try {
     await click('[data-ue="settings"]'); await until((d) => d.querySelector('.ue-looks:not([hidden])'), 'the kept ones under Set up'); await inside((d) => { d.querySelector('.ue-looks').scrollIntoView(); return true; }); await wait(200); await shot('keep-setup'); await click('.ue-cancel');
     await click('[data-ue="hand"]'); await until((d) => d.querySelector('.ue-sheet [name="along"]')?.checked, 'that pictures go along'); await wait(200); await shot('keep-hand'); await click('.ue-cancel');
   });
+  await step('a reference: three pictures as one clip, and a clip that the browser recorded', async () => {
+    const more = async (f, n) => { await inside((d, w) => { w.OLD = 1; return true; }); await f(); await until((d, w, n) => !w.OLD && !!d.querySelector('.ue-status[data-kind=on]') && w.ReviewKit.versions().length === n, 'the version with it', n, 90000); };
+    const color = (at) => inside((d, w, at) => { const all = w.ReviewKit.versions(), id = all[all.length - 1].id; w.ReviewKit.show(id); const c = [...d.querySelectorAll('.ue-cam canvas')].find((x) => x.offsetParent && !x.parentNode.classList.contains('ue-old')); if (!c || c.width !== at) return null; const p = c.getContext('2d').getImageData(20, 20, 1, 1).data; return [...p].slice(0, 3); }, at);
+    const n = await inside((d, w) => w.ReviewKit.versions().length);
+    await click('[data-ue="compare"]'); await until((d) => d.querySelector('[data-ue="compare"] + .ue-menu:not([hidden])'), 'the menu'); await wait(200); await shot('compare');
+    await click('[data-ue="reference"]'); await until((d) => d.querySelector('.ue-sheet [name="file"]'), 'the form'); await wait(200); await shot('reference-form');
+    await more(() => inside(async (d, w) => {
+      const files = new w.DataTransfer();
+      for (const [i, c] of ['#f00', '#0f0', '#00f'].entries()) { const cv = d.createElement('canvas'); cv.width = 640; cv.height = 360; const g = cv.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 640, 360); files.items.add(new w.File([await new Promise((r) => cv.toBlob(r, 'image/png'))], 'flash.' + (i + 8) + '.png', { type: 'image/png' })); }
+      const f = d.querySelector('.ue-sheet form'); f.elements.file.files = files.files; f.elements.file.dispatchEvent(new w.Event('change', { bubbles: true })); f.querySelector('.ue-main').click(); return true;
+    }), n + 1);
+    let got; for (let i = 0; i < 60 && !(got = await color(640)); i++) await wait(200);
+    if (!got || Math.max(...got) < 200) throw new Error('the picture is ' + got); await shot('reference');
+    // a clip: a second of red, then blue, recorded by the browser itself
+    const can = await inside((d, w) => !!(w.MediaRecorder && w.MediaRecorder.isTypeSupported('video/webm') && d.createElement('video').canPlayType('video/webm')));
+    if (can) {
+      await click('[data-ue="reference"]'); await until((d) => d.querySelector('.ue-sheet [name="file"]'), 'the form again');
+      await more(() => inside(async (d, w) => {
+        const cv = d.createElement('canvas'); cv.width = 320; cv.height = 180; const g = cv.getContext('2d'), rec = new w.MediaRecorder(cv.captureStream(30), { mimeType: 'video/webm' }), parts = []; rec.ondataavailable = (e) => parts.push(e.data);
+        const over = new Promise((r) => { rec.onstop = r; }); rec.start(); for (let i = 0; i < 40; i++) { g.fillStyle = i < 20 ? '#f00' : '#00f'; g.fillRect(0, 0, 320, 180); g.fillStyle = '#fff'; g.fillRect(200 + i, 100, 9, 9); await new Promise((r) => setTimeout(r, 40)); } rec.stop(); await over;
+        const files = new w.DataTransfer(); files.items.add(new w.File(parts, 'range.webm', { type: 'video/webm' })); const f = d.querySelector('.ue-sheet form'); f.elements.file.files = files.files; f.elements.file.dispatchEvent(new w.Event('change', { bubbles: true }));
+        if (f.querySelector('.ue-begins').hidden) throw new Error('a clip can begin later'); f.elements.from.value = '1.2'; f.querySelector('.ue-main').click(); return true;
+      }), n + 2);
+      got = null; for (let i = 0; i < 60 && !(got = await color(320)); i++) await wait(200); if (!got || got[2] < 150 || got[0] > 100) throw new Error('from 1.2 seconds on it is blue, and the picture is ' + got); await shot('reference-clip');
+    } else console.log('     this browser records no .webm, so no clip was tried');
+  });
   await step('an earlier one: what Perforce has of it, and one of them beside today\'s', async () => {
     await click('[data-ue="earlier"]'); await until((d) => d.querySelector('.ue-sheet .ue-file'), 'the list'); await wait(200); await shot('earlier-list');
     const n = await inside((d, w) => { w.OLD = 1; return w.ReviewKit.versions().length; }); await click('.ue-sheet .ue-file');
@@ -170,7 +196,7 @@ try {
     await click('[data-ue="answer"]'); await inside((d) => { const f = d.querySelector('.ue-sheet form'); f.querySelector('input[value="approved"]').click(); f.requestSubmit(); return true; }); await until((d) => /You approved it/.test(d.querySelector('.ue-team').textContent), 'the answer');
   });
   await step('one is handed over, and the answer comes back with a note', async () => {
-    await opened('model', 'SM_AmmoCrate'); await click('[data-ue="menu"]'); await until((d) => !d.querySelector('.ue-drop .ue-menu').hidden, 'the ways to share'); await wait(200); await shot('team-menu');
+    await opened('model', 'SM_AmmoCrate'); await click('[data-ue="menu"]'); await until((d) => !d.querySelector('[data-ue="menu"] + .ue-menu').hidden, 'the ways to share'); await wait(200); await shot('team-menu');
     await click('[data-ue="hand"]'); await until((d) => d.querySelector('.ue-sheet [name="to"]'), 'the form'); await click('.ue-names button'); await inside((d) => { d.querySelector('.ue-sheet [name="note"]').value = 'Are the straps too clean?'; return true; }); await wait(200); await shot('team-hand');
     await inside((d) => { d.querySelector('.ue-sheet form').requestSubmit(); return true; }); await until((d) => /Waiting for Kim/.test(d.querySelector('.ue-team')?.textContent), 'that it waits');
     await until((d, w) => /Kim asks for changes/.test(d.querySelector('.ue-team').textContent) && w.ReviewKit.others().some((o) => o.name === 'Kim'), 'the answer'); await wait(500); await shot('team-answered');

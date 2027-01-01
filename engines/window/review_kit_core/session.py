@@ -286,7 +286,7 @@ class Session(Handed, Kept, Cost):
 
     def save(self):
         write(os.path.join(self.dir, "setup.json"), json.dumps(self.setup, indent=1))
-        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, ways=(quiet(self.stage.ways) or []) if self.in_level and not self.remote else [], way=self.way, stands=self.setup["source"] in self.stage.STANDS and not self.remote, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
+        about = dict(self.pictures(), live=True, absent=self.absent, show=self.new or self.stays(), place=self.place(), me=LIVE.me(), reviewing=self.reviewing, store=self.setup.get("team"), off=studio.settings().get("off"), pin=self.pin, ways=(quiet(self.stage.ways) or []) if self.in_level and not self.remote else [], way=self.way, stands=self.setup["source"] in self.stage.STANDS and not self.remote, fps=self.setup["fps"], textures=E.textures, earlier=self.setup["source"] in EARLIER and bool(quiet(E.control)),
                      opens=E.opens and self.setup["source"] == "data" and not self.absent, differs=E.compares and self.setup["source"] in DIFFERS and not self.absent and not self.setup.get("sheet") and bool(quiet(E.control)))
         if self.flat:
             about["media"] = self.media(inside=False)
@@ -318,7 +318,7 @@ class Session(Handed, Kept, Cost):
     def pictures(self):
         shots, versions = {}, []
         for x in self.setup["shots"]:
-            versions.append(dict({"id": x["id"]}, **({"kept": True, "of": x.get("of") or "", "frames": x["frames"]} if x.get("kept") else {})))
+            versions.append(dict({"id": x["id"]}, **({"kept": True, "of": x.get("of") or "", "frames": x["frames"]} if x.get("kept") else {}), **({"reference": True} if x.get("reference") else {})))
             shots.update({key.replace("-%03d" % f, "-%s-%03d" % (x["id"], f)): "%s/%s" % (x["id"], name) for key, name in x["files"].items() for f in [int(key.rsplit("-", 1)[1])]})
         return {"shots": shots, "versions": versions}
 

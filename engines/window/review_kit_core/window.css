@@ -44,7 +44,7 @@
 .ue-row{display:flex;justify-content:flex-end;gap:8px;margin:12px 0 0}
 .ue-sheet progress{width:100%}
 @media (max-width:760px){.ue-bar{flex-wrap:wrap;padding:5px 8px 6px}.ue-bar>:first-child{margin-right:auto}.ue-bar>.ue-status{order:9;flex:1 0 100%;min-width:0}}
-@media (max-width:620px){.ue-val{flex-wrap:wrap}.ue-val .ue-range{margin:0 0 4px 26px}.ue-bar [data-ue=look] span{display:none}}
+@media (max-width:620px){.ue-val{flex-wrap:wrap}.ue-val .ue-range{margin:0 0 4px 26px}}
 .ue-live .rk-about{padding:6px 0 0;border:0}.ue-live .rk-about>h3:not(.rk-nameline),.ue-live .rk-about>p:not([class]){display:none}
 .ue-live .rk-vers .rk-btn{min-height:32px;padding:4px 10px}.ue-live .rk-find{padding-top:6px;padding-bottom:4px}.ue-live .rk-find input{min-height:32px;padding-top:4px;padding-bottom:4px}
 .ue-values .rk-coach{display:none}
@@ -55,7 +55,7 @@
 .ue-changed{list-style:none;margin:0 0 8px;padding:0;max-height:46vh;overflow:auto}.ue-changed li{display:flex;gap:10px;align-items:baseline;padding:4px 0;border-bottom:1px solid #333}.ue-changed li span{flex:1;color:#cfcfcf}.ue-changed .ue-kind{border:0;padding-top:10px;color:#a9a9a9;font-size:12px}.ue-changed button{min-height:26px;padding:2px 9px}
 .ue-beside{flex:none;display:inline-flex;align-items:center;gap:2px;font-size:12px;color:#d6d6d6;white-space:nowrap}.ue-beside[hidden]{display:none}.ue-bar .ue-beside button{min-width:26px;padding:3px 7px}.ue-beside button:disabled{opacity:.35}
 .ue-team[data-kind=approved]{background:#1c5c34}.ue-team[data-kind=changes],.ue-team[data-kind=notes]{background:#7a3d06}.ue-team[data-kind=waiting]{background:#174a7c}
-.ue-drop,.ue-way{position:relative;flex:none}.ue-menu{position:absolute;right:0;top:32px;z-index:3;display:flex;flex-direction:column;width:290px;max-width:88vw;padding:6px;box-sizing:border-box;border:1px solid #000;border-radius:8px;background:#242424;box-shadow:0 8px 24px rgba(0,0,0,.5)}.ue-menu[hidden]{display:none}.ue-way .ue-menu{right:auto;left:0}.ue-bar .ue-way [data-on="1"]{background:#1d3f55;border-color:#1d3f55}.ue-bar .ue-ways button[aria-pressed="true"]{background:#1d3f55}
+.ue-drop,.ue-way{position:relative;flex:none}.ue-menu{position:absolute;right:0;top:32px;z-index:3;display:flex;flex-direction:column;width:290px;max-width:88vw;padding:6px;box-sizing:border-box;border:1px solid #000;border-radius:8px;background:#242424;box-shadow:0 8px 24px rgba(0,0,0,.5)}.ue-menu[hidden]{display:none}.ue-way .ue-menu,.ue-left .ue-menu{right:auto;left:0}.ue-bar .ue-way [data-on="1"]{background:#1d3f55;border-color:#1d3f55}.ue-bar .ue-ways button[aria-pressed="true"]{background:#1d3f55}
 .ue-bar .ue-menu button{padding:8px 10px;border-color:transparent;background:none;text-align:left;font-weight:400}.ue-bar .ue-menu button:hover{background:#3a3a3a}.ue-menu b,.ue-menu small{display:block}.ue-menu small{margin-top:2px;color:#bdbdbd;font-size:12px;white-space:normal}
 .ue-sheet .ue-wide{display:block;margin:0 0 10px}.ue-wide input,.ue-wide textarea{display:block;width:100%;margin-top:4px}.ue-sheet .ue-wide textarea{font:13px/1.4 system-ui,sans-serif}
 .ue-names{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}.ue-names:empty,.ue-sheet [hidden]{display:none}.ue-warn{margin:0 0 12px;padding:8px 12px 8px 26px;border-radius:6px;background:#4a3205;color:#ffe2ae}.ue-closeit{margin-right:auto}
@@ -73,3 +73,4 @@
 .ue-costs{width:100%;border-collapse:collapse;margin:0 0 8px;font-variant-numeric:tabular-nums}.ue-costs th{color:#a9a9a9;font-size:12px;font-weight:400;text-align:right;padding:4px 0}.ue-costs td{padding:4px 0;border-bottom:1px solid #333;text-align:right}.ue-costs th:first-child,.ue-costs td:first-child{text-align:left;overflow-wrap:anywhere}.ue-costs td:last-child{width:1%;padding-left:12px;white-space:nowrap}.ue-costs button{min-height:26px;padding:2px 9px}.ue-costs .ue-sum td{border:0;font-weight:600}.ue-over{color:#ff9d94}.ue-others p{display:flex;gap:10px;margin:0 0 4px}.ue-others span{color:#cfcfcf}
 .ue-checked{margin:6px 0 0;padding:0;list-style:none}.ue-checked li{margin:0 0 4px;padding:6px 10px;border-left:3px solid #d9a21b;background:#1a1a1a;overflow-wrap:anywhere}.ue-checked li[data-kind=bad]{border-color:#ff5a4f}.ue-checked li[data-kind=good]{border-color:#3fb950}.ue-checked li button{margin-left:6px}.ue-found{margin:0 0 10px}.ue-found:empty{display:none}
 .ue-sheet button:disabled{opacity:.45;cursor:default}
+.ue-bar .ue-cost{min-width:104px;font-variant-numeric:tabular-nums}

@@ -69,7 +69,7 @@ test('values: an earlier one can\'t come beside today\'s, so each opens what is 
   const { e, git } = await withGit('earlier-values');
   await e.py(EFFECT + 'unreal.save(unreal.DATA); S["selected_assets"] = [unreal.DATA]\nreview_window.open_review()'); git('add', 'Content'); git('commit', '-q', '-m', 'Slower trail');
   await e.until(() => e.d.querySelector('[data-ue="earlier"]'), 'the button', 20000);
-  assert.match(e.d.querySelector('[data-ue="earlier"]').title, /what is different today/);
+  assert.match(e.d.querySelector('[data-ue="earlier"]').textContent, /what is different today/);
   e.click('[data-ue="earlier"]'); await e.until(() => e.d.querySelector('.ue-sheet .ue-file'), 'what Git has');
   assert.match(e.d.querySelector('.ue-sheet p').textContent, /Press one to see in Unreal what is different today/); assert.equal(e.d.querySelector('.ue-differ'), null);
   e.click('.ue-sheet .ue-file');

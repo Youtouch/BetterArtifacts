@@ -267,7 +267,7 @@ def for_others(s, view_of):
     keep = lambda x, names: {k: x[k] for k in names if x.get(k) is not None}
     cams = [dict(keep(c, ("id", "name", "from", "actor", "screen", "stand")), view=view_of(c["id"]) or c.get("view")) for c in cameras_on(s)]
     return dict(keep(s, ("source", "asset", "name", "review", "round", "question", "frames", "fps", "path", "seed", "at", "turn", "scale", "lods", "about", "instead", "mesh", "compare", "media", "sheet", "group", "animations", "checklist", "moment", "type")), cameras=cams, values=s["values"],
-                shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames", "of", "size", "round")) for x in s["shots"]])
+                shots=[keep(x, ("id", "label", "summary", "tokens", "files", "frames", "of", "size", "round", "reference")) for x in s["shots"]])
 
 
 def camera_from_other(c, sized=False):
@@ -356,6 +356,8 @@ def from_other(raw):
             tokens = {str(k)[:80]: t for k, t in dict(x.get("tokens") or {}).items() if is_name(k) and isinstance(t, (int, float, str, bool)) and len(str(t)) < 100}
             s["shots"].append({"id": x["id"], "label": text(x.get("label"), 60) or x["id"], "summary": text(x.get("summary"), 200), "tokens": tokens, "files": files, "frames": max(1, min(600, int(number(x.get("frames"), 1))))})
             if x["id"].startswith("kept"):
+                if x.get("reference") is True:
+                    s["shots"][-1]["reference"] = True
                 s["shots"][-1].update(kept=True, round=max(0, min(999, int(number(x.get("round"))))), **dict({"of": x["of"]} if is_name(x.get("of")) else {}, **({"size": [max(1, min(16384, int(number(n, 1)))) for n in x["size"][:2]]} if x.get("size") else {})))
     except (TypeError, AttributeError, KeyError, ValueError):
         raise bad from None

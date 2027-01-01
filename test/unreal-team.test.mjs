@@ -63,7 +63,7 @@ test('an artist hands an effect over, the lead asks for changes later, and appro
   await a.py(perforce); await b.py(perforce); await name(b, 'Kim');
   await openEffect(a);
   assert.equal(pill(a), '', 'nobody has it yet');
-  assert.ok(a.d.querySelector('.ue-drop .ue-menu').hidden); a.click('[data-ue="menu"]'); assert.ok(!a.d.querySelector('.ue-drop .ue-menu').hidden);
+  assert.ok(a.d.querySelector('[data-ue="menu"] + .ue-menu').hidden); a.click('[data-ue="menu"]'); assert.ok(!a.d.querySelector('[data-ue="menu"] + .ue-menu').hidden);
   const how = await hand(a, 'kim, Sam, KIM', 'Is the tail too long up close?', 'Ada');
   assert.match(how, /Submit the review to Perforce now/);
   assert.equal(pill(a), 'Waiting for kim and Sam');

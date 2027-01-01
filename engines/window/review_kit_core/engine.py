@@ -284,6 +284,7 @@ class Engine:
         It has to be another asset than today's, that nobody else sees. None: this engine can't open two of them."""
         return None
 
+    textures = False  # whether chosen("picture") can give a picture of the project as a reference
     compares = False  # whether differences() shows something
 
     def differences(self, old, new, was):

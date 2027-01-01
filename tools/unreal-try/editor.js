@@ -181,7 +181,7 @@
   const BEFORE = { effect: [['7', 'Kim', 3, 'Trail reads better at night', { width: 2, length: 2.5 }], ['6', 'Ada', 9, 'First pass', { width: 1, length: 1.5, color: '#ffffff' }]], material: [['4', 'Sam', 5, 'Less worn, for the hero crate', { wear: 0.05, roughness: 0.3 }]] };
   const looks = new Map(), dirty = new Set(), REWORK = { effect: { width: 5.5, length: 6, color: '#7fd4ff' }, material: { tint: '#3f8f5a', roughness: 0.75, wear: 0.05 } };
   const kept_ = (source) => looks.get(source) || [], picturesOf = (source) => (shots[source] || kept_(source)).map((v) => v.pictures).reduce((a, b) => Object.assign(a, b), {});
-  const known = (source) => (shots[source] ? shots[source].map((v) => ({ id: v.id })) : kept_(source).map((v) => ({ id: v.id, kept: true, of: v.of, frames: v.frames })));
+  const known = (source) => (shots[source] ? shots[source].map((v) => ({ id: v.id })) : kept_(source).map((v) => ({ id: v.id, kept: true, of: v.of, frames: v.frames, ...(v.reference ? { reference: true } : {}) })));
   function withLooks(source, html, stay) { // the page of now, with the kept ones as versions beside it
     if (!kept_(source).length && !dirty.has(source)) return html;
     html = html.replace(/(<script type="application\/json" id="rk-config">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => {
@@ -190,10 +190,11 @@
       for (const v of kept_(source)) { cfg.options.push({ id: v.id, label: v.label, summary: v.summary, tokens: v.tokens, ...(source === 'sound' ? {} : { template: 'view' }) }); if (v.sound) cfg.data.sounds[v.id] = v.sound; }
       return a + JSON.stringify(cfg).replace(/</g, '\\u003c') + z;
     });
-    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source], opens: source === 'data', stands: ['effect', 'model', 'animation', 'material'].includes(source) });
+    return dress(html, { shots: picturesOf(source), versions: known(source), show: stay || (source === 'pair' ? 'first' : 'today'), place: spot, earlier: !!BEFORE[source], differs: !!BEFORE[source], opens: source === 'data', stands: ['effect', 'model', 'animation', 'material'].includes(source), fps: setups[source]?.fps || 60 });
   }
   // so that the drawing itself is timed too, where it doesn't wait for the page
   const drawn = async (cam, tokens, f) => { if (at === 'effect' || at === 'screen') { const cv = await moment(cam, tokens, f); return () => cv; } return () => RKThings.see(setups[at].source, cam, f, setups[at].frames, tokens); };
+  let bringing = []; // the frames of a reference, as they come
   let stopped = false, spot = null; // spot: the camera and the frame that the page is on, for the next one
   async function keep(all, label, round, words) { // every camera and frame, one picture at a time, as Unreal does it
     const source = at, s = setups[source], mine = kept_(source).filter((x) => !round || x.round !== round); stopped = false; await ready;
@@ -363,6 +364,12 @@
     'data:fresh': () => {},
     fresh: () => say({ is: 'forget' }),
     spot: () => say2('In Unreal, where you stand in the viewport becomes one more picture to note on, and whoever reads the note can go there.'),
+    reference: (m) => {
+      if (!m.at) bringing = []; bringing.push(m.data); if (bringing.length < m.of) return;
+      const id = 'kept-' + (++takes), x = { id, label: m.label || 'Reference', summary: 'A reference, and not from Unreal.', tokens: { ...m.tokens }, frames: bringing.length, reference: true, of: at === 'pair' ? m.version : '', pictures: Object.fromEntries(bringing.map((d, f) => [`reference-${id}-${String(f).padStart(3, '0')}`, d])) };
+      doc[at] = m.doc; looks.set(at, [...kept_(at), x]); openAlone(at, m.version); if (room?.hosting) for (const k of room.mates.keys()) give(k);
+      setTimeout(() => say2(`${x.label} is beside it now. Press S for side by side, W to wipe across, or L to lay one over the other.`), 900);
+    },
     place: () => say2('In Unreal, it also stands where you are in the viewport, in the light there, on the same frame and seen from the same side.'),
     under: () => say2('In Unreal, the viewport goes to where this note was made, and what is under it is selected.'),
     earlier: async (m) => {

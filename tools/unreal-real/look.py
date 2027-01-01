@@ -69,7 +69,7 @@ def look(bench, folder, say, only):
         return (yield from leave(bench, say, only))
     if "notifies" in only:
         import notifies
-        return (yield from notifies.notifies(bench, folder, say, SMALL))
+        return (yield from (notifies.collections if "collections" in only else notifies.notifies)(bench, folder, say, SMALL))
     if "cost" in only:
         import cost
         return (yield from (cost.modes if "modes" in only else cost.staged if "staged" in only else cost.quality if "quality" in only else cost.steps)(bench, folder, say, SMALL))

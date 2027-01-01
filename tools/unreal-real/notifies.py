@@ -119,7 +119,16 @@ def notifies(bench, folder, say, small):
             yield
     left = [a.get_actor_label() for a in E.subsystem("EditorActorSubsystem").get_all_level_actors() if "Review" in a.get_actor_label()]
     say("  left in the level: %s" % left)
-    tags = E.quiet(unreal.get_engine_subsystem, unreal.AssetTagsSubsystem)
-    say("  collections: %s; %s" % (tags, [n for n in dir(unreal) if "Collection" in n and "Asset" in n or "CollectionS" in n][:20]))
-    for f in ("create_collection", "add_asset_to_collection", "get_collections"):
-        say("    %s: %s" % (f, " ".join((getattr(tags, f).__doc__ or "").split())[:300]))
+
+
+def collections(bench, folder, say, small):
+    """Unreal's own collections, which the Content Browser shows and filters by: whether a script can keep one, and what it changes on disk."""
+    for name in [n for n in dir(unreal) if "Collection" in n and ("Script" in n or "Share" in n or "Container" in n)]:
+        it = getattr(unreal, name)
+        say("  %s: %s" % (name, " ".join(n for n in dir(it) if not n.startswith("_") and n not in dir(unreal.Object))[:900]))
+    cls = getattr(unreal, "CollectionManagerScriptingSubsystem", None)
+    lib = E.quiet(unreal.get_editor_subsystem, cls) or E.quiet(unreal.get_engine_subsystem, cls) if cls else None
+    say("  it: %s" % lib)
+    for f in [n for n in dir(lib) if "collection" in n.lower() and not n.startswith("_")][:40] if lib else []:
+        say("    %s" % " ".join((getattr(lib, f).__doc__ or "").split())[:330])
+    yield

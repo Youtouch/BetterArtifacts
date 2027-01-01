@@ -1274,7 +1274,7 @@ class NiagaraSimCache(Object):
 
     def _count(self, emitter_name):
         n = int(round(self.kept[0] * 60)) if self.kept else 0
-        return {"Sparks": max(0, min(n, 80 - n)) * self.times, "Smoke": 12 if n >= 10 else 0}[str(emitter_name)]
+        return {"Sparks": max(0, min(n, 80 - n)) * self.times, "Smoke": 12 if n >= 10 and self.level > 1 else 0}[str(emitter_name)]
 
     def get_emitter_names(self):
         return Array([Name("Sparks"), Name("Smoke")] if self.kept else [])
@@ -1294,6 +1294,7 @@ class NiagaraSimCacheFunctionLibrary:
         if not niagara_component.active or STATE.get("no_cache") or STATE.get("slow", {}).get(niagara_component.asset.path):
             return None
         sim_cache.kept = (niagara_component.age, list(niagara_component.trail), niagara_component.dice)
+        sim_cache.level = niagara_component.level
         sim_cache.times = int(round(niagara_component.values.get("User.Width", 3.0) / 3.0))
         return sim_cache
 
@@ -1305,6 +1306,9 @@ class NiagaraComponent(Component):
         super().__init__(outer)
         self.asset, self.values, self.age, self.paused, self.active, self.trail, self.life = asset, dict(asset.users), 0.0, False, True, [], 0.4
         self.cache, self.dice = None, _roll()
+        now = SystemLibrary.get_console_variable_int_value("sg.EffectsQuality")  # as in 5.8.4: after the quality got better, the first one still has the old one
+        self.level = min(now, STATE.get("quality of the last", now))
+        STATE["quality of the last"] = now
         world.effects.append(self)
 
     def get_asset(self):
@@ -1935,6 +1939,15 @@ class HitResult(StructBase):
 
 
 class SystemLibrary:
+    @staticmethod
+    def get_console_variable_int_value(variable_name):
+        return STATE.setdefault("console", {"sg.EffectsQuality": 3}).get(variable_name, 0)
+
+    @staticmethod
+    def execute_console_command(world_context_object, command, specific_player=None):
+        name, value = command.split()
+        STATE.setdefault("console", {})[name] = int(value)
+
     @staticmethod
     def line_trace_single(world_context_object, start, end, trace_channel, trace_complex, actors_to_ignore, draw_debug_type, ignore_self=True, trace_color=None, trace_hit_color=None, draw_time=5.0):
         """Everything with a mesh is a ball here, as large as the longest side of it."""

@@ -43,7 +43,7 @@ test('where it is drawn over itself: the viewport and the pictures show it that 
   const mode = () => e.py('out = unreal.STATE["view mode"]'), button = () => e.d.querySelector('[data-ue="ways"]');
   const pick = (name) => { e.click('[data-ue="ways"]'); [...e.d.querySelectorAll('.ue-ways button')].find((b) => b.firstChild.textContent === name).click(); };
   const last = () => e.py('import glob, json, os\nall_ = sorted(glob.glob(os.path.join(W.session.dir, "shots", "*.png")))\nraw = open(all_[-1], "rb").read() if all_ else b"{}"\nout = json.loads(raw[raw.index(b"{"):])');
-  assert.deepEqual([...button().parentNode.querySelectorAll('b')].map((b) => b.textContent), ['As in the game', 'Overdraw', 'Shader complexity', 'Wireframe', 'Unlit']);
+  assert.deepEqual([...button().parentNode.querySelectorAll('b')].map((b) => b.textContent), ['As in the game', 'Overdraw', 'Shader complexity', 'Wireframe', 'Unlit', 'As on Low', 'As on Medium', 'As on High']);
   await e.until(async () => (await last()).effects?.[0].frame === 20, 'a picture as it always is'); assert.equal((await last()).mode, 2);
   pick('Overdraw'); await e.until(() => button().textContent === 'Overdraw', 'that it is on'); assert.equal(await mode(), 9); assert.equal(e.d.querySelector('.ue-ways').hidden, true);
   await e.until(async () => (await last()).mode === 9, 'a new picture of the same frame'); assert.equal((await last()).effects[0].frame, 20);
@@ -65,6 +65,24 @@ test('where it is drawn over itself: the viewport and the pictures show it that 
   assert.equal(await e.py('out = unreal.STATE.get("late captures", 0)'), 0);
   pick('Shader complexity'); await e.until(async () => await mode() === 8, 'once more');
   e.click('[data-ue="home"]'); await e.until(async () => await mode() === 2, 'the view that the person had before');
+  assert.deepEqual(e.pageErrors, []); await e.end();
+});
+
+test('as players have it with a lower effects quality: fewer particles, counted beside the others, and the editor has its own quality back', { skip, timeout: 90000 }, async () => {
+  const e = new Editor('quality'); await openEffect(e); await stopAt(e, 20); await e.until(() => badge(e) === '32 particles', 'the particles of frame 20');
+  const quality = () => e.py('out = unreal.STATE["console"]["sg.EffectsQuality"]'), button = () => e.d.querySelector('[data-ue="ways"]');
+  const pick = (name) => { e.click('[data-ue="ways"]'); [...e.d.querySelectorAll('.ue-ways button')].find((b) => b.firstChild.textContent === name).click(); };
+  assert.deepEqual([...e.d.querySelectorAll('.ue-ways b')].map((b) => b.textContent).slice(5), ['As on Low', 'As on Medium', 'As on High'], 'the editor itself is on Epic');
+  pick('As on Low'); await e.until(() => badge(e) === '20 particles', 'without the smoke'); assert.equal(await quality(), 0); assert.equal(button().textContent, 'As on Low');
+  await e.until(async () => (await e.py('out = W.session.stage.source.frame')) === 20, 'the same frame');
+  e.click('[data-ue="cost"]'); assert.match(e.d.querySelector('.ue-others').textContent, /^As you have it ?At most \d+ particles, on frame \d+/); e.click('.ue-cancel');
+  pick('As on High'); await e.until(() => badge(e) === '32 particles', 'with the smoke, at once'); assert.equal(await quality(), 2);
+  e.click('[data-ue="cost"]'); assert.deepEqual([...e.d.querySelectorAll('.ue-others b')].map((b) => b.textContent), ['As you have it', 'As on Low']); e.click('.ue-cancel');
+  pick('As on Medium'); await e.until(() => badge(e) === '20 particles', 'without it again');
+  // what goes out is as the editor has it
+  e.click('[data-ue="hand"]'); await e.until(() => e.d.querySelector('.ue-sheet form [name="to"]'), 'the form'); e.click('.ue-cancel');
+  assert.equal(await e.py('got = W.session.count_up(True); out = [list(got.values())[0]["particles"], unreal.STATE["console"]["sg.EffectsQuality"]]').then(String), '52,3');
+  pick('As on Low'); await e.until(async () => await quality() === 0, 'Low once more'); e.click('[data-ue="home"]'); await e.until(async () => await quality() === 3, 'the quality that the editor had');
   assert.deepEqual(e.pageErrors, []); await e.end();
 });
 

@@ -55,7 +55,8 @@ class Stage:
         raise NotImplementedError
 
     def ways(self):
-        """[{ id, name, hint }]: other ways in which the editor can show what is under review, like where it is drawn over itself."""
+        """[{ id, name, hint }]: other ways in which the editor can show what is under review, like where it is drawn over itself. quality: True
+        where it is how players have it with other settings, so that counts() says something else."""
         return []
 
     def see(self, way):

@@ -23,12 +23,16 @@ WAYS = (  # of Unreal's own view modes, the ones that Epic's guide to the cost o
     ("unlit", "Unlit", "Its colors without any light", "VMI_UNLIT", (("Lighting", False), ("PostProcessing", False))),
 )
 
+QUALITY = "sg.EffectsQuality"  # Unreal's setting for it, 0 to 4. Each emitter can say what it leaves out on which
+LEVELS = (("low", "Low", 0), ("medium", "Medium", 1), ("high", "High", 2), ("epic", "Epic", 3))
+
 
 class Stage(engine.Stage):
     """Everything the review has in the level. go() for a moment, look() for a camera, picture() for a file, close() to leave no trace."""
 
     def __init__(self, setup):
         super().__init__(setup)
+        self.level, self.renew = None, 0  # the quality of effects that the editor had before see(); how often an effect has to start until it has the new one
         self.moved, self.way = None, None  # since the last go(); how it is shown, where that isn't as the game shows it
         self.task, self.sheet = None, {}  # the picture on its way; the textures of a sheet by their id
         self.source, self.each = None, {}  # each: more than one asset, by the version that shows it
@@ -257,6 +261,13 @@ class Stage(engine.Stage):
             for other in self.all_of_it(True):
                 other.remove()  # they are made again when it is their turn
             self.source.spawn()  # a Blueprint reads its assets when it is made
+        if self.renew:
+            for other in self.all_of_it(True):
+                other.remove()
+        while self.renew:
+            self.renew -= 1
+            self.source.spawn()
+            self.source.go(0, self.setup["fps"], values, self.kinds, flight)
         self.source.go(frame, self.setup["fps"], values, self.kinds, flight)
         if self.setup["source"] == "data":
             return  # the game goes on by itself
@@ -266,9 +277,28 @@ class Stage(engine.Stage):
     def ways(self):
         if self.setup["source"] in S.FLAT or self.setup["source"] in ("screen", "data"):  # not drawn by the viewport, or by the game
             return []
-        return [{"id": id_, "name": name, "hint": hint} for id_, name, hint, mode, flags in WAYS if hasattr(unreal.ViewModeIndex, mode)]
+        now = self.quality() if self.level is None else self.level
+        return [{"id": id_, "name": name, "hint": hint} for id_, name, hint, mode, flags in WAYS if hasattr(unreal.ViewModeIndex, mode)] + \
+            [{"id": id_, "name": "As on %s" % name, "hint": "What it is for players whose effects quality is %s" % name, "quality": True} for id_, name, level in LEVELS if self.setup["source"] == "effect" and now is not None and level != now]
+
+    @staticmethod
+    def quality():
+        got = quiet(unreal.SystemLibrary.get_console_variable_int_value, QUALITY)
+        return got if got in range(5) else None
+
+    def set_quality(self, way):
+        """Unreal has one setting for the whole editor. An effect has the new one when it starts, and where it gets better the first start still has the old one."""
+        level, now = next((x[2] for x in LEVELS if x[0] == way), None), self.quality()
+        if level is None and self.level is None:
+            return
+        if self.level is None:
+            self.level = now
+        level, self.level = (self.level, None) if level is None else (level, self.level)
+        unreal.SystemLibrary.execute_console_command(subsystem("UnrealEditorSubsystem").get_editor_world(), "%s %d" % (QUALITY, level))
+        self.renew = 2 if level > now else 1
 
     def see(self, way):
+        self.set_quality(way)
         lib, mode = unreal.AutomationLibrary, next((getattr(unreal.ViewModeIndex, x[3]) for x in WAYS if x[0] == way), None)
         self.way = way
         pane, left = str(quiet(subsystem("LevelEditorSubsystem").get_active_viewport_config_key)), None

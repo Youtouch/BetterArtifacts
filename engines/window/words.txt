@@ -4130,6 +4130,78 @@ pt Como a viewport o mostra, e as imagens: overdraw, complexidade de shader e ma
 ja ビューポートと画像での見せ方: オーバードロー、シェーダーの複雑さなど
 zh 视口和图片的显示方式：过度绘制、着色器复杂度等
 
+As you have it
+fr Comme chez vous
+es Como lo tienes tú
+de Wie bei dir
+pt Como está para você
+ja 今の設定のまま
+zh 与你的设置相同
+
+As on Low
+fr Comme en Faible
+es Como en Bajo
+de Wie auf Niedrig
+pt Como em Baixo
+ja 品質「低」での表示
+zh 与“低”画质相同
+
+What it is for players whose effects quality is Low
+fr Ce que voient les joueurs dont la qualité des effets est sur Faible
+es Lo que ven quienes juegan con la calidad de efectos en Bajo
+de Was Spieler mit der Effektqualität Niedrig sehen
+pt O que veem os jogadores com a qualidade de efeitos em Baixo
+ja エフェクト品質が「低」のプレイヤーに見えるもの
+zh 效果画质为“低”的玩家所看到的
+
+As on Medium
+fr Comme en Moyen
+es Como en Medio
+de Wie auf Mittel
+pt Como em Médio
+ja 品質「中」での表示
+zh 与“中”画质相同
+
+What it is for players whose effects quality is Medium
+fr Ce que voient les joueurs dont la qualité des effets est sur Moyen
+es Lo que ven quienes juegan con la calidad de efectos en Medio
+de Was Spieler mit der Effektqualität Mittel sehen
+pt O que veem os jogadores com a qualidade de efeitos em Médio
+ja エフェクト品質が「中」のプレイヤーに見えるもの
+zh 效果画质为“中”的玩家所看到的
+
+As on High
+fr Comme en Élevé
+es Como en Alto
+de Wie auf Hoch
+pt Como em Alto
+ja 品質「高」での表示
+zh 与“高”画质相同
+
+What it is for players whose effects quality is High
+fr Ce que voient les joueurs dont la qualité des effets est sur Élevé
+es Lo que ven quienes juegan con la calidad de efectos en Alto
+de Was Spieler mit der Effektqualität Hoch sehen
+pt O que veem os jogadores com a qualidade de efeitos em Alto
+ja エフェクト品質が「高」のプレイヤーに見えるもの
+zh 效果画质为“高”的玩家所看到的
+
+As on Epic
+fr Comme en Épique
+es Como en Épico
+de Wie auf Episch
+pt Como em Épico
+ja 品質「最高」での表示
+zh 与“极高”画质相同
+
+What it is for players whose effects quality is Epic
+fr Ce que voient les joueurs dont la qualité des effets est sur Épique
+es Lo que ven quienes juegan con la calidad de efectos en Épico
+de Was Spieler mit der Effektqualität Episch sehen
+pt O que veem os jogadores com a qualidade de efeitos em Épico
+ja エフェクト品質が「最高」のプレイヤーに見えるもの
+zh 效果画质为“极高”的玩家所看到的
+
 Overdraw
 fr Superposition
 es Sobredibujado

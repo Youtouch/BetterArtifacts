@@ -24,14 +24,19 @@ class Cost:
     counting = None        # what "Play it through" is at: { the page's own words, "at": the next frame }
     told = (None, {}, 0.0)  # the version and its values, what the page knows of its frames, and when that was
 
+    quality = None         # the way, where it is how others have it: then it costs something else
     way = None             # how it is shown, where that isn't as the game shows it
 
     def on_way(self, m):
-        way = m.get("id") if m.get("id") in [x["id"] for x in quiet(self.stage.ways) or []] else None
+        way = m.get("id") if m.get("id") in self.all_ways() else None
         if way != self.way and not self.run:
             self.show_as(way)
 
+    def all_ways(self):
+        return {x["id"]: x for x in quiet(self.stage.ways) or []}
+
     def show_as(self, way):
+        self.quality = way if (self.all_ways().get(way) or {}).get("quality") else None
         self.way, self.have = way, {}
         left = self.stage.see(way)
         if left:
@@ -47,14 +52,14 @@ class Cost:
 
     def tell_counts(self, m, whole=False):
         """The frames that were counted since the last time go to the page."""
-        got, of = self.stage.counts(), (m.get("option"), m.get("vals"))
+        got, of = self.stage.counts(), (m.get("option"), m.get("vals"), self.quality)
         knows, at = self.told[1] if self.told[0] == of else {}, self.told[2]
         new = {f: parts for f, parts in (got or {}).items() if knows.get(f) != parts}
         now = time.monotonic()
         if not got or not (new or whole) or (m.get("playing") and not whole and now - at < SAY_EVERY):
             return
         self.told = (of, dict(got), now)
-        self.say_to_page({"is": "cost", "option": of[0], "vals": of[1], "frames": new, "whole": whole, "limit": self.limit_of(S.asset_of(self.setup, m.get("of"))["asset"])})
+        self.say_to_page({"is": "cost", "option": of[0], "vals": of[1], "quality": of[2], "frames": new, "whole": whole, "limit": self.limit_of(S.asset_of(self.setup, m.get("of"))["asset"])})
 
     def on_cost(self, m):
         """Every frame of the version on screen, with the values it has there."""
@@ -80,6 +85,8 @@ class Cost:
     def count_up(self, all_=False):
         """{ asset: { particles } } for the ones that the studio has a limit for, or all: played through once, as the project has them."""
         s, out = self.setup, {}
+        if self.quality:
+            self.show_as(None)
         if s["source"] != "effect" or self.remote or self.run or self.absent:
             return out
         for x in S.compared(s) or [{"id": None, "asset": s["asset"]}]:

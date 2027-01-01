@@ -864,7 +864,7 @@ class Handed:
             more, carried = carry.pack(shown(s), s["source"], os.path.join(place(), id_) if item else None)
             files.update(more)
         stage = self.stage if self.in_level and not s.get("compare") else None
-        now = quiet(since.facts, s, stage)
+        now = quiet(since.facts, s, stage, None if self.absent else quiet(self.costs))
         if now:
             files[".facts.json"] = json.dumps(now, ensure_ascii=False, separators=(",", ":"))
         if doc:

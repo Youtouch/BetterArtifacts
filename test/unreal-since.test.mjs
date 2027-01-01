@@ -49,7 +49,11 @@ test('round 2 says which values and files changed since the round that Kim answe
   await e.py('unreal.TRAIL.users["User.Width"] = 5.0; unreal.save(unreal.TRAIL)');
   await open(e, 'Ada'); await e.until(() => changed(e) === '2 changed', 'what changed since');
   assert.deepEqual(list(e), ['Width 5, was 2', 'NS_Trail was changed']);
-  assert.match(e.d.querySelector('.ue-sheet').textContent, /What changed since it was approved/);
+  assert.match(e.d.querySelector('.ue-sheet').textContent, /What changed since it was approved/); e.click('.ue-cancel');
+  // wider, it has more sparks: the next round says what that costs
+  await hand(e, 'Kim'); await open(e, 'Kim'); await e.until(() => changed(e) === '3 changed', 'what changed since round 2');
+  assert.deepEqual(list(e), ['Width 5, was 2', 'NS_Trail was changed', 'NS_Trail 92 particles on one frame, was 52']);
+  assert.deepEqual([...e.d.querySelectorAll('.ue-changed .ue-kind')].map((x) => x.textContent), ['Values', 'Files', 'What it costs']);
   assert.deepEqual(e.pageErrors, []); await e.end();
 });
 

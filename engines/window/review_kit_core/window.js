@@ -457,7 +457,7 @@
   let checks = null, changes = null;
   function sinceList(m) {
     const body = el('div', '', '<p></p><ul class="ue-changed"></ul><p class="ue-hint"></p><p class="ue-row"><button type="button" class="ue-cancel">Close</button></p>'), form = open('What changed since ' + m.since, body), list = form.querySelector('ul');
-    const kinds = { value: 'Values', file: 'Files', level: 'In the level' }; let last = '';
+    const kinds = { value: 'Values', file: 'Files', cost: 'What it costs', level: 'In the level' }; let last = '';
     form.querySelector('p').textContent = m.count === 1 ? 'One thing is not as it was.' : m.count + ' things are not as they were.';
     for (const r of m.rows) {
       if (r.kind !== last && m.rows.some((x) => x.kind !== r.kind)) { const h = el('li', 'ue-kind'); h.textContent = kinds[r.kind]; list.append(h); } last = r.kind;

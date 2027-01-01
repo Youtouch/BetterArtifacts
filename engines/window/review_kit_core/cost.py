@@ -9,7 +9,8 @@ pictures to note on. What goes out to others, a page or a kept look, is always a
 import time
 
 from . import setup as S
-from . import studio
+from . import since, studio
+from .engine import ENGINE as E
 from .files import quiet
 from .together import LIVE
 
@@ -74,13 +75,13 @@ class Cost:
         self.counting, self.want = None, self.want or self.now
         self.tell_counts(c, True)
 
-    def count_up(self):
-        """{ asset: { particles } } for the ones that the studio has a limit for: played through once, as the project has them."""
+    def count_up(self, all_=False):
+        """{ asset: { particles } } for the ones that the studio has a limit for, or all: played through once, as the project has them."""
         s, out = self.setup, {}
         if s["source"] != "effect" or self.remote or self.run or self.absent:
             return out
         for x in S.compared(s) or [{"id": None, "asset": s["asset"]}]:
-            if not self.limit_of(x["asset"]):
+            if not all_ and not self.limit_of(x["asset"]):
                 continue
             end = time.monotonic() + LONGEST
             values, flight = S.values_from(s, S.tokens_with(s, x["values"]) if x.get("values") else {})
@@ -97,3 +98,8 @@ class Cost:
         elif out:
             self.want = self.want or self.now
         return out
+
+    def costs(self):
+        """{ asset: what can be counted of it }, for what is handed over: the next round says what got more or less."""
+        counted = quiet(self.count_up, True) or {}
+        return {a: {k: v for k, v in dict(quiet(E.measured, a) or {}, **counted.get(a, {})).items() if k in studio.LIMITS and isinstance(v, (int, float)) and 0 < v < 1e9} for a in since.assets(self.setup)[:S.MOST_ON_SHEET]}

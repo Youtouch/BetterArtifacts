@@ -295,7 +295,7 @@ def camera_from_other(c, sized=False):
         cam["stand"] = {"at": three(c["stand"].get("at")), "turn": three(c["stand"].get("turn"))}
         light = c["stand"].get("light")
         if isinstance(light, dict) and re.fullmatch(r"[a-z]{1,20}", str(light.get("id"))):  # a place that is the same in every level
-            cam["stand"]["light"] = {"id": light["id"], "yaw": number(light.get("yaw")), "far": max(1.0, number(light.get("far")) or 1.0)}
+            cam["stand"]["light"] = {"id": light["id"], "far": max(1.0, number(light.get("far")) or 1.0)}
     if sized:
         wide, high = c["screen"]
         cam["screen"] = [max(240, min(7680, int(number(n, 1080)))) for n in (wide, high)]

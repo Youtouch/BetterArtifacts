@@ -16,12 +16,13 @@ test('a model in even light: three skies from the same side, nowhere near the le
   assert.equal([...e.d.querySelectorAll('.ue-menu b')].filter((b) => b.textContent === 'In even light').length, 1);
   await again(e, () => e.click('[data-ue="even"]'), 'the page with the skies');
   for (const name of ['Clear sky', 'Cloudy', 'Overcast']) assert.ok(tab(e, name), name); assert.equal(tab(e, 'Clear sky').getAttribute('aria-pressed'), 'true');
-  await e.until(() => e.shows('clear-sky')?.even === 0.1, 'a picture under the clear sky'); assert.ok(e.shows('clear-sky').things.some((t) => !t.hidden && t.at[2] < -100000), 'of the model there');
+  await e.until(() => e.shows('clear-sky')?.even === 0.27, 'a picture under the clear sky'); assert.ok(e.shows('clear-sky').things.some((t) => !t.hidden && t.at[2] < -100000), 'of the model there');
   const cams = await e.py('out = W.session.setup["cameras"][-3:]');
-  for (const c of cams) { assert.ok(c.stand.at[2] < -100000, 'far below the level'); assert.deepEqual(c.view.turn, cam.turn); c.view.at.forEach((x, i) => assert.ok(Math.abs(x - c.stand.at[i] - (cam.at[i] - was.at[i])) < 0.01, 'from the same side')); }
-  tab(e, 'Overcast').click(); await e.until(() => e.shows('overcast')?.even === 1, 'and under the overcast one');
+  for (const c of cams) { assert.ok(c.stand.at[2] < -100000, 'far below the level'); assert.ok(Math.abs(c.view.turn[1]) < 0.01, 'the camera looks north'); const far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), round = (x) => Math.round(((x % 360) + 360) % 360);
+    assert.ok(Math.abs(far(c.view.at, c.stand.at) - far(cam.at, was.at)) < 0.01, 'from as far away'); assert.equal(round(c.view.turn[1] - c.stand.turn[1]), round(cam.turn[1] - was.turn[1]), 'and from the same side'); }
+  tab(e, 'Overcast').click(); await e.until(() => e.shows('overcast')?.even === 2.4, 'and under the overcast one');
   const sky = (e) => e.py('p = W.session.stage.eye.actor.camera_component.props["post_process_settings"].props; out = p["ambient_cubemap_intensity"] if p["override_auto_exposure_method"] else None');
-  tab(e, 'Clear sky').click(); await e.until(async () => await sky(e) === 0.1, 'back');
+  tab(e, 'Clear sky').click(); await e.until(async () => await sky(e) === 0.27, 'back');
   tab(e, [...e.d.querySelectorAll('[data-screenpick]')][0].textContent).click(); await e.until(async () => await sky(e) === null, 'the level has its own light again');
   // pressed again, it goes there; in another level it is the same place
   const n = (await e.py('out = len(W.session.setup["cameras"])')); await again(e, () => e.click('[data-ue="even"]'), 'there again'); assert.equal(await e.py('out = len(W.session.setup["cameras"])'), n);

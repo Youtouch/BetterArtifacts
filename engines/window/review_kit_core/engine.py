@@ -66,7 +66,7 @@ class Stage:
     STANDS = ()  # the kinds of review whose subject stand() can put somewhere else
 
     even = None  # where the engine can: even(view, was) gives [{ id, name, view, stand }], places with a light that is the same on every
-    # computer, each seen as `view` sees what stands at `was`. What the engine has to know of that light is in stand["light"]: { id, yaw, far }
+    # computer, each seen as `view` sees what stands at `was`. What the engine has to know of that light is in stand["light"]: { id, far }
 
     def stand(self, place):
         """What is under review stands there from now on, { at, turn }, as it was never anywhere else: the next go() says at which moment. None: in

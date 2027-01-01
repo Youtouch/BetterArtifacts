@@ -152,7 +152,7 @@ def staged(bench, folder, say, small):
     for how, before, between in (("as measured before", 1, 6), ("all frames in one turn", 1, 0), ("three turns later, all in one", 3, 0), ("three turns later, six to a turn", 3, 6), ("at once", 0, 0)):
         for level in (3, 3, 0, 0, 3, 3):
             yield from one(level, before, between, how)
-    made = scaled(folder, bench.samples["effect"]["asset"], say)
+    made = scaled("/Game/Levels", bench.samples["effect"]["asset"], say)
     for level in (3, 3, 0, 0, 1, 1, 3, 3) if made else ():
         lib.execute_console_command(world, "sg.EffectsQuality %d" % level)
         yield

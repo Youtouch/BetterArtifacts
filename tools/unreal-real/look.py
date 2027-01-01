@@ -56,6 +56,9 @@ def look(bench, folder, say, only):
     if "tune" in only:
         import tune
         return (yield from tune.steps(dict(bench.samples, folder=folder), say))
+    if "peer" in only:
+        import peer
+        return (yield from peer.steps(bench, say, the_engine()))
     if "pair" in only or "guest" in only:
         import pair
         return (yield from (pair.host if "pair" in only else pair.guest)(bench, say, the_engine()))

@@ -542,6 +542,9 @@ def left(bench, say, only):
                     c.set_component_tick_enabled(False)
                 if "captured" in only:
                     lib.capture_niagara_sim_cache_immediate(lib.create_niagara_sim_cache(c), how, c, False, 0.0)
+        if "cacheonly" in only:  # the one of them that is about remembered frames, alone
+            unreal.SystemLibrary.execute_console_command(None, "fx.Niagara.SystemSimulation.AllowASyncSimCache 0")
+            say("  remembered frames on other threads: %s" % unreal.SystemLibrary.get_console_variable_int_value("fx.Niagara.SystemSimulation.AllowASyncSimCache"))
         if "sync" in only:  # what Unreal does on other threads for effects, off: is that the work that is left behind?
             import glob as glob_, re as re_
             run = lambda c: unreal.SystemLibrary.execute_console_command(None, c)

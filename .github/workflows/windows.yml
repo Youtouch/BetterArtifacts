@@ -31,7 +31,7 @@ jobs:
       - name: Everything but the review window
         if: ${{ !cancelled() }}
         shell: bash
-        run: node --test --test-concurrency=3 $(ls test/*.test.mjs | grep -v /unreal-) 2>&1 | tail -n 400 | grep -vE "^# (Subtest|tests|suites)" | cut -c1-400
+        run: node --test --test-concurrency=3 --test-reporter=tap $(ls test/*.test.mjs | grep -v /unreal-) > rest.txt 2>&1 || { grep -hA 30 "^ *not ok" rest.txt | cut -c1-300; exit 1; }
         continue-on-error: true
       - name: The review window
         if: ${{ !cancelled() }}

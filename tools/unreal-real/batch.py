@@ -48,11 +48,13 @@ def steps(bench, say, engine):
     p.review.open_window()
     yield from p.until("Kim finds one line for all", "rkt.t('#todo')", has("Harbour"), 90)
     yield from p.ask("rkt.press('#todo button')")
-    for n, asset in enumerate(several):
-        name = asset.rsplit("/", 1)[-1]
+    left = [a.rsplit("/", 1)[-1] for a in several]  # in the order of Unreal's content browser
+    for n in range(len(several)):
         if not (yield from p.until("%d of %d is there" % (n + 1, len(several)), place, has("%d of %d" % (n + 1, len(several))), 180)):
             break
-        yield from p.until("  from Ada, %s" % name, "document.title+' '+%s" % pill, lambda x: name in str(x) and "From Ada" in str(x), 60)
+        what = yield from p.until("  another one, from Ada", "document.title+' '+%s" % pill, lambda x: any(w in str(x) for w in left) and "From Ada" in str(x), 60)
+        left = [w for w in left if w not in str(what)]
+        say("    still to come: %s" % ", ".join(left))
         say("    it says: %s" % (yield from p.ask(bar)))
         word = "changes-required" if n == 1 else "approved"
         yield from p.until("  Kim presses Answer", "rkt.press('[data-ue=\"answer\"]')", ok)

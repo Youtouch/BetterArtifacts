@@ -281,7 +281,7 @@
   let fine = FLAT ? 'From the project' : DATA ? 'The game has these values at once' : SCREEN ? 'Drawn by ' + ENGINE : 'In the viewport'; // what the bar says when all is well
   function status(text, kind) { if (statusEl) { statusEl.textContent = text; statusEl.dataset.kind = kind || ''; } }
   // what can stand beside it, in one menu
-  function besides(button) {
+  function beside(button) {
     const line = (id, name, words) => button(id, '<b>' + name + '</b><small>' + words + '</small>', ''), lines = (KEEPS && !REVIEWING ? line('look', U.source === 'sound' ? 'Keep this sound' : 'Keep this look', 'It stays as it is now, as a version of its own, while you go on working: for before and after') : '')
       + (BEFORE || U.differs && !REMOTE && !HOST ? line('earlier', 'Earlier ones', BEFORE ? 'What your source control has of it, beside today\'s, on the same frame and camera' : 'What your source control has of it, and what is different today') : '')
       + (KEEPS && !FLAT && !REVIEWING ? line('reference', 'A reference', 'A picture or a clip from elsewhere, like a concept, a photo or filmed footage, beside it on the same frame') : '')
@@ -294,7 +294,7 @@
       + (GAME && !HOST && !ABSENT ? (U.moment ? button('catch', 'Catch it again', 'Play, press it, and the game is caught three seconds later, with these values', 'ue-shoot ue-again') : button('catch', 'Shoot this version', 'Play, fire, and the next shot is caught with these values', 'ue-shoot')) : '')
       + (!REMOTE && !GAME && !FLAT && !PAGE ? button('fresh', 'New picture', DATA ? 'Takes the picture again, of the game as it is now' : 'Takes the picture again, with the changes that nobody saved yet', DATA ? '' : 'ue-fresh') : '')
       + (PLACES && !REMOTE ? button('spot', 'Note from here', 'Where you stand in the viewport becomes a picture to note on, and whoever reads the note can go there') : '')
-      + besides(button)
+      + beside(button)
       + (U.opens && !REMOTE && !HOST ? button('openit', 'Open it', 'In its own editor in ' + ENGINE) : '')
       + (REMOTE && !GAME && !FLAT && FRAMES > 1 ? button('film', '', 'Gets the picture of every frame from ' + (WEB ? 'your colleague' : 'the other ' + ENGINE) + ', so that it can play here') : '')
       + ((U.ways || []).length ? '<span class="ue-way">' + button('ways', 'As in the game', 'How the viewport shows it, and the pictures: overdraw, shader complexity and more') + '<span class="ue-menu ue-ways" hidden></span></span>' : '')

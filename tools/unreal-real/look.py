@@ -56,6 +56,8 @@ def look(bench, folder, say, only):
     if "tune" in only:
         import tune
         return (yield from tune.steps(dict(bench.samples, folder=folder), say))
+    if "leave" in only:
+        return (yield from leave(bench, say, only))
     if "jpg" in only:
         return (yield from jpg(folder, say))
     if "peer" in only:
@@ -404,6 +406,46 @@ def shapes(folder, say):
         say("    unsaved: %s" % sorted(E.unsaved() - had))
     except Exception as error:
         say("  a world in parts: NO, %s: %s: %s" % (what, type(error).__name__, " ".join(str(error).split())[:300]))
+
+
+def leave(bench, say, only):
+    """Another level is opened while an effect is there, again and again: does the editor live through it? It did not once. control: an
+    effect as anybody puts one in a level. solo: the same, with what we ask of ours. ahead: a review that only goes on. back: one that goes back."""
+    level, asset = E.subsystem("LevelEditorSubsystem"), bench.samples["effect"]["asset"]
+    for n in range(8):
+        level.load_level(bench.samples["level"]["asset"])
+        for _ in range(5):
+            yield
+        stage = None
+        if "control" in only or "solo" in only:
+            for k in range(4):
+                actor = E.subsystem("EditorActorSubsystem").spawn_actor_from_object(E.load(asset), E.vector((k * 100, 0, 120)), E.rotator(0, 0), True)
+                for c in actor.get_components_by_class(unreal.NiagaraComponent):
+                    if "solo" in only:
+                        c.set_force_solo(True)
+                    c.reinitialize_system()
+            for _ in range(10 + n):
+                yield
+        else:
+            s = dict(S.new_setup("effect", asset, "leave"), at=[0.0, 0.0, 120.0], turn=[0.0, 0.0, 0.0])
+            stage = Stage(s)
+            stage.open()
+            s.update({k: v for k, v in (stage.settle(True) or {}).items() if k != "compare"})
+            stage.know(s)
+            for f in range(12 + n):
+                stage.go(f, {}, {}, None)
+                yield
+            if "back" in only:
+                for f in range(10, 2 + n % 3, -1):
+                    stage.go(f, {}, {}, None)
+                    yield
+        say("  %s, time %d: another level now" % (only[-1], n + 1))
+        level.new_level("/Game/Check/L_Other%d" % n)
+        say("    it is there")
+        for _ in range(5):
+            yield
+        if stage:
+            E.quiet(stage.close)
 
 
 def jpg(folder, say):

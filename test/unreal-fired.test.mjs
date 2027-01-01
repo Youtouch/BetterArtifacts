@@ -56,7 +56,7 @@ test('the shot comes later: tried in the review, then put into the animation wit
   assert.deepEqual(values.map((v) => v[4]), [true, true, true, false], 'what is seen or heard is ready to change');
   await stopAt(e, 20); slide(e, 'ns-bullet-trail-2', 15); await e.until(async () => (await effects(e))[1][1] === 15, 'it starts on frame 15'); assert.equal((await effects(e))[1][2], 5);
   assert.deepEqual(await e.py('out = sorted(S["dirty"])'), [], 'only in the review');
-  await e.py('S["answers"] += [unreal.AppReturnType.YES] * 2; S["undone"] = (A.path,)'); // somebody undid something in it before const loads = e.loads; e.click('[data-ue="apply"]'); await e.until(async () => (await e.py('out = sorted(S["dirty"])')).length, 'the animation has it');
+  await e.py('S["answers"] += [unreal.AppReturnType.YES] * 2; S["undone"] = (A.path,)'); const loads = e.loads; e.click('[data-ue="apply"]'); await e.until(async () => (await e.py('out = sorted(S["dirty"])')).length, 'the animation has it');
   assert.deepEqual(await e.py('out = {k: [[type(x.does).__name__, round(x.at, 3), x.long, x.chance] for x in v] for k, v in A.tracks.items()}'), {
     1: [['AnimNotify_PlayNiagaraEffect', 0.5, 0, 0.5], ['AnimNotify_PlaySound', 0.5, 0, 1]], Feet: [['AnimNotifyState_TimedNiagaraEffect', 0.2, 0.4, 1], ['AnimNotify', 1, 0, 1]] });
   await e.until(() => e.loads > loads && e.w.ReviewKit?.config?.moments?.[1].t > 0.5, 'the mark where it is now');

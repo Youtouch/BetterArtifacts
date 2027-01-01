@@ -27,10 +27,11 @@ test('a model: its parts in the texture, and how many points of it there are on 
   assert.deepEqual([...e.d.querySelectorAll('.rk-screens [data-screenpick]')].map((b) => b.textContent), ['Front', 'Side', 'Above', 'Close', 'Texture layout', 'All']);
   e.click('[data-screenpick="texture-layout"]');
   await e.until(() => side(e).length === 2, 'its parts');
-  assert.match(side(e)[0], /^Body5\.12 px\/cm1024 × 10246 triangles$/); assert.match(side(e)[1], /^HandlesNo texture2 triangles$/);
+  assert.match(side(e)[0], /^Body5\.12 px\/cmT_Wood, 1024 × 10246 triangles$/); assert.match(side(e)[1], /^HandlesNo texture2 triangles$/);
   await e.until(async () => await e.py('out = W.session.on_graph') === 'texture-layout', 'that the editor knows where they are');
   const b = [...e.d.querySelectorAll('.ue-lrow button')]; b[1].click(); assert.equal(e.d.querySelector('.ue-lrow .ue-lon').textContent, 'By density');
-  e.d.querySelector('.ue-lside li button').click(); assert.ok(e.d.querySelector('.ue-lside li').classList.contains('ue-loff'), 'one of them out of the way');
+  const off = () => [...e.d.querySelectorAll('.ue-lside li')].map((x) => x.classList.contains('ue-loff')); assert.deepEqual(off(), [false, true], 'the handles are on no texture of the body');
+  e.d.querySelectorAll('.ue-lside li button')[1].click(); assert.deepEqual(off(), [true, false]); e.d.querySelector('.ue-lside li button').click(); assert.deepEqual(off(), [false, true]); e.d.querySelector('.ue-lside li button').click(); assert.deepEqual(off(), [true, true], 'out of the way');
   // somebody works on it: the next look has what it is now
   await e.py('WOOD.textures[1].size = (2048, 2048)'); e.click('[data-screenpick="front"]'); await e.until(async () => await e.py('out = W.session.on_graph') === null, 'another view'); const n = e.loads; e.click('[data-screenpick="texture-layout"]');
   await e.until(() => e.loads > n && /^Body10\.2 px\/cm/.test(side(e)[0] || ''), 'the other density', 15000);
@@ -52,4 +53,17 @@ test('a model as it is made: its form without its textures, its surface by part,
   e.click('[data-ue="ways"]'); assert.deepEqual([...button().parentNode.querySelectorAll('b')].map((b) => b.textContent).slice(5), ['Form only', 'Surface by part', 'Collision for shots', 'Collision for characters']); e.click('[data-ue="ways"]');
   for (const [name, n] of [['Form only', 4], ['Surface by part', 14], ['Collision for shots', 21], ['Collision for characters', 20], ['As in the game', 3]]) { pick(name); await e.until(async () => await mode() === n, name); }
   assert.deepEqual(e.pageErrors, []); await e.end();
+});
+
+test('handed over: a colleague whose project has another one sees the layout that was meant', { skip, timeout: 90000 }, async () => {
+  const quick = 'from review_kit_core import team, session\nteam.EVERY = 0.2; session.SAME_EVERY = 0.2\nfrom review_kit_core.together import LIVE; LIVE.called("', pill = (e) => { const p = e.d.querySelector('.ue-team'); return p && !p.hidden ? p.textContent : ''; };
+  const a = new Editor('layout-ada'), b = new Editor('layout-kim'); await a.py(`${quick}Ada")`); await b.py(`${quick}Kim")\n${CRATE}\nWOOD.textures[1].size = (512, 512)`);
+  await open(a); a.click('[data-ue="hand"]'); const form = await a.until(() => a.d.querySelector('.ue-sheet form'), 'the form');
+  for (const [k, v] of [['to', 'Kim'], ['note', 'Dense enough?']]) { form.elements[k].value = v; for (const t of ['input', 'change']) form.elements[k].dispatchEvent(new a.w.Event(t, { bubbles: true })); }
+  const n = a.loads; form.dispatchEvent(new a.w.Event('submit', { bubbles: true, cancelable: true })); await a.until(() => a.loads > n && /Waiting for Kim/.test(pill(a)), 'that it is out', 20000);
+  cpSync(a.project + '/ReviewKit/team', b.project + '/ReviewKit/team', { recursive: true }); await b.py('S["selected_assets"] = []\nreview_window.open_window()');
+  const row = () => [...b.d.querySelectorAll('#todo button')].find((x) => /SM_Crate/.test(x.textContent));
+  (await b.until(row, 'it in the list', 15000)).click(); await b.until(() => pill(b) === 'From Ada' && b.d.querySelector('[data-screenpick="texture-layout"]'), 'the review');
+  b.click('[data-screenpick="texture-layout"]'); await b.until(() => side(b).length === 2, 'its parts'); assert.match(side(b)[0], /^Body5\.12 px\/cmT_Wood, 1024/); assert.deepEqual([a.pageErrors, b.pageErrors], [[], []]);
+  await a.end(); await b.end();
 });

@@ -100,6 +100,11 @@ them over, so whoever reads them needs no engine. Optional: without it there are
 `facts(asset, folder)`, with `tells` set, gives all that somebody set in an asset, each thing as a person knows it: `[("Sparks, Spawn Rate", [("Spawn Rate", "50")])]`. The core asks for it when somebody presses **What changed**, asks it again for the file that
 Perforce or Git had last, and says what differs: *Spawn Rate: 50, was 30*. Leave out what the engine keeps for itself, like a number that is another one with every save: whoever reads the list takes each line for something that a colleague did. Optional.
 
+### How a model is made
+
+`layout(asset, folder)` gives the triangles of a model with their places in the texture, for each part that has a material of its own, and the size of that texture. The core draws them as one more view, works out how many points of the texture there are on a centimeter,
+holds that against the studio's limits and hands it over. Optional. Other ways to look at it, like its collision, are `ways()` of the stage.
+
 ### Several at once
 
 `things()` gives everything that is selected, each in the form `selected()` has, to be handed over together with a review for each, and `things(files)` the

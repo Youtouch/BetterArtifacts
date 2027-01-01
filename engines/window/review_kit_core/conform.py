@@ -14,7 +14,7 @@ import shutil
 import time
 
 from . import setup as S
-from . import graphs, pictures, waves
+from . import graphs, layout, pictures, waves
 from .kept import EARLIER
 
 KINDS = {"effect": "an effect", "sequence": "a sequence", "animation": "an animation", "model": "a model", "material": "a material", "screen": "an interface screen", "level": "the open level", "sound": "a sound", "picture": "a texture", "data": "gameplay data"}
@@ -225,6 +225,12 @@ def review(engine, bench, source, x, one, add, true):
     try:
         s.update({k: v for k, v in (one(says("what there is to know about it"), lambda: plain(stage.settle(True))) or {}).items() if k != "compare"})
         stage.know(s)
+        if source == "model" and engine.layout(asset, bench.folder):
+            def laid():
+                got = engine.layout(asset, bench.folder)
+                true(all(p["name"] and len(p["corners"]) % 3 == 0 and p["corners"] and max(p["corners"]) < min(len(p["points"]), len(p["places"])) for p in got), "a part without a name, or a corner without a point or a place")
+                return ", ".join("%s: %d triangles, %s px/cm" % (p["name"], len(p["corners"]) // 3, (layout.density_of(p["points"], p["corners"], p["places"], p["texture"]) or ["no"])[0]) for p in got[:4])
+            one(says("how it lies in its texture"), laid, str)
         if engine.tells:
             def told():
                 got = graphs.listed(engine.facts(asset, bench.folder))

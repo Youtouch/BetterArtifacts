@@ -4905,3 +4905,11 @@ de Die Textur wiederholt sich weiter, als hier zu sehen ist
 pt A textura se repete além do que aparece aqui
 ja テクスチャはここに表示されている範囲を超えて繰り返されます
 zh 纹理的重复范围超出此处显示
+
+Show the texture that it lies on
+fr Afficher la texture sur laquelle elle se trouve
+es Mostrar la textura en la que está
+de Die Textur zeigen, auf der es liegt
+pt Mostrar a textura em que está
+ja これが載っているテクスチャを表示
+zh 显示它所在的纹理

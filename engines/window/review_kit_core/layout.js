@@ -7,7 +7,9 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const COLORS = ['#4aa3ff', '#ffb43a', '#4fd08a', '#ff6f91', '#b18cff', '#35d0d0', '#e8d34a', '#ff8a4a'];
   const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
-  const pieces = L.pieces.map((p, i) => ({ about: p, uv: new Float32Array(bytes(p.uv)), at: new (p.wide ? Uint32Array : Uint16Array)(bytes(p.at)), color: COLORS[i % COLORS.length], on: true }));
+  const pieces = L.pieces.map((p, i) => ({ about: p, uv: new Float32Array(bytes(p.uv)), at: new (p.wide ? Uint32Array : Uint16Array)(bytes(p.at)), color: COLORS[i % COLORS.length], on: true, group: p.texture && p.texture[2] ? p.texture[2] : 'own-' + i }));
+  let group = pieces[0].group; // parts on another texture lie elsewhere: only the ones on the same are shown together
+  const seen = (p) => p.on && p.group === group;
   const shown = (v) => (v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100).toLocaleString();
   let dense = false; // colored by how dense it is, not by part
   const hosts = new Set();
@@ -32,7 +34,7 @@
     }
     g.globalAlpha = 1;
     for (const p of pieces) {
-      if (!p.on) continue;
+      if (!seen(p)) continue;
       const color = dense ? (p.about.density && middle ? heat(p.about.density[0]) : '#8a93a3') : p.color, many = p.at.length > 30000;
       g.fillStyle = color; g.strokeStyle = color; g.lineWidth = many ? 0.5 : 1;
       for (let i = 0; i + 2 < p.at.length; i += 3) {
@@ -49,11 +51,11 @@
     for (const [on, text] of [[false, 'By part'], [true, 'By density']]) { const b = el('button', dense === on ? 'ue-lon' : '', text); b.type = 'button'; b.setAttribute('aria-pressed', dense === on); b.onclick = () => { dense = on; all(); }; row.append(b); }
     const ul = el('ul'); side.append(ul);
     for (const p of pieces.slice(0, 12)) {
-      const li = el('li', p.on ? '' : 'ue-loff'), b = el('button'), dot = el('i'), name = el('b', '', p.about.name || '?'), d = p.about.density, w = el('span');
+      const li = el('li', seen(p) ? '' : 'ue-loff'), b = el('button'), dot = el('i'), name = el('b', '', p.about.name || '?'), d = p.about.density, w = el('span');
       dot.style.background = dense ? (d && middle ? heat(d[0]) : '#8a93a3') : p.color; name.dataset.verbatim = '';
-      b.type = 'button'; b.title = 'Show or hide it'; b.setAttribute('aria-pressed', p.on); b.onclick = () => { p.on = !p.on; all(); }; b.append(dot, name);
+      b.type = 'button'; b.title = p.group === group ? 'Show or hide it' : 'Show the texture that it lies on'; b.setAttribute('aria-pressed', seen(p)); b.onclick = () => { if (p.group === group) p.on = !p.on; else { group = p.group; p.on = true; } all(); }; b.append(dot, name);
       if (d) { const x = el('strong', '', shown(d[0]) + ' px/cm'); x.dataset.verbatim = ''; w.append(x); if (d[2] > d[1] * 1.3) w.append(el('small', '', 'from ' + shown(d[1]) + ' to ' + shown(d[2]))); } else w.append(el('small', '', 'No texture'));
-      if (p.about.texture) { const t = el('small', '', p.about.texture[0] + ' × ' + p.about.texture[1]); t.dataset.verbatim = ''; w.append(t); }
+      if (p.about.texture) { const t = el('small', '', (p.about.texture[2] ? p.about.texture[2] + ', ' : '') + p.about.texture[0] + ' × ' + p.about.texture[1]); t.dataset.verbatim = ''; w.append(t); }
       w.append(el('small', '', p.about.triangles.toLocaleString() + ' triangles'));
       li.append(b, w); ul.append(li);
     }

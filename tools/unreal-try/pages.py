@@ -131,7 +131,7 @@ def sheet(wide, high, u, v, k, n=1, turned=False):
 
 
 def part(name, texture, sheets):
-    out = {"name": name, "texture": [texture, texture], "points": [], "corners": [], "places": []}
+    out = {"name": name, "texture": [texture, texture, "T_AmmoCrate" if texture == 2048 else "T_Stencils"], "points": [], "corners": [], "places": []}
     for points, corners, places in sheets:
         first = len(out["points"])
         out["points"] += points

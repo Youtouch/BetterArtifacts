@@ -22,7 +22,7 @@ def density_of(points, corners, places, size):
     """(points of the texture on a centimetre: as most of the surface has it, the least and the most of it but for a twentieth at each end), or None."""
     if not size:
         return None
-    wide, high = size
+    wide, high = size[:2]
     got, whole = [], 0.0
     for i in range(0, len(corners) - 2, 3):
         a, b, c = corners[i], corners[i + 1], corners[i + 2]

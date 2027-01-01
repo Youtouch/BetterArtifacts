@@ -43,7 +43,7 @@ def before(bench, say, engine):
     # a note on an effect
     yield from opened(p, effect)
     yield from p.ask("ReviewKit.playing()&&rkt.press('[data-act=\"play\"]')")
-    yield from p.until("a note is written", "(()=>{const t=rkt.q('.rk-pbody textarea');if(!t)return 'no place for it: '+[...document.querySelectorAll('[data-panel]')].map(b=>b.dataset.panel).join();rkt.type(t,%s);return 'ok'})()" % json.dumps(NOTE), ok, 30)
+    yield from p.until("a note is written", "(()=>{const t=rkt.q('.rk-pbody textarea');if(!t){rkt.press('[data-panel=\"feedback\"]');return 'no place for it yet'}rkt.type(t,%s);return 'ok'})()" % json.dumps(NOTE), ok, 30)
     yield from p.until("the note is in the review", "JSON.stringify(ReviewKit.feedback())", has(NOTE))
     said = time.monotonic()
     yield from p.wait("the editor has it on disk", lambda: NOTE in open(os.path.join(p.window.session.dir, "kept.feedback.json"), encoding="utf-8").read())

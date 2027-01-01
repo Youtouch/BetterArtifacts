@@ -337,7 +337,7 @@ def graphs(text):
 
 # ---------- materials: every expression is an object of its own, and says itself what its inputs hang on ----------
 
-NOISE = re.compile(r"^(MaterialExpression|Material$|Function$|GraphNode|SubgraphExpression|b(Collapsed|CommentBubble|RealtimePreview|NeedToUpdatePreview|IsParameterExpression|ShowOutputNameOnPin|ShowMaskColorsOnPin|HidePreviewWindow|ShaderInputData|Show\w*)|MenuCategories|Outputs|FunctionInputs|FunctionOutputs|AttributeSetTypes|Desc$|Text$|ExpressionGUID|Group$|SortPriority|ParameterName$|ParameterId$|InputName$|OutputName$|MaterialFunction$|Declaration$|b?LastPreviewed$|ShowCode$|NodeName$|Name$|Preview$|InputExpressions$|OutputExpressions$|PinDirection$|SubgraphName$|ReroutePins|bUsePreviewValueAsDefault$|Code$|Description$|NodeColor|NodeGuid|VariableGuid|DeclarationGuid|Id$|InputsAre|SliderM)")
+NOISE = re.compile(r"^(MaterialExpression|Material$|Function$|GraphNode|SubgraphExpression|b(Collapsed|CommentBubble|RealtimePreview|NeedToUpdatePreview|IsParameterExpression|ShowOutputNameOnPin|ShowMaskColorsOnPin|HidePreviewWindow|ShaderInputData|Show\w*)|MenuCategories|Outputs|FunctionInputs|FunctionOutputs|AttributeSetTypes|Desc$|Text$|ExpressionGUID|Group$|SortPriority|ParameterName$|ParameterId$|InputName$|InputType$|OutputName$|MaterialFunction$|Declaration$|b?LastPreviewed$|ShowCode$|NodeName$|Name$|Preview$|InputExpressions$|OutputExpressions$|PinDirection$|SubgraphName$|ReroutePins|bUsePreviewValueAsDefault$|Code$|Description$|NodeColor|NodeGuid|VariableGuid|DeclarationGuid|Id$|InputsAre|SliderM)")
 ROOT = ("MaterialDomain", "BlendMode", "ShadingModel", "TwoSided", "OpacityMaskClipValue")
 OUTS = {"TextureSample": ("RGB", "R", "G", "B", "A", "RGBA"), "TextureSampleParameter2D": ("RGB", "R", "G", "B", "A", "RGBA"), "VectorParameter": ("RGB", "R", "G", "B", "A", "RGBA"), "VertexColor": ("RGB", "R", "G", "B", "A"), "ParticleColor": ("RGB", "R", "G", "B", "A")}
 
@@ -380,7 +380,7 @@ def expression_title(x):
     if c == "MaterialFunctionCall":
         return last(x.get("MaterialFunction")) or "Material Function", "Material Function", "call"
     if c in ("FunctionInput", "FunctionOutput"):
-        return unquote(x.get("InputName") or x.get("OutputName")) or split_name(c), split_name(c), "ends"
+        return unquote(x.get("InputName") or x.get("OutputName")) or split_name(c), ", ".join(w for w in (split_name(c), unquote(x.get("InputType")).replace("FunctionInput_", "")) if w), "ends"
     if c == "Custom":
         return unquote(x.get("Description")) or "Custom", "HLSL", "macro"
     return split_name(c), "", "event" if c.startswith(("Texture", "RuntimeVirtual")) else "flow" if "Switch" in c else "pure"
@@ -441,7 +441,7 @@ def material(text):
             node["in"].append({"id": "= Code", "n": "Code", "t": "", "g": "", "v": "%d lines, %s" % (code.count("\n") + 1, letters(code)[:4])})
         shown = {"Constant": "R", "Constant2Vector": ("R", "G"), "ComponentMask": "RGBA", "TextureCoordinate": ("CoordinateIndex",)}.get(x.cls.replace("MaterialExpression", ""), ())  # in its title already
         for k, v in x.more.items():
-            if k in shown or k == "Constant" or k.startswith("Const") and any(p["id"] == "i " + k[5:] for p in node["in"]):
+            if k in shown or k == "Constant" or k == "PreviewValue" and x.get("bUsePreviewValueAsDefault") != "True" or k.startswith("Const") and any(p["id"] == "i " + k[5:] for p in node["in"]):
                 continue  # what is typed in counts only where nothing hangs on the input
             if "Expression=" not in v and not re.match(NOISE, k) and "(" not in k and short_value(v) and len(node["in"]) < 12:
                 node["in"].append({"id": "= " + k, "n": split_name(re.sub(r"^Const(?=[A-Z])", "", k)), "t": "", "g": "", "v": short_value(v)[:200]})

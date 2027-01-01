@@ -39,7 +39,7 @@ def size(node):
     if node["k"] == "op":
         value = lambda pins: max([6.4 * min(22, len(p["v"])) + 18 if p.get("v") else 0 for p in pins] or [0])
         return round(min(440, max(64, 11 * len(node["t"]) + 48 + value(ins)))), 8 + ROW * max(len(ins), len(outs), 1)
-    wide = max(8.0 * len(node["t"]) + 30, 6.0 * len(node.get("s") or "") + 30, max([_long(p) for p in ins] or [0]) + max([_long(p) for p in outs] or [0]) + 62, 96)
+    wide = max(7.5 * len(node["t"]) + 26, 6.0 * len(node.get("s") or "") + 30, max([_long(p) for p in ins] or [0]) + max([_long(p) for p in outs] or [0]) + 56, 84)
     return round(min(440, wide)), HEAD + (14 if node.get("s") else 0) + ROW * max(len(ins), len(outs)) + 6
 
 

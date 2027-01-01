@@ -176,6 +176,13 @@ def steps(bench, say, engine, locked=False):
     say("    it costs: %s" % str(got)[:400])
     yield from p.ask("rkt.press('.ue-sheet .ue-cancel')")
     yield from p.wait("the viewport is back on her frame", lambda: not s.counting and not s.want and not s.job and s.stage.source.frame == s.now["frame"], 30)
+    for _ in range(max(0, 12 - s.now["frame"])):  # she may have stopped it before its first particle
+        on = s.now["frame"]
+        yield from p.ask("rkt.press('[data-act=\"step+\"]')")
+        end = time.monotonic() + 10
+        while time.monotonic() < end and not (s.now["frame"] > on and not s.want):
+            yield
+    yield from p.wait("it has begun on the frame she is on", lambda: s.now["frame"] >= 12 and not s.want and not s.job, 60)
 
     def seen():
         file = max((f for f in s.have.values() if os.path.exists(f)), key=os.path.getmtime, default=None)

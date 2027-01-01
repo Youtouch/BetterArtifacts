@@ -15,6 +15,10 @@ sys.path[:0] = [HERE, PLUGIN]
 import unreal  # noqa: E402  (the stand-in)
 import review_window  # noqa: E402
 
+if os.environ.get("RK_READONLY"):
+    import readonly
+    readonly.windows()
+
 space = {"unreal": unreal, "review_window": review_window, "W": sys.modules["review_window.window"].WINDOW, "S": unreal.STATE}
 for raw in sys.stdin:
     c, answer = json.loads(raw), {"out": None}
@@ -28,6 +32,8 @@ for raw in sys.stdin:
             answer["out"] = space["out"]
         for _ in range(c.get("tick", 0)):
             unreal.engine_tick()
+            if os.environ.get("RK_READONLY"):
+                readonly.lock(os.path.join(os.environ["RK_PROJECT"], "ReviewKit"))
     except Exception as error:
         import traceback
         answer["failed"] = "".join(traceback.format_exception(type(error), error, error.__traceback__))[-1500:]

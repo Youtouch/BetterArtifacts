@@ -2109,12 +2109,17 @@ class SourceControl:
             return False
         at = os.path.join(STATE["depot"] or "", os.path.relpath(file, PROJECT))
         if STATE["depot"] and os.path.isdir(at):
-            shutil.copytree(at, file, dirs_exist_ok=True)
+            for d, _, names in os.walk(file):  # source control may, whatever a file says of itself
+                for n in names:
+                    os.chmod(os.path.join(d, n), 0o644)
+            shutil.copytree(at, file, dirs_exist_ok=True, copy_function=shutil.copyfile)
         return True
 
     @staticmethod
     def check_out_or_add_file(file, silent=False):
         STATE["checked_out"].append(file)
+        if os.environ.get("RK_READONLY") and os.path.isfile(file):
+            os.chmod(file, 0o644)
         return True
 
     @staticmethod

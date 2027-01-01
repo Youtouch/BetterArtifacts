@@ -28,7 +28,7 @@ from . import since
 from . import studio
 from . import waves
 from .engine import ENGINE as E
-from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, write
+from .files import file_url, folder, free_name, hash_of, put, quiet, read_json, results_folder, write
 from .live import clean_name
 from .rounds import EVENT, VERDICTS, and_, clean_event, in_steps, line_of_steps, newer, same, signed, state_of, todo, waits_for, when
 from .studio import settings
@@ -548,7 +548,7 @@ def open_item(id_, say, reopen):
         s.dir = folder("team-" + id_)
         if s.setup["source"] not in ("page", "text"):
             for x in s.setup["shots"]:
-                shutil.copytree(os.path.join(place(), id_, "shots", x["id"]), os.path.join(s.dir, x["id"]), dirs_exist_ok=True)
+                shutil.copytree(os.path.join(place(), id_, "shots", x["id"]), os.path.join(s.dir, x["id"]), dirs_exist_ok=True, copy_function=shutil.copyfile)  # not that they are read-only
         if not author:
             s.setup["part"] = "reviewer"
     s.setup.update(team=id_, extra=extra(item, me, author))
@@ -1056,6 +1056,6 @@ def save_overview(known=None):
         said = sorted((i for i in SHELF.items.values() if i["answers"]), key=lambda i: i["last"], reverse=True)[:MOST_ASKED]
         if said and control():
             return Asked(said, control())
-    out = os.path.join(results_folder(), "reviews.html")
+    out = free_name(os.path.join(results_folder(), "reviews.html"))
     write(out, overview.page(list(SHELF.items.values()), settings().get("tracker") or "", old=[id_ for id_, x in SHELF.old.items() if x[1]], known=known or None))
     E.show(file_url(out))

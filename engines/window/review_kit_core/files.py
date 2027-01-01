@@ -41,6 +41,18 @@ def put(path, data):
     os.replace(path + ".part", path)
 
 
+def free_name(path):
+    """Where to write this one, which goes with the project: after a submit, source control leaves it read-only. Then it is checked out, and
+    where that can't be done the new one is kept beside it under the next number."""
+    locked = lambda p: os.path.exists(p) and not os.access(p, os.W_OK)
+    if locked(path):
+        quiet(E.check_out, [path.replace("\\", "/")])
+    at, (name, dot, kind), n, to = os.path.dirname(path), os.path.basename(path).partition("."), 2, path
+    while locked(to):
+        to, n = os.path.join(at, "%s-%d%s%s" % (name, n, dot, kind)), n + 1
+    return to
+
+
 def read_json(path):
     try:
         with open(path, encoding="utf-8") as f:

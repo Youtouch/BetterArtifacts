@@ -93,7 +93,9 @@ def lock(folder):
     for name in ("Content", "Config", "ReviewKit"):
         for d, _, files in os.walk(os.path.join(folder, name)):
             for f in files:
-                os.chmod(os.path.join(d, f), 0o444)
+                at = os.path.join(d, f)
+                if os.access(at, os.W_OK):  # the others are read-only since before Unreal started
+                    os.chmod(at, 0o444)
 
 
 def steps(bench, say, engine, locked=False):

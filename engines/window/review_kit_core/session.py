@@ -16,7 +16,7 @@ import time
 from . import setup as S
 from . import extend, studio, waves
 from .engine import ENGINE as E
-from .files import file_url, folder, hash_of, put, quiet, read_json, results_folder, safe_name, write
+from .files import file_url, folder, free_name, hash_of, put, quiet, read_json, results_folder, safe_name, write
 from .kept import DIFFERS, EARLIER, MOST_PICTURES, Kept, looks
 from .moment import Moment
 from .speak import into
@@ -573,8 +573,9 @@ class Session(Handed, Kept):
         if not isinstance(doc, dict):
             return
         file = "%s-r%s-%s.feedback.json" % (self.setup["review"], self.setup["round"], S.slug(name, 24))
-        write(os.path.join(results_folder(), file), json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False))
-        self.tell("%s sent feedback. It's in the project's ReviewKit folder as %s" % (name, file), 9000)
+        to = free_name(os.path.join(results_folder(), file))
+        write(to, json.dumps(dict(doc, reviewer=name), indent=1, ensure_ascii=False))
+        self.tell("%s sent feedback. It's in the project's ReviewKit folder as %s" % (name, os.path.basename(to)), 9000)
 
     def look_again(self):
         """Is the effect still the one the pictures were taken of? Someone may work on it while it is under review."""
@@ -714,7 +715,7 @@ class Session(Handed, Kept):
             self.say_to_page({"is": "open", "doc": doc, "name": "the editor"})
 
     def on_save(self, m):
-        out = os.path.join(results_folder(), safe_name(m.get("name")))
+        out = free_name(os.path.join(results_folder(), safe_name(m.get("name"))))
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "wb") as f:
             f.write(base64.b64decode(m.get("data") or ""))
@@ -726,7 +727,7 @@ class Session(Handed, Kept):
             self.on_keep(m)
             return self.answer(doc, bool(m.get("all")))
         who = "-" + S.slug(doc["reviewer"], 24) if doc.get("reviewer") else ""
-        name = "%s-r%s%s.feedback.json" % (self.setup["review"], self.setup["round"], who)
+        name = os.path.basename(free_name(os.path.join(results_folder(), "%s-r%s%s.feedback.json" % (self.setup["review"], self.setup["round"], who))))
         write(os.path.join(results_folder(), name), json.dumps(doc, indent=1, ensure_ascii=False))
         self.on_keep(m)
         if self.host:
@@ -841,7 +842,7 @@ class Session(Handed, Kept):
 
     def write_out(self, html):
         s = self.setup
-        out = os.path.join(results_folder(), "%s-r%s.html" % (s["review"], s["round"]))
+        out = free_name(os.path.join(results_folder(), "%s-r%s.html" % (s["review"], s["round"])))
         write(out, html)
         self.say_to_page({"is": "capture", "done": True, "text": "Saved %s in the project's ReviewKit folder, %.1f MB. It opens in any browser, and nothing was sent anywhere." % (os.path.basename(out), len(html) / 1048576.0)})
         quiet(E.show, file_url(results_folder()))

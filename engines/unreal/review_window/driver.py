@@ -37,7 +37,7 @@ class SourceControl(engine.Control):
         kept = section([os.path.join(saved, "Config", d, "SourceControlSettings.ini") for d in ("WindowsEditor", "LinuxEditor", "MacEditor")], "PerforceSourceControl.PerforceSourceControlSettings")
         if kept.get("usep4config", "").lower() == "true":
             return []
-        return [x for flag, k in (("-p", "port"), ("-u", "username"), ("-c", "workspace")) if kept.get(k) for x in (flag, kept[k])]
+        return [x for flag, k in (("-p", "port"), ("-u", "username"), ("-c", "workspace"), ("-H", "hostoverride")) if kept.get(k) for x in (flag, kept[k])]
 
     def not_submitted(self, assets):
         packages = []

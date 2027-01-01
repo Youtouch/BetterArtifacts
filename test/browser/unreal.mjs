@@ -93,7 +93,8 @@ try {
     }
   });
   const opened = async (source, what) => {
-    await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); await page.click(`.asset[data-source=${source}]`);
+    await click('[data-ue="home"]'); await until((d) => d.getElementById('sel'), 'the first page'); // a click on what is selected already would take it out of the selection
+    if (!await inside((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, what)) await page.click(`.asset[data-source=${source}]`);
     await until((d, w, n) => d.getElementById('sel-name')?.textContent === 'Review ' + n, 'what is selected', what); await click('#sel'); await until(live, 'the review of ' + what);
   };
   const set = (k, v) => inside((d, w, [k, v]) => { const r = d.querySelector(`select[data-k="${k}"], .rk-range[data-k="${k}"], input[data-k="${k}"], textarea[data-k="${k}"]`); r.value = v; for (const t of ['input', 'change']) r.dispatchEvent(new w.Event(t, { bubbles: true })); return true; }, [k, v]);

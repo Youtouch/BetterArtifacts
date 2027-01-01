@@ -300,7 +300,7 @@
   const on = {
     cost: () => costs && cost(costs, setups.effect.frames, true),
     'home:hello': () => homeState(),
-    'home:selected': () => { given = false; kept(selected); openAlone(selected); },
+    'home:selected': () => { if (!selected) return homeState(); given = false; kept(selected); openAlone(selected); },
     'home:open': (m) => (given = false, shots[m.id] ? openGame(m.id) : openAlone(m.id)),
     'home:team': (m) => (given = true, shots[m.id] ? openGame(m.id) : openAlone(m.id)),
     'home:several': () => say({ is: 'several', things: CHANGED.map((id) => ({ source: setups[id].source, asset: id, name: setups[id].name, of: '' })), more: 0, left: 1, name: 'Changelist 4812', me: ME(), to: 'Kim', names: ['Kim', 'Sam'], tracker: true, control: 'Perforce', submit: true, shared: false }),

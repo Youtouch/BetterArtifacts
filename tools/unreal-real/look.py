@@ -63,6 +63,8 @@ def look(bench, folder, say, only):
     if "peer" in only:
         import peer
         return (yield from peer.steps(bench, say, the_engine()))
+    if "heavy" in only:
+        return (yield from heavy(bench, say))
     if "git" in only:
         import store
         return (yield from store.steps(bench, say, the_engine()))
@@ -661,6 +663,59 @@ def speed(bench, say):
     finally:
         WINDOW.step = step
         WINDOW.close()
+
+
+def heavy(bench, say):
+    """Ten seconds of each effect that Unreal brings along, by the frame: how long one step takes, what the remembered frames weigh, and how
+    long it takes to go back to one. The last rounds have twenty of the longest one at once, as a weapon has with its flash, shells and trail."""
+    import gc
+
+    def weight():
+        with open("/proc/self/status") as f:
+            return next(int(line.split()[1]) // 1024 for line in f if line.startswith("VmRSS"))
+    ms = lambda took: "%.1f ms, the longest %.1f" % (1000 * sum(took) / max(1, len(took)), 1000 * max(took or [0]))
+    systems = list(dict.fromkeys([str(a.get_path_name()).split(".")[0] for a in bench.others()] + [bench.samples["effect"]["asset"]]))
+    say("  effects: %s" % " ".join(s.rsplit("/", 1)[-1] for s in systems))
+    found = []
+
+    def one(path, copies=1, frames=600):
+        its = [E.Effect(path, [200.0 * n, 0.0, 120.0], [0.0, 0.0, 0.0]) for n in range(copies)]
+        try:
+            gc.collect()
+            before, took, back = weight(), [], []
+            end = time.monotonic() + 60
+            for f in range(frames):
+                at = time.perf_counter()
+                for it in its:
+                    it.go(f, 60, {}, {})
+                took.append(time.perf_counter() - at)
+                if f % 4 == 0:
+                    yield
+                if time.monotonic() > end:
+                    break
+            after, far = weight(), len(took) - 1
+            for f in (far // 2, 3, far - 1, far // 3, 0, far - 10 if far > 10 else 1):
+                at = time.perf_counter()
+                for it in its:
+                    it.go(f, 60, {}, {})
+                back.append(time.perf_counter() - at)
+                yield
+            kept = sum(1 for c in its[0].past.values() if any(c))
+            say("  %s%s: %d frames, a step %s; %d frames remembered, %d MB more; back to one %s%s" % (
+                path.rsplit("/", 1)[-1], " x %d" % copies if copies > 1 else "", len(took), ms(took), kept, after - before, ms(back), "" if not its[0].asleep else "; it never started"))
+            found.append((sum(took) / len(took), path))
+        except Exception as error:
+            say("  %s: NO %s: %s" % (path.rsplit("/", 1)[-1], type(error).__name__, " ".join(str(error).split())[:200]))
+        finally:
+            for it in its:
+                E.quiet(it.remove)
+        for _ in range(10):
+            yield
+    for path in systems[:40]:
+        yield from one(path)
+    for copies in (5, 20):
+        if found:
+            yield from one(max(found)[1], copies)
 
 
 def settle(bench, folder, say):

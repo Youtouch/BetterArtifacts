@@ -106,6 +106,24 @@ def lit_apart(on):
     _apart[0] = bool(on)
 
 
+REMEMBERED = "fx.Niagara.SystemSimulation.AllowASyncSimCache"  # whether frames of an effect that Unreal remembers play on its other threads
+in_turn = None  # whether we switched that off: None before anybody asked
+
+
+def one_after_another(on):
+    """Remembered frames of effects play on Unreal's own thread while this is on. On the others a real 5.8.4 lost one when a level went in the
+    same moment, once in about 600 effects, and crashed. It didn't in 30,000 this way. What a studio set itself stays."""
+    global in_turn
+    if on and in_turn is None:
+        in_turn = quiet(unreal.SystemLibrary.get_console_variable_int_value, REMEMBERED) == 1
+        if in_turn:
+            unreal.SystemLibrary.execute_console_command(subsystem("UnrealEditorSubsystem").get_editor_world(), REMEMBERED + " 0")
+    elif not on:
+        if in_turn:
+            quiet(unreal.SystemLibrary.execute_console_command, subsystem("UnrealEditorSubsystem").get_editor_world(), REMEMBERED + " 1")
+        in_turn = None
+
+
 def own_light(actor):
     """In Unreal's second lighting channel, which the lights of a level aren't in: a sun whose shadows nobody has built shines through any wall."""
     for c in list(quiet(actor.get_components_by_class, unreal.PrimitiveComponent) or []) + list(quiet(actor.get_components_by_class, unreal.LightComponent) or []):
@@ -511,6 +529,7 @@ class Effect:
 
     def recall(self, frame, fps, values, kinds):
         """As it was on a frame that has been seen."""
+        one_after_another(True)
         if not self.twin or not quiet(unreal.SystemLibrary.is_valid, self.twin):
             self.twin, self.echo = self.another()
             self.set(self.echo, values, kinds)

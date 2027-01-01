@@ -2,7 +2,7 @@
 // with the last round, and a note on a node (engines/window/review_kit_core/graphs.py and graph.js, engines/unreal/review_window/graph.py).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { skip, Editor } from './py/window/editor.mjs';
 
 const RIFLE = `
@@ -113,4 +113,39 @@ test('a material: its expressions, with what hangs on which input, in the page f
   assert.match(onPage(e).querySelector('[data-label="M_Paint"]').textContent, /Base Color.*Roughness.*Emissive Color.*Blend Mode/);
   const html = await e.py('out = W.session.page_for("Sam", "Ada")'); assert.match(html, /"Material graph"/);
   assert.deepEqual(e.pageErrors, []); await e.end();
+});
+
+test('the parts of Unreal\'s text that only some graphs have: folded up nodes, signs, control rigs, two nodes with one number', () => {
+  const py = `
+import sys, json
+sys.path[:0] = ['engines/window', 'engines/unreal', 'test/py/window']
+from review_window import graph
+from review_kit_core import graphs as G
+def ob(cls, name, *more): return 'Begin Object Class=/Script/Engine.%s Name="%s"\\n%s\\nEnd Object\\n' % (cls, name, '\\n'.join(more))
+hang = lambda to, n=0: "(Expression=\\"/Script/Engine.X'M:%s'\\",OutputIndex=%d)" % (to, n)
+E = 'MaterialExpression'
+m = graph.material('Begin Object Class=/Script/Engine.Material Name="M"\\n'
+  + ob(E + 'Constant', 'A', 'R=0.5') + ob(E + 'Composite', 'C', 'SubgraphName="Dirt"') + ob(E + 'Composite', 'D', 'SubgraphName="Dirt"')
+  + ob(E + 'OneMinus', 'I', 'Input=' + hang('A'), 'SubgraphExpression="/Script/Engine.X\\'M:C\\'"') + ob(E + 'Abs', 'J', 'Input=' + hang('I'), 'SubgraphExpression="/Script/Engine.X\\'M:C\\'"')
+  + ob(E + 'Saturate', 'K', 'Input=' + hang('J'), 'SubgraphExpression="/Script/Engine.X\\'M:D\\'"') + ob(E + 'Multiply', 'B', 'A=' + hang('J'), 'B=' + hang('K')) + 'End Object\\n')
+pin = lambda id, name, out=0, to='', more='', cat='real': 'CustomProperties Pin (PinId=%s,PinName="%s"%s,PinType.PinCategory="%s"%s%s)' % (id, name, ',Direction="EGPD_Output"' if out else '', cat, ',LinkedTo=(%s,)' % to if to else '', more)
+fn = lambda f, lib='KismetMathLibrary': "FunctionReference=(MemberParent=\\"/Script/CoreUObject.Class'/Script/Engine.%s'\\",MemberName=\\"%s\\")" % (lib, f)
+exe = ',PinType.PinSubCategoryObject="/Script/CoreUObject.ScriptStruct\\'/Script/ControlRig.ControlRigExecuteContext\\'"'
+b = graph.graphs('Begin Object Class=/Script/Engine.Blueprint Name="BP"\\n' + ''.join(ob('EdGraph', g,
+    ob('K2Node_CallFunction', 'N1', 'NodeGuid=AAAA', fn('Multiply_DoubleDouble'), pin('P1', 'ReturnValue', 1, 'N2 P2')),
+    ob('K2Node_CallArrayFunction', 'N2', 'NodeGuid=BBBB', fn('Array_Length', 'KismetArrayLibrary'), pin('P2', 'TargetArray')),
+    ob('ControlRigGraphNode', 'R', 'NodeGuid=CCCC', 'ModelNodePath="Spine|SetTransform_1_2"', pin('E', 'SetTransform_1_2.ExecuteContext', more=exe, cat='struct'), pin('V', 'SetTransform_1_2.Value', cat='struct'), pin('X', 'SetTransform_1_2.Value.X', more=',ParentPin=R V')))
+    for g in ('First', 'Second')) + 'End Object\\n')
+print(json.dumps({'m': [[g['name'], [n['t'] for n in g['nodes']], len(g['links']), [[p['n'] for p in n.get('in', []) + n.get('out', [])] for n in g['nodes'] if n['t'] == 'Dirt']] for g in m], 'lost': sum(len(g['links']) for g in m),
+  'b': [[g['name'], [[n['t'], n['s'], n['k'], [[p['n'], p['g']] for p in n.get('in', [])]] for n in g['nodes']], len(g['links'])] for g in b], 'ids': len({n['id'] for g in b for n in g['nodes']}),
+  'same': [G.differs(G.compare(G.clean(x), G.clean(x))) for x in (m, b)]}))`;
+  const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', py], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const got = JSON.parse(r.stdout);
+  assert.deepEqual(got.m.map((g) => g[0]), ['Material graph', 'Dirt', 'Dirt 2'], 'each folded up node has a page of its own');
+  assert.deepEqual(got.m[0], ['Material graph', ['0.5', 'Dirt', 'Dirt', 'Multiply', 'M'], 4, [['One Minus', 'Abs'], ['Saturate', 'Saturate']]], 'and the links that go into it end at it');
+  assert.deepEqual(got.m[1].slice(1, 3), [['One Minus', 'Abs'], 1]);
+  assert.deepEqual(got.b[0], ['First', [['×', 'Multiply', 'op', []], ['LENGTH', 'Length', 'op', [['Target Array', 'float']]], ['Set Transform', '', 'call', [['Execute Context', 'exec'], ['Value', 'struct']]]], 1]);
+  assert.equal(got.ids, 6, 'every node has a number of its own, also where somebody copied a graph');
+  assert.deepEqual(got.same, [false, false]);
 });

@@ -337,7 +337,7 @@ def graphs(text):
 
 # ---------- materials: every expression is an object of its own, and says itself what its inputs hang on ----------
 
-NOISE = re.compile(r"^(MaterialExpression|Material$|Function$|GraphNode|SubgraphExpression|b(Collapsed|CommentBubble|RealtimePreview|NeedToUpdatePreview|IsParameterExpression|ShowOutputNameOnPin|ShowMaskColorsOnPin|HidePreviewWindow|ShaderInputData|Show\w*)|MenuCategories|Outputs|FunctionInputs|FunctionOutputs|AttributeSetTypes|Desc$|Text$|ExpressionGUID|Group$|SortPriority|ParameterName$|ParameterId$|InputName$|OutputName$|MaterialFunction$|Declaration$|LastPreviewed$|ShowCode$|NodeName$|Name$|Preview$|InputExpressions$|OutputExpressions$|PinDirection$|SubgraphName$|ReroutePins|bUsePreviewValueAsDefault$|Code$|Description$|NodeColor|NodeGuid|VariableGuid|DeclarationGuid|Id$|InputsAre|SliderM)")
+NOISE = re.compile(r"^(MaterialExpression|Material$|Function$|GraphNode|SubgraphExpression|b(Collapsed|CommentBubble|RealtimePreview|NeedToUpdatePreview|IsParameterExpression|ShowOutputNameOnPin|ShowMaskColorsOnPin|HidePreviewWindow|ShaderInputData|Show\w*)|MenuCategories|Outputs|FunctionInputs|FunctionOutputs|AttributeSetTypes|Desc$|Text$|ExpressionGUID|Group$|SortPriority|ParameterName$|ParameterId$|InputName$|OutputName$|MaterialFunction$|Declaration$|b?LastPreviewed$|ShowCode$|NodeName$|Name$|Preview$|InputExpressions$|OutputExpressions$|PinDirection$|SubgraphName$|ReroutePins|bUsePreviewValueAsDefault$|Code$|Description$|NodeColor|NodeGuid|VariableGuid|DeclarationGuid|Id$|InputsAre|SliderM)")
 ROOT = ("MaterialDomain", "BlendMode", "ShadingModel", "TwoSided", "OpacityMaskClipValue")
 OUTS = {"TextureSample": ("RGB", "R", "G", "B", "A", "RGBA"), "TextureSampleParameter2D": ("RGB", "R", "G", "B", "A", "RGBA"), "VectorParameter": ("RGB", "R", "G", "B", "A", "RGBA"), "VertexColor": ("RGB", "R", "G", "B", "A"), "ParticleColor": ("RGB", "R", "G", "B", "A")}
 
@@ -456,11 +456,34 @@ def material(text):
         used.setdefault(a, {})[n] = names[n] if n < len(names) else "" if n == 0 else str(n)
     for a, outs in used.items():
         nodes[a]["out"] = [{"id": "o %d" % n, "n": name, "t": "", "g": ""} for n, name in sorted(outs.items())]
-    lines = sorted({(nodes[a]["id"], "o %d" % n, nodes[b]["id"], into) for (a, n), b, into in links})
-    within = {nodes[k]["id"]: last(x.get("SubgraphExpression")) for k, x in found.items()}  # what is folded up into one node has places of its own
-    out = []
-    for group in [""] + sorted({g for g in within.values() if g in found}):
-        mine = [n for n in nodes.values() if (within.get(n["id"], "") if within.get(n["id"], "") in found else "") == group]
-        ids = {n["id"] for n in mine}
-        out.append({"name": "Material graph" if not group else expression_title(found[group])[0], "nodes": mine, "links": [list(x) for x in lines if x[0] in ids and x[2] in ids]})
+    def inside(name):
+        """The nodes that it is folded up in, the innermost first, and then the graph itself."""
+        way = []
+        while name in found:
+            name = last(found[name].get("SubgraphExpression"))
+            name = name if name in found and name not in way else ""
+            way.append(name)
+        return way or [""]
+    lines = {}
+    for (a, n), b, into in links:
+        out, to, mine, theirs = "o %d" % n, into, inside(a), inside(b)
+        group = next(g for g in mine if g in theirs)
+        if mine[0] != group:  # from out of a folded up node: there the link starts at that node, and at the same one of its outputs each time
+            a, out, name = mine[mine.index(group) - 1], "o %s %d" % (letters(a)[:6], n), nodes[a]["t"]
+            pins = nodes[a].setdefault("out", [])
+            pins += [] if any(p["id"] == out for p in pins) else [{"id": out, "n": name, "t": "", "g": ""}]
+        if theirs[0] != group:
+            name = nodes[b]["t"]
+            b, to = theirs[theirs.index(group) - 1], "i %s %s" % (letters(b)[:6], into)
+            pins = nodes[b].setdefault("in", [])
+            pins += [] if any(p["id"] == to for p in pins) else [{"id": to, "n": name, "t": "", "g": ""}]
+        lines.setdefault(group, set()).add((nodes[a]["id"], out, nodes[b]["id"], to))
+    out, taken = [], set()
+    for group in [""] + sorted((k for k, x in found.items() if x.cls.endswith("Composite")), key=lambda k: (nodes[k]["y"], nodes[k]["x"], k)):  # what is folded up into one node has places of its own
+        mine = [n for k, n in nodes.items() if inside(k)[0] == group]
+        name = "Material graph" if not group else expression_title(found[group])[0]
+        name = next(x for x in [name] + ["%s %d" % (name, k) for k in range(2, len(taken) + 3)] if x not in taken)
+        taken.add(name)
+        if mine:
+            out.append({"name": name, "nodes": mine, "links": [list(x) for x in sorted(lines.get(group, ()))]})
     return out

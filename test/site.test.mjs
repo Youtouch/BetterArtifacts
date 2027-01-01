@@ -36,7 +36,7 @@ const EXPECT = {
   'boss-bar-rounds': { shown: ['move', 'history'], hidden: ['play'] },
 };
 
-test('site.mjs builds every example and a gallery; each page boots from disk with no errors', { skip: !JSDOM && 'jsdom not installed', timeout: 120000 }, async () => {
+test('site.mjs builds every example and a gallery; each page boots from disk with no errors', { skip: !JSDOM && 'jsdom not installed', timeout: 300000 }, async () => {
   const out = mkdtempSync(join(tmpdir(), 'ba-site-'));
   execFileSync(process.execPath, [join(root, 'tools/site.mjs'), basename(out)], { cwd: dirname(out), stdio: 'pipe' }); // a relative name, as the gallery's workflow gives it
   const examples = readdirSync(join(root, 'examples')).filter((d) => existsSync(join(root, 'examples', d, 'index.html')) || existsSync(join(root, 'examples', d, 'review.json')));

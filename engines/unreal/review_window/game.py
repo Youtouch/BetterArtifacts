@@ -21,6 +21,7 @@ from review_kit_core.setup import Problem, effect_name, slug
 
 MOST_PLAYERS = 4
 WARM = 3  # pictures thrown away before a camera's first one
+PATIENT = 10.0  # seconds for Unreal's drawing thread to come to a camera's first picture
 
 
 def worlds():
@@ -215,7 +216,15 @@ class Lens:
     def write(self, file):
         kind = unreal.DesiredImageFormat.PNG if file.endswith(".png") else unreal.DesiredImageFormat.JPG
         options = unreal.ImageWriteOptions(format=kind, compression_quality=88, overwrite_file=True, async_=False)
-        unreal.ImageWriteBlueprintLibrary.export_to_disk(self.target, file, options)
+        end = time.monotonic() + PATIENT
+        while True:
+            try:
+                unreal.ImageWriteBlueprintLibrary.export_to_disk(self.target, file, options)
+                break
+            except Exception:  # "Invalid texture supplied": Unreal's drawing thread hasn't made it yet
+                if time.monotonic() > end:
+                    raise
+                time.sleep(0.004)
         if not os.path.exists(file):
             raise Problem("Unreal could not write a picture to %s" % os.path.dirname(file))
 

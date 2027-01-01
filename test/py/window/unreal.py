@@ -1598,7 +1598,9 @@ class ImageWriteBlueprintLibrary:
 class RenderingLibrary:
     @staticmethod
     def create_render_target2d(world_context_object, width=256, height=256, format=None):
-        return RenderTarget(world_context_object)
+        t = RenderTarget(world_context_object)
+        t.late = time.monotonic() + 0.02  # as below
+        return t
 
     @staticmethod
     def release_render_target2d(texture_render_target):

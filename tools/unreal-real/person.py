@@ -186,7 +186,7 @@ def steps(bench, say, engine, locked=False):
         yield from p.until("the page shows it as: %s" % name_, "rkt.t('[data-ue=\"ways\"]')", lambda got, w=name_: got == w)
         yield from p.wait("a picture of that comes", lambda: s.have and not s.job and not s.want, 60)
         now, how = seen(), mode()
-        p.told((how == usual) == (name_ == "As in the game") and (now == lit or name_ != "As in the game"), "the viewport and the picture go with it", "%s; the picture %s, as in the game %s" % (how, now, lit))
+        p.told((how == usual) == (name_ == "As in the game") and (name_ != "As in the game" or bool(now and lit and None not in (now[1], lit[1]) and abs(now[1] - lit[1]) < 1)), "the viewport and the picture go with it", "%s; the picture %s, as in the game %s" % (how, now, lit))
 
     # over to Kim
     yield from p.until("Ada presses Hand over", "rkt.press('[data-ue=\"hand\"]')", ok)

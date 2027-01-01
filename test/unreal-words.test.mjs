@@ -27,7 +27,7 @@ test('an editor in Japanese has the window in Japanese, says who translated it, 
   assert.equal(e.d.querySelector('[data-ue="settings"]').textContent, '設定'); assert.equal(e.d.querySelector('[data-ue="apply"]').textContent, '適用');
   const left = {}; e.click('[data-ue="ways"]'); await settle(); assert.deepEqual(english(e, e.d.querySelector('.ue-way')), []); e.click('[data-ue="ways"]');
   for (const id of ['hand', 'settings', 'cost', 'share', 'line']) {
-    if (id !== 'settings' && id !== 'cost') e.click('[data-ue="menu"]'); await settle(); left.menu ||= id === 'settings' || id === 'cost' ? null : english(e, e.d.querySelector('.ue-menu'));
+    if (id !== 'settings' && id !== 'cost') e.click('[data-ue="menu"]'); await settle(); left.menu ||= id === 'settings' || id === 'cost' ? null : english(e, e.d.querySelector('.ue-drop .ue-menu'));
     if (id === 'share') { e.click('[data-ue="menu"]'); continue; }
     e.click(`[data-ue="${id}"]`); const f = await e.until(() => e.d.querySelector('.ue-sheet form'), id); await settle(); left[id] = english(e, f); e.click('.ue-sheet .ue-cancel'); await settle();
   }
